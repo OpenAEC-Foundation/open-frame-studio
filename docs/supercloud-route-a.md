@@ -54,3 +54,34 @@ Voor de browserproef zijn Playwright en Chromium nodig. Gebruik een lokaal geïn
 ## Acceptatie in de werkplek
 
 De echte eindproef voor issue #9 vereist de platformbundel in een aangemelde SuperCloud-werkplek met een eigen Docs-testmap. Open een `.ofs` vanuit Docs, maak via Opslaan als een kopie, bewaar een nieuwe versie en vraag de assistent naar `frame_stand` en `frame_oppervlakte`. Vergelijk bestandsversie en resultaat met Docs en het dashboard. Dezelfde route kan met een oudere alleen-lezenversie worden herhaald. Lokale sjabloonopslag, Blender en uitvoer die een native bestandspad nodig heeft, horen bij de desktopversie.
+
+## Als API (zonder venster)
+
+`packaging/api/frame-api.mjs` is de Rust-kern van de app (`ofs-wasm`, dezelfde kern als de browserbouw) als
+JSON-bewerkingen voor andere programma's. De SuperCloud roept hem aan vanuit de app `open_frame` op een klantsite.
+`cd ui && npm run build:wasm` bouwt de kern, `node packaging/api/build.mjs` bundelt de API in `dist-api/`: één
+ES-module voor Node 20+ met `ofs_wasm_bg.wasm` ernaast, zonder `node_modules`.
+
+```bash
+node dist-api/frame-api.mjs --list
+echo '{"operation":"thermal","input":{"kozijnen":[{"template":"double_turn_tilt","width":1800,"height":1400}]}}' | node dist-api/frame-api.mjs
+```
+
+| Bewerking | Wat |
+| --- | --- |
+| `templates` | De sjablonen voor `kozijnen` |
+| `frames` | De kozijnen met merk, naam, maten, materiaal en aantal vakken |
+| `project` | Het hele project als `.ofs`-document |
+| `thermal` | De Uw-waarde per kozijn (EN ISO 10077-1) |
+| `energy` | De energietoets tegen een maximale Uw |
+| `production` | Productiegegevens: stijlen, dorpels, profielen, glas en beslag |
+| `cut_list` | De geoptimaliseerde zaaglijst op handelslengtes |
+| `plausibility` | Een indicatieve doorbuigingscontrole bij een winddruk |
+| `certification` | De CE-, SKH- en KOMO-controles per kozijn |
+| `circularity` | Circulariteit: materialen, recyclebaarheid en losmaakbaarheid |
+| `purchase_orders` | Inkooporders per leverancier |
+
+De invoer is een opgeslagen project (`project`, de inhoud van een `.ofs`) of kozijnen voor een nieuw project
+(`kozijnen`: sjabloon, breedte en hoogte in mm, eventueel merk en naam). Het antwoord is één JSON-object:
+`{"ok": true, "version", "result"}` of `{"ok": false, "error": {"code", "message"}}`. Tests:
+`node --test packaging/api/frame-api.test.mjs` (na `npm run build:wasm`).
