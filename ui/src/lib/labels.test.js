@@ -4,12 +4,13 @@ import nl from "../locales/nl.json" with { type: "json" };
 import de from "../locales/de.json" with { type: "json" };
 import en from "../locales/en.json" with { type: "json" };
 import tr from "../locales/tr.json" with { type: "json" };
+import es from "../locales/es.json" with { type: "json" };
 import { cutMemberLabel } from "./labels.js";
 
 test("vertalingen bevatten alle labels en behouden de benoemde invulvelden", () => {
   const keys = Object.keys(nl).sort();
   const placeholders = message => (message.match(/\{\w+\}/g) ?? []).sort();
-  for (const [language, catalog] of Object.entries({ en, de, tr })) {
+  for (const [language, catalog] of Object.entries({ en, de, tr, es })) {
     assert.deepEqual(Object.keys(catalog).sort(), keys, language);
     for (const key of keys) {
       assert.ok(catalog[key].trim(), language + ": " + key);
