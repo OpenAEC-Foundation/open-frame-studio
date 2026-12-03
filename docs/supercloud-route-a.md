@@ -57,15 +57,24 @@ De echte eindproef voor issue #9 vereist de platformbundel in een aangemelde Sup
 
 ## Als API (zonder venster)
 
-`packaging/api/frame-api.mjs` is de Rust-kern van de app (`ofs-wasm`, dezelfde kern als de browserbouw) als
-JSON-bewerkingen voor andere programma's. De SuperCloud roept hem aan vanuit de app `open_frame` op een klantsite.
-`cd ui && npm run build:wasm` bouwt de kern, `node packaging/api/build.mjs` bundelt de API in `dist-api/`: één
-ES-module voor Node 20+ met `ofs_wasm_bg.wasm` ernaast, zonder `node_modules`.
+De API zit in de app zelf: `ofs-cloud --service` is een HTTP-dienst op de Rust-kern (`ofs-core`, dezelfde kern als de
+desktop-app en de browserbouw). Hij vraagt een sleutel van minstens 32 tekens in `OFS_API_TOKEN` en luistert op
+`OFS_LISTEN_ADDR` (standaard `127.0.0.1:3456`).
 
 ```bash
-node dist-api/frame-api.mjs --list
-echo '{"operation":"thermal","input":{"kozijnen":[{"template":"double_turn_tilt","width":1800,"height":1400}]}}' | node dist-api/frame-api.mjs
+OFS_API_TOKEN=<sleutel> cargo run -p ofs-cloud -- --service
+curl -s -H "Authorization: Bearer <sleutel>" http://127.0.0.1:3456/api/v1/operations
+curl -s -H "Authorization: Bearer <sleutel>" -H "Content-Type: application/json" \
+  -d '{"kozijnen":[{"template":"double_turn_tilt","width":1800,"height":1400}]}' \
+  http://127.0.0.1:3456/api/v1/operations/thermal
 ```
+
+| Route | Wat |
+| --- | --- |
+| `GET /api/v1/health` | Status en versie (zonder sleutel) |
+| `GET /api/v1/operations` | De bewerkingen met hun invoerschema |
+| `POST /api/v1/operations/{naam}` | Eén bewerking |
+| `POST /api/v1/estimates/fixed-frame` | Een raming voor een vast kozijn (breedte en hoogte) |
 
 | Bewerking | Wat |
 | --- | --- |
@@ -73,15 +82,16 @@ echo '{"operation":"thermal","input":{"kozijnen":[{"template":"double_turn_tilt"
 | `frames` | De kozijnen met merk, naam, maten, materiaal en aantal vakken |
 | `project` | Het hele project als `.ofs`-document |
 | `thermal` | De Uw-waarde per kozijn (EN ISO 10077-1) |
-| `energy` | De energietoets tegen een maximale Uw |
-| `production` | Productiegegevens: stijlen, dorpels, profielen, glas en beslag |
-| `cut_list` | De geoptimaliseerde zaaglijst op handelslengtes |
-| `plausibility` | Een indicatieve doorbuigingscontrole bij een winddruk |
-| `certification` | De CE-, SKH- en KOMO-controles per kozijn |
+| `energy` | De energietoets tegen een maximale Uw (`maxUw`) |
+| `production` | Productiegegevens per kozijn: stijlen, dorpels, profielen, glas en beslag |
+| `cut_list` | De geoptimaliseerde zaaglijst op handelslengtes (`stockLengthMm`) |
+| `plausibility` | Een indicatieve doorbuigingscontrole bij een winddruk (`windPressurePa`) |
+| `certification` | De CE-, SKH/KOMO-controles en de prestatieklasse per kozijn |
+| `dop` | De prestatieverklaring per kozijn |
 | `circularity` | Circulariteit: materialen, recyclebaarheid en losmaakbaarheid |
 | `purchase_orders` | Inkooporders per leverancier |
 
 De invoer is een opgeslagen project (`project`, de inhoud van een `.ofs`) of kozijnen voor een nieuw project
-(`kozijnen`: sjabloon, breedte en hoogte in mm, eventueel merk en naam). Het antwoord is één JSON-object:
-`{"ok": true, "version", "result"}` of `{"ok": false, "error": {"code", "message"}}`. Tests:
-`node --test packaging/api/frame-api.test.mjs` (na `npm run build:wasm`).
+(`kozijnen`: sjabloon, breedte en hoogte in mm, eventueel merk en naam), tot 8 MiB. Het antwoord is
+`{"ok": true, "version", "result"}`; een fout in de invoer geeft 422, een onbekende bewerking 404, beide als
+`{"ok": false, "error": {"code", "message"}}`. Tests: `cargo test -p ofs-cloud`.

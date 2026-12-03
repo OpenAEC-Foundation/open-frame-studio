@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tower_http::cors::CorsLayer;
 
 mod api;
+mod operations;
 mod service;
 mod storage;
 
