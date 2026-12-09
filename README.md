@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.48.6
+# Open Frame Studio v2026.50.0
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.50.0 (2026-12-09)
+
+- **Rekenfuncties via de eigen API.** `ofs-cloud --service` (de HTTP-dienst op de Rust-kern) biedt de berekeningen van de app nu ook als bewerkingen aan, beschikbaar via `/api/v1/operations` met een sleutel in `OFS_API_TOKEN`; zie `docs/supercloud-route-a.md`. (Bijdrage van Maarten Vroegindeweij.)
+- **Documentatie.** Raming voor het porten van de 3D-opbouw en de profielloader naar Rust (`docs/raming-3d-opbouw-en-profielloader-rust.md`) en een prompt om de feedbackknop zonder GitHub-account in andere OpenAEC-apps in te bouwen (`docs/prompt-feedbackknop-andere-apps.md`).
+- De desktopapp zelf is functioneel ongewijzigd ten opzichte van v2026.48.6.
 
 ## Changelog v2026.48.6 (2026-11-27)
 
