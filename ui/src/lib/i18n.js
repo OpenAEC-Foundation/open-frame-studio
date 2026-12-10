@@ -8,6 +8,7 @@ register("nl", () => Promise.resolve(nl));
 register("en", () => import("../locales/en.json"));
 register("de", () => import("../locales/de.json"));
 register("tr", () => import("../locales/tr.json"));
+register("es", () => import("../locales/es.json"));
 
 // Stored preferences and the browser can name a language the app does not ship.
 const supported = get(locales);
