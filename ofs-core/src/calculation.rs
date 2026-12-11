@@ -321,4 +321,23 @@ mod tests {
             assert_eq!(item.nl_sfb_code, "31.21");
         }
     }
+
+    /// A door whose leaf holds a panel is priced as a panel, not as glass (#14).
+    #[test]
+    fn a_door_with_a_panel_is_priced_as_a_panel() {
+        let line = |estimate: &CostEstimate, what: &str| {
+            estimate.line_items.iter().find(|i| i.description == what).map(|i| i.quantity)
+        };
+        let mut door = Kozijn::new("Deur", "D01", 1000.0, 2300.0);
+        door.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        let glazed = estimate_cost(&door, &PriceTable::default());
+        let glass = line(&glazed, "Beglazing").expect("a glazed door has glass");
+        assert_eq!(line(&glazed, "Panelen"), None);
+
+        door.cells[0].panel_filling = Some(crate::panel_filling::PanelFilling::default());
+        let closed = estimate_cost(&door, &PriceTable::default());
+        assert_eq!(line(&closed, "Beglazing"), None);
+        let panel = line(&closed, "Panelen").expect("a closed door has a panel");
+        assert!((panel - glass).abs() < 1e-9, "{panel} m2 of panel for {glass} m2 of glass");
+    }
 }

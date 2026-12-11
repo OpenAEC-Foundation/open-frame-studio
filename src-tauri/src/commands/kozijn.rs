@@ -18,8 +18,7 @@ pub fn create_kozijn(
 ) -> Result<Kozijn, String> {
     let kozijn = Kozijn::new(&name, &mark, width, height);
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    project.add_kozijn(kozijn.clone());
-    Ok(kozijn)
+    Ok(project.add_new_kozijn(kozijn))
 }
 
 #[tauri::command]
@@ -46,8 +45,7 @@ pub fn create_kozijn_from_template(
         _ => Kozijn::new_with_sjabloon("Kozijn", "K01", width, height, &sj),
     };
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    project.add_kozijn(kozijn.clone());
-    Ok(kozijn)
+    Ok(project.add_new_kozijn(kozijn))
 }
 
 #[tauri::command]
@@ -603,9 +601,11 @@ pub fn update_cell_panel_filling(
         .cells
         .get_mut(cell_index)
         .ok_or("Cel niet gevonden")?;
-    let filling: ofs_core::panel_filling::PanelFilling = serde_json::from_str(&panel_filling_json)
-        .map_err(|e| format!("Ongeldige vakvulling data: {}", e))?;
-    cell.panel_filling = Some(filling);
+    // `null` takes the filling away again (a door goes back to glass, #14).
+    let filling: Option<ofs_core::panel_filling::PanelFilling> =
+        serde_json::from_str(&panel_filling_json)
+            .map_err(|e| format!("Ongeldige vakvulling data: {}", e))?;
+    cell.panel_filling = filling;
     Ok(kozijn.clone())
 }
 
@@ -753,7 +753,7 @@ pub fn duplicate_kozijn(
         .find(|k| k.id == id)
         .ok_or("Kozijn niet gevonden")?;
 
-    let duplicate = original.duplicate(&new_mark);
+    let duplicate = original.duplicate(&project.free_mark(&new_mark));
     project.kozijnen.push(duplicate.clone());
 
     Ok(duplicate)

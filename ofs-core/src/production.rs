@@ -2093,20 +2093,39 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             let outline = fit.contours.as_ref().map(|c| &c.glass);
             let glass_perimeter = outline.map_or(2.0 * (w + h), Contour::perimeter);
             let production_issue = glass_production_issue(kozijn, cell, fit);
-            glass_list.push(GlassListItem {
-                piece_id: piece_id.clone(),
-                cell_index: cr.cell_index,
-                glass_type: glazing.glass_type.clone(),
-                width_mm: w,
-                height_mm: h,
-                thickness_mm: glazing.thickness_mm,
-                ug_value: glazing.ug_value,
-                area_m2: outline.map_or(w * h, Contour::area) / 1_000_000.0,
-                quantity: 1,
-                production_ready: production_issue.is_none(),
-                production_issue: production_issue.clone(),
-                cut_contour: outline.and_then(piece_cut_contour),
-            });
+            // A door whose leaf holds a panel instead of glass (#14): the panel is
+            // cut to the leaf's rebate, where the glass would sit, and no glass is
+            // ordered. The seals and beads hold the panel as they would the glass.
+            let door_cell = match &cr.vulling {
+                Some(Vakvulling::Deur { .. }) => true,
+                Some(_) => false,
+                None => cell.is_some_and(|c| c.panel_type == PanelType::Door),
+            };
+            if let Some(filling) = cell.filter(|_| door_cell).and_then(|c| c.panel_filling.as_ref()) {
+                panel_list.push(PanelListItem {
+                    piece_id: piece_id.clone(),
+                    cell_index: cr.cell_index,
+                    width_mm: w,
+                    height_mm: h,
+                    panel_type: filling.filling_type.label_nl().to_string(),
+                    quantity: 1,
+                });
+            } else {
+                glass_list.push(GlassListItem {
+                    piece_id: piece_id.clone(),
+                    cell_index: cr.cell_index,
+                    glass_type: glazing.glass_type.clone(),
+                    width_mm: w,
+                    height_mm: h,
+                    thickness_mm: glazing.thickness_mm,
+                    ug_value: glazing.ug_value,
+                    area_m2: outline.map_or(w * h, Contour::area) / 1_000_000.0,
+                    quantity: 1,
+                    production_ready: production_issue.is_none(),
+                    production_issue: production_issue.clone(),
+                    cut_contour: outline.and_then(piece_cut_contour),
+                });
+            }
             if is_system {
                 let carrier = cell
                     .filter(|_| fit.sash_outer.is_some())
@@ -2330,6 +2349,36 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+
+    /// A door whose leaf is a panel instead of glass (#14): the panel is cut,
+    /// no glass is ordered for it, and the door stays a door.
+    #[test]
+    fn a_door_with_a_panel_filling_orders_a_panel_and_no_glass() {
+        let mut glazed = Kozijn::new("Deur", "D01", 1000.0, 2300.0);
+        glazed.cells[0].panel_type = PanelType::Door;
+        let with_glass = compute_production_data(&glazed);
+        assert_eq!(with_glass.glass_list.len(), 1);
+        assert!(with_glass.panel_list.is_empty());
+
+        let mut closed = glazed.clone();
+        closed.cells[0].panel_filling = Some(crate::panel_filling::PanelFilling {
+            filling_type: crate::panel_filling::FillingType::DoorPanel,
+            ..Default::default()
+        });
+        let with_panel = compute_production_data(&closed);
+        assert!(with_panel.glass_list.is_empty(), "{:?}", with_panel.glass_list);
+        assert_eq!(with_panel.panel_list.len(), 1);
+        let panel = &with_panel.panel_list[0];
+        assert_eq!(panel.panel_type, "Deurpaneel");
+        // the panel sits where the glass sat, in the leaf's rebate
+        let glass = &with_glass.glass_list[0];
+        assert_eq!((panel.width_mm, panel.height_mm), (glass.width_mm, glass.height_mm));
+        assert_eq!(panel.piece_id, glass.piece_id);
+        // the leaf's timber, seals and beads are the same either way
+        assert_eq!(with_panel.cut_list.len(), with_glass.cut_list.len());
+        assert_eq!(with_panel.gasket_list.len(), with_glass.gasket_list.len());
+        assert_eq!(with_panel.glaslat_list.len(), with_glass.glaslat_list.len());
+    }
 
     #[test]
     fn test_single_fixed_glass() {

@@ -17,10 +17,20 @@ jobs:
       matrix:
         include:
           - platform: 'ubuntu-22.04'
+            arch: x64
           - platform: 'windows-latest'
+            arch: x64
           - platform: 'macos-latest'
+            arch: universal
+          # Linux arm64, for the SuperCloud's Route B (#9). It proves the app and
+          # the native SDK build there; it may fail without failing the run until
+          # the release workflow ships an arm64 package.
+          - platform: 'ubuntu-22.04-arm'
+            arch: arm64
+            experimental: true
 
     runs-on: ${{ matrix.platform }}
+    continue-on-error: ${{ matrix.experimental == true }}
 
     steps:
       - uses: actions/checkout@v6
@@ -43,7 +53,7 @@ jobs:
           workspaces: '. -> target'
 
       - name: Install dependencies (Ubuntu only)
-        if: matrix.platform == 'ubuntu-22.04'
+        if: startsWith(matrix.platform, 'ubuntu-')
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -72,7 +82,7 @@ jobs:
         if: runner.os != 'macOS'
         uses: actions/upload-artifact@v4
         with:
-          name: ofs-sdk-${{ runner.os }}-x64
+          name: ofs-sdk-${{ runner.os }}-${{ matrix.arch }}
           path: ofs-sdk.zip
 
       - name: Build frontend

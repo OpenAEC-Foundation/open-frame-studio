@@ -48,11 +48,37 @@
   let layoutFilling = $derived(selectedLeaf?.kind === "leaf" && selectedLeaf.vulling?.type === "paneel");
   let selectedFilling = $derived(layoutFilling ? selectedLeaf.vulling.filling : selectedCell?.panelFilling);
 
-  // Vakvulling only applies to closed-panel and ventilation cells.
+  // A door leaf holds glass, or a panel of its own design (#14).
+  // A panel leaf of the free layout goes first; the door choice is for a grid cell.
+  let isDoor = $derived(!layoutFilling && selectedCell?.panelType === "door");
+  let doorHasPanel = $derived(isDoor && !!selectedCell?.panelFilling);
+
+  // Vakvulling applies to a panel leaf of the free layout, to closed-panel and
+  // ventilation cells, and to a door.
   let isFillable = $derived(
-      (layoutFilling || (!!selectedCell &&
-        (selectedCell.panelType === "panel" || selectedCell.panelType === "ventilation")))
+    layoutFilling ||
+      (!!selectedCell &&
+        (selectedCell.panelType === "panel" ||
+          selectedCell.panelType === "ventilation" ||
+          isDoor))
   );
+
+  const DOOR_TYPES = ["door_panel", "solid", "sandwich"];
+  const DOOR_FILLING = {
+    fillingType: "door_panel",
+    material: "multiplex",
+    thicknessMm: 24,
+    uValue: 1.8,
+  };
+
+  async function setDoorLeaf(kind) {
+    if ($selectedCellIndex === null) return;
+    if (kind === "glass") {
+      await updateCellPanelFilling($selectedCellIndex, null);
+    } else if (!doorHasPanel) {
+      await updateCellPanelFilling($selectedCellIndex, { ...DEFAULT_FILLING, ...DOOR_FILLING });
+    }
+  }
 
   // Current filling merged with defaults so the inputs always have a value.
   let pf = $derived({ ...DEFAULT_FILLING, ...(selectedFilling || {}) });
@@ -87,15 +113,27 @@
   <div class="filling-panel">
     <button class="collapse-header" onclick={() => (collapsed = !collapsed)}>
       <span class="collapse-icon" class:open={!collapsed}>&#9656;</span>
-      <h3>Vakvulling</h3>
+      <h3>{isDoor ? "Deurvulling" : "Vakvulling"}</h3>
     </button>
 
-    {#if !collapsed}
+    {#if !collapsed && isDoor}
+      <div class="section">
+        <div class="field">
+          <label>Deurblad</label>
+          <select value={doorHasPanel ? "panel" : "glass"} onchange={(e) => setDoorLeaf(e.target.value)}>
+            <option value="glass">Glas</option>
+            <option value="panel">Paneel (dichte deur)</option>
+          </select>
+        </div>
+      </div>
+    {/if}
+
+    {#if !collapsed && (!isDoor || doorHasPanel)}
       <div class="section">
         <div class="field">
           <label>Type</label>
           <select value={pf.fillingType} onchange={(e) => update({ fillingType: e.target.value })}>
-            {#each FILLING_TYPES as t}
+            {#each FILLING_TYPES.filter((t) => !isDoor || DOOR_TYPES.includes(t.value)) as t}
               <option value={t.value}>{t.label}</option>
             {/each}
           </select>

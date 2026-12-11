@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.50.0
+# Open Frame Studio v2026.50.3
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -49,6 +49,17 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 
 ---
 
+## Changelog v2026.50.3 (2026-12-11)
+
+- **Starttaal volgt het systeem (#20).** De app startte bij iedereen in het Nederlands. Hij start nu in de taal van het systeem (Nederlands, Engels, Duits of Turks) en anders in het Engels. Een taal die je in Instellingen kiest, blijft staan. Wie nooit zelf een taal koos en een Engelstalig systeem heeft, krijgt na deze update Engels; kies één keer Nederlands in Instellingen om dat blijvend te maken.
+## Changelog v2026.50.2 (2026-12-11)
+
+- **Elk nieuw kozijn een eigen merk (#15).** Elk nieuw kozijn kreeg merk K01 en elk sjabloon een vast merk. Een nieuw kozijn krijgt nu het eerstvolgende vrije merk met dezelfde letters (K01, K02; deuren D01, D02). Een kopie krijgt het volgende vrije merk na het origineel. Kozijnen uit een bestand of via de API houden hun eigen merk.
+## Changelog v2026.50.1 (2026-12-11)
+
+- **Deur met paneel als deurblad (#14).** Een deur was altijd een glasdeur. Bij een geselecteerde deur staat nu "Deurvulling" met de keuze glas of paneel (dichte deur), met type, materiaal, dikte, U-waarde en kleur.
+- **Productie en prijs.** Een deur met paneel levert een regel in de paneellijst op de maat van de sponning en geen glas meer; de prijs volgt dat.
+- **U-waarde, kozijnstaat en IFC.** De U-waarde rekent met het paneel in plaats van het glas, de kozijnstaat toont het paneel (de kolommen Types en Glass in de PDF waren leeg en zijn nu gevuld), en de IFC-export vermeldt vulling, materiaal, dikte en U-waarde van de deur.
 ## Changelog v2026.50.0 (2026-12-09)
 
 - **Rekenfuncties via de eigen API.** `ofs-cloud --service` (de HTTP-dienst op de Rust-kern) biedt de berekeningen van de app nu ook als bewerkingen aan, beschikbaar via `/api/v1/operations` met een sleutel in `OFS_API_TOKEN`; zie `docs/supercloud-route-a.md`. (Bijdrage van Maarten Vroegindeweij.)
@@ -271,7 +282,7 @@ De bundel bevat het certificaat en het transparantielogbewijs. [Sigstore-documen
 
 De [Docker-image-workflow](.github/workflows/docker-image.yml) bouwt na een geslaagde installerrelease een container **uit de `.deb` en containertemplate van diezelfde releasecommit**. De gewone Linux-desktopapp draait daarin als niet-rootgebruiker op een virtueel scherm en is via één HTTP-poort te bekijken. De workflow controleert het app-proces, `GET /gezond`, een screenshot van de stream en het geheugengebruik voordat hij de image naar GHCR pusht. De [v2026.46.1-containerproef](https://github.com/OpenAEC-Foundation/open-frame-studio/actions/runs/42686749360) is geslaagd; de [schermafdruk](docs/release-evidence/v2026.46.1-docker-stream.png) toont de gestreamde app. Een release met deze containertemplate kan ook handmatig via de workflow en zijn `tag`-invoer worden verwerkt.
 
-De [containerrun voor v2026.48.3](https://github.com/OpenAEC-Foundation/open-frame-studio/actions/runs/45372052645) publiceerde de linux/amd64-image met Cosign-handtekening, bouwattest en SPDX-SBOM. Het gemeten rustgeheugen was 379,6 MiB. Op 24 november 2026 vereiste GHCR aanmelding voor een pull-token. Gebruik een account met leestoegang en `docker login ghcr.io`. [Issue #8](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/8)
+De [containerrun voor v2026.50.0](https://github.com/OpenAEC-Foundation/open-frame-studio/actions/runs/48339262555) publiceerde de linux/amd64-image met Cosign-handtekening, bouwattest en SPDX-SBOM, en testte zonder netwerk de ingestelde taal en het thema, openen en opslaan van een gemount project en een geauthenticeerde MCP-aanroep. Het gemeten rustgeheugen was 383,8 MiB. Elke release krijgt een image met zijn eigen versietag; `latest` schuift alleen mee met een stabiele release en kan dus achterlopen op een pre-release. Op 11 december 2026 vereiste GHCR nog aanmelding voor een pull-token: gebruik een account met leestoegang en `docker login ghcr.io`. De zichtbaarheid van het pakket en de proef op de echte SuperCloud staan nog open in [issue #8](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/8).
 
 ```bash
 docker run --rm -p 127.0.0.1:3000:3000 -v "$PWD":/openaec -v ofs-config:/config ghcr.io/openaec-foundation/open-frame-studio:latest

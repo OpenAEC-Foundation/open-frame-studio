@@ -80,6 +80,14 @@ fn apply_container_preferences(
             changed = true;
         }
     }
+    // A language the container names is a choice, not the app's own default:
+    // the app keeps it instead of following the system's language (#20).
+    if locale.is_some_and(|s| !s.is_empty())
+        && values.get("locale_chosen") != Some(&serde_json::Value::Bool(true))
+    {
+        values.insert("locale_chosen".into(), true.into());
+        changed = true;
+    }
     Ok(if changed {
         settings.to_string()
     } else {
@@ -103,11 +111,17 @@ mod tests {
     #[test]
     fn container_overrides_preserve_other_preferences_and_omit_unset_values() {
         let stored = r#"{"theme":"blue","locale":"de","unrelated":17}"#;
-        assert_eq!(apply_container_preferences(stored, Some("de"), None).unwrap(), stored);
+        assert_eq!(apply_container_preferences(stored, None, None).unwrap(), stored);
+        // a language the container names counts as chosen, also when it is the stored one
+        let named = apply_container_preferences(stored, Some("de"), None).unwrap();
+        let settings: serde_json::Value = serde_json::from_str(&named).unwrap();
+        assert_eq!((&settings["locale"], &settings["locale_chosen"]), (&"de".into(), &true.into()));
+        assert_eq!(apply_container_preferences(&named, Some("de"), None).unwrap(), named);
         let configured = apply_container_preferences(stored, Some("tr"), Some("")).unwrap();
         let settings: serde_json::Value = serde_json::from_str(&configured).unwrap();
         assert_eq!(settings["theme"], "blue");
         assert_eq!(settings["locale"], "tr");
+        assert_eq!(settings["locale_chosen"], true);
         assert_eq!(settings["unrelated"], 17);
         let configured = apply_container_preferences(stored, None, Some("dark")).unwrap();
         let settings: serde_json::Value = serde_json::from_str(&configured).unwrap();

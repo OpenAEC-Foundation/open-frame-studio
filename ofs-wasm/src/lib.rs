@@ -66,10 +66,8 @@ pub fn save_project_json() -> Result<String, String> {
 #[wasm_bindgen]
 pub fn create_kozijn(name: &str, mark: &str, width: f64, height: f64) -> Result<String, String> {
     with_project(|p| {
-        let k = Kozijn::new(name, mark, width, height);
-        let json = serde_json::to_string(&k).unwrap();
-        p.add_kozijn(k);
-        json
+        let k = p.add_new_kozijn(Kozijn::new(name, mark, width, height));
+        serde_json::to_string(&k).unwrap()
     })
 }
 
@@ -96,9 +94,7 @@ pub fn create_kozijn_from_template(
             "stolp" => ofs_core::grid::template_stolp_sj(width, height, &sj),
             _ => Kozijn::new_with_sjabloon("Kozijn", "K01", width, height, &sj),
         };
-        let json = serde_json::to_string(&k).unwrap();
-        p.add_kozijn(k);
-        json
+        serde_json::to_string(&p.add_new_kozijn(k)).unwrap()
     })
 }
 
@@ -130,7 +126,7 @@ pub fn duplicate_kozijn(id: &str, new_mark: &str) -> Result<String, String> {
         let idx = find_kozijn(p, id)?;
         // Keep browser duplication aligned with the desktop model: a copy
         // must get new persistent IFC part IDs as well as a new kozijn ID.
-        let dup = p.kozijnen[idx].duplicate(new_mark);
+        let dup = p.kozijnen[idx].duplicate(&p.free_mark(new_mark));
         let json = serde_json::to_string(&dup).unwrap();
         p.kozijnen.push(dup);
         Ok(json)
@@ -244,10 +240,12 @@ pub fn update_cell_panel_filling(
         let idx = find_kozijn(p, id)?;
         let k = &mut p.kozijnen[idx];
         if cell_index < k.cells.len() {
-            if let Ok(filling) =
-                serde_json::from_str::<ofs_core::panel_filling::PanelFilling>(panel_filling_json)
+            // `null` takes the filling away again (a door goes back to glass, #14).
+            if let Ok(filling) = serde_json::from_str::<
+                Option<ofs_core::panel_filling::PanelFilling>,
+            >(panel_filling_json)
             {
-                k.cells[cell_index].panel_filling = Some(filling);
+                k.cells[cell_index].panel_filling = filling;
             }
         }
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())

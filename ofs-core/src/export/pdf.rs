@@ -123,7 +123,7 @@ pub fn generate_kozijnstaat_pdf(project: &Project, output_path: &str) -> Result<
             mat_label(&f.material),
             format!("{}", kozijn.grid.columns.len()), format!("{}", kozijn.grid.rows.len()),
             format!("{}", kozijn.cells.len()),
-            String::new(), String::new(),
+            cell_types(kozijn), cell_infills(kozijn),
             f.color_inside.clone(), f.color_outside.clone(),
         ];
         let mut x = margin;
@@ -711,6 +711,40 @@ fn pdf_table(doc: &mut PdfDocument, ops: &mut Vec<Op>, mark: &str, x0: f32, y0: 
     y
 }
 
+/// The kinds of cells of a kozijn, each once, in the order they occur: `VG, DR`.
+fn cell_types(kozijn: &Kozijn) -> String {
+    let mut seen: Vec<&str> = Vec::new();
+    for cell in &kozijn.cells {
+        let label = panel_label(cell.panel_type);
+        if !seen.contains(&label) {
+            seen.push(label);
+        }
+    }
+    seen.join(", ")
+}
+
+/// What fills the cells of a kozijn, each once: the glass types, and the panel
+/// of a panel cell, a grille or a door whose leaf holds a panel (#14).
+fn cell_infills(kozijn: &Kozijn) -> String {
+    let mut seen: Vec<String> = Vec::new();
+    for cell in &kozijn.cells {
+        let filled = matches!(cell.panel_type, PanelType::Panel | PanelType::Ventilation);
+        let label = match (cell.door_panel(), filled) {
+            (Some(filling), _) => filling.filling_type.label_nl().to_string(),
+            (None, true) => cell
+                .panel_filling
+                .as_ref()
+                .map_or("Paneel", |f| f.filling_type.label_nl())
+                .to_string(),
+            (None, false) => cell.glazing.glass_type.clone(),
+        };
+        if !label.is_empty() && !seen.contains(&label) {
+            seen.push(label);
+        }
+    }
+    seen.join(", ")
+}
+
 fn panel_label(pt: PanelType) -> &'static str {
     match pt {
         PanelType::FixedGlass => "VG", PanelType::TurnTilt => "DK",
@@ -731,5 +765,27 @@ fn mat_label(m: &Material) -> String {
         Material::Aluminum => "Aluminium".into(),
         Material::Pvc => "Kunststof".into(),
         Material::WoodAluminum => "Hout-Aluminium".into(),
+    }
+}
+
+#[cfg(test)]
+mod kozijnstaat_columns {
+    use super::*;
+
+    /// The Types and Glass columns of the kozijnstaat (#14): a front door with a
+    /// fanlight says both of its cells, and a closed door its panel instead of glass.
+    #[test]
+    fn a_front_door_says_its_cells_and_what_fills_them() {
+        let mut k = Kozijn::new("Voordeur", "D01", 1000.0, 2400.0);
+        k.add_row(400.0);
+        let door = k.cells.len() - 1;
+        k.cells[door].panel_type = PanelType::Door;
+        assert_eq!(cell_types(&k), "VG, DR");
+        assert_eq!(cell_infills(&k), "HR++");
+        k.cells[door].panel_filling = Some(crate::panel_filling::PanelFilling {
+            filling_type: crate::panel_filling::FillingType::DoorPanel,
+            ..Default::default()
+        });
+        assert_eq!(cell_infills(&k), "HR++, Deurpaneel");
     }
 }

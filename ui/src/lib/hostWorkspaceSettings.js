@@ -1,5 +1,6 @@
 const validators = {
   locale: (value) => typeof value === "string" && /^[a-z]{2}$/.test(value),
+  locale_chosen: (value) => typeof value === "boolean",
   theme: (value) => ["default", "light", "dark", "blue", "amber-navy", "warm-ember", "highContrast"].includes(value),
   left_panel_width: (value) => Number.isFinite(value) && value >= 140 && value <= 400,
   right_panel_width: (value) => Number.isFinite(value) && value >= 200 && value <= 500,
