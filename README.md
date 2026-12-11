@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.50.0
+# Open Frame Studio v2026.50.1
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -49,6 +49,11 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 
 ---
 
+## Changelog v2026.50.1 (2026-12-11)
+
+- **Deur met paneel als deurblad (#14).** Een deur was altijd een glasdeur. Bij een geselecteerde deur staat nu "Deurvulling" met de keuze glas of paneel (dichte deur), met type, materiaal, dikte, U-waarde en kleur.
+- **Productie en prijs.** Een deur met paneel levert een regel in de paneellijst op de maat van de sponning en geen glas meer; de prijs volgt dat.
+- **U-waarde, kozijnstaat en IFC.** De U-waarde rekent met het paneel in plaats van het glas, de kozijnstaat toont het paneel (de kolommen Types en Glass in de PDF waren leeg en zijn nu gevuld), en de IFC-export vermeldt vulling, materiaal, dikte en U-waarde van de deur.
 ## Changelog v2026.50.0 (2026-12-09)
 
 - **Rekenfuncties via de eigen API.** `ofs-cloud --service` (de HTTP-dienst op de Rust-kern) biedt de berekeningen van de app nu ook als bewerkingen aan, beschikbaar via `/api/v1/operations` met een sleutel in `OFS_API_TOKEN`; zie `docs/supercloud-route-a.md`. (Bijdrage van Maarten Vroegindeweij.)
