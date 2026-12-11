@@ -1,4 +1,5 @@
 <script>
+  import { _ } from "svelte-i18n";
   import KozijnCanvas from "../editor/KozijnCanvas.svelte";
   import { invoke } from "../../lib/tauri.js";
   let { members, kozijnen } = $props();
@@ -22,7 +23,7 @@
   });
 </script>
 {#if frames.length}
-  <div inert><svg viewBox={bounds} role="img" aria-label="Vooraanzicht van de kozijncombinatie">
+  <div inert><svg viewBox={bounds} role="img" aria-label={$_('combination.elevation')}>
     {#each frames as f}
       {#if geometry[f.kozijn.id]}
         <g transform={`translate(${f.member.offsetX} ${f.member.offsetY})`}>

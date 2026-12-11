@@ -52,6 +52,9 @@
   let editWidth = 0;
   let editHeight = 0;
   let thermalResult = null;
+  // Shapes without input fields, whose sizes never reach the geometry. A project
+  // that carries one shows it as a disabled option; it is not offered anew.
+  const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
   let contourText = "";
   let formPreset = "basket";
   const battenWidths = [100, 120, 140, 160];
@@ -80,7 +83,7 @@
   $: woodBased = typeof $currentKozijn?.frame.material === "object" || $currentKozijn?.frame.material === "wood_aluminum";
   $: activeShape = $currentKozijn?.frame.shape?.shapeType ?? "rectangular";
   $: supportedShapes = woodBased
-    ? ["rectangular", "arched", "round", "elliptical", "trapezoid", "arched_trapezoid", "triangle", "polygon"]
+    ? ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid", "polygon"]
     : ["rectangular"];
   $: if (activeShape === "polygon") contourText = JSON.stringify($currentKozijn?.frame.shape?.polygonPoints ?? [], null, 2);
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
@@ -135,7 +138,7 @@
     const candidates = ($allProfiles || []).filter(p => p.material === material && (p.applicableAs || []).includes("frame"));
     const profile = candidates.find(p => p.id === $currentKozijn?.frame?.profile?.id) || candidates[0];
     if (!profile) {
-      toast.warning(`Geen passend kaderprofiel gevonden voor ${material}.`);
+      toast.warning($_('frameMaterial.noProfile', { values: { material } }));
       return;
     }
     await updateFrameProfile(profile.id, profile.name, profile.width, profile.depth,
@@ -156,15 +159,15 @@
     try {
       const points = JSON.parse(event.currentTarget.value);
       if (!Array.isArray(points) || points.length < 3 || points.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) {
-        throw new Error("Gebruik ten minste drie [x, y]-punten in millimeters.");
+        throw new Error($_('contour.errMin'));
       }
       const { outerWidth, outerHeight } = $currentKozijn.frame;
       if (points.length > 100 || points.some(([x, y]) => x < 0 || y < 0 || x > outerWidth || y > outerHeight)) {
-        throw new Error(`Gebruik maximaal 100 punten binnen 0–${outerWidth} × 0–${outerHeight} mm.`);
+        throw new Error($_('contour.errRange', { values: { width: outerWidth, height: outerHeight } }));
       }
       updateFrameShape("polygon", null, null, null, null, points);
     } catch (e) {
-      toast.warning(`Contour niet bijgewerkt: ${e.message}`);
+      toast.warning($_('contour.notUpdated', { values: { reason: e.message } }));
     }
   }
 
@@ -326,22 +329,22 @@
         <label>{$_('props.material')}</label>
         <div class="value">{$currentKozijn.frame.material?.wood ||
           $_('material.' + ($currentKozijn.frame.material === 'wood_aluminum' ? 'woodAluminum' : $currentKozijn.frame.material))}</div>
-        <div class="material-switch" role="group" aria-label="Materiaal kiezen">
+        <div class="material-switch" role="group" aria-label={$_('frameMaterial.choose')}>
           {#each [
-            { id: "wood", label: "Hout" },
-            { id: "pvc", label: "Kunststof" },
-            { id: "aluminum", label: "Aluminium" },
-            { id: "wood_aluminum", label: "Hout-alu" },
+            { id: "wood", label: "material.wood" },
+            { id: "pvc", label: "frameMaterial.pvcShort" },
+            { id: "aluminum", label: "material.aluminum" },
+            { id: "wood_aluminum", label: "frameMaterial.woodAluShort" },
           ] as option}
             {@const selected = option.id === "wood"
               ? typeof $currentKozijn.frame.material === "object"
               : $currentKozijn.frame.material === option.id}
             <button type="button" class:active={selected} aria-pressed={selected}
-              onclick={() => handleMaterialChange(option.id)}>{option.label}</button>
+              onclick={() => handleMaterialChange(option.id)}>{$_(option.label)}</button>
           {/each}
         </div>
         {#if !woodBased}
-          <p class="hint-text">Voor kunststof en aluminium tonen we alleen rechthoekige vormen. Bij het wisselen wordt een bestaande bijzondere vorm omgezet naar rechthoekig.</p>
+          <p class="hint-text">{$_('frameMaterial.rectOnly')}</p>
         {/if}
       </div>
     </div>
@@ -408,25 +411,27 @@
         <select value={activeShape}
           onchange={(e) => updateFrameShape(e.target.value, e.target.value === "arched" || e.target.value === "arched_trapezoid" ? $currentKozijn.frame.outerWidth / 6 : null)}>
           {#if !supportedShapes.includes(activeShape)}
-            <option value={activeShape} disabled>{activeShape} — niet beschikbaar voor dit materiaal</option>
+            <option value={activeShape} disabled>{EXPERIMENTAL_SHAPES.includes(activeShape)
+              ? `${$_('props.' + activeShape)} (${$_('props.experimental')})`
+              : `${activeShape} — ${$_('contour.notForMaterial')}`}</option>
           {/if}
           {#each supportedShapes as shape}
-            <option value={shape}>{shape === "polygon" ? "Vrije contour / Art Nouveau" : $_(`props.${shape === "arched_trapezoid" ? "archedTrapezoid" : shape}`)}</option>
+            <option value={shape}>{shape === "polygon" ? $_('contour.polygon') : $_(`props.${shape === "arched_trapezoid" ? "archedTrapezoid" : shape}`)}</option>
           {/each}
         </select>
       </div>
       {#if activeShape === "polygon"}
         <div class="field">
-          <label>Vrije contour</label>
-          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(false)}>Zweepslagcontour plaatsen</button>
-          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(true)}>Gespiegelde contour plaatsen</button>
-          <label for="historic-contour">Historische venstervorm</label>
+          <label>{$_('contour.title')}</label>
+          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(false)}>{$_('contour.whiplash')}</button>
+          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(true)}>{$_('contour.whiplashMirrored')}</button>
+          <label for="historic-contour">{$_('contour.historic')}</label>
           <select id="historic-contour" bind:value={formPreset}>
-            {#each historicalForms as [value, name]}<option {value}>{name}</option>{/each}
+            {#each historicalForms as [value]}<option {value}>{$_('contour.form.' + value)}</option>{/each}
           </select>
-          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, historicalContour(formPreset, $currentKozijn.frame))}>Venstervorm toepassen</button>
-          <p class="hint-text">Pas de punten aan als [x, y] in millimeters, gemeten vanaf linksboven.</p>
-          <textarea rows="7" value={contourText} onblur={applyContourText} spellcheck="false" aria-label="Contourpunten in millimeters"></textarea>
+          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, historicalContour(formPreset, $currentKozijn.frame))}>{$_('contour.apply')}</button>
+          <p class="hint-text">{$_('contour.pointsHint')}</p>
+          <textarea rows="7" value={contourText} onblur={applyContourText} spellcheck="false" aria-label={$_('contour.pointsLabel')}></textarea>
         </div>
       {/if}
       {#if $currentKozijn.frame.shape?.shapeType === "arched" || $currentKozijn.frame.shape?.shapeType === "arched_trapezoid"}

@@ -1,5 +1,7 @@
 <script>
-  let { strokes = [], onchange, aspect = 1, title = "Vrij paneelmotief tekenen" } = $props();
+  import { _ } from "svelte-i18n";
+  let { strokes = [], onchange, aspect = 1, title = "" } = $props();
+  let heading = $derived(title || $_('panelDrawing.title'));
   let active = $state(null);
   function point(event) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -18,15 +20,15 @@
   }
 </script>
 <details>
-  <summary>{title}</summary>
-  <svg viewBox="0 0 1 1" preserveAspectRatio="none" style:aspect-ratio={aspect} role="img" aria-label={title}
+  <summary>{heading}</summary>
+  <svg viewBox="0 0 1 1" preserveAspectRatio="none" style:aspect-ratio={aspect} role="img" aria-label={heading}
     onpointerdown={begin} onpointermove={e => { if (active && e.isPrimary) active.push(point(e)); }}
     onpointerup={finish} onpointercancel={() => active = null}>
     {#each [...strokes, ...(active ? [active] : [])] as line}
       <polyline points={line.map(p=>p.join(",")).join(" ")} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
     {/each}
   </svg>
-  <button type="button" disabled={!strokes.length} onclick={() => onchange(strokes.slice(0,-1))}>Laatste lijn verwijderen</button>
+  <button type="button" disabled={!strokes.length} onclick={() => onchange(strokes.slice(0,-1))}>{$_('panelDrawing.undo')}</button>
 </details>
 <style>
   svg { display:block; width:100%; max-height:260px; background:var(--bg-surface-alt); border:var(--border-default); cursor:crosshair; touch-action:none; }

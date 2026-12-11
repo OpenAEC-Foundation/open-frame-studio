@@ -1956,3 +1956,88 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod free_contour_tests {
+    use super::*;
+    use crate::kozijn::{Kozijn, ShapeType};
+
+    fn near(a: [f64; 2], b: [f64; 2]) {
+        assert!((a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6, "{a:?} is not {b:?}");
+    }
+
+    /// The inner contour of a free frame (#17) lies the frame's width inside
+    /// the outer one, whichever way round the points are given.
+    #[test]
+    fn a_rectangle_is_offset_inward_either_way_round() {
+        let clockwise = [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
+        let inner = [[67.0, 67.0], [933.0, 67.0], [933.0, 1333.0], [67.0, 1333.0]];
+        for (got, want) in inward_polygon_offset(&clockwise, 67.0).into_iter().zip(inner) {
+            near(got, want);
+        }
+        let mut other_way = clockwise;
+        other_way.reverse();
+        let mut want = inner;
+        want.reverse();
+        for (got, want) in inward_polygon_offset(&other_way, 67.0).into_iter().zip(want) {
+            near(got, want);
+        }
+    }
+
+    /// A sampled contour has points along a straight run: they move straight in.
+    #[test]
+    fn a_point_on_a_straight_edge_moves_straight_in() {
+        let sampled = [[0.0, 0.0], [500.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
+        near(inward_polygon_offset(&sampled, 67.0)[1], [500.0, 67.0]);
+    }
+
+    /// A hollow corner (a waisted fanlight) moves away from the frame's body.
+    #[test]
+    fn a_hollow_corner_is_offset_into_the_opening() {
+        // an L: the hollow corner is at (600, 600)
+        let l = [[0.0, 0.0], [600.0, 0.0], [600.0, 600.0], [1200.0, 600.0], [1200.0, 1400.0], [0.0, 1400.0]];
+        let inner = inward_polygon_offset(&l, 67.0);
+        near(inner[2], [533.0, 667.0]);
+        near(inner[1], [533.0, 67.0]);
+    }
+
+    #[test]
+    fn too_few_points_no_distance_or_no_area_change_nothing() {
+        let line = [[0.0, 0.0], [10.0, 0.0]];
+        assert_eq!(inward_polygon_offset(&line, 5.0), line.to_vec());
+        let square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        assert_eq!(inward_polygon_offset(&square, 0.0), square.to_vec());
+        let flat = [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]];
+        assert_eq!(inward_polygon_offset(&flat, 5.0), flat.to_vec());
+    }
+
+    /// The geometry of a frame with a free contour carries the contour and its
+    /// inner side, point for point.
+    #[test]
+    fn a_free_frame_carries_its_contour_and_inner_side() {
+        let mut k = Kozijn::new("Vrij", "K01", 1000.0, 1400.0);
+        let fw = k.frame.frame_width;
+        let contour = vec![[0.0, 1400.0], [1000.0, 1400.0], [1000.0, 300.0], [500.0, 0.0], [0.0, 300.0]];
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(contour.clone());
+        let geometry = compute_2d_geometry(&k);
+        assert_eq!(geometry.trapezoid_outer, contour);
+        assert_eq!(geometry.trapezoid_inner.len(), contour.len());
+        // the sill's inner side is the frame's width above the sill
+        near(geometry.trapezoid_inner[0], [fw, 1400.0 - fw]);
+        near(geometry.trapezoid_inner[1], [1000.0 - fw, 1400.0 - fw]);
+        // the apex stays on the centre line and comes down
+        let apex = geometry.trapezoid_inner[3];
+        assert!((apex[0] - 500.0).abs() < 1e-6 && apex[1] > fw, "{apex:?}");
+    }
+
+    /// Fewer than three points is no contour: the frame stays a rectangle.
+    #[test]
+    fn a_free_frame_without_a_contour_has_none() {
+        let mut k = Kozijn::new("Vrij", "K01", 1000.0, 1400.0);
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(vec![[0.0, 0.0], [1000.0, 0.0]]);
+        let geometry = compute_2d_geometry(&k);
+        assert!(geometry.trapezoid_outer.is_empty() && geometry.trapezoid_inner.is_empty());
+    }
+}

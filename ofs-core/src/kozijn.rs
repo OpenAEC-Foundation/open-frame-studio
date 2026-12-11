@@ -2354,3 +2354,66 @@ mod new_kozijn_marks {
         assert_eq!(project.free_mark(" "), "K08", "an empty mark is a K");
     }
 }
+
+#[cfg(test)]
+mod ornament_tests {
+    use super::*;
+    use crate::panel_filling::{PanelComposition, PanelFilling, PanelOrnament, PanelRelief};
+
+    /// Ornaments (#17) are kept with the kozijn under the names the app uses.
+    #[test]
+    fn ornaments_are_kept_with_the_kozijn() {
+        let mut k = Kozijn::new("Sier", "K01", 1000.0, 1400.0);
+        k.ornaments = serde_json::from_str(
+            r#"[{"kind":"rosette","x":500,"y":40},
+                {"kind":"drawn","x":500,"y":700,"size":300,"rotation":15,"strokes":[[[0,0],[1,1]]]}]"#,
+        )
+        .unwrap();
+        assert_eq!(k.ornaments[0].kind, FrameOrnamentKind::Rosette);
+        assert_eq!(k.ornaments[0].size, 80.0, "an ornament without a size gets the default");
+        let json = serde_json::to_value(&k).unwrap();
+        assert_eq!(json["ornaments"][1]["kind"], "drawn");
+        assert_eq!(json["ornaments"][1]["rotation"], 15.0);
+        assert_eq!(json["ornaments"][1]["strokes"][0][1][0], 1.0);
+        assert!(json["ornaments"][0].get("strokes").is_none(), "no strokes are not written");
+        let back: Kozijn = serde_json::from_value(json).unwrap();
+        assert_eq!(back.ornaments.len(), 2);
+    }
+
+    /// A project from before the ornaments opens, and a kozijn without any
+    /// writes no key for them.
+    #[test]
+    fn a_kozijn_without_ornaments_reads_and_writes_as_before() {
+        let k = Kozijn::new("Gewoon", "K01", 1000.0, 1400.0);
+        let mut json = serde_json::to_value(&k).unwrap();
+        assert!(json.get("ornaments").is_none());
+        json.as_object_mut().unwrap().remove("ornaments");
+        let back: Kozijn = serde_json::from_value(json).unwrap();
+        assert!(back.ornaments.is_empty());
+    }
+
+    /// The build-up of a panel is kept with its filling; a filling from before
+    /// has none.
+    #[test]
+    fn a_panel_keeps_its_build_up() {
+        let old: PanelFilling = serde_json::from_str(
+            r#"{"fillingType":"solid","material":"multiplex","thicknessMm":24,"uValue":1.8,"color":"RAL9010"}"#,
+        )
+        .unwrap();
+        assert!(old.composition.is_none());
+        assert!(serde_json::to_value(&old).unwrap().get("composition").is_none());
+
+        let with: PanelFilling = serde_json::from_str(
+            r#"{"fillingType":"door_panel","material":"multiplex","thicknessMm":24,"uValue":1.8,"color":"RAL9010",
+                "composition":{"relief":"raised","horizontalDivisions":2,"ornament":"art_nouveau","strokes":[[[0,0],[1,1]]]}}"#,
+        )
+        .unwrap();
+        let PanelComposition { relief, horizontal_divisions, vertical_divisions, ornament, strokes } =
+            with.composition.clone().unwrap();
+        assert_eq!((relief, ornament), (PanelRelief::Raised, PanelOrnament::ArtNouveau));
+        assert_eq!((horizontal_divisions, vertical_divisions, strokes.len()), (2, 0, 1));
+        let json = serde_json::to_value(&with).unwrap();
+        assert_eq!(json["composition"]["ornament"], "art_nouveau");
+        assert_eq!(json["composition"]["horizontalDivisions"], 2);
+    }
+}
