@@ -1292,7 +1292,7 @@ fn ils_panel_type(pt: PanelType) -> &'static str {
         PanelType::TopHung => "klapraam",
         PanelType::BottomHung => "tuimelraam",
         PanelType::LiftSlide => "hefschuif",
-        PanelType::Pivot => "pivot",
+        PanelType::Pivot => "taatsraam",
     }
 }
 

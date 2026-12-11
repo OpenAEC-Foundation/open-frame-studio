@@ -223,7 +223,7 @@
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("pivot")}>
           <BlueprintIcon name="frame.new-pivot" size={24} />
-          <span>Pivot</span>
+          <span>Taats</span>
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("stolp")}>
           <BlueprintIcon name="frame.new-french" size={24} />

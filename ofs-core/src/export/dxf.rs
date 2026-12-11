@@ -358,6 +358,6 @@ fn panel_label(pt: PanelType) -> &'static str {
         PanelType::TopHung => "KL",
         PanelType::BottomHung => "TM",
         PanelType::LiftSlide => "HS",
-        PanelType::Pivot => "PV",
+        PanelType::Pivot => "TA",
     }
 }

@@ -1432,7 +1432,7 @@ pub enum PanelType {
     TopHung,     // klapraam / klep
     BottomHung,  // tuimelraam
     LiftSlide,   // hefschuifpui
-    Pivot,       // melkmeisje / pivot raam
+    Pivot,       // taatsraam: turns about an upright axis, pivots mid top and bottom
 }
 
 impl PanelType {
@@ -1449,7 +1449,7 @@ impl PanelType {
             Self::TopHung => "Klapraam",
             Self::BottomHung => "Tuimelraam",
             Self::LiftSlide => "Hefschuifpui",
-            Self::Pivot => "Pivotraam",
+            Self::Pivot => "Taatsraam",
         }
     }
 
