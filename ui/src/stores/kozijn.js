@@ -362,6 +362,23 @@ export async function updateFrameOrnaments(ornaments) {
 }
 
 /**
+ * Set the glazing bars of a cell of the current kozijn (#17), or take them
+ * away with `null`. The store takes what the backend kept; a pattern that
+ * cannot be made is refused there, and the error is the caller's to show.
+ */
+export async function updateCellRoeden(cellIndex, roeden) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_cell_roeden", { id: k.id, cellIndex, roedenJson: JSON.stringify(roeden ?? null) });
+  if (!updated?.id) throw new Error("Roeden zijn niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
+/**
  * Replace the ornamental parts of the current kozijn (#17). The store takes
  * what the backend kept: a part that cannot be made is refused there, and the
  * error is the caller's to show.

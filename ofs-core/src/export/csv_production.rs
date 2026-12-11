@@ -44,6 +44,28 @@ pub fn generate_production_csv(
         write_paneellijst(production_data, output_dir)?;
     }
 
+    // Glazing bars (#17) only if a cell has any
+    if production_data.iter().any(|p| !p.roede_list.is_empty()) {
+        let mut w = create_csv(output_dir, "roedenlijst.csv")?;
+        write_row(&mut w, &["Kozijn", "Pos", "Uitvoering", "Breedte_mm", "Lengte_mm", "Gebogen", "Aantal"])?;
+        for prod in production_data {
+            for item in &prod.roede_list {
+                write_row(
+                    &mut w,
+                    &[
+                        &prod.kozijn_mark,
+                        &item.piece_id,
+                        &item.kind,
+                        &format!("{}", item.width_mm.round() as i64),
+                        &format!("{}", item.length_mm.round() as i64),
+                        if item.curved { "ja" } else { "nee" },
+                        &format!("{}", item.quantity),
+                    ],
+                )?;
+            }
+        }
+    }
+
     // Ornamental parts (#17) only if a kozijn has any
     if production_data.iter().any(|p| !p.trim_list.is_empty()) {
         write_sierdelen(production_data, output_dir)?;

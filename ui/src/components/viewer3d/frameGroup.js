@@ -1,5 +1,8 @@
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
 import { trimRects } from "../../lib/trimParts.js";
+
+// How far a glazing bar reaches through the pane, front to back, in mm.
+const ROEDE_DEPTH = 44;
 import { panelDetailPaths } from "../../lib/panelDetail.js";
 import { ralToHex } from "../../lib/ral-colors.js";
 import {
@@ -1278,6 +1281,26 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   if (typeof f.material === "object" || f.material === "wood_aluminum") {
     for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, frameDepth - frameInner + .5);
   }
+  // Roeden (#17): each bar a strip on the glass, stretch by stretch along
+  // its centre line; it stands out a little on both faces of the pane.
+  for (const cellRect of geometry.cellRects || []) {
+    const pattern = kozijn.cells?.[cellRect.cellIndex]?.roeden;
+    if (!pattern || !cellRect.roeden?.length) continue;
+    const width = pattern.widthMm || 22;
+    for (const bar of cellRect.roeden) {
+      for (let i = 1; i < bar.points.length; i++) {
+        const [x0, y0] = bar.points[i - 1], [x1, y1] = bar.points[i];
+        const length = Math.hypot(x1 - x0, y1 - y0);
+        if (!(length > 0.5)) continue;
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(length, width, ROEDE_DEPTH), frameMat);
+        strip.position.set((x0 + x1) / 2, -(y0 + y1) / 2, 0);
+        strip.rotation.z = -Math.atan2(y1 - y0, x1 - x0);
+        strip.castShadow = true;
+        kozijnGroup.add(tag(strip, "roede"));
+      }
+    }
+  }
+
   // Ornamental parts (#17): each a block on the face of the frame that the
   // ornaments are on (+Z, in front of the wall), standing out from it by its
   // thickness. A part that lies wholly beside the frame (a cap above, an apron

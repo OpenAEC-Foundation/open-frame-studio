@@ -183,6 +183,10 @@ pub struct CellRect {
     pub fit: Option<crate::glazing_fit::GlazingFit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_fit: Option<crate::glazing_fit::GlazingFit>,
+    /// The glazing bars of the cell (#17) as they lie on its glass: each bar
+    /// stops at the edge of the daylight opening of its pane.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roeden: Vec<crate::roeden::RoedeBar>,
     pub col: usize,
     pub row: usize,
     pub cell_index: usize,
@@ -549,6 +553,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 cell_rects.push(CellRect {
                     hardware_leaves: Vec::new(),
                     missing_glass_panes: 0,
+            roeden: Vec::new(),
                     rect: Rect2D {
                         x: cx,
                         y: cy,
@@ -1116,6 +1121,18 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         &cell_rects,
         &corner_settings,
     );
+    // Roeden (#17): the bars of each cell against the daylight opening of its
+    // pane, and of both leaves where a cell has two.
+    if cells_aligned {
+        for cr in &mut cell_rects {
+            let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+            let mut bars = Vec::new();
+            for fit in cr.fit.iter().chain(&cr.second_fit) {
+                bars.extend(roeden.bars(&fit.day, fit.contours.as_ref().map(|c| &c.day)));
+            }
+            cr.roeden = bars;
+        }
+    }
     KozijnGeometry2D {
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
@@ -1220,6 +1237,7 @@ fn layout_dividers_and_cells(lg: &LayoutGeometry) -> (Vec<Rect2D>, Vec<Rect2D>, 
             cell_index: l.leaf_index,
             vulling: Some(l.vulling.clone()),
             missing_glass_panes: 0,
+            roeden: Vec::new(),
             fit: None,
             second_fit: None,
             opening_contour: None,

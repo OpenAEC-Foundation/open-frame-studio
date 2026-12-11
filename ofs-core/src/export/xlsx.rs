@@ -552,6 +552,31 @@ pub fn generate_production_xlsx(
         autofit_widths(ws, &headers, row)?;
     }
 
+    // Roedenlijst (#17), only if a cell has glazing bars
+    if production_data.iter().any(|p| !p.roede_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Roedenlijst").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Uitvoering", "Breedte", "Lengte", "Gebogen", "Aantal"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.roede_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                ws.write_string_with_format(row, 0, &prod.kozijn_mark, &df).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 1, &item.piece_id, &df).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 2, &item.kind, &df).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 3, item.width_mm.round(), &dfc).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 4, item.length_mm.round(), &dfc).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 5, if item.curved { "ja" } else { "nee" }, &dfc).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 6, f64::from(item.quantity), &dfc).map_err(|e| e.to_string())?;
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
     // Sierdelen (#17), only if a kozijn has any
     if production_data.iter().any(|p| !p.trim_list.is_empty()) {
         let ws = wb.add_worksheet();

@@ -1128,6 +1128,20 @@ impl TrimKind {
 }
 
 impl Kozijn {
+    /// Sets the glazing bars of cell `cell_index` from `json` (a
+    /// [`crate::roeden::Roeden`], or `null` to take them away). Nothing
+    /// changes when the pattern cannot be made or the cell does not exist.
+    pub fn set_cell_roeden(&mut self, cell_index: usize, json: &str) -> Result<(), String> {
+        let roeden: Option<crate::roeden::Roeden> =
+            serde_json::from_str(json).map_err(|e| format!("Ongeldige roeden: {e}"))?;
+        if let Some(pattern) = &roeden {
+            pattern.check()?;
+        }
+        let cell = self.cells.get_mut(cell_index).ok_or("Cel niet gevonden")?;
+        cell.roeden = roeden;
+        Ok(())
+    }
+
     /// Replaces the ornamental parts by those in `json` (a list of
     /// [`TrimPart`]). Nothing changes when one of them cannot be made: the
     /// error says which and why.
@@ -1426,6 +1440,9 @@ pub struct Cell {
     /// Glazing bead spec for glazed cells (glaslat). None = no explicit bead.
     #[serde(default)]
     pub glaslat: Option<Glaslat>,
+    /// Glazing bars over the glass of the cell (roeden, #17). None = none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roeden: Option<crate::roeden::Roeden>,
     /// Designated as an escape window (vluchtraam) — triggers Bouwbesluit checks.
     #[serde(default)]
     pub is_escape: bool,
@@ -1445,6 +1462,7 @@ impl Default for Cell {
             sash_depth: None,
             panel_filling: None,
             glaslat: None,
+            roeden: None,
             is_escape: false,
         }
     }

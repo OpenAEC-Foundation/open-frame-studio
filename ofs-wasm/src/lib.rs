@@ -416,6 +416,16 @@ pub fn update_frame_ornaments(id: &str, ornaments_json: &str) -> Result<String, 
     })?
 }
 
+/// Sets or takes away the glazing bars of a cell (#17).
+#[wasm_bindgen]
+pub fn update_cell_roeden(id: &str, cell_index: usize, roeden_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_cell_roeden(cell_index, roeden_json)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 /// Replaces the ornamental parts of a kozijn (#17).
 #[wasm_bindgen]
 pub fn update_trim_parts(id: &str, trim_parts_json: &str) -> Result<String, String> {

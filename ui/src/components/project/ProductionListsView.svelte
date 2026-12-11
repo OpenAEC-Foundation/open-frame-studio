@@ -27,6 +27,7 @@
     { id: "rubberlijst", label: $_('production.gasketList') },
     { id: "paneellijst", label: $_('production.panelList') },
     { id: "glaslatlijst", label: $_('production.glaslatList') },
+    { id: "roedenlijst", label: $_('production.roedeList') },
     { id: "sierdelen", label: $_('production.trimList') },
     { id: "stuklijst", label: $_('production.bomList') },
   ];
@@ -78,6 +79,9 @@
   $: allPanel = ($productionDataProject || []).flatMap(p =>
     (p.panelList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
+  $: allRoeden = ($productionDataProject || []).flatMap(p =>
+    (p.roedeList || []).map(i => ({ ...i, mark: p.kozijnMark }))
+  );
   $: allTrim = ($productionDataProject || []).flatMap(p =>
     (p.trimList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
@@ -121,6 +125,7 @@
           {:else if tab.id === "rubberlijst"}{allGasket.length}
           {:else if tab.id === "paneellijst"}{allPanel.length}
           {:else if tab.id === "glaslatlijst"}{allGlaslat.length}
+          {:else if tab.id === "roedenlijst"}{allRoeden.length}
           {:else if tab.id === "sierdelen"}{allTrim.length}
           {:else if tab.id === "stuklijst"}{allBom.length}
           {/if}
@@ -324,6 +329,26 @@
               <td class="num">{Math.round(item.widthMm)}</td>
               <td class="num">{Math.round(item.heightMm)}</td>
               <td>{item.panelType}</td>
+              <td class="num">{item.quantity}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+
+    {:else if activeTab === "roedenlijst"}
+      <table>
+        <thead><tr>
+          <th>{$_('production.frame')}</th><th>{$_('production.position')}</th><th>{$_('production.roedeKind')}</th><th class="num">{$_('production.width')}</th><th class="num">{$_('production.roedeLength')}</th><th>{$_('production.roedeCurved')}</th><th class="num">{$_('production.quantity')}</th>
+        </tr></thead>
+        <tbody>
+          {#each allRoeden as item}
+            <tr>
+              <td>{item.mark}</td>
+              <td>{item.pieceId}</td>
+              <td>{item.kind}</td>
+              <td class="num">{Math.round(item.widthMm)}</td>
+              <td class="num">{Math.round(item.lengthMm)}</td>
+              <td>{item.curved ? "✓" : ""}</td>
               <td class="num">{item.quantity}</td>
             </tr>
           {/each}

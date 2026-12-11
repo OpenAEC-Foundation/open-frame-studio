@@ -1225,6 +1225,19 @@
   {/if}
   </g>
 
+  <!-- Roeden (#17): the glazing bars of each cell, as the geometry lays them on its glass -->
+  {#each (geometry?.cellRects || []) as cellRect}
+    {#if cellRect.roeden?.length}
+      {@const width = kozijn?.cells?.[cellRect.cellIndex]?.roeden?.widthMm || 22}
+      {#each cellRect.roeden as bar}
+        <polyline class="roede" points={bar.points.map((p) => p.join(",")).join(" ")} fill="none"
+          stroke={frameColor} stroke-width={width} stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" />
+        <polyline points={bar.points.map((p) => p.join(",")).join(" ")} fill="none"
+          stroke="var(--editor-frame-line, #6b5a3a)" stroke-width={1 / zoom} opacity="0.55" pointer-events="none" />
+      {/each}
+    {/if}
+  {/each}
+
   <!-- Ornamental parts (#17): parts of their own, outside the daylight opening -->
   {#each (kozijn?.trimParts || []) as part}
     {#each trimRects(part, kozijn.frame) as r}

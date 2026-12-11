@@ -37,10 +37,29 @@ pub struct ProductionData {
     pub gasket_list: Vec<GasketListItem>,
     pub panel_list: Vec<PanelListItem>,
     pub glaslat_list: Vec<GlaslatListItem>,
+    /// The glazing bars of the cells (#17), each bar with its length.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roede_list: Vec<RoedeListItem>,
     /// The ornamental parts of the frame (#17), each a blank of its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trim_list: Vec<TrimListItem>,
     pub bom: Vec<BomItem>,
+}
+
+/// A glazing bar to make: how it is made, its width and its length along its
+/// centre line. A bent bar says so: its length is that of the bend.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoedeListItem {
+    pub piece_id: String,
+    pub cell_index: usize,
+    /// How the bar is made, as the workshop reads it (`Opgelegd`).
+    pub kind: String,
+    pub width_mm: f64,
+    pub length_mm: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curved: bool,
+    pub quantity: u32,
 }
 
 /// An ornamental part to make: its blank, its timber and how many.
@@ -2206,6 +2225,29 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // ── Roeden (#17) ───────────────────────────────────────────
+    // The bars as the geometry lays them on the glass of each cell.
+    let mut roede_list = Vec::new();
+    // metres of bar per way of making and width, for the bill of materials
+    let mut roede_metres = std::collections::BTreeMap::<(String, i64), f64>::new();
+    for cr in &geometry.cell_rects {
+        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        for (i, bar) in cr.roeden.iter().enumerate() {
+            roede_list.push(RoedeListItem {
+                piece_id: format!("{}-V{}-R{}", mark, cr.cell_index + 1, i + 1),
+                cell_index: cr.cell_index,
+                kind: roeden.kind.label_nl().to_string(),
+                width_mm: roeden.width_mm,
+                length_mm: bar.length_mm,
+                curved: bar.curved,
+                quantity: 1,
+            });
+            *roede_metres
+                .entry((roeden.kind.label_nl().to_lowercase(), roeden.width_mm.round() as i64))
+                .or_default() += bar.length_mm / 1000.0;
+        }
+    }
+
     // ── Ornamental parts (#17) ─────────────────────────────────
     // Parts of their own beside the frame's timber; one that cannot be made
     // (no size, no material) is left out.
@@ -2227,6 +2269,14 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    for ((kind, width), metres) in &roede_metres {
+        bom.push(BomItem {
+            category: "Roede".into(),
+            description: format!("Roede {kind} {width} mm"),
+            unit: "m".into(),
+            quantity: *metres,
+        });
+    }
     for item in &trim_list {
         bom.push(BomItem {
             category: "Sierdeel".into(),
@@ -2390,6 +2440,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         gasket_list,
         panel_list,
         glaslat_list,
+        roede_list,
         trim_list,
         bom,
     }
@@ -2399,6 +2450,45 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+
+    /// Roeden (#17): each bar of a cell comes in a list with its length, and
+    /// the bars together in the bill of materials by the metre.
+    #[test]
+    fn glazing_bars_come_in_their_own_list_and_in_the_bill_of_materials() {
+        use crate::roeden::{RoedeKind, RoedePattern, Roeden};
+        let mut k = Kozijn::new("Roeden", "K03", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.roede_list.is_empty());
+        assert!(!plain.bom.iter().any(|b| b.category == "Roede"));
+
+        k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":1,"horizontal":2,"widthMm":22}"#).unwrap();
+        assert_eq!(k.cells[0].roeden.as_ref().unwrap().pattern, RoedePattern::Grid);
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.roede_list.len(), 3);
+        let day = &crate::geometry::compute_2d_geometry(&k).cell_rects[0].fit.as_ref().unwrap().day.clone();
+        let upright = &prod.roede_list[0];
+        assert_eq!(upright.piece_id, "K03-V1-R1");
+        assert_eq!((upright.kind.as_str(), upright.width_mm, upright.curved), ("Opgelegd", 22.0, false));
+        assert!((upright.length_mm - day.height).abs() < 0.1, "{} for a day of {}", upright.length_mm, day.height);
+        assert!((prod.roede_list[2].length_mm - day.width).abs() < 0.1);
+        assert_eq!(prod.roede_list[2].piece_id, "K03-V1-R3");
+        let bom: Vec<&BomItem> = prod.bom.iter().filter(|b| b.category == "Roede").collect();
+        assert_eq!(bom.len(), 1);
+        assert_eq!((bom[0].description.as_str(), bom[0].unit.as_str()), ("Roede opgelegd 22 mm", "m"));
+        assert!((bom[0].quantity - (day.height + 2.0 * day.width) / 1000.0).abs() < 1e-3);
+        // the glass and the timber are as they were
+        assert_eq!(prod.glass_list.len(), plain.glass_list.len());
+        assert_eq!(prod.cut_list.len(), plain.cut_list.len());
+
+        // taking the pattern away takes the bars away; a bad one is refused and changes nothing
+        assert!(k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":40}"#).is_err());
+        assert_eq!(k.cells[0].roeden.as_ref().unwrap().vertical, 1);
+        assert!(k.set_cell_roeden(9, "null").is_err(), "no such cell");
+        k.set_cell_roeden(0, "null").unwrap();
+        assert!(compute_production_data(&k).roede_list.is_empty());
+        let _ = RoedeKind::Applied;
+        let _: Option<Roeden> = None;
+    }
 
     /// Ornamental parts (#17) are parts of their own: each comes in its own
     /// list with its blank and its timber, and in the bill of materials.

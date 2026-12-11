@@ -1173,6 +1173,12 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
     // OFS_KozijnOnderdelen
     {
         let mut props = vec![ifc.add_prop_int("AantalCellen", cells.len() as i64)];
+        // the glazing bars as the geometry lays them, per cell (#17)
+        let roede_bars: Vec<(usize, Vec<crate::roeden::RoedeBar>)> = if cells.iter().any(|c| c.roeden.is_some()) {
+            compute_2d_geometry(kozijn).cell_rects.into_iter().map(|cr| (cr.cell_index, cr.roeden)).collect()
+        } else {
+            Vec::new()
+        };
 
         for (i, cell) in cells.iter().enumerate() {
             let ils_type = ils_panel_type(cell.panel_type);
@@ -1181,6 +1187,22 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
             if let Some(dir) = cell.opening_direction {
                 let ils_dir = ils_opening_direction(dir);
                 props.push(ifc.add_prop_label(&format!("Cel_{}_Draairichting", i + 1), ils_dir));
+            }
+
+            // glazing bars over the glass of the cell (#17)
+            if let Some(roeden) = cell.roeden.as_ref().filter(|r| r.check().is_ok()) {
+                let n = i + 1;
+                let pattern = match roeden.pattern {
+                    crate::roeden::RoedePattern::Grid => "raster",
+                    crate::roeden::RoedePattern::Fan => "waaier",
+                    crate::roeden::RoedePattern::Free => "eigen lijnen",
+                };
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_Roeden"), pattern));
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_RoedeUitvoering"), roeden.kind.label_nl()));
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_RoedeBreedte_mm"), roeden.width_mm));
+                let bars: Vec<&crate::roeden::RoedeBar> = roede_bars.iter().filter(|(c, _)| *c == i).flat_map(|(_, b)| b.iter()).collect();
+                props.push(ifc.add_prop_int(&format!("Cel_{n}_RoedeAantal"), bars.len() as i64));
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_RoedeLengte_mm"), bars.iter().map(|b| b.length_mm).sum()));
             }
 
             // a door leaf that holds a panel instead of glass (#14)

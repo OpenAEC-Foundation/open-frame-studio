@@ -314,6 +314,22 @@ pub fn generate_workshop_pdf(
             draw_member(&[[r.x, r.y], [right, r.y], [right, bottom], [r.x, bottom]]);
         }
     }
+    // Roeden (#17): each bar as a line of its own width along its centre line.
+    for cr in &geometry.cell_rects {
+        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        if cr.roeden.is_empty() { continue; }
+        ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+        // millimetres on paper to points
+        ops.push(Op::SetOutlineThickness { pt: Pt((roeden.width_mm as f32 * sc * 2.8346).max(0.6)) });
+        for bar in &cr.roeden {
+            let points = bar.points.iter().map(|&[x, y]| LinePoint {
+                p: Point { x: Mm(sx(x as f32)).into(), y: Mm(sy(oh - y as f32)).into() },
+                bezier: false,
+            }).collect();
+            ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
+        }
+    }
+
     // Ornamental parts (#17): each a block where it stands, with its piece
     // number as on the list of ornamental parts.
     ops.push(Op::SetFillColor { col: col(WHITE_C) });
@@ -872,5 +888,63 @@ mod trim_exports {
         crate::export::csv_production::generate_production_csv(&lists(&plain), dir.to_str().unwrap()).unwrap();
         assert!(!dir.join("sierdelen.csv").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod roeden_exports {
+    use super::*;
+
+    fn barred() -> Kozijn {
+        let mut k = Kozijn::new("Roedenraam", "K03", 1000.0, 1400.0);
+        k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":1,"horizontal":2,"kind":"dividing","widthMm":28}"#).unwrap();
+        k
+    }
+
+    /// The geometry carries the bars of a cell (#17), and none for a cell without.
+    #[test]
+    fn the_geometry_carries_the_bars_of_a_cell() {
+        let geometry = crate::geometry::compute_2d_geometry(&barred());
+        assert_eq!(geometry.cell_rects[0].roeden.len(), 3);
+        let json = serde_json::to_value(&geometry).unwrap();
+        assert_eq!(json["cellRects"][0]["roeden"].as_array().unwrap().len(), 3);
+        assert!(json["cellRects"][0]["roeden"][0]["lengthMm"].as_f64().unwrap() > 1000.0);
+        let plain = crate::geometry::compute_2d_geometry(&Kozijn::new("Gewoon", "K04", 1000.0, 1400.0));
+        assert!(serde_json::to_value(&plain).unwrap()["cellRects"][0].get("roeden").is_none());
+    }
+
+    #[test]
+    fn the_workshop_drawing_and_the_csv_carry_the_bars() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir().join(format!("ofs_roeden_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            std::fs::read(&path).unwrap().len()
+        };
+        assert!(size(&barred()) > size(&Kozijn::new("Roedenraam", "K03", 1000.0, 1400.0)));
+
+        let lists = vec![crate::production::compute_production_data(&barred())];
+        crate::export::csv_production::generate_production_csv(&lists, dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("roedenlijst.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 4, "{text}");
+        assert!(rows[1].contains("K03-V1-R1") && rows[1].contains("Glasdelend") && rows[1].contains("28") && rows[1].contains("nee"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_ifc_export_says_the_bars_of_a_cell() {
+        let k = barred();
+        let path = std::env::temp_dir().join(format!("ofs_roeden_{}.ifc", k.id));
+        crate::export::ifc::generate_ifc(&k, path.to_str().unwrap()).unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(content.contains("'Cel_1_Roeden','',IFCLABEL('raster')"), "{content}");
+        assert!(content.contains("'Cel_1_RoedeUitvoering','',IFCLABEL('Glasdelend')"));
+        assert!(content.contains("'Cel_1_RoedeBreedte_mm','',IFCREAL(28.000000)"));
+        assert!(content.contains("'Cel_1_RoedeAantal','',IFCINTEGER(3)"));
+        assert!(content.contains("'Cel_1_RoedeLengte_mm'"));
     }
 }

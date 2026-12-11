@@ -44,6 +44,7 @@
   import FrameOrnamentPanel from "./FrameOrnamentPanel.svelte";
   import TrimPartsPanel from "./TrimPartsPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
+  import RoedenPanel from "./RoedenPanel.svelte";
   import ProfileSelector from "./ProfileSelector.svelte";
   import PerimeterStopPanel from "./PerimeterStopPanel.svelte";
   import ProfileCrossSection from "./ProfileCrossSection.svelte";
@@ -736,6 +737,7 @@
       </div>
       <GlazingPanel />
       <GlaslatPanel visible={true} />
+      <RoedenPanel visible={true} />
       <PanelFillingPanel visible={true} />
       <HardwarePanel leaves={opening?.hardwareLeaves ?? []} />
       <JointPanel visible={true} />
