@@ -150,7 +150,7 @@
 
   async function handleDuplicate() {
     if (!$currentKozijn) return;
-    await duplicateKozijn("K" + String(Date.now()).slice(-3));
+    await duplicateKozijn($currentKozijn.mark || "K01");
   }
 
   async function handleRemove() {

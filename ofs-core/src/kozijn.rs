@@ -1667,6 +1667,44 @@ impl Project {
         self.refresh_member_profiles();
     }
 
+    /// A mark no kozijn of the project has yet: `wanted` when it is free, else
+    /// the next number after the highest with the same letters (`K01`, `K07`
+    /// -> `K08`). Marks that differ only by case count as the same.
+    pub fn free_mark(&self, wanted: &str) -> String {
+        fn split(mark: &str) -> (&str, &str) {
+            let digits = mark.chars().rev().take_while(char::is_ascii_digit).count();
+            mark.split_at(mark.len() - digits)
+        }
+        let wanted = match wanted.trim() {
+            "" => "K01",
+            mark => mark,
+        };
+        if !self.kozijnen.iter().any(|k| k.mark.trim().eq_ignore_ascii_case(wanted)) {
+            return wanted.to_string();
+        }
+        let (letters, number) = split(wanted);
+        let mut prefix = letters;
+        let mut highest = 0u64;
+        for k in &self.kozijnen {
+            let (theirs, n) = split(k.mark.trim());
+            if theirs.eq_ignore_ascii_case(letters) {
+                // as the project already writes it, and a mark without a number is the first
+                prefix = theirs;
+                highest = highest.max(n.parse().unwrap_or(1));
+            }
+        }
+        let width = if number.is_empty() { 2 } else { number.len() };
+        format!("{prefix}{:0width$}", highest + 1)
+    }
+
+    /// Adds a kozijn the user just made, under a mark of its own (#15), and
+    /// returns it as the project keeps it.
+    pub fn add_new_kozijn(&mut self, mut kozijn: Kozijn) -> Kozijn {
+        kozijn.mark = self.free_mark(&kozijn.mark);
+        self.add_kozijn(kozijn);
+        self.kozijnen.last().cloned().expect("a kozijn was just added")
+    }
+
     pub fn add_kozijn(&mut self, mut kozijn: Kozijn) {
         if let Some(existing) = self.kozijnen.first() {
             kozijn.frame.member_profiles = existing.frame.member_profiles.clone();
@@ -2246,5 +2284,38 @@ mod tests {
         k.add_column(28.0);
         assert_eq!(k.grid.columns.len(), 2);
         assert!(k.grid.columns.iter().all(|c| c.size > 0.0));
+    }
+}
+
+#[cfg(test)]
+mod new_kozijn_marks {
+    use super::*;
+
+    /// Each new kozijn gets a mark of its own (#15): the app asks for `K01`
+    /// every time, and a template for its own fixed mark.
+    #[test]
+    fn a_new_kozijn_gets_the_next_free_mark_of_its_letter() {
+        let mut project = Project::new("Test", "001");
+        let marks: Vec<String> = ["K01", "K01", "D01", "K01", "D01"]
+            .into_iter()
+            .map(|mark| project.add_new_kozijn(Kozijn::new("Kozijn", mark, 900.0, 1400.0)).mark)
+            .collect();
+        assert_eq!(marks, ["K01", "K02", "D01", "K03", "D02"]);
+        let kept: Vec<&str> = project.kozijnen.iter().map(|k| k.mark.as_str()).collect();
+        assert_eq!(kept, ["K01", "K02", "D01", "K03", "D02"]);
+    }
+
+    #[test]
+    fn a_free_mark_follows_the_highest_number_and_keeps_a_mark_that_is_free() {
+        let mut project = Project::new("Test", "001");
+        for mark in ["K01", "K07", "Pui", "A-1"] {
+            project.add_kozijn(Kozijn::new("Kozijn", mark, 900.0, 1400.0));
+        }
+        assert_eq!(project.free_mark("K05"), "K05", "a free mark stays");
+        assert_eq!(project.free_mark("K01"), "K08", "after the highest, not into a gap");
+        assert_eq!(project.free_mark("k07"), "K08", "marks differ by more than their case");
+        assert_eq!(project.free_mark("Pui"), "Pui02", "a mark without a number gets one");
+        assert_eq!(project.free_mark("A-1"), "A-2");
+        assert_eq!(project.free_mark(" "), "K08", "an empty mark is a K");
     }
 }
