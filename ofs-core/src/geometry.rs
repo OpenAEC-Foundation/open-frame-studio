@@ -6,6 +6,43 @@ use crate::layout::{
 };
 use serde::{Deserialize, Serialize};
 
+/// Offset a simple polygon toward its interior by a constant distance. Unlike
+/// a centroid pull, this preserves parallel edges and behaves predictably on
+/// the concave, sampled contours used for decorative window heads.
+fn inward_polygon_offset(points: &[[f64; 2]], distance: f64) -> Vec<[f64; 2]> {
+    if points.len() < 3 || distance <= 0.0 { return points.to_vec(); }
+    let area2: f64 = points.iter().enumerate().map(|(i, p)| {
+        let q = points[(i + 1) % points.len()]; p[0] * q[1] - q[0] * p[1]
+    }).sum();
+    if area2.abs() < 1e-8 { return points.to_vec(); }
+    let sign = if area2 > 0.0 { 1.0 } else { -1.0 };
+    let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
+    points.iter().enumerate().map(|(i, current)| {
+        let previous = points[(i + points.len() - 1) % points.len()];
+        let next = points[(i + 1) % points.len()];
+        let incoming = [current[0] - previous[0], current[1] - previous[1]];
+        let outgoing = [next[0] - current[0], next[1] - current[1]];
+        let unit_normal = |edge: [f64; 2]| {
+            let len = (edge[0] * edge[0] + edge[1] * edge[1]).sqrt().max(1e-9);
+            [-sign * edge[1] / len, sign * edge[0] / len]
+        };
+        let n1 = unit_normal(incoming);
+        let n2 = unit_normal(outgoing);
+        let p = [current[0] + n1[0] * distance, current[1] + n1[1] * distance];
+        let q = [current[0] + n2[0] * distance, current[1] + n2[1] * distance];
+        let denominator = cross(incoming, outgoing);
+        if denominator.abs() < 1e-8 {
+            let bisector = [n1[0] + n2[0], n1[1] + n2[1]];
+            let len = (bisector[0] * bisector[0] + bisector[1] * bisector[1]).sqrt().max(1e-9);
+            [current[0] + bisector[0] / len * distance, current[1] + bisector[1] / len * distance]
+        } else {
+            let delta = [q[0] - p[0], q[1] - p[1]];
+            let t = cross(delta, outgoing) / denominator;
+            [p[0] + incoming[0] * t, p[1] + incoming[1] * t]
+        }
+    }).collect()
+}
+
 /// 2D rectangle for SVG rendering
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +98,9 @@ pub struct KozijnGeometry2D {
     /// Face width used to partition the optional free subdivision tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_divider_width: Option<f64>,
+    /// The carvings of the kozijn as they lie in the elevation (#17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carvings: Vec<crate::carving::CarvingLines>,
     /// Overall bounding box (outer frame)
     pub outer_rect: Rect2D,
     /// Inner opening (inside the frame)
@@ -146,6 +186,10 @@ pub struct CellRect {
     pub fit: Option<crate::glazing_fit::GlazingFit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_fit: Option<crate::glazing_fit::GlazingFit>,
+    /// The glazing bars of the cell (#17) as they lie on its glass: each bar
+    /// stops at the edge of the daylight opening of its pane.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roeden: Vec<crate::roeden::RoedeBar>,
     pub col: usize,
     pub row: usize,
     pub cell_index: usize,
@@ -512,6 +556,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 cell_rects.push(CellRect {
                     hardware_leaves: Vec::new(),
                     missing_glass_panes: 0,
+            roeden: Vec::new(),
                     rect: Rect2D {
                         x: cx,
                         y: cy,
@@ -1014,25 +1059,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             if points.len() >= 3 {
                 trapezoid_outer = points.clone();
 
-                // Compute centroid for inward offset
-                let n = points.len() as f64;
-                let cx: f64 = points.iter().map(|p| p[0]).sum::<f64>() / n;
-                let cy: f64 = points.iter().map(|p| p[1]).sum::<f64>() / n;
-
-                // Offset each point toward centroid by fw
-                trapezoid_inner = points
-                    .iter()
-                    .map(|p| {
-                        let dx = cx - p[0];
-                        let dy = cy - p[1];
-                        let dist = (dx * dx + dy * dy).sqrt();
-                        if dist > 0.0 {
-                            [p[0] + dx / dist * fw, p[1] + dy / dist * fw]
-                        } else {
-                            *p
-                        }
-                    })
-                    .collect();
+                trapezoid_inner = inward_polygon_offset(points, fw);
             }
         }
     } else if kozijn.frame.shape.shape_type == ShapeType::Trapezoid
@@ -1097,7 +1124,20 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         &cell_rects,
         &corner_settings,
     );
+    // Roeden (#17): the bars of each cell against the daylight opening of its
+    // pane, and of both leaves where a cell has two.
+    if cells_aligned {
+        for cr in &mut cell_rects {
+            let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+            let mut bars = Vec::new();
+            for fit in cr.fit.iter().chain(&cr.second_fit) {
+                bars.extend(roeden.bars(&fit.day, fit.contours.as_ref().map(|c| &c.day)));
+            }
+            cr.roeden = bars;
+        }
+    }
     KozijnGeometry2D {
+        carvings: kozijn.carving_lines(&frame_rects),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,
@@ -1201,6 +1241,7 @@ fn layout_dividers_and_cells(lg: &LayoutGeometry) -> (Vec<Rect2D>, Vec<Rect2D>, 
             cell_index: l.leaf_index,
             vulling: Some(l.vulling.clone()),
             missing_glass_panes: 0,
+            roeden: Vec::new(),
             fit: None,
             second_fit: None,
             opening_contour: None,
@@ -1935,5 +1976,90 @@ mod tests {
             !json.contains("vulling"),
             "grid payload must not grow a vulling key"
         );
+    }
+}
+
+#[cfg(test)]
+mod free_contour_tests {
+    use super::*;
+    use crate::kozijn::{Kozijn, ShapeType};
+
+    fn near(a: [f64; 2], b: [f64; 2]) {
+        assert!((a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6, "{a:?} is not {b:?}");
+    }
+
+    /// The inner contour of a free frame (#17) lies the frame's width inside
+    /// the outer one, whichever way round the points are given.
+    #[test]
+    fn a_rectangle_is_offset_inward_either_way_round() {
+        let clockwise = [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
+        let inner = [[67.0, 67.0], [933.0, 67.0], [933.0, 1333.0], [67.0, 1333.0]];
+        for (got, want) in inward_polygon_offset(&clockwise, 67.0).into_iter().zip(inner) {
+            near(got, want);
+        }
+        let mut other_way = clockwise;
+        other_way.reverse();
+        let mut want = inner;
+        want.reverse();
+        for (got, want) in inward_polygon_offset(&other_way, 67.0).into_iter().zip(want) {
+            near(got, want);
+        }
+    }
+
+    /// A sampled contour has points along a straight run: they move straight in.
+    #[test]
+    fn a_point_on_a_straight_edge_moves_straight_in() {
+        let sampled = [[0.0, 0.0], [500.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
+        near(inward_polygon_offset(&sampled, 67.0)[1], [500.0, 67.0]);
+    }
+
+    /// A hollow corner (a waisted fanlight) moves away from the frame's body.
+    #[test]
+    fn a_hollow_corner_is_offset_into_the_opening() {
+        // an L: the hollow corner is at (600, 600)
+        let l = [[0.0, 0.0], [600.0, 0.0], [600.0, 600.0], [1200.0, 600.0], [1200.0, 1400.0], [0.0, 1400.0]];
+        let inner = inward_polygon_offset(&l, 67.0);
+        near(inner[2], [533.0, 667.0]);
+        near(inner[1], [533.0, 67.0]);
+    }
+
+    #[test]
+    fn too_few_points_no_distance_or_no_area_change_nothing() {
+        let line = [[0.0, 0.0], [10.0, 0.0]];
+        assert_eq!(inward_polygon_offset(&line, 5.0), line.to_vec());
+        let square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        assert_eq!(inward_polygon_offset(&square, 0.0), square.to_vec());
+        let flat = [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]];
+        assert_eq!(inward_polygon_offset(&flat, 5.0), flat.to_vec());
+    }
+
+    /// The geometry of a frame with a free contour carries the contour and its
+    /// inner side, point for point.
+    #[test]
+    fn a_free_frame_carries_its_contour_and_inner_side() {
+        let mut k = Kozijn::new("Vrij", "K01", 1000.0, 1400.0);
+        let fw = k.frame.frame_width;
+        let contour = vec![[0.0, 1400.0], [1000.0, 1400.0], [1000.0, 300.0], [500.0, 0.0], [0.0, 300.0]];
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(contour.clone());
+        let geometry = compute_2d_geometry(&k);
+        assert_eq!(geometry.trapezoid_outer, contour);
+        assert_eq!(geometry.trapezoid_inner.len(), contour.len());
+        // the sill's inner side is the frame's width above the sill
+        near(geometry.trapezoid_inner[0], [fw, 1400.0 - fw]);
+        near(geometry.trapezoid_inner[1], [1000.0 - fw, 1400.0 - fw]);
+        // the apex stays on the centre line and comes down
+        let apex = geometry.trapezoid_inner[3];
+        assert!((apex[0] - 500.0).abs() < 1e-6 && apex[1] > fw, "{apex:?}");
+    }
+
+    /// Fewer than three points is no contour: the frame stays a rectangle.
+    #[test]
+    fn a_free_frame_without_a_contour_has_none() {
+        let mut k = Kozijn::new("Vrij", "K01", 1000.0, 1400.0);
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(vec![[0.0, 0.0], [1000.0, 0.0]]);
+        let geometry = compute_2d_geometry(&k);
+        assert!(geometry.trapezoid_outer.is_empty() && geometry.trapezoid_inner.is_empty());
     }
 }

@@ -1,3 +1,9 @@
+import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { trimRects } from "../../lib/trimParts.js";
+
+// How far a glazing bar reaches through the pane, front to back, in mm.
+const ROEDE_DEPTH = 44;
+import { panelDetailPaths } from "../../lib/panelDetail.js";
 import { ralToHex } from "../../lib/ral-colors.js";
 import {
   ringBBox, miterEndsFor, layoutHasBuiten, collectBuitenRects,
@@ -719,6 +725,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   const framePolys = Array.isArray(geometry.framePolygons) ? geometry.framePolygons : [];
   const steppedFrame = framePolys.length > 0 && layoutTree && layoutHasBuiten(layoutTree);
   const curve = geometry.curvedFrame;
+  const polygonDay = f.shape?.shapeType === "polygon" && geometry.trapezoidInner?.length >= 3
+    ? geometry.trapezoidInner : null;
   const timberCuts = geometry.curvedTimber?.length ? timberPlan(geometry.curvedTimber) : null;
   let masonryGaps=[];
   function addSweep(outer, inner, sections, z, mat, role, pathAtDepth, plan) {
@@ -932,6 +940,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   if (curve) {
     addCurvedFrame();
     machineTimberJoints(THREE, kozijnGroup, geometry.curvedDividerTimber, frameInner, geometry.archJoints);
+  } else if (polygonDay) {
+    addSlab(geometry.trapezoidOuter, [polygonDay], -frameInner, frameDepth, frameMat, "frame-member");
   } else if (steppedFrame) {
     const ow = f.outerWidth || geometry.outerRect?.width || 0;
     const oh = f.outerHeight || geometry.outerRect?.height || 0;
@@ -1021,7 +1031,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     for (const [i,rect] of members.entries()) {
       const division = !layoutTree && grid?.[i+1];
       const segments = vertical === continuousMullions ? [rect] : dividerSegments(rect,vertical,cross);
-      for (const segment of segments) addDivider(segment, vertical, division);
+      for (const segment of segments) {
+        if (polygonDay) addSlab(clipToRect(polygonDay, segment), [], -frameInner, frameDepth, dividerMat, "divider");
+        else addDivider(segment, vertical, division);
+      }
     }
   }
 
@@ -1189,6 +1202,20 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
 
   for (const job of cells) {
     if (job.opening && !job.opening.segments.length) continue;
+    if (polygonDay && job.fits.length) {
+      // Clip each leaf and pane separately so a divided sash keeps its centre stile.
+      for (const fit of job.fits) {
+        const opening = clipToRect(polygonDay, fit.sashOuter || job.rect);
+        if (opening.length < 3) continue;
+        // Intersect the actual day rectangle with the offset head contour.
+        const day = fit.sashOuter ? clipToRect(polygonDay.map(([x, y]) =>
+          [x, y + Math.max(0, fit.day.y - fit.sashOuter.y)]), fit.day) : opening;
+        if (fit.sashOuter) addSlab(opening, [day], -frameInner + 4, frameDepth - 8, sashMat, "sash");
+        const thickness = job.cell?.glazing?.thicknessMm || 24;
+        addSlab(day, [], -thickness / 2, thickness, job.type === "door" ? doorMat : glassMat, job.type === "door" ? "door" : "glass");
+      }
+      continue;
+    }
     if (job.fits.length) {
       const outer = job.fits[0].sashOuter;
       const overlap = job.fits[0].contours?.sashOverlap ?? (outer && job.rect.x - outer.x);
@@ -1233,9 +1260,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const r = insetRectBy(job.rect, 4);
     const color = FILLING_COLORS[filling?.fillingType] || (ventilation ? FILLING_COLORS.ventilation : PANEL_COLOR);
     const mat = new THREE.MeshStandardMaterial({color, roughness: 0.8});
-    const panel = job.opening && insetPolygon(contourPoints(job.opening), 4);
+    const panel = polygonDay ? clipToRect(polygonDay, r) : job.opening && insetPolygon(contourPoints(job.opening), 4);
     if (panel) addSlab(panel, [], z-thickness/2, thickness, mat, "panel");
     else kozijnGroup.add(tag(makeBox(r, thickness, mat, z), "panel"));
+    if (filling?.composition) addPanelDetail(THREE, kozijnGroup, panelDetailPaths(job.rect, filling.composition), z + thickness/2 + .3);
     if (ventilation) {
       const slats = Math.max(2, Math.min(8, Math.floor(r.height / 90)));
       const slatMat = new THREE.MeshStandardMaterial({ color: 0x6B7178, roughness: 0.5, metalness: 0.3 });
@@ -1250,6 +1278,61 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     }
   }
 
+  if (typeof f.material === "object" || f.material === "wood_aluminum") {
+    for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, frameDepth - frameInner + .5);
+  }
+  // Roeden (#17): each bar a strip on the glass, stretch by stretch along
+  // its centre line; it stands out a little on both faces of the pane.
+  for (const cellRect of geometry.cellRects || []) {
+    const pattern = kozijn.cells?.[cellRect.cellIndex]?.roeden;
+    if (!pattern || !cellRect.roeden?.length) continue;
+    const width = pattern.widthMm || 22;
+    for (const bar of cellRect.roeden) {
+      for (let i = 1; i < bar.points.length; i++) {
+        const [x0, y0] = bar.points[i - 1], [x1, y1] = bar.points[i];
+        const length = Math.hypot(x1 - x0, y1 - y0);
+        if (!(length > 0.5)) continue;
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(length, width, ROEDE_DEPTH), frameMat);
+        strip.position.set((x0 + x1) / 2, -(y0 + y1) / 2, 0);
+        strip.rotation.z = -Math.atan2(y1 - y0, x1 - x0);
+        strip.castShadow = true;
+        kozijnGroup.add(tag(strip, "roede"));
+      }
+    }
+  }
+
+  // Ornamental parts (#17): each a block on the face of the frame that the
+  // ornaments are on (+Z, in front of the wall), standing out from it by its
+  // thickness. A part that lies wholly beside the frame (a cap above, an apron
+  // below) reaches back to the wall, so it does not float in front of it.
+  for (const part of kozijn.trimParts || []) {
+    const t = part.thicknessMm;
+    if (!(t > 0)) continue;
+    for (const r of trimRects(part, f)) {
+      if (!(r.width > 0 && r.height > 0)) continue;
+      const beside = r.x + r.width <= 0 || r.x >= f.outerWidth || r.y + r.height <= 0 || r.y >= f.outerHeight;
+      const depth = beside ? frameDepth + t : t;
+      kozijnGroup.add(tag(makeBox(r, depth, frameMat, frameInner + t - depth / 2), "trim-part"));
+    }
+  }
+  // Snijwerk (#17): the lines of each motif just in front of the face it is
+  // cut into: the face of the frame, or of the ornamental part it is on.
+  for (const carved of geometry.carvings || []) {
+    const carving = kozijn.carvings?.[carved.index];
+    const part = carving?.on === "trim" ? kozijn.trimParts?.[carving.index] : null;
+    const z = frameInner + (part?.thicknessMm || 0) + 0.6;
+    const points = [];
+    for (const line of carved.lines) {
+      for (let i = 1; i < line.length; i++) {
+        points.push(line[i - 1][0], -line[i - 1][1], z, line[i][0], -line[i][1], z);
+      }
+    }
+    if (!points.length) continue;
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    const material = new THREE.LineBasicMaterial({ color: carved.technique === "cut_out" ? 0x2b2418 : 0x6b5a3a });
+    kozijnGroup.add(tag(new THREE.LineSegments(lines, material), "carving"));
+  }
   addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {
@@ -1267,9 +1350,9 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     { x: outer.x-300, y: outer.y, width: 300, height: outer.height },
     { x: outer.x+outer.width, y: outer.y, width: 300, height: outer.height },
   ];
-  if (curve) {
+  if (curve || polygonDay) {
     const x0 = outer.x-300, x1 = outer.x+outer.width+300, y0 = outer.y-200, y1 = outer.y+outer.height+200;
-    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [contourPoints(curve.outer)], -wallDepth-frameInner, wallDepth, wallMat, "wall");
+    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], -wallDepth-frameInner, wallDepth, wallMat, "wall");
   } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip, wallDepth, wallMat, -wallDepth/2-frameInner), "wall"));
 
   return kozijnGroup;

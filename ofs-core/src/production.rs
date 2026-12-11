@@ -37,7 +37,67 @@ pub struct ProductionData {
     pub gasket_list: Vec<GasketListItem>,
     pub panel_list: Vec<PanelListItem>,
     pub glaslat_list: Vec<GlaslatListItem>,
+    /// The carvings to cut (#17): which piece, which motif, how and how deep.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carving_list: Vec<CarvingListItem>,
+    /// The glazing bars of the cells (#17), each bar with its length.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roede_list: Vec<RoedeListItem>,
+    /// The ornamental parts of the frame (#17), each a blank of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trim_list: Vec<TrimListItem>,
     pub bom: Vec<BomItem>,
+}
+
+/// A carving to cut into a piece: the motif, how it is cut and how deep, how
+/// often the motif repeats and how far the cutter travels along its lines.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarvingListItem {
+    /// The carving's own number on the list (`K01-B1`).
+    pub piece_id: String,
+    /// The piece it is cut into (`K01-DB`, `K01-S1`) and what that is.
+    pub on_piece: String,
+    pub member: String,
+    pub motif: String,
+    /// `Reliëf` or `Uitgezaagd`.
+    pub technique: String,
+    pub depth_mm: f64,
+    pub repeats: u32,
+    pub path_length_mm: f64,
+}
+
+/// A glazing bar to make: how it is made, its width and its length along its
+/// centre line. A bent bar says so: its length is that of the bend.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoedeListItem {
+    pub piece_id: String,
+    pub cell_index: usize,
+    /// How the bar is made, as the workshop reads it (`Opgelegd`).
+    pub kind: String,
+    pub width_mm: f64,
+    pub length_mm: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curved: bool,
+    pub quantity: u32,
+}
+
+/// An ornamental part to make: its blank, its timber and how many.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrimListItem {
+    pub piece_id: String,
+    /// What kind of part it is, as the workshop reads it (`Kap`, `Console`).
+    pub kind: String,
+    pub name: String,
+    pub material: String,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub thickness_mm: f64,
+    pub quantity: u32,
+    /// The volume of the blanks together, in dm3.
+    pub volume_dm3: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2186,9 +2246,93 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // ── Snijwerk (#17) ─────────────────────────────────────────
+    // The carvings as the geometry lays them on the members and parts.
+    let carving_list: Vec<CarvingListItem> = geometry
+        .carvings
+        .iter()
+        .enumerate()
+        .map(|(i, carved)| CarvingListItem {
+            piece_id: format!("{}-B{}", mark, i + 1),
+            on_piece: carved.piece_id.clone(),
+            member: carved.member.clone(),
+            motif: kozijn
+                .carvings
+                .get(carved.index)
+                .map(|c| c.name.trim())
+                .filter(|n| !n.is_empty())
+                .unwrap_or("Motief")
+                .to_string(),
+            technique: carved.technique.label_nl().to_string(),
+            depth_mm: carved.depth_mm,
+            repeats: carved.repeats,
+            path_length_mm: carved.length_mm,
+        })
+        .collect();
+
+    // ── Roeden (#17) ───────────────────────────────────────────
+    // The bars as the geometry lays them on the glass of each cell.
+    let mut roede_list = Vec::new();
+    // metres of bar per way of making and width, for the bill of materials
+    let mut roede_metres = std::collections::BTreeMap::<(String, i64), f64>::new();
+    for cr in &geometry.cell_rects {
+        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        for (i, bar) in cr.roeden.iter().enumerate() {
+            roede_list.push(RoedeListItem {
+                piece_id: format!("{}-V{}-R{}", mark, cr.cell_index + 1, i + 1),
+                cell_index: cr.cell_index,
+                kind: roeden.kind.label_nl().to_string(),
+                width_mm: roeden.width_mm,
+                length_mm: bar.length_mm,
+                curved: bar.curved,
+                quantity: 1,
+            });
+            *roede_metres
+                .entry((roeden.kind.label_nl().to_lowercase(), roeden.width_mm.round() as i64))
+                .or_default() += bar.length_mm / 1000.0;
+        }
+    }
+
+    // ── Ornamental parts (#17) ─────────────────────────────────
+    // Parts of their own beside the frame's timber; one that cannot be made
+    // (no size, no material) is left out.
+    let trim_list: Vec<TrimListItem> = kozijn
+        .made_trim_parts()
+        .map(|(number, part)| TrimListItem {
+            piece_id: format!("{}-S{}", mark, number),
+            kind: part.kind.label_nl().to_string(),
+            name: part.label().to_string(),
+            material: part.material.trim().to_string(),
+            width_mm: part.width_mm,
+            height_mm: part.height_mm,
+            thickness_mm: part.thickness_mm,
+            quantity: part.quantity,
+            volume_dm3: part.volume_dm3(),
+        })
+        .collect();
+
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    for ((kind, width), metres) in &roede_metres {
+        bom.push(BomItem {
+            category: "Roede".into(),
+            description: format!("Roede {kind} {width} mm"),
+            unit: "m".into(),
+            quantity: *metres,
+        });
+    }
+    for item in &trim_list {
+        bom.push(BomItem {
+            category: "Sierdeel".into(),
+            description: format!(
+                "{} {} x {} x {} mm, {}",
+                item.name, item.width_mm, item.height_mm, item.thickness_mm, item.material
+            ),
+            unit: "stuk".into(),
+            quantity: f64::from(item.quantity),
+        });
+    }
 
     // Formed leaves and dividers with a selected profile have their own stock.
     let mut frame_stock_mm = 0.0;
@@ -2341,6 +2485,9 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         gasket_list,
         panel_list,
         glaslat_list,
+        carving_list,
+        roede_list,
+        trim_list,
         bom,
     }
 }
@@ -2349,6 +2496,119 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+
+    /// Snijwerk (#17): each carving comes in a list of work to do, with the
+    /// piece it is cut into; it adds no material to the bill.
+    #[test]
+    fn carvings_come_in_a_list_of_work_on_their_piece() {
+        let mut k = Kozijn::new("Sier", "K07", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.carving_list.is_empty());
+        k.set_trim_parts(r#"[{"kind":"cap","material":"meranti","widthMm":1120,"heightMm":180,"thicknessMm":28,"x":-60,"y":-180}]"#).unwrap();
+        k.set_carvings(
+            r#"[{"on":"frame_top","name":"Bladrank","paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2,"repeat":3},
+                {"on":"trim","index":0,"technique":"cut_out","depthMm":28,"paths":[[[0,1],[1,0]]],"repeat":1}]"#,
+        )
+        .unwrap();
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.carving_list.len(), 2);
+        let first = &prod.carving_list[0];
+        assert_eq!((first.piece_id.as_str(), first.on_piece.as_str(), first.member.as_str()), ("K07-B1", "K07-DB", "Bovendorpel"));
+        assert_eq!((first.motif.as_str(), first.technique.as_str(), first.depth_mm, first.repeats), ("Bladrank", "Reliëf", 4.0, 3));
+        assert!(first.path_length_mm > 0.0);
+        let second = &prod.carving_list[1];
+        assert_eq!((second.on_piece.as_str(), second.member.as_str(), second.motif.as_str(), second.technique.as_str()), ("K07-S1", "Kap", "Motief", "Uitgezaagd"));
+        // the head it is carved into is on the cut list, and the bill of materials gains only the cap
+        assert!(prod.cut_list.iter().any(|c| c.piece_id == "K07-DB"));
+        assert_eq!(prod.bom.len(), plain.bom.len() + 1);
+    }
+
+    /// Roeden (#17): each bar of a cell comes in a list with its length, and
+    /// the bars together in the bill of materials by the metre.
+    #[test]
+    fn glazing_bars_come_in_their_own_list_and_in_the_bill_of_materials() {
+        use crate::roeden::{RoedeKind, RoedePattern, Roeden};
+        let mut k = Kozijn::new("Roeden", "K03", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.roede_list.is_empty());
+        assert!(!plain.bom.iter().any(|b| b.category == "Roede"));
+
+        k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":1,"horizontal":2,"widthMm":22}"#).unwrap();
+        assert_eq!(k.cells[0].roeden.as_ref().unwrap().pattern, RoedePattern::Grid);
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.roede_list.len(), 3);
+        let day = &crate::geometry::compute_2d_geometry(&k).cell_rects[0].fit.as_ref().unwrap().day.clone();
+        let upright = &prod.roede_list[0];
+        assert_eq!(upright.piece_id, "K03-V1-R1");
+        assert_eq!((upright.kind.as_str(), upright.width_mm, upright.curved), ("Opgelegd", 22.0, false));
+        assert!((upright.length_mm - day.height).abs() < 0.1, "{} for a day of {}", upright.length_mm, day.height);
+        assert!((prod.roede_list[2].length_mm - day.width).abs() < 0.1);
+        assert_eq!(prod.roede_list[2].piece_id, "K03-V1-R3");
+        let bom: Vec<&BomItem> = prod.bom.iter().filter(|b| b.category == "Roede").collect();
+        assert_eq!(bom.len(), 1);
+        assert_eq!((bom[0].description.as_str(), bom[0].unit.as_str()), ("Roede opgelegd 22 mm", "m"));
+        assert!((bom[0].quantity - (day.height + 2.0 * day.width) / 1000.0).abs() < 1e-3);
+        // the glass and the timber are as they were
+        assert_eq!(prod.glass_list.len(), plain.glass_list.len());
+        assert_eq!(prod.cut_list.len(), plain.cut_list.len());
+
+        // taking the pattern away takes the bars away; a bad one is refused and changes nothing
+        assert!(k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":40}"#).is_err());
+        assert_eq!(k.cells[0].roeden.as_ref().unwrap().vertical, 1);
+        assert!(k.set_cell_roeden(9, "null").is_err(), "no such cell");
+        k.set_cell_roeden(0, "null").unwrap();
+        assert!(compute_production_data(&k).roede_list.is_empty());
+        let _ = RoedeKind::Applied;
+        let _: Option<Roeden> = None;
+    }
+
+    /// Ornamental parts (#17) are parts of their own: each comes in its own
+    /// list with its blank and its timber, and in the bill of materials.
+    #[test]
+    fn ornamental_parts_come_in_their_own_list_and_in_the_bill_of_materials() {
+        use crate::kozijn::{TrimKind, TrimPart};
+        let mut k = Kozijn::new("Sier", "K07", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.trim_list.is_empty());
+        assert!(!plain.bom.iter().any(|b| b.category == "Sierdeel"));
+
+        let part = |kind, name: &str, w, h, t, quantity| TrimPart {
+            id: uuid::Uuid::new_v4(),
+            kind,
+            name: name.into(),
+            material: "meranti".into(),
+            width_mm: w,
+            height_mm: h,
+            thickness_mm: t,
+            x: 0.0,
+            y: -200.0,
+            quantity,
+        };
+        k.trim_parts = vec![
+            part(TrimKind::Cap, "", 1200.0, 200.0, 28.0, 1),
+            part(TrimKind::Console, "Console links en rechts", 90.0, 160.0, 60.0, 2),
+            // a part that cannot be made is left out, not listed half
+            part(TrimKind::Rosette, "", 0.0, 80.0, 20.0, 1),
+        ];
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.trim_list.len(), 2);
+        let cap = &prod.trim_list[0];
+        assert_eq!((cap.piece_id.as_str(), cap.kind.as_str(), cap.name.as_str()), ("K07-S1", "Kap", "Kap"));
+        assert_eq!((cap.width_mm, cap.height_mm, cap.thickness_mm, cap.quantity), (1200.0, 200.0, 28.0, 1));
+        assert_eq!(cap.material, "meranti");
+        let consoles = &prod.trim_list[1];
+        assert_eq!((consoles.piece_id.as_str(), consoles.name.as_str(), consoles.quantity), ("K07-S2", "Console links en rechts", 2));
+        // 90 x 160 x 60 mm, twice
+        assert!((consoles.volume_dm3 - 1.728).abs() < 1e-9);
+
+        let bom: Vec<&BomItem> = prod.bom.iter().filter(|b| b.category == "Sierdeel").collect();
+        assert_eq!(bom.len(), 2);
+        assert_eq!(bom[0].description, "Kap 1200 x 200 x 28 mm, meranti");
+        assert_eq!((bom[1].unit.as_str(), bom[1].quantity), ("stuk", 2.0));
+        // the frame's own lists are as they were
+        assert_eq!(prod.cut_list.len(), plain.cut_list.len());
+        assert_eq!(prod.glass_list.len(), plain.glass_list.len());
+    }
 
     /// A door whose leaf is a panel instead of glass (#14): the panel is cut,
     /// no glass is ordered for it, and the door stays a door.

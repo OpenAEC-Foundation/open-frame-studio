@@ -552,6 +552,80 @@ pub fn generate_production_xlsx(
         autofit_widths(ws, &headers, row)?;
     }
 
+    // Snijwerk (#17), only if a kozijn has carvings
+    if production_data.iter().any(|p| !p.carving_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Snijwerk").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Op stuk", "Onderdeel", "Motief", "Techniek", "Diepte", "Herhalingen", "Baanlengte"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.carving_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                for (column, text) in [&prod.kozijn_mark, &item.piece_id, &item.on_piece, &item.member, &item.motif, &item.technique].into_iter().enumerate() {
+                    ws.write_string_with_format(row, column as u16, text, &df).map_err(|e| e.to_string())?;
+                }
+                for (column, value) in [item.depth_mm, f64::from(item.repeats), item.path_length_mm.round()].into_iter().enumerate() {
+                    ws.write_number_with_format(row, 6 + column as u16, value, &dfc).map_err(|e| e.to_string())?;
+                }
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
+    // Roedenlijst (#17), only if a cell has glazing bars
+    if production_data.iter().any(|p| !p.roede_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Roedenlijst").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Uitvoering", "Breedte", "Lengte", "Gebogen", "Aantal"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.roede_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                ws.write_string_with_format(row, 0, &prod.kozijn_mark, &df).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 1, &item.piece_id, &df).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 2, &item.kind, &df).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 3, item.width_mm.round(), &dfc).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 4, item.length_mm.round(), &dfc).map_err(|e| e.to_string())?;
+                ws.write_string_with_format(row, 5, if item.curved { "ja" } else { "nee" }, &dfc).map_err(|e| e.to_string())?;
+                ws.write_number_with_format(row, 6, f64::from(item.quantity), &dfc).map_err(|e| e.to_string())?;
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
+    // Sierdelen (#17), only if a kozijn has any
+    if production_data.iter().any(|p| !p.trim_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Sierdelen").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Soort", "Naam", "Materiaal", "Breedte", "Hoogte", "Dikte", "Aantal", "Volume (dm3)"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.trim_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                for (column, text) in [&prod.kozijn_mark, &item.piece_id, &item.kind, &item.name, &item.material].into_iter().enumerate() {
+                    ws.write_string_with_format(row, column as u16, text, &df).map_err(|e| e.to_string())?;
+                }
+                let numbers = [item.width_mm.round(), item.height_mm.round(), item.thickness_mm.round(), f64::from(item.quantity), (item.volume_dm3 * 100.0).round() / 100.0];
+                for (column, value) in numbers.into_iter().enumerate() {
+                    ws.write_number_with_format(row, 5 + column as u16, value, &dfc).map_err(|e| e.to_string())?;
+                }
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
     // Stuklijst
     {
         let ws = wb.add_worksheet();

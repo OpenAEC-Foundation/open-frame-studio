@@ -1,4 +1,5 @@
 <script>
+  import CombinationElevation from "./CombinationElevation.svelte";
   import { _ } from "svelte-i18n";
   import { onMount } from "svelte";
   import { invoke } from "../../lib/tauri.js";
@@ -184,6 +185,7 @@
             </div>
           </div>
 
+          <CombinationElevation members={combo.members || []} kozijnen={$kozijnen} />
           <div class="section-label">{$_("combination.members")}</div>
           {#if (combo.members || []).length === 0}
             <p class="hint">{$_("combination.noMembers")}</p>

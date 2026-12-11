@@ -399,6 +399,9 @@ fn generate_ifc_collection(
                 &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
             );
             elements.push(assembly);
+            elements.extend(add_trim_elements(
+                &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
+            ));
             continue;
         }
 
@@ -431,6 +434,9 @@ fn generate_ifc_collection(
         add_standard_psets(&mut ifc, &owner_history, &element, kozijn);
         add_ils_psets(&mut ifc, &owner_history, &element, kozijn);
         elements.push(element);
+        elements.extend(add_trim_elements(
+            &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
+        ));
     }
 
     // Every element belongs to the one neutral storey in this export.
@@ -821,6 +827,81 @@ fn add_parts_element(
     element
 }
 
+/// The ornamental parts of a kozijn (#17) as elements of their own: each a
+/// block of its blank where it stands on the face of the frame, placed with
+/// the kozijn, with its timber and a property set that names it as the
+/// production list does. Two of a part are two elements, the second mirrored
+/// about the frame's centre line; further copies are only counted.
+fn add_trim_elements(
+    ifc: &mut IfcWriter,
+    owner_history: &str,
+    body_context: &str,
+    kozijn: &Kozijn,
+    placement: &str,
+) -> Vec<String> {
+    let frame = &kozijn.frame;
+    let height_m = frame.outer_height / 1000.0;
+    let mut elements = Vec::new();
+    let mut by_material: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (number, part) in kozijn.made_trim_parts() {
+        let piece_id = format!("{}-S{}", kozijn.mark, number);
+        for (copy, x) in part.places(frame.outer_width).into_iter().enumerate() {
+            let (left, right) = (x / 1000.0, (x + part.width_mm) / 1000.0);
+            let top = height_m - part.y / 1000.0;
+            let bottom = height_m - (part.y + part.height_mm) / 1000.0;
+            let thickness = part.thickness_mm / 1000.0;
+            // on the face of the frame, standing out from it
+            let solid = add_polygon_solid(
+                ifc,
+                &[(left, bottom), (right, bottom), (right, top), (left, top)],
+                -thickness,
+                thickness,
+                "TrimPart",
+            );
+            let shape_rep = ifc.add_entity(&format!(
+                "IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))",
+                body_context, solid
+            ));
+            let shape = ifc.add_entity(&format!("IFCPRODUCTDEFINITIONSHAPE($,$,({}))", shape_rep));
+            // stable across exports; the mirrored one differs in its last bit
+            let guid = crate::ifc_guid::uuid_to_ifc_guid(&uuid::Uuid::from_u128(
+                part.id.as_u128() ^ copy as u128,
+            ));
+            let kind = part.kind.label_nl();
+            let element = ifc.add_entity(&format!(
+                "IFCBUILDINGELEMENTPROXY('{}',{},'{}',$,'{}',{},{},'{}',.USERDEFINED.)",
+                guid,
+                owner_history,
+                step_str(part.label()),
+                kind,
+                placement,
+                shape,
+                step_str(&piece_id),
+            ));
+            let props = vec![
+                ifc.add_prop_label("KozijnID", &kozijn.id.to_string()),
+                ifc.add_prop_label("Merk", &kozijn.mark),
+                ifc.add_prop_label("StukID", &piece_id),
+                ifc.add_prop_label("Soort", kind),
+                ifc.add_prop_label("Naam", part.label()),
+                ifc.add_prop_label("Materiaal", part.material.trim()),
+                ifc.add_prop_real("Breedte_mm", part.width_mm),
+                ifc.add_prop_real("Hoogte_mm", part.height_mm),
+                ifc.add_prop_real("Dikte_mm", part.thickness_mm),
+                ifc.add_prop_int("Aantal", i64::from(part.quantity)),
+            ];
+            ifc.add_property_set(owner_history, "OFS_Sierdeel", &element, &props);
+            by_material.entry(part.material.trim().to_string()).or_default().push(element.clone());
+            elements.push(element);
+        }
+    }
+    for (material, of_it) in by_material {
+        let entity = ifc.add_entity(&format!("IFCMATERIAL('{}',$,'Sierdeel')", step_str(&material)));
+        ifc.add_rel_material(owner_history, &of_it, &entity);
+    }
+    elements
+}
+
 fn add_rect_solid(
     ifc: &mut IfcWriter,
     rect: &Rect2D,
@@ -1092,6 +1173,12 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
     // OFS_KozijnOnderdelen
     {
         let mut props = vec![ifc.add_prop_int("AantalCellen", cells.len() as i64)];
+        // the glazing bars as the geometry lays them, per cell (#17)
+        let roede_bars: Vec<(usize, Vec<crate::roeden::RoedeBar>)> = if cells.iter().any(|c| c.roeden.is_some()) {
+            compute_2d_geometry(kozijn).cell_rects.into_iter().map(|cr| (cr.cell_index, cr.roeden)).collect()
+        } else {
+            Vec::new()
+        };
 
         for (i, cell) in cells.iter().enumerate() {
             let ils_type = ils_panel_type(cell.panel_type);
@@ -1100,6 +1187,22 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
             if let Some(dir) = cell.opening_direction {
                 let ils_dir = ils_opening_direction(dir);
                 props.push(ifc.add_prop_label(&format!("Cel_{}_Draairichting", i + 1), ils_dir));
+            }
+
+            // glazing bars over the glass of the cell (#17)
+            if let Some(roeden) = cell.roeden.as_ref().filter(|r| r.check().is_ok()) {
+                let n = i + 1;
+                let pattern = match roeden.pattern {
+                    crate::roeden::RoedePattern::Grid => "raster",
+                    crate::roeden::RoedePattern::Fan => "waaier",
+                    crate::roeden::RoedePattern::Free => "eigen lijnen",
+                };
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_Roeden"), pattern));
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_RoedeUitvoering"), roeden.kind.label_nl()));
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_RoedeBreedte_mm"), roeden.width_mm));
+                let bars: Vec<&crate::roeden::RoedeBar> = roede_bars.iter().filter(|(c, _)| *c == i).flat_map(|(_, b)| b.iter()).collect();
+                props.push(ifc.add_prop_int(&format!("Cel_{n}_RoedeAantal"), bars.len() as i64));
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_RoedeLengte_mm"), bars.iter().map(|b| b.length_mm).sum()));
             }
 
             // a door leaf that holds a panel instead of glass (#14)
@@ -1125,6 +1228,26 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
         }
 
         ifc.add_property_set(oh, "OFS_KozijnOnderdelen", element, &props);
+    }
+
+    // OFS_KozijnSnijwerk (#17): what is carved into which piece
+    if !kozijn.carvings.is_empty() {
+        let frame_rects = compute_2d_geometry(kozijn).frame_rects;
+        let carved = kozijn.carving_lines(&frame_rects);
+        if !carved.is_empty() {
+            let mut props = vec![ifc.add_prop_int("Aantal", carved.len() as i64)];
+            for (i, item) in carved.iter().enumerate() {
+                let n = i + 1;
+                let motif = kozijn.carvings.get(item.index).map(|c| c.name.trim()).filter(|m| !m.is_empty()).unwrap_or("Motief");
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_OpStuk"), &item.piece_id));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Onderdeel"), &item.member));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Motief"), motif));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Techniek"), item.technique.label_nl()));
+                props.push(ifc.add_prop_real(&format!("Snijwerk_{n}_Diepte_mm"), item.depth_mm));
+                props.push(ifc.add_prop_int(&format!("Snijwerk_{n}_Herhalingen"), i64::from(item.repeats)));
+            }
+            ifc.add_property_set(oh, "OFS_KozijnSnijwerk", element, &props);
+        }
     }
 
     // OFS_KozijnHangSluitwerk
@@ -1911,6 +2034,67 @@ mod tests {
         assert!(content.contains("'Cel_1_VullingDikte_mm'"));
         assert!(content.contains("'Cel_1_VullingUWaarde'"));
         assert!(!content.contains("'OFS_KozijnBeglazing'"));
+    }
+
+    /// Ornamental parts (#17) go out as elements of their own, each a simple
+    /// block where it stands, with its timber and what the workshop calls it.
+    #[test]
+    fn ornamental_parts_are_exported_as_elements_of_their_own() {
+        use crate::kozijn::{TrimKind, TrimPart};
+        let export = |kozijn: &Kozijn| {
+            let path = std::env::temp_dir().join(format!("ofs_trim_{}.ifc", kozijn.id));
+            let path_str = path.to_string_lossy().into_owned();
+            generate_ifc_with_lod(kozijn, &path_str, LodLevel::Lod200).unwrap();
+            let content = std::fs::read_to_string(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
+            content
+        };
+        let mut kozijn = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        assert!(!export(&kozijn).contains("IFCBUILDINGELEMENTPROXY("));
+
+        let part = |kind, x, y, w, h, t, quantity| TrimPart {
+            id: uuid::Uuid::new_v4(),
+            kind,
+            name: String::new(),
+            material: "meranti".into(),
+            width_mm: w,
+            height_mm: h,
+            thickness_mm: t,
+            x,
+            y,
+            quantity,
+        };
+        kozijn.trim_parts = vec![
+            part(TrimKind::Cap, -60.0, -180.0, 1120.0, 180.0, 28.0, 1),
+            part(TrimKind::Console, 0.0, 1400.0, 80.0, 160.0, 70.0, 2),
+            // a part that cannot be made is not exported
+            part(TrimKind::Rosette, 0.0, 0.0, 0.0, 80.0, 20.0, 1),
+        ];
+        let content = export(&kozijn);
+        // the cap, and the two consoles each where it stands
+        assert_eq!(content.matches("=IFCBUILDINGELEMENTPROXY(").count(), 3, "{content}");
+        assert_eq!(content.matches("'Kap',$,'Kap',").count(), 1);
+        assert_eq!(content.matches("'Console',$,'Console',").count(), 2);
+        assert_eq!(content.matches("'OFS_Sierdeel'").count(), 3);
+        assert!(content.contains("'StukID','',IFCLABEL('K07-S1')"));
+        assert!(content.contains("'StukID','',IFCLABEL('K07-S2')"));
+        assert!(content.contains("'Merk','',IFCLABEL('K07')"));
+        assert!(content.contains("'Breedte_mm','',IFCREAL(1120.000000)"));
+        assert!(content.contains("'Aantal','',IFCINTEGER(2)"));
+        assert!(content.contains("IFCMATERIAL('meranti',$,'Sierdeel')"));
+        // the cap stands above the frame: from 1.4 m up to 1.58 m
+        assert!(content.contains("IFCCARTESIANPOINT((-0.060000,1.580000))"), "{content}");
+        // one GlobalId each, and the same again on a second export
+        let ids = |text: &str| -> Vec<String> {
+            text.lines()
+                .filter(|l| l.contains("=IFCBUILDINGELEMENTPROXY("))
+                .map(|l| l.split('\'').nth(1).unwrap().to_string())
+                .collect()
+        };
+        let first = ids(&content);
+        assert_eq!(first.iter().collect::<std::collections::BTreeSet<_>>().len(), 3);
+        assert_eq!(first, ids(&export(&kozijn)));
+        assert!(content.contains("=IFCWINDOW("), "the frame itself is still there");
     }
 
     #[test]

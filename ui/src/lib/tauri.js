@@ -232,8 +232,21 @@ function wasmCommand(cmd, args) {
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
       case "update_frame_shape":
         return typeof wasm.update_frame_shape === "function"
-          ? J(wasm.update_frame_shape(args?.id, args?.shapeType, args?.archHeight, args?.topWidth, args?.leftAngle, args?.rightAngle))
+          ? J(wasm.update_frame_shape(args?.id, args?.shapeType, args?.archHeight, args?.topWidth, args?.leftAngle, args?.rightAngle, args?.polygonPoints == null ? null : JSON.stringify(args.polygonPoints)))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_frame_ornaments":
+        return typeof wasm.update_frame_ornaments === "function"
+          ? J(wasm.update_frame_ornaments(args?.id, args?.ornamentsJson))
+          : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_carvings":
+        if (typeof wasm.update_carvings !== "function") throw new Error("Snijwerk vraagt een nieuwere versie van de app.");
+        return J(wasm.update_carvings(args?.id, args?.carvingsJson));
+      case "update_cell_roeden":
+        if (typeof wasm.update_cell_roeden !== "function") throw new Error("Roeden vragen een nieuwere versie van de app.");
+        return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));
+      case "update_trim_parts":
+        if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
+        return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
       case "update_kozijn_layout":
         return typeof wasm.update_kozijn_layout === "function"
           ? J(wasm.update_kozijn_layout(args?.id, args?.layoutJson))
@@ -379,7 +392,7 @@ function wasmCommand(cmd, args) {
       case "update_bcf_topic_status":
       case "add_bcf_comment":
         return unavailableInWeb(cmd);
-      case "get_combinations": return [];
+      case "get_combinations": return J(wasm.get_project()).combinations || [];
       case "create_combination":
       case "add_to_combination":
       case "add_coupling":

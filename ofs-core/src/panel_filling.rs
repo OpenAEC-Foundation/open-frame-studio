@@ -30,6 +30,53 @@ pub struct PanelFilling {
     /// by thickness). Lets different vakvullingen sit at different depths (#6).
     #[serde(default)]
     pub setback_mm: Option<f64>,
+    /// Optional visual construction recipe for compound or period-style panels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub composition: Option<PanelComposition>,
+}
+
+/// Front-elevation details for a panel build-up. Dimensions remain tied to the
+/// opening; these settings describe its visible panel moulding and subdivisions.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelComposition {
+    #[serde(default)]
+    pub relief: PanelRelief,
+    /// Freehand lines in normalized panel coordinates, independent of opening size.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strokes: Vec<Vec<[f64; 2]>>,
+    #[serde(default)]
+    pub horizontal_divisions: u8,
+    #[serde(default)]
+    pub vertical_divisions: u8,
+    #[serde(default)]
+    pub ornament: PanelOrnament,
+}
+
+impl Default for PanelComposition {
+    fn default() -> Self {
+        Self { strokes: Vec::new(), relief: PanelRelief::Plain, horizontal_divisions: 0, vertical_divisions: 0, ornament: PanelOrnament::None }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelRelief {
+    #[default]
+    Plain,
+    Recessed,
+    Raised,
+    Beaded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PanelOrnament {
+    #[default]
+    None,
+    Rosette,
+    Fanlight,
+    ArtNouveau,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +138,7 @@ impl Default for PanelFilling {
             manufacturer: None,
             ventilation: None,
             setback_mm: None,
+            composition: None,
         }
     }
 }

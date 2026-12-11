@@ -240,10 +240,13 @@ pub fn generate_workshop_pdf(
     let dim_m: f32 = 25.0;
     let aw = daw - 2.0 * dim_m;
     let ah = dah - 2.0 * dim_m;
-    let fitted_scale = (aw / ow).min(ah / oh) * 0.85;
+    // The frame with what stands outside it: a cap above, consoles below (#17).
+    let [left, top, right, bottom] = kozijn.trim_extents().map(|v| v as f32);
+    let (tw, th) = (right - left, bottom - top);
+    let fitted_scale = (aw / tw).min(ah / th) * 0.85;
     let sc = 1.0 / (1.0 / fitted_scale).ceil().max(1.0);
-    let ox = margin + dim_m + (aw - ow * sc) / 2.0;
-    let oy = margin + tb_h + dim_m + (ah - oh * sc) / 2.0;
+    let ox = margin + dim_m + (aw - tw * sc) / 2.0 - left * sc;
+    let oy = margin + tb_h + dim_m + (ah - th * sc) / 2.0 + (bottom - oh) * sc;
 
     let sx = |v: f32| -> f32 { ox + v * sc };
     let sy = |v: f32| -> f32 { oy + v * sc };
@@ -309,6 +312,61 @@ pub fn generate_workshop_pdf(
             let right = r.x + r.width;
             let bottom = r.y + r.height;
             draw_member(&[[r.x, r.y], [right, r.y], [right, bottom], [r.x, bottom]]);
+        }
+    }
+    // Roeden (#17): each bar as a line of its own width along its centre line.
+    for cr in &geometry.cell_rects {
+        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        if cr.roeden.is_empty() { continue; }
+        ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+        // millimetres on paper to points
+        ops.push(Op::SetOutlineThickness { pt: Pt((roeden.width_mm as f32 * sc * 2.8346).max(0.6)) });
+        for bar in &cr.roeden {
+            let points = bar.points.iter().map(|&[x, y]| LinePoint {
+                p: Point { x: Mm(sx(x as f32)).into(), y: Mm(sy(oh - y as f32)).into() },
+                bezier: false,
+            }).collect();
+            ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
+        }
+    }
+
+    // Ornamental parts (#17): each a block where it stands, with its piece
+    // number as on the list of ornamental parts.
+    ops.push(Op::SetFillColor { col: col(WHITE_C) });
+    ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+    ops.push(Op::SetOutlineThickness { pt: Pt(0.55) });
+    for (number, part) in kozijn.made_trim_parts() {
+        for x in part.places(frame.outer_width) {
+            let (x0, x1) = (x as f32, (x + part.width_mm) as f32);
+            let (y0, y1) = (oh - part.y as f32, oh - (part.y + part.height_mm) as f32);
+            let points = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+                .iter()
+                .map(|&[px, py]| LinePoint {
+                    p: Point { x: Mm(sx(px)).into(), y: Mm(sy(py)).into() },
+                    bezier: false,
+                })
+                .collect();
+            ops.push(Op::DrawPolygon { polygon: Polygon {
+                rings: vec![PolygonRing { points }], mode: PaintMode::FillStroke,
+                winding_order: WindingOrder::NonZero,
+            }});
+            ops.extend(text_ops(
+                &format!("S{number}"), 6.0, sx(x0) + 1.0, sy((y0 + y1) / 2.0) - 1.0, font(), DEEP_FORGE,
+            ));
+        }
+    }
+    // Snijwerk (#17): the lines of each motif where they are cut; a cut-out
+    // is drawn heavier than relief.
+    ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+    for carved in &geometry.carvings {
+        let heavy = carved.technique == crate::carving::CarvingTechnique::CutOut;
+        ops.push(Op::SetOutlineThickness { pt: Pt(if heavy { 0.7 } else { 0.3 }) });
+        for line in &carved.lines {
+            let points = line.iter().map(|&[x, y]| LinePoint {
+                p: Point { x: Mm(sx(x as f32)).into(), y: Mm(sy(oh - y as f32)).into() },
+                bezier: false,
+            }).collect();
+            ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
         }
     }
     let extra = workshop_dimensions::draw(&mut ops, kozijn, &geometry, [ox, sy(oh)], sc);
@@ -787,5 +845,162 @@ mod kozijnstaat_columns {
             ..Default::default()
         });
         assert_eq!(cell_infills(&k), "HR++, Deurpaneel");
+    }
+}
+
+#[cfg(test)]
+mod trim_exports {
+    use super::*;
+
+    fn ornate() -> Kozijn {
+        let mut k = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        k.set_trim_parts(
+            r#"[{"kind":"cap","material":"meranti","widthMm":1120,"heightMm":180,"thicknessMm":28,"x":-60,"y":-180},
+                {"kind":"console","material":"meranti","widthMm":80,"heightMm":160,"thicknessMm":70,"x":0,"y":1400,"quantity":2}]"#,
+        )
+        .unwrap();
+        k
+    }
+
+    /// The workshop drawing of a frame with ornamental parts (#17) is made,
+    /// and is larger than the one without: the parts are drawn on it.
+    #[test]
+    fn the_workshop_drawing_draws_the_ornamental_parts() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("ofs_workshop_{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
+            assert!(bytes.starts_with(b"%PDF"));
+            bytes.len()
+        };
+        let plain = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        assert!(size(&ornate()) > size(&plain));
+    }
+
+    /// The production lists as CSV carry a list of the ornamental parts, and
+    /// only when there are any.
+    #[test]
+    fn the_csv_export_has_a_list_of_ornamental_parts() {
+        let dir = std::env::temp_dir().join(format!("ofs_trim_csv_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lists = |k: &Kozijn| vec![crate::production::compute_production_data(k)];
+        crate::export::csv_production::generate_production_csv(&lists(&ornate()), dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("sierdelen.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 3, "{text}");
+        assert!(rows[0].contains("Soort") && rows[0].contains("Dikte_mm"));
+        assert!(rows[1].contains("K07-S1") && rows[1].contains("Kap") && rows[1].contains("1120"));
+        assert!(rows[2].contains("K07-S2") && rows[2].contains("Console") && rows[2].contains("1.79"));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let dir = std::env::temp_dir().join(format!("ofs_trim_csv_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let plain = Kozijn::new("Gewoon", "K08", 1000.0, 1400.0);
+        crate::export::csv_production::generate_production_csv(&lists(&plain), dir.to_str().unwrap()).unwrap();
+        assert!(!dir.join("sierdelen.csv").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod roeden_exports {
+    use super::*;
+
+    fn barred() -> Kozijn {
+        let mut k = Kozijn::new("Roedenraam", "K03", 1000.0, 1400.0);
+        k.set_cell_roeden(0, r#"{"pattern":"grid","vertical":1,"horizontal":2,"kind":"dividing","widthMm":28}"#).unwrap();
+        k
+    }
+
+    /// The geometry carries the bars of a cell (#17), and none for a cell without.
+    #[test]
+    fn the_geometry_carries_the_bars_of_a_cell() {
+        let geometry = crate::geometry::compute_2d_geometry(&barred());
+        assert_eq!(geometry.cell_rects[0].roeden.len(), 3);
+        let json = serde_json::to_value(&geometry).unwrap();
+        assert_eq!(json["cellRects"][0]["roeden"].as_array().unwrap().len(), 3);
+        assert!(json["cellRects"][0]["roeden"][0]["lengthMm"].as_f64().unwrap() > 1000.0);
+        let plain = crate::geometry::compute_2d_geometry(&Kozijn::new("Gewoon", "K04", 1000.0, 1400.0));
+        assert!(serde_json::to_value(&plain).unwrap()["cellRects"][0].get("roeden").is_none());
+    }
+
+    #[test]
+    fn the_workshop_drawing_and_the_csv_carry_the_bars() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir().join(format!("ofs_roeden_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            std::fs::read(&path).unwrap().len()
+        };
+        assert!(size(&barred()) > size(&Kozijn::new("Roedenraam", "K03", 1000.0, 1400.0)));
+
+        let lists = vec![crate::production::compute_production_data(&barred())];
+        crate::export::csv_production::generate_production_csv(&lists, dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("roedenlijst.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 4, "{text}");
+        assert!(rows[1].contains("K03-V1-R1") && rows[1].contains("Glasdelend") && rows[1].contains("28") && rows[1].contains("nee"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_ifc_export_says_the_bars_of_a_cell() {
+        let k = barred();
+        let path = std::env::temp_dir().join(format!("ofs_roeden_{}.ifc", k.id));
+        crate::export::ifc::generate_ifc(&k, path.to_str().unwrap()).unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert!(content.contains("'Cel_1_Roeden','',IFCLABEL('raster')"), "{content}");
+        assert!(content.contains("'Cel_1_RoedeUitvoering','',IFCLABEL('Glasdelend')"));
+        assert!(content.contains("'Cel_1_RoedeBreedte_mm','',IFCREAL(28.000000)"));
+        assert!(content.contains("'Cel_1_RoedeAantal','',IFCINTEGER(3)"));
+        assert!(content.contains("'Cel_1_RoedeLengte_mm'"));
+    }
+}
+
+#[cfg(test)]
+mod carving_exports {
+    use super::*;
+
+    fn carved() -> Kozijn {
+        let mut k = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        k.set_carvings(r#"[{"on":"frame_top","name":"Bladrank","technique":"cut_out","depthMm":12,"paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2,"repeat":3}]"#).unwrap();
+        k
+    }
+
+    #[test]
+    fn the_workshop_drawing_the_csv_and_the_ifc_carry_the_carvings() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir().join(format!("ofs_snijwerk_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            std::fs::read(&path).unwrap().len()
+        };
+        assert!(size(&carved()) > size(&Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0)));
+
+        let lists = vec![crate::production::compute_production_data(&carved())];
+        crate::export::csv_production::generate_production_csv(&lists, dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("snijwerk.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 2, "{text}");
+        for word in ["K07-B1", "K07-DB", "Bovendorpel", "Bladrank", "Uitgezaagd", "12"] {
+            assert!(rows[1].contains(word), "{word} in {}", rows[1]);
+        }
+
+        let path = dir.join("snijwerk.ifc");
+        crate::export::ifc::generate_ifc(&carved(), path.to_str().unwrap()).unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("'OFS_KozijnSnijwerk'"));
+        assert!(content.contains("'Snijwerk_1_OpStuk','',IFCLABEL('K07-DB')"));
+        assert!(content.contains("'Snijwerk_1_Motief','',IFCLABEL('Bladrank')"));
+        assert!(content.contains("'Snijwerk_1_Herhalingen','',IFCINTEGER(3)"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

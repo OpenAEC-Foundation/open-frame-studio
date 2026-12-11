@@ -328,7 +328,7 @@ export async function removeFrameExtension(extensionIndex) {
   await refreshProject();
 }
 
-export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngle, rightAngle) {
+export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngle, rightAngle, polygonPoints = null) {
   const k = get(currentKozijn);
   if (!k) return;
   pushSnapshot();
@@ -338,10 +338,80 @@ export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngl
     topWidth: topWidth || null,
     leftAngle: leftAngle || null,
     rightAngle: rightAngle || null,
+    polygonPoints,
   });
   currentKozijn.set(updated);
   await refreshProject();
   await refreshGeometry(updated.id);
+}
+
+export async function updateFrameOrnaments(ornaments) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(ornaments));
+  pushSnapshot();
+  currentKozijn.set({ ...k, ornaments: plain });
+  try {
+    const updated = await invoke("update_frame_ornaments", { id: k.id, ornamentsJson: JSON.stringify(plain) });
+    if (updated?.id) currentKozijn.set({ ...updated, ornaments: plain });
+  } catch (e) {
+    console.error("Ornamenten opslaan mislukt:", e);
+  }
+  await refreshProject();
+  await refreshGeometry(k.id);
+}
+
+/**
+ * Replace the carvings of the current kozijn (#17). The store takes what the
+ * backend kept; a carving that cannot be made is refused there, and the error
+ * is the caller's to show.
+ */
+export async function updateCarvings(carvings) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(carvings));
+  const updated = await invoke("update_carvings", { id: k.id, carvingsJson: JSON.stringify(plain) });
+  if (!updated?.id) throw new Error("Snijwerk is niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
+/**
+ * Set the glazing bars of a cell of the current kozijn (#17), or take them
+ * away with `null`. The store takes what the backend kept; a pattern that
+ * cannot be made is refused there, and the error is the caller's to show.
+ */
+export async function updateCellRoeden(cellIndex, roeden) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_cell_roeden", { id: k.id, cellIndex, roedenJson: JSON.stringify(roeden ?? null) });
+  if (!updated?.id) throw new Error("Roeden zijn niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
+/**
+ * Replace the ornamental parts of the current kozijn (#17). The store takes
+ * what the backend kept: a part that cannot be made is refused there, and the
+ * error is the caller's to show.
+ */
+export async function updateTrimParts(trimParts) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(trimParts));
+  const updated = await invoke("update_trim_parts", { id: k.id, trimPartsJson: JSON.stringify(plain) });
+  if (!updated?.id) throw new Error("Sierdelen zijn niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
 }
 
 export async function updateCornerJoints(joints) {

@@ -1,22 +1,27 @@
 <script>
+  import { _ } from "svelte-i18n";
+  import PanelDrawing from "./PanelDrawing.svelte";
   import {
     currentKozijn,
     selectedCellIndex,
+    selectedLayoutLeafId,
     updateCellPanelFilling,
+    setKozijnLayout,
   } from "../../stores/kozijn.js";
+  import { ensureIds, findNode, patchVulling } from "../../lib/layout.js";
 
   let { visible = true } = $props();
 
   const FILLING_TYPES = [
-    { value: "sandwich", label: "Sandwichpaneel" },
-    { value: "solid", label: "Massief paneel" },
-    { value: "door_panel", label: "Deurpaneel" },
-    { value: "ventilation", label: "Ventilatierooster" },
-    { value: "blind", label: "Blind paneel" },
+    { value: "sandwich" },
+    { value: "solid" },
+    { value: "door_panel" },
+    { value: "ventilation" },
+    { value: "blind" },
   ];
   const MOUNTINGS = [
-    { value: "kalf", label: "Op kalf" },
-    { value: "glass", label: "Op glas" },
+    { value: "kalf" },
+    { value: "glass" },
   ];
 
   const DEFAULT_FILLING = {
@@ -29,6 +34,7 @@
     manufacturer: "",
     ventilation: null,
     setbackMm: null,
+    composition: { relief: "plain", horizontalDivisions: 0, verticalDivisions: 0, ornament: "none" },
   };
 
   let collapsed = $state(false);
@@ -38,17 +44,24 @@
       ? $currentKozijn.cells[$selectedCellIndex]
       : null
   );
+  let layoutTree = $derived(ensureIds($currentKozijn?.layout ?? null));
+  let selectedLeaf = $derived(layoutTree && $selectedLayoutLeafId ? findNode(layoutTree, $selectedLayoutLeafId) : null);
+  let layoutFilling = $derived(selectedLeaf?.kind === "leaf" && selectedLeaf.vulling?.type === "paneel");
+  let selectedFilling = $derived(layoutFilling ? selectedLeaf.vulling.filling : selectedCell?.panelFilling);
 
   // A door leaf holds glass, or a panel of its own design (#14).
-  let isDoor = $derived(selectedCell?.panelType === "door");
+  // A panel leaf of the free layout goes first; the door choice is for a grid cell.
+  let isDoor = $derived(!layoutFilling && selectedCell?.panelType === "door");
   let doorHasPanel = $derived(isDoor && !!selectedCell?.panelFilling);
 
-  // Vakvulling applies to closed-panel and ventilation cells, and to a door.
+  // Vakvulling applies to a panel leaf of the free layout, to closed-panel and
+  // ventilation cells, and to a door.
   let isFillable = $derived(
-    !!selectedCell &&
-      (selectedCell.panelType === "panel" ||
-        selectedCell.panelType === "ventilation" ||
-        isDoor)
+    layoutFilling ||
+      (!!selectedCell &&
+        (selectedCell.panelType === "panel" ||
+          selectedCell.panelType === "ventilation" ||
+          isDoor))
   );
 
   const DOOR_TYPES = ["door_panel", "solid", "sandwich"];
@@ -69,17 +82,21 @@
   }
 
   // Current filling merged with defaults so the inputs always have a value.
-  let pf = $derived({ ...DEFAULT_FILLING, ...(selectedCell?.panelFilling || {}) });
+  let pf = $derived({ ...DEFAULT_FILLING, ...(selectedFilling || {}) });
 
   async function update(patch) {
-    if ($selectedCellIndex === null) return;
+    if ($selectedCellIndex === null && !layoutFilling) return;
     const next = { ...pf, ...patch };
     if (next.fillingType === "ventilation") {
       next.ventilation = next.ventilation || { mounting: "kalf", capacityDm3s: 10 };
     } else {
       next.ventilation = null;
     }
-    await updateCellPanelFilling($selectedCellIndex, next);
+    if (layoutFilling && $selectedLayoutLeafId) {
+      setKozijnLayout(patchVulling(layoutTree, $selectedLayoutLeafId, { filling: next }));
+    } else if ($selectedCellIndex !== null) {
+      await updateCellPanelFilling($selectedCellIndex, next);
+    }
   }
 
   function updateVent(patch) {
@@ -97,16 +114,16 @@
   <div class="filling-panel">
     <button class="collapse-header" onclick={() => (collapsed = !collapsed)}>
       <span class="collapse-icon" class:open={!collapsed}>&#9656;</span>
-      <h3>{isDoor ? "Deurvulling" : "Vakvulling"}</h3>
+      <h3>{isDoor ? $_('filling.doorTitle') : $_('filling.title')}</h3>
     </button>
 
     {#if !collapsed && isDoor}
       <div class="section">
         <div class="field">
-          <label>Deurblad</label>
+          <label>{$_('filling.doorLeaf')}</label>
           <select value={doorHasPanel ? "panel" : "glass"} onchange={(e) => setDoorLeaf(e.target.value)}>
-            <option value="glass">Glas</option>
-            <option value="panel">Paneel (dichte deur)</option>
+            <option value="glass">{$_('filling.glass')}</option>
+            <option value="panel">{$_('filling.closedDoor')}</option>
           </select>
         </div>
       </div>
@@ -115,22 +132,22 @@
     {#if !collapsed && (!isDoor || doorHasPanel)}
       <div class="section">
         <div class="field">
-          <label>Type</label>
+          <label>{$_('filling.kindLabel')}</label>
           <select value={pf.fillingType} onchange={(e) => update({ fillingType: e.target.value })}>
             {#each FILLING_TYPES.filter((t) => !isDoor || DOOR_TYPES.includes(t.value)) as t}
-              <option value={t.value}>{t.label}</option>
+              <option value={t.value}>{$_('filling.kind.' + t.value)}</option>
             {/each}
           </select>
         </div>
 
         <div class="field">
-          <label>Materiaal</label>
+          <label>{$_('filling.material')}</label>
           <input value={pf.material} onchange={(e) => update({ material: e.target.value })} />
         </div>
 
         <div class="field-row">
           <div class="field">
-            <label>Dikte (mm)</label>
+            <label>{$_('filling.thickness')}</label>
             <input
               type="number"
               min="4"
@@ -149,7 +166,7 @@
             />
           </div>
           <div class="field">
-            <label title="Inzetdiepte t.o.v. de binnenkant; leeg = automatisch gecentreerd">Inzet (mm)</label>
+            <label title={$_('filling.setbackTitle')}>{$_('filling.setback')}</label>
             <input
               type="number"
               step="1"
@@ -160,13 +177,48 @@
           </div>
         </div>
 
+        <div class="field">
+          <label>{$_('filling.composition')}</label>
+          <select value={pf.composition?.relief || "plain"}
+            onchange={(e) => update({ composition: { ...pf.composition, relief: e.target.value } })}>
+            <option value="plain">{$_('filling.relief.plain')}</option>
+            <option value="recessed">{$_('filling.relief.recessed')}</option>
+            <option value="raised">{$_('filling.relief.raised')}</option>
+            <option value="beaded">{$_('filling.relief.beaded')}</option>
+          </select>
+        </div>
         <div class="field-row">
           <div class="field">
-            <label>Kleur (RAL)</label>
+            <label>{$_('filling.divisionsH')}</label>
+            <input type="number" min="0" max="4" step="1" value={pf.composition?.horizontalDivisions ?? 0}
+              onchange={(e) => update({ composition: { ...pf.composition, horizontalDivisions: Math.max(0, Math.min(4, Number(e.target.value) || 0)) } })} />
+          </div>
+          <div class="field">
+            <label>{$_('filling.divisionsV')}</label>
+            <input type="number" min="0" max="4" step="1" value={pf.composition?.verticalDivisions ?? 0}
+              onchange={(e) => update({ composition: { ...pf.composition, verticalDivisions: Math.max(0, Math.min(4, Number(e.target.value) || 0)) } })} />
+          </div>
+        </div>
+        <PanelDrawing strokes={pf.composition?.strokes || []} onchange={strokes => update({ composition: { ...pf.composition, strokes } })} />
+        <div class="field">
+          <label>{$_('filling.ornament')}</label>
+          <select value={pf.composition?.ornament || "none"}
+            onchange={(e) => update({ composition: { ...pf.composition, ornament: e.target.value } })}>
+            <option value="none">{$_('filling.ornament.none')}</option>
+            <option value="rosette">{$_('filling.ornament.rosette')}</option>
+            <option value="fanlight">{$_('filling.ornament.fanlight')}</option>
+            <option value="art_nouveau">{$_('filling.ornament.art_nouveau')}</option>
+          </select>
+          <p class="hint-text">{$_('filling.compositionHint')}</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>{$_('filling.color')}</label>
             <input value={pf.color} onchange={(e) => update({ color: e.target.value })} />
           </div>
           <div class="field">
-            <label>Randband</label>
+            <label>{$_('filling.edgeBanding')}</label>
             <input value={pf.edgeBanding} onchange={(e) => update({ edgeBanding: e.target.value })} />
           </div>
         </div>
@@ -174,18 +226,18 @@
         {#if pf.fillingType === "ventilation"}
           <div class="field-row">
             <div class="field">
-              <label>Montage</label>
+              <label>{$_('filling.mounting')}</label>
               <select
                 value={pf.ventilation?.mounting || "kalf"}
                 onchange={(e) => updateVent({ mounting: e.target.value })}
               >
                 {#each MOUNTINGS as m}
-                  <option value={m.value}>{m.label}</option>
+                  <option value={m.value}>{$_('filling.mounting.' + m.value)}</option>
                 {/each}
               </select>
             </div>
             <div class="field">
-              <label>Capaciteit (dm³/s)</label>
+              <label>{$_('filling.capacity')}</label>
               <input
                 type="number"
                 min="0"

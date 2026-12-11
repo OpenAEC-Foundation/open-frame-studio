@@ -44,6 +44,85 @@ pub fn generate_production_csv(
         write_paneellijst(production_data, output_dir)?;
     }
 
+    // Carvings (#17) only if a kozijn has any
+    if production_data.iter().any(|p| !p.carving_list.is_empty()) {
+        let mut w = create_csv(output_dir, "snijwerk.csv")?;
+        write_row(&mut w, &["Kozijn", "Pos", "Op_stuk", "Onderdeel", "Motief", "Techniek", "Diepte_mm", "Herhalingen", "Baanlengte_mm"])?;
+        for prod in production_data {
+            for item in &prod.carving_list {
+                write_row(
+                    &mut w,
+                    &[
+                        &prod.kozijn_mark,
+                        &item.piece_id,
+                        &item.on_piece,
+                        &item.member,
+                        &item.motif,
+                        &item.technique,
+                        &format!("{}", item.depth_mm),
+                        &format!("{}", item.repeats),
+                        &format!("{}", item.path_length_mm.round() as i64),
+                    ],
+                )?;
+            }
+        }
+    }
+
+    // Glazing bars (#17) only if a cell has any
+    if production_data.iter().any(|p| !p.roede_list.is_empty()) {
+        let mut w = create_csv(output_dir, "roedenlijst.csv")?;
+        write_row(&mut w, &["Kozijn", "Pos", "Uitvoering", "Breedte_mm", "Lengte_mm", "Gebogen", "Aantal"])?;
+        for prod in production_data {
+            for item in &prod.roede_list {
+                write_row(
+                    &mut w,
+                    &[
+                        &prod.kozijn_mark,
+                        &item.piece_id,
+                        &item.kind,
+                        &format!("{}", item.width_mm.round() as i64),
+                        &format!("{}", item.length_mm.round() as i64),
+                        if item.curved { "ja" } else { "nee" },
+                        &format!("{}", item.quantity),
+                    ],
+                )?;
+            }
+        }
+    }
+
+    // Ornamental parts (#17) only if a kozijn has any
+    if production_data.iter().any(|p| !p.trim_list.is_empty()) {
+        write_sierdelen(production_data, output_dir)?;
+    }
+
+    Ok(())
+}
+
+fn write_sierdelen(data: &[ProductionData], dir: &str) -> Result<(), String> {
+    let mut w = create_csv(dir, "sierdelen.csv")?;
+    write_row(
+        &mut w,
+        &["Kozijn", "Pos", "Soort", "Naam", "Materiaal", "Breedte_mm", "Hoogte_mm", "Dikte_mm", "Aantal", "Volume_dm3"],
+    )?;
+    for prod in data {
+        for item in &prod.trim_list {
+            write_row(
+                &mut w,
+                &[
+                    &prod.kozijn_mark,
+                    &item.piece_id,
+                    &item.kind,
+                    &item.name,
+                    &item.material,
+                    &format!("{}", item.width_mm.round() as i64),
+                    &format!("{}", item.height_mm.round() as i64),
+                    &format!("{}", item.thickness_mm.round() as i64),
+                    &format!("{}", item.quantity),
+                    &format!("{:.2}", item.volume_dm3),
+                ],
+            )?;
+        }
+    }
     Ok(())
 }
 

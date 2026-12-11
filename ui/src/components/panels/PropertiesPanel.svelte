@@ -1,4 +1,6 @@
 <script>
+  import { historicalForms, historicalContour } from "../../lib/historicalContours.js";
+  import { historicalHead } from "../../lib/ornamentDesign.js";
   import { _, locale } from "svelte-i18n";
   import { invoke } from "../../lib/tauri.js";
   import {
@@ -39,26 +41,26 @@
   import ArchEndMeasure from "./ArchEndMeasure.svelte";
   import ReceivedMortises from "./ReceivedMortises.svelte";
   import PanelFillingPanel from "./PanelFillingPanel.svelte";
+  import FrameOrnamentPanel from "./FrameOrnamentPanel.svelte";
+  import TrimPartsPanel from "./TrimPartsPanel.svelte";
+  import CarvingPanel from "./CarvingPanel.svelte";
+  import OrnamentLibraryPanel from "./OrnamentLibraryPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
+  import RoedenPanel from "./RoedenPanel.svelte";
   import ProfileSelector from "./ProfileSelector.svelte";
   import PerimeterStopPanel from "./PerimeterStopPanel.svelte";
   import ProfileCrossSection from "./ProfileCrossSection.svelte";
   import { RAL_COLORS, ralToHex } from "../../lib/ral-colors.js";
-
-  // Shapes that are not fully implemented in the UI/backend (no input fields,
-  // or parameters that never reach the geometry). They stay in the ShapeType
-  // enum so old projects still load; a loaded kozijn with such a shape shows
-  // it as a disabled option so the value never mutates silently, but new
-  // selection is not offered.
-  const EXPERIMENTAL_SHAPES = {
-    elliptical: "props.elliptical",
-    triangle: "props.triangle",
-    polygon: "props.polygon",
-  };
+  import { resolveProfileSnapshot } from "../../lib/profileSnapshot.js";
 
   let editWidth = 0;
   let editHeight = 0;
   let thermalResult = null;
+  // Shapes without input fields, whose sizes never reach the geometry. A project
+  // that carries one shows it as a disabled option; it is not offered anew.
+  const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
+  let contourText = "";
+  let formPreset = "basket";
   const battenWidths = [100, 120, 140, 160];
 
   $: if ($currentKozijn) {
@@ -82,6 +84,12 @@
   }
   $: opening = selectedOpening($currentKozijn, $currentGeometry, $selectedLayoutLeafId, $selectedCellIndex);
   $: systemMaterial = ["pvc", "aluminum"].includes($currentKozijn?.frame.material) ? $currentKozijn.frame.material : null;
+  $: woodBased = typeof $currentKozijn?.frame.material === "object" || $currentKozijn?.frame.material === "wood_aluminum";
+  $: activeShape = $currentKozijn?.frame.shape?.shapeType ?? "rectangular";
+  $: supportedShapes = woodBased
+    ? ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid", "polygon"]
+    : ["rectangular"];
+  $: if (activeShape === "polygon") contourText = JSON.stringify($currentKozijn?.frame.shape?.polygonPoints ?? [], null, 2);
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
@@ -128,6 +136,43 @@
   function handlePanelTypeChange(e) {
     if ($selectedCellIndex === null) return;
     updateCellType($selectedCellIndex, e.target.value, null);
+  }
+
+  async function handleMaterialChange(material) {
+    const candidates = ($allProfiles || []).filter(p => p.material === material && (p.applicableAs || []).includes("frame"));
+    const profile = candidates.find(p => p.id === $currentKozijn?.frame?.profile?.id) || candidates[0];
+    if (!profile) {
+      toast.warning($_('frameMaterial.noProfile', { values: { material } }));
+      return;
+    }
+    await updateFrameProfile(profile.id, profile.name, profile.width, profile.depth,
+      resolveProfileSnapshot(profile), profile.material, profile.materialSubtype);
+    if (material === "pvc" || material === "aluminum") {
+      const current = $currentKozijn?.frame?.shape?.shapeType;
+      if (current && current !== "rectangular") {
+        await updateFrameShape("rectangular", null, null, null, null);
+      }
+    }
+  }
+
+  function setArtNouveauContour(mirror) {
+    return updateFrameShape("polygon", null, null, null, null, historicalHead($currentKozijn.frame, mirror));
+  }
+
+  function applyContourText(event) {
+    try {
+      const points = JSON.parse(event.currentTarget.value);
+      if (!Array.isArray(points) || points.length < 3 || points.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) {
+        throw new Error($_('contour.errMin'));
+      }
+      const { outerWidth, outerHeight } = $currentKozijn.frame;
+      if (points.length > 100 || points.some(([x, y]) => x < 0 || y < 0 || x > outerWidth || y > outerHeight)) {
+        throw new Error($_('contour.errRange', { values: { width: outerWidth, height: outerHeight } }));
+      }
+      updateFrameShape("polygon", null, null, null, null, points);
+    } catch (e) {
+      toast.warning($_('contour.notUpdated', { values: { reason: e.message } }));
+    }
   }
 
   function getMemberLabel(member) {
@@ -288,6 +333,23 @@
         <label>{$_('props.material')}</label>
         <div class="value">{$currentKozijn.frame.material?.wood ||
           $_('material.' + ($currentKozijn.frame.material === 'wood_aluminum' ? 'woodAluminum' : $currentKozijn.frame.material))}</div>
+        <div class="material-switch" role="group" aria-label={$_('frameMaterial.choose')}>
+          {#each [
+            { id: "wood", label: "material.wood" },
+            { id: "pvc", label: "frameMaterial.pvcShort" },
+            { id: "aluminum", label: "material.aluminum" },
+            { id: "wood_aluminum", label: "frameMaterial.woodAluShort" },
+          ] as option}
+            {@const selected = option.id === "wood"
+              ? typeof $currentKozijn.frame.material === "object"
+              : $currentKozijn.frame.material === option.id}
+            <button type="button" class:active={selected} aria-pressed={selected}
+              onclick={() => handleMaterialChange(option.id)}>{$_(option.label)}</button>
+          {/each}
+        </div>
+        {#if !woodBased}
+          <p class="hint-text">{$_('frameMaterial.rectOnly')}</p>
+        {/if}
       </div>
     </div>
 
@@ -350,24 +412,32 @@
       <h3>{$_('props.shape')}</h3>
       <div class="field">
         <label>{$_('props.frameShape')}</label>
-        <select
-          value={$currentKozijn.frame.shape?.shapeType || "rectangular"}
-          onchange={(e) => updateFrameShape(e.target.value, e.target.value === "arched" ? $currentKozijn.frame.outerWidth / 6 : null)}
-        >
-          <option value="rectangular">{$_('props.rectangular')}</option>
-          <option value="arched">{$_('props.arched')}</option>
-          <option value="round">{$_('props.round')}</option>
-          <option value="trapezoid">{$_('props.trapezoid') || "Trapezium (schuine stijlen)"}</option>
-          <option value="arched_trapezoid">{$_('props.archedTrapezoid') || "Boog + trapezium"}</option>
-          {#if EXPERIMENTAL_SHAPES[$currentKozijn.frame.shape?.shapeType]}
-            <!-- Shape carried by a loaded project: shown but not selectable,
-                 so the stored value never mutates silently. -->
-            <option value={$currentKozijn.frame.shape.shapeType} disabled>
-              {$_(EXPERIMENTAL_SHAPES[$currentKozijn.frame.shape.shapeType])} ({$_('props.experimental') || "experimenteel"})
-            </option>
+        <select value={activeShape}
+          onchange={(e) => updateFrameShape(e.target.value, e.target.value === "arched" || e.target.value === "arched_trapezoid" ? $currentKozijn.frame.outerWidth / 6 : null)}>
+          {#if !supportedShapes.includes(activeShape)}
+            <option value={activeShape} disabled>{EXPERIMENTAL_SHAPES.includes(activeShape)
+              ? `${$_('props.' + activeShape)} (${$_('props.experimental')})`
+              : `${activeShape} — ${$_('contour.notForMaterial')}`}</option>
           {/if}
+          {#each supportedShapes as shape}
+            <option value={shape}>{shape === "polygon" ? $_('contour.polygon') : $_(`props.${shape === "arched_trapezoid" ? "archedTrapezoid" : shape}`)}</option>
+          {/each}
         </select>
       </div>
+      {#if activeShape === "polygon"}
+        <div class="field">
+          <label>{$_('contour.title')}</label>
+          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(false)}>{$_('contour.whiplash')}</button>
+          <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(true)}>{$_('contour.whiplashMirrored')}</button>
+          <label for="historic-contour">{$_('contour.historic')}</label>
+          <select id="historic-contour" bind:value={formPreset}>
+            {#each historicalForms as [value]}<option {value}>{$_('contour.form.' + value)}</option>{/each}
+          </select>
+          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, historicalContour(formPreset, $currentKozijn.frame))}>{$_('contour.apply')}</button>
+          <p class="hint-text">{$_('contour.pointsHint')}</p>
+          <textarea rows="7" value={contourText} onblur={applyContourText} spellcheck="false" aria-label={$_('contour.pointsLabel')}></textarea>
+        </div>
+      {/if}
       {#if $currentKozijn.frame.shape?.shapeType === "arched" || $currentKozijn.frame.shape?.shapeType === "arched_trapezoid"}
         <div class="field">
           <label>{$_('props.archHeight')}</label>
@@ -415,6 +485,11 @@
              ofs-core geometry.rs). -->
       {/if}
     </div>
+
+    {#if woodBased}<FrameOrnamentPanel kozijn={$currentKozijn} />{/if}
+    {#if woodBased || $currentKozijn.trimParts?.length}<TrimPartsPanel kozijn={$currentKozijn} />{/if}
+    {#if woodBased || $currentKozijn.carvings?.length}<CarvingPanel kozijn={$currentKozijn} />{/if}
+    {#if woodBased}<OrnamentLibraryPanel kozijn={$currentKozijn} />{/if}
 
     {#if $currentKozijn.layout}
       <div class="section">
@@ -666,6 +741,7 @@
       </div>
       <GlazingPanel />
       <GlaslatPanel visible={true} />
+      <RoedenPanel visible={true} />
       <PanelFillingPanel visible={true} />
       <HardwarePanel leaves={opening?.hardwareLeaves ?? []} />
       <JointPanel visible={true} />
@@ -1108,5 +1184,39 @@
   .edge-row select:focus {
     outline: none;
     border-color: var(--amber);
+  }
+
+  .material-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .material-switch button {
+    padding: 6px 4px;
+    border: var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-alt);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 11px;
+  }
+
+  .material-switch button.active {
+    border-color: var(--amber);
+    color: var(--text-primary);
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+    padding: 6px;
+    border: var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-alt);
+    color: var(--text-primary);
+    font: 11px/1.45 var(--font-mono, monospace);
   }
 </style>

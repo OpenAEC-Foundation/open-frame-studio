@@ -11,6 +11,7 @@
   import { get } from "svelte/store";
   import { layoutToRects, splitLeafAt, ensureIds } from "../../lib/layout.js";
   import { contourPath } from "../../lib/contour2d.js";
+  import { trimExtents } from "../../lib/trimParts.js";
 
   const dayClipId = $props.id();
   let dayPath = $state(null);
@@ -63,9 +64,12 @@
     if (rect.width === 0 || rect.height === 0) return;
 
     const outer = $currentGeometry.outerRect;
+    // The frame with what stands outside it: a cap above, consoles below (#17).
+    const box = trimExtents($currentKozijn);
+    const [over, above] = [Math.max(0, -box.left), Math.max(0, -box.top)];
     // Add padding for dimension lines (3 levels of offset + labels)
-    const contentW = outer.width + 160;
-    const contentH = outer.height + 160;
+    const contentW = Math.max(outer.width, box.right) + over + 160;
+    const contentH = Math.max(outer.height, box.bottom) + above + 160;
 
     const scaleX = (rect.width - 60) / contentW;
     const scaleY = (rect.height - 60) / contentH;
@@ -77,8 +81,8 @@
     const scaledW = contentW * newZoom;
     const scaledH = contentH * newZoom;
     editorPan.set({
-      x: (rect.width - scaledW) / 2 + 20,
-      y: (rect.height - scaledH) / 2 + 20,
+      x: (rect.width - scaledW) / 2 + 20 + over * newZoom,
+      y: (rect.height - scaledH) / 2 + 20 + above * newZoom,
     });
   }
 
