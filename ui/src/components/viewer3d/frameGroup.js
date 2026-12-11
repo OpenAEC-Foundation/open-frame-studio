@@ -1,3 +1,5 @@
+import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { panelDetailPaths } from "../../lib/panelDetail.js";
 import { ralToHex } from "../../lib/ral-colors.js";
 import {
   ringBBox, miterEndsFor, layoutHasBuiten, collectBuitenRects,
@@ -719,6 +721,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   const framePolys = Array.isArray(geometry.framePolygons) ? geometry.framePolygons : [];
   const steppedFrame = framePolys.length > 0 && layoutTree && layoutHasBuiten(layoutTree);
   const curve = geometry.curvedFrame;
+  const polygonDay = f.shape?.shapeType === "polygon" && geometry.trapezoidInner?.length >= 3
+    ? geometry.trapezoidInner : null;
   const timberCuts = geometry.curvedTimber?.length ? timberPlan(geometry.curvedTimber) : null;
   let masonryGaps=[];
   function addSweep(outer, inner, sections, z, mat, role, pathAtDepth, plan) {
@@ -932,6 +936,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   if (curve) {
     addCurvedFrame();
     machineTimberJoints(THREE, kozijnGroup, geometry.curvedDividerTimber, frameInner, geometry.archJoints);
+  } else if (polygonDay) {
+    addSlab(geometry.trapezoidOuter, [polygonDay], -frameInner, frameDepth, frameMat, "frame-member");
   } else if (steppedFrame) {
     const ow = f.outerWidth || geometry.outerRect?.width || 0;
     const oh = f.outerHeight || geometry.outerRect?.height || 0;
@@ -1021,7 +1027,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     for (const [i,rect] of members.entries()) {
       const division = !layoutTree && grid?.[i+1];
       const segments = vertical === continuousMullions ? [rect] : dividerSegments(rect,vertical,cross);
-      for (const segment of segments) addDivider(segment, vertical, division);
+      for (const segment of segments) {
+        if (polygonDay) addSlab(clipToRect(polygonDay, segment), [], -frameInner, frameDepth, dividerMat, "divider");
+        else addDivider(segment, vertical, division);
+      }
     }
   }
 
@@ -1189,6 +1198,20 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
 
   for (const job of cells) {
     if (job.opening && !job.opening.segments.length) continue;
+    if (polygonDay && job.fits.length) {
+      // Clip each leaf and pane separately so a divided sash keeps its centre stile.
+      for (const fit of job.fits) {
+        const opening = clipToRect(polygonDay, fit.sashOuter || job.rect);
+        if (opening.length < 3) continue;
+        // Intersect the actual day rectangle with the offset head contour.
+        const day = fit.sashOuter ? clipToRect(polygonDay.map(([x, y]) =>
+          [x, y + Math.max(0, fit.day.y - fit.sashOuter.y)]), fit.day) : opening;
+        if (fit.sashOuter) addSlab(opening, [day], -frameInner + 4, frameDepth - 8, sashMat, "sash");
+        const thickness = job.cell?.glazing?.thicknessMm || 24;
+        addSlab(day, [], -thickness / 2, thickness, job.type === "door" ? doorMat : glassMat, job.type === "door" ? "door" : "glass");
+      }
+      continue;
+    }
     if (job.fits.length) {
       const outer = job.fits[0].sashOuter;
       const overlap = job.fits[0].contours?.sashOverlap ?? (outer && job.rect.x - outer.x);
@@ -1233,9 +1256,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const r = insetRectBy(job.rect, 4);
     const color = FILLING_COLORS[filling?.fillingType] || (ventilation ? FILLING_COLORS.ventilation : PANEL_COLOR);
     const mat = new THREE.MeshStandardMaterial({color, roughness: 0.8});
-    const panel = job.opening && insetPolygon(contourPoints(job.opening), 4);
+    const panel = polygonDay ? clipToRect(polygonDay, r) : job.opening && insetPolygon(contourPoints(job.opening), 4);
     if (panel) addSlab(panel, [], z-thickness/2, thickness, mat, "panel");
     else kozijnGroup.add(tag(makeBox(r, thickness, mat, z), "panel"));
+    if (filling?.composition) addPanelDetail(THREE, kozijnGroup, panelDetailPaths(job.rect, filling.composition), z + thickness/2 + .3);
     if (ventilation) {
       const slats = Math.max(2, Math.min(8, Math.floor(r.height / 90)));
       const slatMat = new THREE.MeshStandardMaterial({ color: 0x6B7178, roughness: 0.5, metalness: 0.3 });
@@ -1250,6 +1274,9 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     }
   }
 
+  if (typeof f.material === "object" || f.material === "wood_aluminum") {
+    for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, frameDepth - frameInner + .5);
+  }
   addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {
@@ -1267,9 +1294,9 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     { x: outer.x-300, y: outer.y, width: 300, height: outer.height },
     { x: outer.x+outer.width, y: outer.y, width: 300, height: outer.height },
   ];
-  if (curve) {
+  if (curve || polygonDay) {
     const x0 = outer.x-300, x1 = outer.x+outer.width+300, y0 = outer.y-200, y1 = outer.y+outer.height+200;
-    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [contourPoints(curve.outer)], -wallDepth-frameInner, wallDepth, wallMat, "wall");
+    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], -wallDepth-frameInner, wallDepth, wallMat, "wall");
   } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip, wallDepth, wallMat, -wallDepth/2-frameInner), "wall"));
 
   return kozijnGroup;

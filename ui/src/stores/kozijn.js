@@ -328,7 +328,7 @@ export async function removeFrameExtension(extensionIndex) {
   await refreshProject();
 }
 
-export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngle, rightAngle) {
+export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngle, rightAngle, polygonPoints = null) {
   const k = get(currentKozijn);
   if (!k) return;
   pushSnapshot();
@@ -338,10 +338,27 @@ export async function updateFrameShape(shapeType, archHeight, topWidth, leftAngl
     topWidth: topWidth || null,
     leftAngle: leftAngle || null,
     rightAngle: rightAngle || null,
+    polygonPoints,
   });
   currentKozijn.set(updated);
   await refreshProject();
   await refreshGeometry(updated.id);
+}
+
+export async function updateFrameOrnaments(ornaments) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(ornaments));
+  pushSnapshot();
+  currentKozijn.set({ ...k, ornaments: plain });
+  try {
+    const updated = await invoke("update_frame_ornaments", { id: k.id, ornamentsJson: JSON.stringify(plain) });
+    if (updated?.id) currentKozijn.set({ ...updated, ornaments: plain });
+  } catch (e) {
+    console.error("Ornamenten opslaan mislukt:", e);
+  }
+  await refreshProject();
+  await refreshGeometry(k.id);
 }
 
 export async function updateCornerJoints(joints) {

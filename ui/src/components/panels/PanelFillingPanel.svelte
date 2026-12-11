@@ -1,9 +1,13 @@
 <script>
+  import PanelDrawing from "./PanelDrawing.svelte";
   import {
     currentKozijn,
     selectedCellIndex,
+    selectedLayoutLeafId,
     updateCellPanelFilling,
+    setKozijnLayout,
   } from "../../stores/kozijn.js";
+  import { ensureIds, findNode, patchVulling } from "../../lib/layout.js";
 
   let { visible = true } = $props();
 
@@ -29,6 +33,7 @@
     manufacturer: "",
     ventilation: null,
     setbackMm: null,
+    composition: { relief: "plain", horizontalDivisions: 0, verticalDivisions: 0, ornament: "none" },
   };
 
   let collapsed = $state(false);
@@ -38,26 +43,33 @@
       ? $currentKozijn.cells[$selectedCellIndex]
       : null
   );
+  let layoutTree = $derived(ensureIds($currentKozijn?.layout ?? null));
+  let selectedLeaf = $derived(layoutTree && $selectedLayoutLeafId ? findNode(layoutTree, $selectedLayoutLeafId) : null);
+  let layoutFilling = $derived(selectedLeaf?.kind === "leaf" && selectedLeaf.vulling?.type === "paneel");
+  let selectedFilling = $derived(layoutFilling ? selectedLeaf.vulling.filling : selectedCell?.panelFilling);
 
   // Vakvulling only applies to closed-panel and ventilation cells.
   let isFillable = $derived(
-    !!selectedCell &&
-      (selectedCell.panelType === "panel" ||
-        selectedCell.panelType === "ventilation")
+      (layoutFilling || (!!selectedCell &&
+        (selectedCell.panelType === "panel" || selectedCell.panelType === "ventilation")))
   );
 
   // Current filling merged with defaults so the inputs always have a value.
-  let pf = $derived({ ...DEFAULT_FILLING, ...(selectedCell?.panelFilling || {}) });
+  let pf = $derived({ ...DEFAULT_FILLING, ...(selectedFilling || {}) });
 
   async function update(patch) {
-    if ($selectedCellIndex === null) return;
+    if ($selectedCellIndex === null && !layoutFilling) return;
     const next = { ...pf, ...patch };
     if (next.fillingType === "ventilation") {
       next.ventilation = next.ventilation || { mounting: "kalf", capacityDm3s: 10 };
     } else {
       next.ventilation = null;
     }
-    await updateCellPanelFilling($selectedCellIndex, next);
+    if (layoutFilling && $selectedLayoutLeafId) {
+      setKozijnLayout(patchVulling(layoutTree, $selectedLayoutLeafId, { filling: next }));
+    } else if ($selectedCellIndex !== null) {
+      await updateCellPanelFilling($selectedCellIndex, next);
+    }
   }
 
   function updateVent(patch) {
@@ -124,6 +136,41 @@
               onchange={(e) => update({ setbackMm: e.target.value === "" ? null : parseFloat(e.target.value) })}
             />
           </div>
+        </div>
+
+        <div class="field">
+          <label>Paneelopbouw</label>
+          <select value={pf.composition?.relief || "plain"}
+            onchange={(e) => update({ composition: { ...pf.composition, relief: e.target.value } })}>
+            <option value="plain">Vlak</option>
+            <option value="recessed">Verdiept paneel</option>
+            <option value="raised">Verhoogd paneel</option>
+            <option value="beaded">Met kraalprofiel</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Horizontale verdelingen</label>
+            <input type="number" min="0" max="4" step="1" value={pf.composition?.horizontalDivisions ?? 0}
+              onchange={(e) => update({ composition: { ...pf.composition, horizontalDivisions: Math.max(0, Math.min(4, Number(e.target.value) || 0)) } })} />
+          </div>
+          <div class="field">
+            <label>Verticale verdelingen</label>
+            <input type="number" min="0" max="4" step="1" value={pf.composition?.verticalDivisions ?? 0}
+              onchange={(e) => update({ composition: { ...pf.composition, verticalDivisions: Math.max(0, Math.min(4, Number(e.target.value) || 0)) } })} />
+          </div>
+        </div>
+        <PanelDrawing strokes={pf.composition?.strokes || []} onchange={strokes => update({ composition: { ...pf.composition, strokes } })} />
+        <div class="field">
+          <label>Ornament</label>
+          <select value={pf.composition?.ornament || "none"}
+            onchange={(e) => update({ composition: { ...pf.composition, ornament: e.target.value } })}>
+            <option value="none">Geen</option>
+            <option value="rosette">Rozet</option>
+            <option value="fanlight">Waaier</option>
+            <option value="art_nouveau">Art Nouveau rank</option>
+          </select>
+          <p class="hint-text">De opbouw, verdelingen en ornamenten zijn zichtbaar in het 2D-vooraanzicht.</p>
         </div>
 
         <div class="field-row">

@@ -24,6 +24,10 @@ pub struct Kozijn {
     /// Free-form extensions beyond the grid (e.g., extended dorpel, extra stijl)
     #[serde(default)]
     pub extensions: Vec<FrameExtension>,
+    /// Decorative motifs placed in the front elevation. They are annotations
+    /// for design and restoration drawings, not machining instructions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ornaments: Vec<FrameOrnament>,
     /// Free subdivision tree (additive). When present, supersedes the rectangular
     /// grid for layout/geometry; old projects (grid only) keep working.
     #[serde(default)]
@@ -260,6 +264,7 @@ impl Kozijn {
             placement: Placement::default(),
             series_id: None,
             extensions: vec![],
+            ornaments: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -331,6 +336,7 @@ impl Kozijn {
             placement: Placement::default(),
             series_id: None,
             extensions: vec![],
+            ornaments: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -1023,6 +1029,35 @@ impl Kozijn {
             }
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameOrnament {
+    pub kind: FrameOrnamentKind,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strokes: Vec<Vec<[f64; 2]>>,
+    /// Center point in the front elevation, measured from the top-left (mm).
+    pub x: f64,
+    pub y: f64,
+    /// Motif size in mm.
+    #[serde(default = "default_ornament_size")]
+    pub size: f64,
+    #[serde(default)]
+    pub rotation: f64,
+}
+
+fn default_ornament_size() -> f64 { 80.0 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameOrnamentKind {
+    Rosette,
+    Foliate,
+    Quatrefoil,
+    Scrollwork,
+    Iris,
+    Drawn,
 }
 
 /// Scale `sizes` so they sum to `target`. Entries flagged in `pinned` keep

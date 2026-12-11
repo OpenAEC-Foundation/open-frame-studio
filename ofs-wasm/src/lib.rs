@@ -378,6 +378,7 @@ pub fn update_frame_shape(
     top_width: Option<f64>,
     left_angle: Option<f64>,
     right_angle: Option<f64>,
+    polygon_points_json: Option<String>,
 ) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
@@ -387,6 +388,10 @@ pub fn update_frame_shape(
         // Merge with the existing shape: None arguments keep the stored value
         // (same semantics as the Tauri command).
         let prev = k.frame.shape.clone();
+        let polygon_points = polygon_points_json
+            .map(|json| serde_json::from_str::<Vec<[f64; 2]>>(&json)
+                .map_err(|e| format!("Ongeldige contourpunten: {}", e)))
+            .transpose()?;
         k.frame.shape = ofs_core::kozijn::FrameShape {
             shape_type: st,
             arch_radius: prev.arch_radius,
@@ -396,9 +401,19 @@ pub fn update_frame_shape(
             right_angle: right_angle.or(prev.right_angle),
             ellipse_rx: prev.ellipse_rx,
             ellipse_ry: prev.ellipse_ry,
-            polygon_points: prev.polygon_points,
+            polygon_points: polygon_points.or(prev.polygon_points),
             apex_offset: prev.apex_offset,
         };
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+#[wasm_bindgen]
+pub fn update_frame_ornaments(id: &str, ornaments_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].ornaments = serde_json::from_str(ornaments_json)
+            .map_err(|e| format!("Ongeldige ornamenten: {}", e))?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }

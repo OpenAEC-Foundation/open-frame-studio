@@ -232,7 +232,11 @@ function wasmCommand(cmd, args) {
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
       case "update_frame_shape":
         return typeof wasm.update_frame_shape === "function"
-          ? J(wasm.update_frame_shape(args?.id, args?.shapeType, args?.archHeight, args?.topWidth, args?.leftAngle, args?.rightAngle))
+          ? J(wasm.update_frame_shape(args?.id, args?.shapeType, args?.archHeight, args?.topWidth, args?.leftAngle, args?.rightAngle, args?.polygonPoints == null ? null : JSON.stringify(args.polygonPoints)))
+          : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_frame_ornaments":
+        return typeof wasm.update_frame_ornaments === "function"
+          ? J(wasm.update_frame_ornaments(args?.id, args?.ornamentsJson))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
       case "update_kozijn_layout":
         return typeof wasm.update_kozijn_layout === "function"
@@ -379,7 +383,7 @@ function wasmCommand(cmd, args) {
       case "update_bcf_topic_status":
       case "add_bcf_comment":
         return unavailableInWeb(cmd);
-      case "get_combinations": return [];
+      case "get_combinations": return J(wasm.get_project()).combinations || [];
       case "create_combination":
       case "add_to_combination":
       case "add_coupling":

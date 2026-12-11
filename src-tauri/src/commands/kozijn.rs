@@ -2,7 +2,7 @@ use crate::state::AppState;
 use ofs_core::geometry::{compute_2d_geometry, KozijnGeometry2D};
 use ofs_core::grid;
 use ofs_core::hardware::{HardwareSet, SecurityClass};
-use ofs_core::kozijn::{FrameShape, Glazing, Kozijn, OpeningDirection, PanelType, ShapeType};
+use ofs_core::kozijn::{FrameOrnament, FrameShape, Glazing, Kozijn, OpeningDirection, PanelType, ShapeType};
 use ofs_core::profile::ProfileRef;
 use ofs_core::template::{self, KozijnSjabloon};
 use ofs_core::thermal;
@@ -507,6 +507,20 @@ pub fn update_frame_shape(
         apex_offset: apex_offset.or(prev.apex_offset),
     };
 
+    Ok(kozijn.clone())
+}
+
+#[tauri::command]
+pub fn update_frame_ornaments(
+    state: State<'_, AppState>,
+    id: String,
+    ornaments_json: String,
+) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+    kozijn.ornaments = serde_json::from_str::<Vec<FrameOrnament>>(&ornaments_json)
+        .map_err(|e| format!("Ongeldige ornamenten: {}", e))?;
     Ok(kozijn.clone())
 }
 

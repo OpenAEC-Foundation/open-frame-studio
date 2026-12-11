@@ -6,6 +6,43 @@ use crate::layout::{
 };
 use serde::{Deserialize, Serialize};
 
+/// Offset a simple polygon toward its interior by a constant distance. Unlike
+/// a centroid pull, this preserves parallel edges and behaves predictably on
+/// the concave, sampled contours used for decorative window heads.
+fn inward_polygon_offset(points: &[[f64; 2]], distance: f64) -> Vec<[f64; 2]> {
+    if points.len() < 3 || distance <= 0.0 { return points.to_vec(); }
+    let area2: f64 = points.iter().enumerate().map(|(i, p)| {
+        let q = points[(i + 1) % points.len()]; p[0] * q[1] - q[0] * p[1]
+    }).sum();
+    if area2.abs() < 1e-8 { return points.to_vec(); }
+    let sign = if area2 > 0.0 { 1.0 } else { -1.0 };
+    let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
+    points.iter().enumerate().map(|(i, current)| {
+        let previous = points[(i + points.len() - 1) % points.len()];
+        let next = points[(i + 1) % points.len()];
+        let incoming = [current[0] - previous[0], current[1] - previous[1]];
+        let outgoing = [next[0] - current[0], next[1] - current[1]];
+        let unit_normal = |edge: [f64; 2]| {
+            let len = (edge[0] * edge[0] + edge[1] * edge[1]).sqrt().max(1e-9);
+            [-sign * edge[1] / len, sign * edge[0] / len]
+        };
+        let n1 = unit_normal(incoming);
+        let n2 = unit_normal(outgoing);
+        let p = [current[0] + n1[0] * distance, current[1] + n1[1] * distance];
+        let q = [current[0] + n2[0] * distance, current[1] + n2[1] * distance];
+        let denominator = cross(incoming, outgoing);
+        if denominator.abs() < 1e-8 {
+            let bisector = [n1[0] + n2[0], n1[1] + n2[1]];
+            let len = (bisector[0] * bisector[0] + bisector[1] * bisector[1]).sqrt().max(1e-9);
+            [current[0] + bisector[0] / len * distance, current[1] + bisector[1] / len * distance]
+        } else {
+            let delta = [q[0] - p[0], q[1] - p[1]];
+            let t = cross(delta, outgoing) / denominator;
+            [p[0] + incoming[0] * t, p[1] + incoming[1] * t]
+        }
+    }).collect()
+}
+
 /// 2D rectangle for SVG rendering
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1014,25 +1051,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             if points.len() >= 3 {
                 trapezoid_outer = points.clone();
 
-                // Compute centroid for inward offset
-                let n = points.len() as f64;
-                let cx: f64 = points.iter().map(|p| p[0]).sum::<f64>() / n;
-                let cy: f64 = points.iter().map(|p| p[1]).sum::<f64>() / n;
-
-                // Offset each point toward centroid by fw
-                trapezoid_inner = points
-                    .iter()
-                    .map(|p| {
-                        let dx = cx - p[0];
-                        let dy = cy - p[1];
-                        let dist = (dx * dx + dy * dy).sqrt();
-                        if dist > 0.0 {
-                            [p[0] + dx / dist * fw, p[1] + dy / dist * fw]
-                        } else {
-                            *p
-                        }
-                    })
-                    .collect();
+                trapezoid_inner = inward_polygon_offset(points, fw);
             }
         }
     } else if kozijn.frame.shape.shape_type == ShapeType::Trapezoid

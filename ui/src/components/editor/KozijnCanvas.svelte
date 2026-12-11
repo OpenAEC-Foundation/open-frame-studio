@@ -1,4 +1,6 @@
 <script>
+  import { panelDetailPaths } from "../../lib/panelDetail.js";
+  import { ornamentPaths, ornamentStroke } from "../../lib/ornamentDesign.js";
   import { selectedCellIndex, selectedMember, selectedLayoutLeafId, selectedTimberJoints, selectDividerPiece, updateCellType, updateDimensions, updateGridSizes, currentKozijn, setKozijnLayout } from "../../stores/kozijn.js";
   import { get } from "svelte/store";
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds } from "../../lib/layout.js";
@@ -11,6 +13,16 @@
   import { _ } from "svelte-i18n";
 
   let { geometry, kozijn, zoom = 0.35, oncellcontextmenu, dividerClipId } = $props();
+  let customContour = $derived(
+    kozijn?.frame?.shape?.shapeType === "polygon" &&
+    geometry?.trapezoidOuter?.length >= 3 &&
+    geometry?.trapezoidInner?.length >= 3
+  );
+  function polygonPointsPath(points) {
+    return points?.length >= 3
+      ? `M${points.map(([x, y]) => `${x},${y}`).join(" L")} Z`
+      : "";
+  }
 
   // #8: reflect the chosen RAL frame colour in the drawing instead of a fixed
   // token. The front elevation shows the inside face colour (colorInside); the
@@ -854,6 +866,9 @@
           </clipPath>
         {/if}
       {/each}
+    {:else if customContour}
+      <!-- Keep cells and their details inside the user-drawn opening. -->
+      <clipPath id={clipId}><path d={polygonPointsPath(geometry.trapezoidInner)} /></clipPath>
     {:else}
       {#each geometry.cellRects as cr}
         {#if cr.hardwareLeaves?.[0]?.opensOutward}
@@ -898,6 +913,12 @@
     </g>
   {:else if geometry.curvedFrame}
     <path class="curved-frame" d={contourPath(geometry.curvedFrame.outer) + " " + contourPath(geometry.curvedFrame.day)}
+      fill-rule="evenodd" fill={frameColor} stroke={seamColor} stroke-width="1" />
+  {:else if customContour}
+    <!-- A free contour is a frame ring, not a thick outline over four
+         rectangular members. Even-odd fill leaves the offset opening clear. -->
+    <path class="custom-contour-frame"
+      d={polygonPointsPath(geometry.trapezoidOuter) + " " + polygonPointsPath(geometry.trapezoidInner)}
       fill-rule="evenodd" fill={frameColor} stroke={seamColor} stroke-width="1" />
   {:else if geometry.framePolygons?.length}
     {#each geometry.framePolygons as poly}
@@ -955,11 +976,11 @@
     {/each}
   {:else if !kozijn?.layout}
     {#each [...geometry.vDividers, ...geometry.hDividers] as rect}
-      <rect {...rect} fill={frameColor} pointer-events="none" />
+      <rect {...rect} fill={frameColor} clip-path={customContour ? `url(#${clipId})` : null} pointer-events="none" />
     {/each}
   {/if}
 
-  <g clip-path={roundClip || geometry.curvedFrame ? `url(#${clipId})` : null}>
+  <g clip-path={roundClip || geometry.curvedFrame || customContour ? `url(#${clipId})` : null}>
   {#if kozijn?.layout && layoutGeom}
     <!-- Free-subdivision layout (editable: click a vak, drag the dividers) -->
     {#if !geometry.curvedFrame}
@@ -983,6 +1004,14 @@
           {@render glazingFace(fit, "var(--editor-glass)", leafIndex)}
           {@render sealElevation(fit, source, r, fit.contours?.sashOpensOutward ?? source?.hardwareLeaves?.[0]?.opensOutward ?? v.opensOutward)}
         {/each}
+        {#if v.type === "paneel" && v.filling?.composition}
+          <g clip-path={shape ? `url(#${clipId}-cell-${leafIndex})` : null}>
+          {#each panelDetailPaths(r, v.filling.composition) as detail}
+          <path d={detail.d} fill="none" stroke={seamColor} stroke-width={detail.width / zoom}
+              opacity={detail.opacity} pointer-events="none" />
+          {/each}
+          </g>
+        {/if}
         <g clip-path={shape ? `url(#${clipId}-cell-${leafIndex})` : null}>
         {#each vullingSymbols(v, r) as sym}
           <path d={sym.d} fill="none" stroke="var(--editor-frame)" stroke-width={1.2}
@@ -1099,6 +1128,14 @@
       tabindex="0"
     />
 
+    {#if cell?.panelFilling?.composition}
+      <g clip-path={cellRect.openingContour ? `url(#${clipId}-cell-${cellRect.cellIndex})` : null}>
+      {#each panelDetailPaths(r, cell.panelFilling.composition) as detail}
+        <path d={detail.d} fill="none" stroke={seamColor} stroke-width={detail.width / zoom}
+          opacity={detail.opacity} pointer-events="none" />
+      {/each}
+      </g>
+    {/if}
     {@const hw = hardwarePositions(cellRect.cellIndex, r)}
     {@const cellFs = 10 / zoom}
     {@const smallFs = 8 / zoom}
@@ -1187,6 +1224,16 @@
   {/if}
   </g>
 
+  {#if typeof kozijn?.frame.material === "object" || kozijn?.frame.material === "wood_aluminum"}
+    {#each (kozijn.ornaments || []) as ornament}
+      <g transform={`translate(${ornament.x} ${ornament.y}) rotate(${ornament.rotation || 0}) scale(${ornament.size / 100} ${ornament.size / 100 * (ornament.kind === "iris" ? .6 : 1)})`} pointer-events="none">
+        {#each ornamentPaths(ornament) as path}
+          <path d={path.d} fill={path.fill || "none"} stroke={ornament.kind === "scrollwork" ? "#fffdf2" : ornamentStroke} stroke-width={path.width} stroke-linejoin="round" stroke-linecap="round" />
+        {/each}
+      </g>
+    {/each}
+  {/if}
+
   {#if !layoutDrag?.moved}
     {#each geometry.cellRects as cr}
       {#each cr.hardwareLeaves ?? [] as leaf}
@@ -1259,7 +1306,7 @@
   {/if}
 
   <!-- Trapezoid outline -->
-  {#if !geometry.curvedFrame && geometry.trapezoidOuter && geometry.trapezoidOuter.length >= 3}
+  {#if !geometry.curvedFrame && !customContour && geometry.trapezoidOuter && geometry.trapezoidOuter.length >= 3}
     <polygon
       points={geometry.trapezoidOuter.map(p => `${p[0]},${p[1]}`).join(' ')}
       fill="none"
