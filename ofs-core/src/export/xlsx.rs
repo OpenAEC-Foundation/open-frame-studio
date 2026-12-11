@@ -552,6 +552,31 @@ pub fn generate_production_xlsx(
         autofit_widths(ws, &headers, row)?;
     }
 
+    // Sierdelen (#17), only if a kozijn has any
+    if production_data.iter().any(|p| !p.trim_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Sierdelen").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Soort", "Naam", "Materiaal", "Breedte", "Hoogte", "Dikte", "Aantal", "Volume (dm3)"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.trim_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                for (column, text) in [&prod.kozijn_mark, &item.piece_id, &item.kind, &item.name, &item.material].into_iter().enumerate() {
+                    ws.write_string_with_format(row, column as u16, text, &df).map_err(|e| e.to_string())?;
+                }
+                let numbers = [item.width_mm.round(), item.height_mm.round(), item.thickness_mm.round(), f64::from(item.quantity), (item.volume_dm3 * 100.0).round() / 100.0];
+                for (column, value) in numbers.into_iter().enumerate() {
+                    ws.write_number_with_format(row, 5 + column as u16, value, &dfc).map_err(|e| e.to_string())?;
+                }
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
     // Stuklijst
     {
         let ws = wb.add_worksheet();

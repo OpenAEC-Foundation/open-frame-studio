@@ -1,4 +1,5 @@
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { trimRects } from "../../lib/trimParts.js";
 import { panelDetailPaths } from "../../lib/panelDetail.js";
 import { ralToHex } from "../../lib/ral-colors.js";
 import {
@@ -1276,6 +1277,20 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
 
   if (typeof f.material === "object" || f.material === "wood_aluminum") {
     for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, frameDepth - frameInner + .5);
+  }
+  // Ornamental parts (#17): each a block on the face of the frame that the
+  // ornaments are on (+Z, in front of the wall), standing out from it by its
+  // thickness. A part that lies wholly beside the frame (a cap above, an apron
+  // below) reaches back to the wall, so it does not float in front of it.
+  for (const part of kozijn.trimParts || []) {
+    const t = part.thicknessMm;
+    if (!(t > 0)) continue;
+    for (const r of trimRects(part, f)) {
+      if (!(r.width > 0 && r.height > 0)) continue;
+      const beside = r.x + r.width <= 0 || r.x >= f.outerWidth || r.y + r.height <= 0 || r.y >= f.outerHeight;
+      const depth = beside ? frameDepth + t : t;
+      kozijnGroup.add(tag(makeBox(r, depth, frameMat, frameInner + t - depth / 2), "trim-part"));
+    }
   }
   addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
   const stop = geometry.perimeterStop;

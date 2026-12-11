@@ -240,10 +240,13 @@ pub fn generate_workshop_pdf(
     let dim_m: f32 = 25.0;
     let aw = daw - 2.0 * dim_m;
     let ah = dah - 2.0 * dim_m;
-    let fitted_scale = (aw / ow).min(ah / oh) * 0.85;
+    // The frame with what stands outside it: a cap above, consoles below (#17).
+    let [left, top, right, bottom] = kozijn.trim_extents().map(|v| v as f32);
+    let (tw, th) = (right - left, bottom - top);
+    let fitted_scale = (aw / tw).min(ah / th) * 0.85;
     let sc = 1.0 / (1.0 / fitted_scale).ceil().max(1.0);
-    let ox = margin + dim_m + (aw - ow * sc) / 2.0;
-    let oy = margin + tb_h + dim_m + (ah - oh * sc) / 2.0;
+    let ox = margin + dim_m + (aw - tw * sc) / 2.0 - left * sc;
+    let oy = margin + tb_h + dim_m + (ah - th * sc) / 2.0 + (bottom - oh) * sc;
 
     let sx = |v: f32| -> f32 { ox + v * sc };
     let sy = |v: f32| -> f32 { oy + v * sc };
@@ -309,6 +312,31 @@ pub fn generate_workshop_pdf(
             let right = r.x + r.width;
             let bottom = r.y + r.height;
             draw_member(&[[r.x, r.y], [right, r.y], [right, bottom], [r.x, bottom]]);
+        }
+    }
+    // Ornamental parts (#17): each a block where it stands, with its piece
+    // number as on the list of ornamental parts.
+    ops.push(Op::SetFillColor { col: col(WHITE_C) });
+    ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+    ops.push(Op::SetOutlineThickness { pt: Pt(0.55) });
+    for (number, part) in kozijn.made_trim_parts() {
+        for x in part.places(frame.outer_width) {
+            let (x0, x1) = (x as f32, (x + part.width_mm) as f32);
+            let (y0, y1) = (oh - part.y as f32, oh - (part.y + part.height_mm) as f32);
+            let points = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+                .iter()
+                .map(|&[px, py]| LinePoint {
+                    p: Point { x: Mm(sx(px)).into(), y: Mm(sy(py)).into() },
+                    bezier: false,
+                })
+                .collect();
+            ops.push(Op::DrawPolygon { polygon: Polygon {
+                rings: vec![PolygonRing { points }], mode: PaintMode::FillStroke,
+                winding_order: WindingOrder::NonZero,
+            }});
+            ops.extend(text_ops(
+                &format!("S{number}"), 6.0, sx(x0) + 1.0, sy((y0 + y1) / 2.0) - 1.0, font(), DEEP_FORGE,
+            ));
         }
     }
     let extra = workshop_dimensions::draw(&mut ops, kozijn, &geometry, [ox, sy(oh)], sc);
@@ -787,5 +815,62 @@ mod kozijnstaat_columns {
             ..Default::default()
         });
         assert_eq!(cell_infills(&k), "HR++, Deurpaneel");
+    }
+}
+
+#[cfg(test)]
+mod trim_exports {
+    use super::*;
+
+    fn ornate() -> Kozijn {
+        let mut k = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        k.set_trim_parts(
+            r#"[{"kind":"cap","material":"meranti","widthMm":1120,"heightMm":180,"thicknessMm":28,"x":-60,"y":-180},
+                {"kind":"console","material":"meranti","widthMm":80,"heightMm":160,"thicknessMm":70,"x":0,"y":1400,"quantity":2}]"#,
+        )
+        .unwrap();
+        k
+    }
+
+    /// The workshop drawing of a frame with ornamental parts (#17) is made,
+    /// and is larger than the one without: the parts are drawn on it.
+    #[test]
+    fn the_workshop_drawing_draws_the_ornamental_parts() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("ofs_workshop_{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
+            assert!(bytes.starts_with(b"%PDF"));
+            bytes.len()
+        };
+        let plain = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        assert!(size(&ornate()) > size(&plain));
+    }
+
+    /// The production lists as CSV carry a list of the ornamental parts, and
+    /// only when there are any.
+    #[test]
+    fn the_csv_export_has_a_list_of_ornamental_parts() {
+        let dir = std::env::temp_dir().join(format!("ofs_trim_csv_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lists = |k: &Kozijn| vec![crate::production::compute_production_data(k)];
+        crate::export::csv_production::generate_production_csv(&lists(&ornate()), dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("sierdelen.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 3, "{text}");
+        assert!(rows[0].contains("Soort") && rows[0].contains("Dikte_mm"));
+        assert!(rows[1].contains("K07-S1") && rows[1].contains("Kap") && rows[1].contains("1120"));
+        assert!(rows[2].contains("K07-S2") && rows[2].contains("Console") && rows[2].contains("1.79"));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let dir = std::env::temp_dir().join(format!("ofs_trim_csv_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let plain = Kozijn::new("Gewoon", "K08", 1000.0, 1400.0);
+        crate::export::csv_production::generate_production_csv(&lists(&plain), dir.to_str().unwrap()).unwrap();
+        assert!(!dir.join("sierdelen.csv").exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

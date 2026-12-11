@@ -2210,12 +2210,9 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // Parts of their own beside the frame's timber; one that cannot be made
     // (no size, no material) is left out.
     let trim_list: Vec<TrimListItem> = kozijn
-        .trim_parts
-        .iter()
-        .filter(|part| part.is_valid())
-        .enumerate()
-        .map(|(i, part)| TrimListItem {
-            piece_id: format!("{}-S{}", mark, i + 1),
+        .made_trim_parts()
+        .map(|(number, part)| TrimListItem {
+            piece_id: format!("{}-S{}", mark, number),
             kind: part.kind.label_nl().to_string(),
             name: part.label().to_string(),
             material: part.material.trim().to_string(),

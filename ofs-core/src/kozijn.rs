@@ -1149,6 +1149,29 @@ impl Kozijn {
     }
 }
 
+impl Kozijn {
+    /// The parts that can be made, numbered as the production list numbers
+    /// them (`S1`, `S2`, ...).
+    pub fn made_trim_parts(&self) -> impl Iterator<Item = (usize, &TrimPart)> {
+        self.trim_parts.iter().filter(|p| p.is_valid()).enumerate().map(|(i, p)| (i + 1, p))
+    }
+
+    /// The box of the frame with its ornamental parts, in the elevation:
+    /// left, top, right and bottom in mm from the top-left of the frame.
+    pub fn trim_extents(&self) -> [f64; 4] {
+        let mut box_ = [0.0, 0.0, self.frame.outer_width, self.frame.outer_height];
+        for (_, part) in self.made_trim_parts() {
+            for x in part.places(self.frame.outer_width) {
+                box_[0] = box_[0].min(x);
+                box_[1] = box_[1].min(part.y);
+                box_[2] = box_[2].max(x + part.width_mm);
+                box_[3] = box_[3].max(part.y + part.height_mm);
+            }
+        }
+        box_
+    }
+}
+
 impl TrimPart {
     /// Its name on a list: the user's, else its kind's.
     pub fn label(&self) -> &str {
@@ -1166,6 +1189,19 @@ impl TrimPart {
             && self.y.is_finite()
             && self.quantity >= 1
             && !self.material.trim().is_empty()
+    }
+
+    /// Where it is drawn: the x of its own place and, with two or more of it,
+    /// of a second one mirrored about the centre line of a frame
+    /// `frame_width` wide. A part on the centre line is drawn once; further
+    /// copies are counted, not drawn.
+    pub fn places(&self, frame_width: f64) -> Vec<f64> {
+        let mirrored = frame_width - self.x - self.width_mm;
+        if self.quantity >= 2 && (mirrored - self.x).abs() > 0.5 {
+            vec![self.x, mirrored]
+        } else {
+            vec![self.x]
+        }
     }
 
     /// The volume of the blanks, in dm3.
@@ -2529,5 +2565,78 @@ mod ornament_tests {
         let json = serde_json::to_value(&with).unwrap();
         assert_eq!(json["composition"]["ornament"], "art_nouveau");
         assert_eq!(json["composition"]["horizontalDivisions"], 2);
+    }
+}
+
+#[cfg(test)]
+mod trim_part_tests {
+    use super::*;
+
+    const PARTS: &str = r#"[
+        {"kind":"cap","material":"meranti","widthMm":1120,"heightMm":180,"thicknessMm":28,"x":-60,"y":-180},
+        {"kind":"console","name":"Console","material":"eiken","widthMm":80,"heightMm":160,"thicknessMm":70,"x":0,"y":1400,"quantity":2}
+    ]"#;
+
+    /// Ornamental parts (#17) are kept with the kozijn under the names the app
+    /// uses; one without a quantity is one.
+    #[test]
+    fn ornamental_parts_are_set_and_kept() {
+        let mut k = Kozijn::new("Sier", "K01", 1000.0, 1400.0);
+        k.set_trim_parts(PARTS).unwrap();
+        assert_eq!(k.trim_parts.len(), 2);
+        assert_eq!((k.trim_parts[0].kind, k.trim_parts[0].quantity), (TrimKind::Cap, 1));
+        assert_eq!(k.trim_parts[0].label(), "Kap");
+        assert_eq!(k.trim_parts[1].label(), "Console");
+        let json = serde_json::to_value(&k).unwrap();
+        assert_eq!(json["trimParts"][1]["kind"], "console");
+        assert_eq!(json["trimParts"][1]["widthMm"], 80.0);
+        assert!(json["trimParts"][0].get("name").is_none(), "an empty name is not written");
+        let back: Kozijn = serde_json::from_value(json).unwrap();
+        assert_eq!(back.trim_parts, k.trim_parts, "each part keeps its id");
+        // a kozijn without any writes no key, and one from before reads
+        let plain = serde_json::to_value(Kozijn::new("Gewoon", "K02", 900.0, 1400.0)).unwrap();
+        assert!(plain.get("trimParts").is_none());
+        assert!(serde_json::from_value::<Kozijn>(plain).unwrap().trim_parts.is_empty());
+    }
+
+    /// A part that cannot be made is refused, with what is wrong, and the
+    /// parts that were there stay.
+    #[test]
+    fn a_part_that_cannot_be_made_is_refused_and_nothing_changes() {
+        let mut k = Kozijn::new("Sier", "K01", 1000.0, 1400.0);
+        k.set_trim_parts(PARTS).unwrap();
+        for bad in [
+            r#"[{"kind":"cap","material":"meranti","widthMm":0,"heightMm":180,"thicknessMm":28,"x":0,"y":0}]"#,
+            r#"[{"kind":"cap","material":" ","widthMm":10,"heightMm":180,"thicknessMm":28,"x":0,"y":0}]"#,
+            r#"[{"kind":"cap","material":"meranti","widthMm":10,"heightMm":180,"thicknessMm":28,"x":0,"y":0,"quantity":0}]"#,
+            r#"[{"kind":"gargoyle","material":"meranti","widthMm":10,"heightMm":180,"thicknessMm":28,"x":0,"y":0}]"#,
+            "geen json",
+        ] {
+            let error = k.set_trim_parts(bad).unwrap_err();
+            assert!(error.to_lowercase().contains("sierde"), "{error}");
+            assert_eq!(k.trim_parts.len(), 2, "after {bad}");
+        }
+        k.set_trim_parts("[]").unwrap();
+        assert!(k.trim_parts.is_empty());
+    }
+
+    /// Two of a part stand mirrored about the centre line; the box of the
+    /// frame grows by what stands outside it.
+    #[test]
+    fn a_pair_is_mirrored_and_the_extents_grow() {
+        let mut k = Kozijn::new("Sier", "K01", 1000.0, 1400.0);
+        assert_eq!(k.trim_extents(), [0.0, 0.0, 1000.0, 1400.0]);
+        k.set_trim_parts(PARTS).unwrap();
+        assert_eq!(k.trim_parts[0].places(1000.0), vec![-60.0], "one cap, once");
+        assert_eq!(k.trim_parts[1].places(1000.0), vec![0.0, 920.0]);
+        assert_eq!(k.trim_extents(), [-60.0, -180.0, 1060.0, 1560.0]);
+        // a part on the centre line mirrors onto itself
+        let mut centred = k.trim_parts[1].clone();
+        centred.x = 460.0;
+        assert_eq!(centred.places(1000.0), vec![460.0]);
+        // the numbering skips nothing and is the production list's
+        let numbers: Vec<usize> = k.made_trim_parts().map(|(n, _)| n).collect();
+        assert_eq!(numbers, [1, 2]);
+        assert!((k.trim_parts[1].volume_dm3() - 1.792).abs() < 1e-9);
     }
 }
