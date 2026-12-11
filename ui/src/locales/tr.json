@@ -372,7 +372,7 @@
   "panel.panel": "Panel",
   "panel.ventilation": "Havalandırma",
   "panel.topHung": "Üstten menteşeli",
-  "panel.bottomHung": "Alttan menteşeli",
+  "panel.bottomHung": "Yatay eksenli pivot pencere",
   "panel.liftSlide": "Kaldır-sür",
   "panel.pivot": "Dikey eksenli pivot pencere",
   "member.topRail": "Üst kayıt",
