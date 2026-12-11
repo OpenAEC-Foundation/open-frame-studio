@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.50.3
+# Open Frame Studio v2026.50.4
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -49,6 +49,18 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 
 ---
 
+## Changelog v2026.50.4 (2026-12-11)
+
+Sierkozijnen voor restauratie en monumentenzorg (#17), een eerste versie:
+
+- **Sierdelen.** Kap, kroonlijst, console, rozet, sierlijst en onderstuk als eigen onderdelen van het kozijn, met maat, hout, plaats en aantal. Ze komen in de tekening, de lijst Sierdelen, de stuklijst en de IFC-uitvoer.
+- **Roeden per vak.** Een raster, een waaier of eigen lijnen op het glas van een vak; elke roede stopt op de rand, ook in een boog of een rond raam. Met een roedenlijst.
+- **Snijwerk.** Een motief op een dorpel, een stijl of een sierdeel, als reliëf of uitgezaagd, uit vijf ingebouwde motieven of een SVG-bestand. Met een lijst Snijwerk.
+- **Bibliotheek.** Een startset van sierelementen en je eigen elementen en motieven, bewaard bij de app en als bestand te delen.
+- **Ornamenten, paneelopbouw en vrije contour.** Ornamenten op het aanzicht, panelen met reliëf en verdelingen, en een vrije kozijnvorm (zweepslag, historische vormen of eigen punten).
+- **Taatsraam.** Het type dat Pivot heette, heet nu Taatsraam; het tuimelraam heeft in het Engels, Duits en Turks de juiste naam gekregen.
+
+Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter grootte van zijn blank en snijwerk een lijnentekening; roeden werken bij de rasterindeling; de prijscalculatie telt sierdelen, roeden en snijwerk nog niet mee.
 ## Changelog v2026.50.3 (2026-12-11)
 
 - **Starttaal volgt het systeem (#20).** De app startte bij iedereen in het Nederlands. Hij start nu in de taal van het systeem (Nederlands, Engels, Duits of Turks) en anders in het Engels. Een taal die je in Instellingen kiest, blijft staan. Wie nooit zelf een taal koos en een Engelstalig systeem heeft, krijgt na deze update Engels; kies één keer Nederlands in Instellingen om dat blijvend te maken.
