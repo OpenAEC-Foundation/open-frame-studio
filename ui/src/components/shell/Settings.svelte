@@ -5,6 +5,13 @@
   import { APP_VERSION } from "../../lib/version.js";
   import { isPlatformBuild } from "../../lib/tauri.js";
   import { openProjectLink } from "../../lib/shell-actions.js";
+  import { saveSetting } from "../../lib/settings.js";
+
+  // A language picked here is the user's own and stays, whatever the system says (#20).
+  async function chooseLocale(language) {
+    await saveSetting("locale_chosen", true);
+    locale.set(language);
+  }
 
   const pages = [
     { id: "general", label: "settings.cat.general", icon: "ui.settings" },
@@ -79,7 +86,7 @@
         {#if activePage.id === "general"}
           <label>
             <span>{$_('settings.language')}</span>
-            <select value={$locale} onchange={(event) => locale.set(event.currentTarget.value)}>
+            <select value={$locale} onchange={(event) => chooseLocale(event.currentTarget.value)}>
               {#each $locales as language}
                 <option value={language} lang={language}>{$_('lang.' + language)}</option>
               {/each}

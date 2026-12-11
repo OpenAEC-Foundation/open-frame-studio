@@ -1,6 +1,7 @@
-import { register, init, getLocaleFromNavigator, locale, locales } from "svelte-i18n";
+import { register, init, locale, locales } from "svelte-i18n";
 import { get } from "svelte/store";
 import { saveSetting, getSetting } from "./settings.js";
+import { startLocale, systemLanguages } from "./startLocale.js";
 import nl from "../locales/nl.json";
 
 // Register Dutch synchronously (default), others lazy
@@ -9,11 +10,14 @@ register("en", () => import("../locales/en.json"));
 register("de", () => import("../locales/de.json"));
 register("tr", () => import("../locales/tr.json"));
 
-// Stored preferences and the browser can name a language the app does not ship.
-const supported = get(locales);
-const initial = [getSetting("locale"), getLocaleFromNavigator()]
-  .map(value => typeof value === "string" ? value.toLowerCase().split("-")[0] : null)
-  .find(language => supported.includes(language)) || "nl";
+// The stored locale counts only when the user chose it; else the system's
+// languages decide, and English when the app has none of them (#20).
+const initial = startLocale({
+  stored: getSetting("locale"),
+  chosen: getSetting("locale_chosen"),
+  languages: systemLanguages(),
+  supported: get(locales),
+});
 
 init({
   fallbackLocale: "nl",
