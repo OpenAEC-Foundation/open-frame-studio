@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.50.2
+# Open Frame Studio v2026.50.3
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -49,6 +49,9 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 
 ---
 
+## Changelog v2026.50.3 (2026-12-11)
+
+- **Starttaal volgt het systeem (#20).** De app startte bij iedereen in het Nederlands. Hij start nu in de taal van het systeem (Nederlands, Engels, Duits of Turks) en anders in het Engels. Een taal die je in Instellingen kiest, blijft staan. Wie nooit zelf een taal koos en een Engelstalig systeem heeft, krijgt na deze update Engels; kies één keer Nederlands in Instellingen om dat blijvend te maken.
 ## Changelog v2026.50.2 (2026-12-11)
 
 - **Elk nieuw kozijn een eigen merk (#15).** Elk nieuw kozijn kreeg merk K01 en elk sjabloon een vast merk. Een nieuw kozijn krijgt nu het eerstvolgende vrije merk met dezelfde letters (K01, K02; deuren D01, D02). Een kopie krijgt het volgende vrije merk na het origineel. Kozijnen uit een bestand of via de API houden hun eigen merk.
