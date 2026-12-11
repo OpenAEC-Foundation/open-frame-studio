@@ -142,7 +142,7 @@ pub fn template_lift_slide_sj(width: f64, height: f64, sj: &KozijnSjabloon) -> K
 }
 
 pub fn template_pivot_sj(width: f64, height: f64, sj: &KozijnSjabloon) -> Kozijn {
-    let mut k = Kozijn::new_with_sjabloon("Pivotraam", "K01", width, height, sj);
+    let mut k = Kozijn::new_with_sjabloon("Taatsraam", "K01", width, height, sj);
     k.cells[0].panel_type = PanelType::Pivot;
     k.cells[0].opening_direction = Some(OpeningDirection::Inward);
     k.cells[0].assign_sash_from_sjabloon(sj);

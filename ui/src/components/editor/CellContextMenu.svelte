@@ -13,7 +13,7 @@
     { type: "bottom_hung", label: "Tuimelraam", icon: "TU", color: "#2DD4BF", dir: "inward" },
     { type: "sliding", label: "Schuifraam", icon: "S", color: "#34D399" },
     { type: "lift_slide", label: "Hefschuif", icon: "HS", color: "#10B981" },
-    { type: "pivot", label: "Pivot", icon: "PV", color: "#A78BFA", dir: "inward" },
+    { type: "pivot", label: "Taatsraam", icon: "TA", color: "#A78BFA", dir: "inward" },
     { type: "door", label: "Deur", icon: "DR", color: "#F97316", dir: "inward" },
     { type: "panel", label: "Paneel", icon: "P", color: "#A8A29E" },
     { type: "ventilation", label: "Ventilatie", icon: "V", color: "#F59E0B" },
