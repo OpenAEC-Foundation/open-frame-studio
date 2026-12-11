@@ -37,7 +37,27 @@ pub struct ProductionData {
     pub gasket_list: Vec<GasketListItem>,
     pub panel_list: Vec<PanelListItem>,
     pub glaslat_list: Vec<GlaslatListItem>,
+    /// The ornamental parts of the frame (#17), each a blank of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trim_list: Vec<TrimListItem>,
     pub bom: Vec<BomItem>,
+}
+
+/// An ornamental part to make: its blank, its timber and how many.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrimListItem {
+    pub piece_id: String,
+    /// What kind of part it is, as the workshop reads it (`Kap`, `Console`).
+    pub kind: String,
+    pub name: String,
+    pub material: String,
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub thickness_mm: f64,
+    pub quantity: u32,
+    /// The volume of the blanks together, in dm3.
+    pub volume_dm3: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2186,9 +2206,41 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // ── Ornamental parts (#17) ─────────────────────────────────
+    // Parts of their own beside the frame's timber; one that cannot be made
+    // (no size, no material) is left out.
+    let trim_list: Vec<TrimListItem> = kozijn
+        .trim_parts
+        .iter()
+        .filter(|part| part.is_valid())
+        .enumerate()
+        .map(|(i, part)| TrimListItem {
+            piece_id: format!("{}-S{}", mark, i + 1),
+            kind: part.kind.label_nl().to_string(),
+            name: part.label().to_string(),
+            material: part.material.trim().to_string(),
+            width_mm: part.width_mm,
+            height_mm: part.height_mm,
+            thickness_mm: part.thickness_mm,
+            quantity: part.quantity,
+            volume_dm3: part.volume_dm3(),
+        })
+        .collect();
+
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    for item in &trim_list {
+        bom.push(BomItem {
+            category: "Sierdeel".into(),
+            description: format!(
+                "{} {} x {} x {} mm, {}",
+                item.name, item.width_mm, item.height_mm, item.thickness_mm, item.material
+            ),
+            unit: "stuk".into(),
+            quantity: f64::from(item.quantity),
+        });
+    }
 
     // Formed leaves and dividers with a selected profile have their own stock.
     let mut frame_stock_mm = 0.0;
@@ -2341,6 +2393,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         gasket_list,
         panel_list,
         glaslat_list,
+        trim_list,
         bom,
     }
 }
@@ -2349,6 +2402,54 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+
+    /// Ornamental parts (#17) are parts of their own: each comes in its own
+    /// list with its blank and its timber, and in the bill of materials.
+    #[test]
+    fn ornamental_parts_come_in_their_own_list_and_in_the_bill_of_materials() {
+        use crate::kozijn::{TrimKind, TrimPart};
+        let mut k = Kozijn::new("Sier", "K07", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.trim_list.is_empty());
+        assert!(!plain.bom.iter().any(|b| b.category == "Sierdeel"));
+
+        let part = |kind, name: &str, w, h, t, quantity| TrimPart {
+            id: uuid::Uuid::new_v4(),
+            kind,
+            name: name.into(),
+            material: "meranti".into(),
+            width_mm: w,
+            height_mm: h,
+            thickness_mm: t,
+            x: 0.0,
+            y: -200.0,
+            quantity,
+        };
+        k.trim_parts = vec![
+            part(TrimKind::Cap, "", 1200.0, 200.0, 28.0, 1),
+            part(TrimKind::Console, "Console links en rechts", 90.0, 160.0, 60.0, 2),
+            // a part that cannot be made is left out, not listed half
+            part(TrimKind::Rosette, "", 0.0, 80.0, 20.0, 1),
+        ];
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.trim_list.len(), 2);
+        let cap = &prod.trim_list[0];
+        assert_eq!((cap.piece_id.as_str(), cap.kind.as_str(), cap.name.as_str()), ("K07-S1", "Kap", "Kap"));
+        assert_eq!((cap.width_mm, cap.height_mm, cap.thickness_mm, cap.quantity), (1200.0, 200.0, 28.0, 1));
+        assert_eq!(cap.material, "meranti");
+        let consoles = &prod.trim_list[1];
+        assert_eq!((consoles.piece_id.as_str(), consoles.name.as_str(), consoles.quantity), ("K07-S2", "Console links en rechts", 2));
+        // 90 x 160 x 60 mm, twice
+        assert!((consoles.volume_dm3 - 1.728).abs() < 1e-9);
+
+        let bom: Vec<&BomItem> = prod.bom.iter().filter(|b| b.category == "Sierdeel").collect();
+        assert_eq!(bom.len(), 2);
+        assert_eq!(bom[0].description, "Kap 1200 x 200 x 28 mm, meranti");
+        assert_eq!((bom[1].unit.as_str(), bom[1].quantity), ("stuk", 2.0));
+        // the frame's own lists are as they were
+        assert_eq!(prod.cut_list.len(), plain.cut_list.len());
+        assert_eq!(prod.glass_list.len(), plain.glass_list.len());
+    }
 
     /// A door whose leaf is a panel instead of glass (#14): the panel is cut,
     /// no glass is ordered for it, and the door stays a door.

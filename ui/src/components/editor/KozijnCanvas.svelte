@@ -1,6 +1,7 @@
 <script>
   import { panelDetailPaths } from "../../lib/panelDetail.js";
   import { ornamentPaths, ornamentStroke } from "../../lib/ornamentDesign.js";
+  import { trimRects } from "../../lib/trimParts.js";
   import { selectedCellIndex, selectedMember, selectedLayoutLeafId, selectedTimberJoints, selectDividerPiece, updateCellType, updateDimensions, updateGridSizes, currentKozijn, setKozijnLayout } from "../../stores/kozijn.js";
   import { get } from "svelte/store";
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds } from "../../lib/layout.js";
@@ -1223,6 +1224,16 @@
   {/each}
   {/if}
   </g>
+
+  <!-- Ornamental parts (#17): parts of their own, outside the daylight opening -->
+  {#each (kozijn?.trimParts || []) as part}
+    {#each trimRects(part, kozijn.frame) as r}
+      <rect class="trim-part" x={r.x} y={r.y} width={r.width} height={r.height}
+        fill={frameColor} stroke="var(--editor-frame-line, #6b5a3a)" stroke-width={1.2 / zoom} pointer-events="none">
+        <title>{part.name || part.kind}</title>
+      </rect>
+    {/each}
+  {/each}
 
   {#if typeof kozijn?.frame.material === "object" || kozijn?.frame.material === "wood_aluminum"}
     {#each (kozijn.ornaments || []) as ornament}

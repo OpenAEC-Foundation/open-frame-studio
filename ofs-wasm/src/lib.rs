@@ -416,6 +416,16 @@ pub fn update_frame_ornaments(id: &str, ornaments_json: &str) -> Result<String, 
     })?
 }
 
+/// Replaces the ornamental parts of a kozijn (#17).
+#[wasm_bindgen]
+pub fn update_trim_parts(id: &str, trim_parts_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_trim_parts(trim_parts_json)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 #[wasm_bindgen]
 pub fn update_frame_colors(id: &str, color_inside: String, color_outside: String) -> Result<String, String> {
     with_project(|p| {

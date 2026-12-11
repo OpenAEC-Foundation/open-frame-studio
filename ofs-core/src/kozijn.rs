@@ -28,6 +28,12 @@ pub struct Kozijn {
     /// for design and restoration drawings, not machining instructions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ornaments: Vec<FrameOrnament>,
+    /// Ornamental parts fixed to the frame outside the daylight opening: a
+    /// cap, a cornice, consoles, rosettes, mouldings (#17). Unlike `ornaments`
+    /// these are parts of their own, with a size and a material, and they are
+    /// made: they come in the production lists and the IFC export.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trim_parts: Vec<TrimPart>,
     /// Free subdivision tree (additive). When present, supersedes the rectangular
     /// grid for layout/geometry; old projects (grid only) keep working.
     #[serde(default)]
@@ -265,6 +271,7 @@ impl Kozijn {
             series_id: None,
             extensions: vec![],
             ornaments: vec![],
+            trim_parts: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -337,6 +344,7 @@ impl Kozijn {
             series_id: None,
             extensions: vec![],
             ornaments: vec![],
+            trim_parts: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -1058,6 +1066,112 @@ pub enum FrameOrnamentKind {
     Scrollwork,
     Iris,
     Drawn,
+}
+
+/// An ornamental part of a frame (#17): a piece of timber of its own, fixed
+/// to the frame outside the daylight opening.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrimPart {
+    #[serde(default = "Uuid::new_v4")]
+    pub id: Uuid,
+    pub kind: TrimKind,
+    /// What the user calls it; empty: the name of its kind.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// The timber it is made of, as the user names it (`meranti`, `eiken`).
+    pub material: String,
+    /// The blank it is cut from: its size in the elevation and its thickness
+    /// from the face of the frame outward, in mm.
+    pub width_mm: f64,
+    pub height_mm: f64,
+    pub thickness_mm: f64,
+    /// Its top-left corner in the front elevation, in mm from the top-left of
+    /// the frame. A cap above the frame has a negative `y`.
+    pub x: f64,
+    pub y: f64,
+    /// How many equal ones there are (two consoles); the place is the first's.
+    #[serde(default = "one")]
+    pub quantity: u32,
+}
+
+fn one() -> u32 { 1 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrimKind {
+    /// Kap: the carved head above the frame.
+    Cap,
+    /// Kroonlijst: the moulded cornice on top.
+    Cornice,
+    /// Console: a bracket under the sill or the cornice.
+    Console,
+    /// Rozet: a turned or carved boss.
+    Rosette,
+    /// Sierlijst: a moulding along a member.
+    Moulding,
+    /// Onderstuk: the carved apron under the sill.
+    Apron,
+}
+
+impl TrimKind {
+    pub fn label_nl(self) -> &'static str {
+        match self {
+            Self::Cap => "Kap",
+            Self::Cornice => "Kroonlijst",
+            Self::Console => "Console",
+            Self::Rosette => "Rozet",
+            Self::Moulding => "Sierlijst",
+            Self::Apron => "Onderstuk",
+        }
+    }
+}
+
+impl Kozijn {
+    /// Replaces the ornamental parts by those in `json` (a list of
+    /// [`TrimPart`]). Nothing changes when one of them cannot be made: the
+    /// error says which and why.
+    pub fn set_trim_parts(&mut self, json: &str) -> Result<(), String> {
+        let parts: Vec<TrimPart> =
+            serde_json::from_str(json).map_err(|e| format!("Ongeldige sierdelen: {e}"))?;
+        if parts.len() > 200 {
+            return Err("Te veel sierdelen: ten hoogste 200 per kozijn".into());
+        }
+        if let Some((i, part)) = parts.iter().enumerate().find(|(_, p)| !p.is_valid()) {
+            return Err(format!(
+                "Sierdeel {} ({}) kan niet gemaakt worden: geef een breedte, hoogte en dikte groter dan nul, een materiaal en een aantal",
+                i + 1,
+                part.label()
+            ));
+        }
+        self.trim_parts = parts;
+        Ok(())
+    }
+}
+
+impl TrimPart {
+    /// Its name on a list: the user's, else its kind's.
+    pub fn label(&self) -> &str {
+        match self.name.trim() {
+            "" => self.kind.label_nl(),
+            name => name,
+        }
+    }
+
+    /// A part that can be made: every size a positive number, a place, a
+    /// material and at least one of it.
+    pub fn is_valid(&self) -> bool {
+        [self.width_mm, self.height_mm, self.thickness_mm].iter().all(|v| v.is_finite() && *v > 0.0)
+            && self.x.is_finite()
+            && self.y.is_finite()
+            && self.quantity >= 1
+            && !self.material.trim().is_empty()
+    }
+
+    /// The volume of the blanks, in dm3.
+    pub fn volume_dm3(&self) -> f64 {
+        self.width_mm * self.height_mm * self.thickness_mm * f64::from(self.quantity) / 1e6
+    }
 }
 
 /// Scale `sizes` so they sum to `target`. Entries flagged in `pinned` keep

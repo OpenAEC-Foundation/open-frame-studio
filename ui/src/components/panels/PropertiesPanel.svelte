@@ -42,6 +42,7 @@
   import ReceivedMortises from "./ReceivedMortises.svelte";
   import PanelFillingPanel from "./PanelFillingPanel.svelte";
   import FrameOrnamentPanel from "./FrameOrnamentPanel.svelte";
+  import TrimPartsPanel from "./TrimPartsPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
   import ProfileSelector from "./ProfileSelector.svelte";
   import PerimeterStopPanel from "./PerimeterStopPanel.svelte";
@@ -483,6 +484,7 @@
     </div>
 
     {#if woodBased}<FrameOrnamentPanel kozijn={$currentKozijn} />{/if}
+    {#if woodBased || $currentKozijn.trimParts?.length}<TrimPartsPanel kozijn={$currentKozijn} />{/if}
 
     {#if $currentKozijn.layout}
       <div class="section">

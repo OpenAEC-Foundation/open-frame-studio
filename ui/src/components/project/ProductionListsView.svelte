@@ -27,6 +27,7 @@
     { id: "rubberlijst", label: $_('production.gasketList') },
     { id: "paneellijst", label: $_('production.panelList') },
     { id: "glaslatlijst", label: $_('production.glaslatList') },
+    { id: "sierdelen", label: $_('production.trimList') },
     { id: "stuklijst", label: $_('production.bomList') },
   ];
 
@@ -77,6 +78,9 @@
   $: allPanel = ($productionDataProject || []).flatMap(p =>
     (p.panelList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
+  $: allTrim = ($productionDataProject || []).flatMap(p =>
+    (p.trimList || []).map(i => ({ ...i, mark: p.kozijnMark }))
+  );
   $: allGlaslat = ($productionDataProject || []).flatMap(p =>
     (p.glaslatList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
@@ -117,6 +121,7 @@
           {:else if tab.id === "rubberlijst"}{allGasket.length}
           {:else if tab.id === "paneellijst"}{allPanel.length}
           {:else if tab.id === "glaslatlijst"}{allGlaslat.length}
+          {:else if tab.id === "sierdelen"}{allTrim.length}
           {:else if tab.id === "stuklijst"}{allBom.length}
           {/if}
         </span>
@@ -320,6 +325,29 @@
               <td class="num">{Math.round(item.heightMm)}</td>
               <td>{item.panelType}</td>
               <td class="num">{item.quantity}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+
+    {:else if activeTab === "sierdelen"}
+      <table>
+        <thead><tr>
+          <th>{$_('production.frame')}</th><th>{$_('production.position')}</th><th>{$_('production.trimKind')}</th><th>{$_('production.trimName')}</th><th>{$_('production.material')}</th><th class="num">{$_('production.width')}</th><th class="num">{$_('production.height')}</th><th class="num">{$_('production.trimThickness')}</th><th class="num">{$_('production.quantity')}</th><th class="num">{$_('production.trimVolume')}</th>
+        </tr></thead>
+        <tbody>
+          {#each allTrim as item}
+            <tr>
+              <td>{item.mark}</td>
+              <td>{item.pieceId}</td>
+              <td>{item.kind}</td>
+              <td>{item.name}</td>
+              <td>{item.material}</td>
+              <td class="num">{Math.round(item.widthMm)}</td>
+              <td class="num">{Math.round(item.heightMm)}</td>
+              <td class="num">{Math.round(item.thicknessMm)}</td>
+              <td class="num">{item.quantity}</td>
+              <td class="num">{item.volumeDm3.toFixed(2)}</td>
             </tr>
           {/each}
         </tbody>

@@ -238,6 +238,9 @@ function wasmCommand(cmd, args) {
         return typeof wasm.update_frame_ornaments === "function"
           ? J(wasm.update_frame_ornaments(args?.id, args?.ornamentsJson))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_trim_parts":
+        if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
+        return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
       case "update_kozijn_layout":
         return typeof wasm.update_kozijn_layout === "function"
           ? J(wasm.update_kozijn_layout(args?.id, args?.layoutJson))

@@ -361,6 +361,24 @@ export async function updateFrameOrnaments(ornaments) {
   await refreshGeometry(k.id);
 }
 
+/**
+ * Replace the ornamental parts of the current kozijn (#17). The store takes
+ * what the backend kept: a part that cannot be made is refused there, and the
+ * error is the caller's to show.
+ */
+export async function updateTrimParts(trimParts) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(trimParts));
+  const updated = await invoke("update_trim_parts", { id: k.id, trimPartsJson: JSON.stringify(plain) });
+  if (!updated?.id) throw new Error("Sierdelen zijn niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
 export async function updateCornerJoints(joints) {
   const k = get(currentKozijn);
   if (!k) return;
