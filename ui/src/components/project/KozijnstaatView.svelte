@@ -27,11 +27,17 @@
     return panelTypeSummary($_, kozijn.cells);
   }
 
+  const FILLING_LABELS = { door_panel: "Deurpaneel", solid: "Massief paneel", sandwich: "Sandwichpaneel" };
+  const doorPanel = (cell) => (cell.panelType === "door" ? cell.panelFilling : null);
+
   function glazingSummary(kozijn) {
     if (!kozijn.cells || kozijn.cells.length === 0) return "-";
     const types = new Set();
     for (const cell of kozijn.cells) {
-      if (cell.glazing && cell.glazing.glassType) {
+      // a door whose leaf holds a panel has no glass (#14)
+      if (doorPanel(cell)) {
+        types.add(FILLING_LABELS[doorPanel(cell).fillingType] || "Paneel");
+      } else if (cell.glazing && cell.glazing.glassType) {
         types.add(cell.glazing.glassType);
       }
     }
@@ -42,6 +48,7 @@
     if (!kozijn.cells || kozijn.cells.length === 0) return "-";
     const values = new Set();
     for (const cell of kozijn.cells) {
+      if (doorPanel(cell)) continue;
       if (cell.glazing && cell.glazing.ugValue != null) {
         values.add(cell.glazing.ugValue);
       }

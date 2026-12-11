@@ -76,7 +76,7 @@ pub fn calculate_uw(kozijn: &Kozijn, profiles: &[ProfileDefinition]) -> ThermalR
         .unwrap_or(1.8); // default wood
 
     // Average Ug from all cells
-    let total_ug: f64 = kozijn.cells.iter().map(|c| c.glazing.ug_value).sum();
+    let total_ug: f64 = kozijn.cells.iter().map(|c| c.infill_u_value()).sum();
     let ug_value = if kozijn.cells.is_empty() {
         1.0
     } else {
@@ -150,4 +150,41 @@ fn round2(v: f64) -> f64 {
 
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
+}
+
+#[cfg(test)]
+mod door_panel_tests {
+    use super::*;
+    use crate::kozijn::PanelType;
+    use crate::panel_filling::{FillingType, PanelFilling};
+
+    fn door(panel_u: Option<f64>) -> Kozijn {
+        let mut k = Kozijn::new("Deur", "D01", 1000.0, 2300.0);
+        k.cells[0].panel_type = PanelType::Door;
+        k.cells[0].panel_filling = panel_u.map(|u_value| PanelFilling {
+            filling_type: FillingType::DoorPanel,
+            u_value,
+            ..Default::default()
+        });
+        k
+    }
+
+    /// A door whose leaf holds a panel is as warm as its panel, not as its glass (#14).
+    #[test]
+    fn a_door_with_a_panel_counts_the_panel_and_not_the_glass() {
+        let glazed = calculate_uw(&door(None), &[]);
+        let better = calculate_uw(&door(Some(0.6)), &[]);
+        let worse = calculate_uw(&door(Some(1.8)), &[]);
+        assert_eq!(glazed.ug_value, 1.0);
+        assert_eq!((better.ug_value, worse.ug_value), (0.6, 1.8));
+        assert!(better.uw_value < glazed.uw_value && glazed.uw_value < worse.uw_value);
+    }
+
+    /// The filling of a cell that is not a door asks nothing of the calculation.
+    #[test]
+    fn a_filling_left_on_a_window_does_not_count() {
+        let mut k = door(Some(0.6));
+        k.cells[0].panel_type = PanelType::TurnTilt;
+        assert_eq!(calculate_uw(&k, &[]).ug_value, 1.0);
+    }
 }

@@ -1168,7 +1168,7 @@
       {openingLabel(r, cellRect.openingContour)}
     </text>
     <!-- Glass spec -->
-    {#if cell?.glazing}
+    {#if cell?.glazing && !(cell.panelType === "door" && cell.panelFilling)}
       <text
         x={cx} y={cy + cellFs * 1.2}
         text-anchor="middle" dominant-baseline="central"

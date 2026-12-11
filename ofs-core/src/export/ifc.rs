@@ -1102,6 +1102,19 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
                 props.push(ifc.add_prop_label(&format!("Cel_{}_Draairichting", i + 1), ils_dir));
             }
 
+            // a door leaf that holds a panel instead of glass (#14)
+            if let Some(filling) = cell.door_panel() {
+                let n = i + 1;
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_Vulling"), filling.filling_type.label_nl()));
+                props.push(ifc.add_prop_label(&format!("Cel_{n}_VullingMateriaal"), &filling.material));
+                if filling.thickness_mm.is_finite() && filling.thickness_mm > 0.0 {
+                    props.push(ifc.add_prop_real(&format!("Cel_{n}_VullingDikte_mm"), filling.thickness_mm));
+                }
+                if filling.u_value.is_finite() && filling.u_value > 0.0 {
+                    props.push(ifc.add_prop_real(&format!("Cel_{n}_VullingUWaarde"), filling.u_value));
+                }
+            }
+
             let has_sash = cell.panel_type.is_operable();
             let val = if has_sash { ".T." } else { ".F." };
             props.push(ifc.add_entity(&format!(
@@ -1870,6 +1883,34 @@ mod tests {
         let error = generate_ifc_with_lod(&kozijn, &path_str, LodLevel::Lod400).unwrap_err();
         assert!(error.contains("LOD400"));
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_door_with_a_panel_says_so_and_a_glazed_door_does_not() {
+        let export = |kozijn: &Kozijn| {
+            let path = std::env::temp_dir().join(format!("ofs_door_panel_{}.ifc", kozijn.id));
+            let path_str = path.to_string_lossy().into_owned();
+            generate_ifc_with_lod(kozijn, &path_str, LodLevel::Lod200).unwrap();
+            let content = std::fs::read_to_string(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
+            content
+        };
+        let mut kozijn = Kozijn::new("Deur", "D-02", 1000.0, 2100.0);
+        kozijn.cells[0].panel_type = PanelType::Door;
+        assert!(!export(&kozijn).contains("'Cel_1_Vulling'"));
+        kozijn.cells[0].panel_filling = Some(crate::panel_filling::PanelFilling {
+            filling_type: crate::panel_filling::FillingType::DoorPanel,
+            material: "multiplex".into(),
+            thickness_mm: 24.0,
+            u_value: 1.8,
+            ..Default::default()
+        });
+        let content = export(&kozijn);
+        assert!(content.contains("'Cel_1_Vulling','',IFCLABEL('Deurpaneel')"), "{content}");
+        assert!(content.contains("'Cel_1_VullingMateriaal','',IFCLABEL('multiplex')"));
+        assert!(content.contains("'Cel_1_VullingDikte_mm'"));
+        assert!(content.contains("'Cel_1_VullingUWaarde'"));
+        assert!(!content.contains("'OFS_KozijnBeglazing'"));
     }
 
     #[test]

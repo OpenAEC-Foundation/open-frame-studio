@@ -1266,6 +1266,21 @@ impl Default for Cell {
 }
 
 impl Cell {
+    /// The panel a door leaf holds instead of glass (#14); `None` for a glazed
+    /// door and for every other cell.
+    pub fn door_panel(&self) -> Option<&PanelFilling> {
+        self.panel_filling.as_ref().filter(|_| self.panel_type == PanelType::Door)
+    }
+
+    /// The thermal transmittance of what fills the cell: a door's panel, else
+    /// its glazing.
+    pub fn infill_u_value(&self) -> f64 {
+        self.door_panel()
+            .map(|f| f.u_value)
+            .filter(|u| u.is_finite() && *u > 0.0)
+            .unwrap_or(self.glazing.ug_value)
+    }
+
     fn accepts_inward_window_sash(&self) -> bool {
         matches!(self.panel_type, PanelType::TurnTilt | PanelType::Turn | PanelType::Tilt)
             && self.opening_direction != Some(OpeningDirection::Outward)
