@@ -3,6 +3,15 @@
   import { updateTrimParts } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
   import { TRIM_KINDS, defaultTrimPart, trimPartProblem } from "../../lib/trimParts.js";
+  import { elementEntry } from "../../lib/ornamentLibrary.js";
+  import { keepEntry } from "../../stores/ornamentLibrary.js";
+
+  // Keeps a part, with the carving on it, as an element of the user's library.
+  async function keepInLibrary(index) {
+    const entry = elementEntry(kozijn, index, parts[index].name || $_("trim.kind." + parts[index].kind));
+    if (entry && (await keepEntry(entry))) toast.success($_("library.kept", { values: { name: entry.name } }));
+    else toast.warning($_("library.notKept"));
+  }
 
   let { kozijn } = $props();
   let kind = $state("cap");
@@ -66,7 +75,10 @@
           <input type="number" min="1" step="1" value={part.quantity ?? 1}
             onchange={(e) => patch(index, { quantity: Math.round(number(e)) })} /></label>
       </div>
-      <button class="remove-btn" type="button" onclick={() => remove(index)}>{$_("trim.remove")}</button>
+      <div class="field-row">
+        <button class="remove-btn" type="button" onclick={() => keepInLibrary(index)}>{$_("library.keep")}</button>
+        <button class="remove-btn" type="button" onclick={() => remove(index)}>{$_("trim.remove")}</button>
+      </div>
     </div>
   {/each}
   <p class="hint-text">{$_("trim.hint")}</p>
@@ -82,5 +94,9 @@
     border: var(--border-default); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 11px;
   }
   .trim-row { margin-top: 8px; padding: 7px; border: var(--border-default); border-radius: var(--radius-sm); }
-  .remove-btn { margin-top: 6px; cursor: pointer; }
+h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 0 0 var(--sp-2) 0; }
+  .convert-btn { padding: 6px 9px; border: 1px solid var(--amber); border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); cursor: pointer; font-size: 11px; white-space: nowrap; }
+  .remove-btn { margin-top: 5px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 10px; }
+  .remove-btn:hover { color: var(--text-primary); }
+  .hint-text { margin: 6px 0 0; font-size: 10px; color: var(--text-muted); }
 </style>

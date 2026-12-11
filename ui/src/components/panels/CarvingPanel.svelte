@@ -3,6 +3,17 @@
   import { updateCarvings } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
   import { BUILTIN_MOTIFS, builtinMotif, motifFromSvg } from "../../lib/carvingMotifs.js";
+  import { motifEntry } from "../../lib/ornamentLibrary.js";
+  import { ornamentLibrary, keepEntry } from "../../stores/ornamentLibrary.js";
+
+  // The user's own motifs, to pick beside the built-in ones.
+  let ownMotifs = $derived($ornamentLibrary.filter((entry) => entry.kind === "motif"));
+
+  async function keepMotif(index) {
+    const entry = motifEntry(carvings[index], carvings[index].name || $_("carving.unnamed"));
+    if (entry && (await keepEntry(entry))) toast.success($_("library.kept", { values: { name: entry.name } }));
+    else toast.warning($_("library.notKept"));
+  }
 
   let { kozijn } = $props();
   let carvings = $derived(kozijn.carvings || []);
@@ -34,6 +45,11 @@
   });
 
   function add() {
+    if (motifId.startsWith("own:")) {
+      const own = ownMotifs.find((entry) => entry.id === motifId.slice(4));
+      if (own) save([...carvings, fresh(own, own.name)]);
+      return;
+    }
     const motif = builtinMotif(motifId);
     if (motif) save([...carvings, fresh(motif, $_("carving.motif." + motif.id))]);
   }
@@ -81,9 +97,18 @@
     </label>
     <label class="wide">{$_("carving.motif")}
       <select bind:value={motifId}>
-        {#each BUILTIN_MOTIFS as motif}
-          <option value={motif.id}>{$_("carving.motif." + motif.id)}</option>
-        {/each}
+        <optgroup label={$_("library.builtinMotifs")}>
+          {#each BUILTIN_MOTIFS as motif}
+            <option value={motif.id}>{$_("carving.motif." + motif.id)}</option>
+          {/each}
+        </optgroup>
+        {#if ownMotifs.length}
+          <optgroup label={$_("library.ownMotifs")}>
+            {#each ownMotifs as own (own.id)}
+              <option value={"own:" + own.id}>{own.name}</option>
+            {/each}
+          </optgroup>
+        {/if}
       </select>
     </label>
   </div>
@@ -125,6 +150,7 @@
       </div>
       <div class="field-row">
         <button class="remove-btn" type="button" onclick={() => chooseFile(index)}>{$_("carving.replaceFromFile")}</button>
+        <button class="remove-btn" type="button" onclick={() => keepMotif(index)}>{$_("library.keepMotif")}</button>
         <button class="remove-btn" type="button" onclick={() => remove(index)}>{$_("carving.remove")}</button>
       </div>
     </div>
@@ -141,5 +167,9 @@
     border: var(--border-default); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 11px;
   }
   .carving-row { margin-top: 8px; padding: 7px; border: var(--border-default); border-radius: var(--radius-sm); }
-  .remove-btn { margin-top: 6px; cursor: pointer; }
+h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 0 0 var(--sp-2) 0; }
+  .convert-btn { padding: 6px 9px; border: 1px solid var(--amber); border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); cursor: pointer; font-size: 11px; white-space: nowrap; }
+  .remove-btn { margin-top: 5px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 10px; }
+  .remove-btn:hover { color: var(--text-primary); }
+  .hint-text { margin: 6px 0 0; font-size: 10px; color: var(--text-muted); }
 </style>
