@@ -1248,6 +1248,16 @@
     {/each}
   {/each}
 
+  <!-- Snijwerk (#17): the lines of each motif on its member; a cut-out is drawn heavier -->
+  {#each (geometry?.carvings || []) as carved}
+    {#each carved.lines as line}
+      <polyline class="carving" points={line.map((p) => p.join(",")).join(" ")} fill="none"
+        stroke={carved.technique === "cut_out" ? "#2b2418" : "#6b5a3a"}
+        stroke-width={carved.technique === "cut_out" ? 2.6 : 1.3}
+        stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />
+    {/each}
+  {/each}
+
   {#if typeof kozijn?.frame.material === "object" || kozijn?.frame.material === "wood_aluminum"}
     {#each (kozijn.ornaments || []) as ornament}
       <g transform={`translate(${ornament.x} ${ornament.y}) rotate(${ornament.rotation || 0}) scale(${ornament.size / 100} ${ornament.size / 100 * (ornament.kind === "iris" ? .6 : 1)})`} pointer-events="none">

@@ -1315,6 +1315,24 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       kozijnGroup.add(tag(makeBox(r, depth, frameMat, frameInner + t - depth / 2), "trim-part"));
     }
   }
+  // Snijwerk (#17): the lines of each motif just in front of the face it is
+  // cut into: the face of the frame, or of the ornamental part it is on.
+  for (const carved of geometry.carvings || []) {
+    const carving = kozijn.carvings?.[carved.index];
+    const part = carving?.on === "trim" ? kozijn.trimParts?.[carving.index] : null;
+    const z = frameInner + (part?.thicknessMm || 0) + 0.6;
+    const points = [];
+    for (const line of carved.lines) {
+      for (let i = 1; i < line.length; i++) {
+        points.push(line[i - 1][0], -line[i - 1][1], z, line[i][0], -line[i][1], z);
+      }
+    }
+    if (!points.length) continue;
+    const lines = new THREE.BufferGeometry();
+    lines.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    const material = new THREE.LineBasicMaterial({ color: carved.technique === "cut_out" ? 0x2b2418 : 0x6b5a3a });
+    kozijnGroup.add(tag(new THREE.LineSegments(lines, material), "carving"));
+  }
   addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {

@@ -37,6 +37,9 @@ pub struct ProductionData {
     pub gasket_list: Vec<GasketListItem>,
     pub panel_list: Vec<PanelListItem>,
     pub glaslat_list: Vec<GlaslatListItem>,
+    /// The carvings to cut (#17): which piece, which motif, how and how deep.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carving_list: Vec<CarvingListItem>,
     /// The glazing bars of the cells (#17), each bar with its length.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roede_list: Vec<RoedeListItem>,
@@ -44,6 +47,24 @@ pub struct ProductionData {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trim_list: Vec<TrimListItem>,
     pub bom: Vec<BomItem>,
+}
+
+/// A carving to cut into a piece: the motif, how it is cut and how deep, how
+/// often the motif repeats and how far the cutter travels along its lines.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarvingListItem {
+    /// The carving's own number on the list (`K01-B1`).
+    pub piece_id: String,
+    /// The piece it is cut into (`K01-DB`, `K01-S1`) and what that is.
+    pub on_piece: String,
+    pub member: String,
+    pub motif: String,
+    /// `Reliëf` or `Uitgezaagd`.
+    pub technique: String,
+    pub depth_mm: f64,
+    pub repeats: u32,
+    pub path_length_mm: f64,
 }
 
 /// A glazing bar to make: how it is made, its width and its length along its
@@ -2225,6 +2246,30 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // ── Snijwerk (#17) ─────────────────────────────────────────
+    // The carvings as the geometry lays them on the members and parts.
+    let carving_list: Vec<CarvingListItem> = geometry
+        .carvings
+        .iter()
+        .enumerate()
+        .map(|(i, carved)| CarvingListItem {
+            piece_id: format!("{}-B{}", mark, i + 1),
+            on_piece: carved.piece_id.clone(),
+            member: carved.member.clone(),
+            motif: kozijn
+                .carvings
+                .get(carved.index)
+                .map(|c| c.name.trim())
+                .filter(|n| !n.is_empty())
+                .unwrap_or("Motief")
+                .to_string(),
+            technique: carved.technique.label_nl().to_string(),
+            depth_mm: carved.depth_mm,
+            repeats: carved.repeats,
+            path_length_mm: carved.length_mm,
+        })
+        .collect();
+
     // ── Roeden (#17) ───────────────────────────────────────────
     // The bars as the geometry lays them on the glass of each cell.
     let mut roede_list = Vec::new();
@@ -2440,6 +2485,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         gasket_list,
         panel_list,
         glaslat_list,
+        carving_list,
         roede_list,
         trim_list,
         bom,
@@ -2450,6 +2496,32 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+
+    /// Snijwerk (#17): each carving comes in a list of work to do, with the
+    /// piece it is cut into; it adds no material to the bill.
+    #[test]
+    fn carvings_come_in_a_list_of_work_on_their_piece() {
+        let mut k = Kozijn::new("Sier", "K07", 1000.0, 1400.0);
+        let plain = compute_production_data(&k);
+        assert!(plain.carving_list.is_empty());
+        k.set_trim_parts(r#"[{"kind":"cap","material":"meranti","widthMm":1120,"heightMm":180,"thicknessMm":28,"x":-60,"y":-180}]"#).unwrap();
+        k.set_carvings(
+            r#"[{"on":"frame_top","name":"Bladrank","paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2,"repeat":3},
+                {"on":"trim","index":0,"technique":"cut_out","depthMm":28,"paths":[[[0,1],[1,0]]],"repeat":1}]"#,
+        )
+        .unwrap();
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.carving_list.len(), 2);
+        let first = &prod.carving_list[0];
+        assert_eq!((first.piece_id.as_str(), first.on_piece.as_str(), first.member.as_str()), ("K07-B1", "K07-DB", "Bovendorpel"));
+        assert_eq!((first.motif.as_str(), first.technique.as_str(), first.depth_mm, first.repeats), ("Bladrank", "Reliëf", 4.0, 3));
+        assert!(first.path_length_mm > 0.0);
+        let second = &prod.carving_list[1];
+        assert_eq!((second.on_piece.as_str(), second.member.as_str(), second.motif.as_str(), second.technique.as_str()), ("K07-S1", "Kap", "Motief", "Uitgezaagd"));
+        // the head it is carved into is on the cut list, and the bill of materials gains only the cap
+        assert!(prod.cut_list.iter().any(|c| c.piece_id == "K07-DB"));
+        assert_eq!(prod.bom.len(), plain.bom.len() + 1);
+    }
 
     /// Roeden (#17): each bar of a cell comes in a list with its length, and
     /// the bars together in the bill of materials by the metre.

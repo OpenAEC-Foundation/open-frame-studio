@@ -34,6 +34,10 @@ pub struct Kozijn {
     /// made: they come in the production lists and the IFC export.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trim_parts: Vec<TrimPart>,
+    /// Motifs carved into the members of the frame or its ornamental parts,
+    /// as relief or cut through (#17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carvings: Vec<crate::carving::Carving>,
     /// Free subdivision tree (additive). When present, supersedes the rectangular
     /// grid for layout/geometry; old projects (grid only) keep working.
     #[serde(default)]
@@ -272,6 +276,7 @@ impl Kozijn {
             extensions: vec![],
             ornaments: vec![],
             trim_parts: vec![],
+            carvings: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -345,6 +350,7 @@ impl Kozijn {
             extensions: vec![],
             ornaments: vec![],
             trim_parts: vec![],
+            carvings: vec![],
             layout: None,
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,

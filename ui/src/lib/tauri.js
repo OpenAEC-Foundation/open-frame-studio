@@ -238,6 +238,9 @@ function wasmCommand(cmd, args) {
         return typeof wasm.update_frame_ornaments === "function"
           ? J(wasm.update_frame_ornaments(args?.id, args?.ornamentsJson))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_carvings":
+        if (typeof wasm.update_carvings !== "function") throw new Error("Snijwerk vraagt een nieuwere versie van de app.");
+        return J(wasm.update_carvings(args?.id, args?.carvingsJson));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error("Roeden vragen een nieuwere versie van de app.");
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));

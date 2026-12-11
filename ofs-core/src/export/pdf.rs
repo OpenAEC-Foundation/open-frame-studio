@@ -355,6 +355,20 @@ pub fn generate_workshop_pdf(
             ));
         }
     }
+    // Snijwerk (#17): the lines of each motif where they are cut; a cut-out
+    // is drawn heavier than relief.
+    ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+    for carved in &geometry.carvings {
+        let heavy = carved.technique == crate::carving::CarvingTechnique::CutOut;
+        ops.push(Op::SetOutlineThickness { pt: Pt(if heavy { 0.7 } else { 0.3 }) });
+        for line in &carved.lines {
+            let points = line.iter().map(|&[x, y]| LinePoint {
+                p: Point { x: Mm(sx(x as f32)).into(), y: Mm(sy(oh - y as f32)).into() },
+                bezier: false,
+            }).collect();
+            ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
+        }
+    }
     let extra = workshop_dimensions::draw(&mut ops, kozijn, &geometry, [ox, sy(oh)], sc);
 
     let st = if sc < 1.0 { format!("1:{:.1}", 1.0/sc) } else { format!("{:.1}:1", sc) };
@@ -946,5 +960,47 @@ mod roeden_exports {
         assert!(content.contains("'Cel_1_RoedeBreedte_mm','',IFCREAL(28.000000)"));
         assert!(content.contains("'Cel_1_RoedeAantal','',IFCINTEGER(3)"));
         assert!(content.contains("'Cel_1_RoedeLengte_mm'"));
+    }
+}
+
+#[cfg(test)]
+mod carving_exports {
+    use super::*;
+
+    fn carved() -> Kozijn {
+        let mut k = Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0);
+        k.set_carvings(r#"[{"on":"frame_top","name":"Bladrank","technique":"cut_out","depthMm":12,"paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2,"repeat":3}]"#).unwrap();
+        k
+    }
+
+    #[test]
+    fn the_workshop_drawing_the_csv_and_the_ifc_carry_the_carvings() {
+        let project = Project::new("Test", "001");
+        let dir = std::env::temp_dir().join(format!("ofs_snijwerk_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let size = |k: &Kozijn| {
+            let path = dir.join(format!("{}.pdf", k.id));
+            generate_workshop_pdf(k, &project, path.to_str().unwrap()).unwrap();
+            std::fs::read(&path).unwrap().len()
+        };
+        assert!(size(&carved()) > size(&Kozijn::new("Sierkozijn", "K07", 1000.0, 1400.0)));
+
+        let lists = vec![crate::production::compute_production_data(&carved())];
+        crate::export::csv_production::generate_production_csv(&lists, dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("snijwerk.csv")).unwrap();
+        let rows: Vec<&str> = text.lines().collect();
+        assert_eq!(rows.len(), 2, "{text}");
+        for word in ["K07-B1", "K07-DB", "Bovendorpel", "Bladrank", "Uitgezaagd", "12"] {
+            assert!(rows[1].contains(word), "{word} in {}", rows[1]);
+        }
+
+        let path = dir.join("snijwerk.ifc");
+        crate::export::ifc::generate_ifc(&carved(), path.to_str().unwrap()).unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("'OFS_KozijnSnijwerk'"));
+        assert!(content.contains("'Snijwerk_1_OpStuk','',IFCLABEL('K07-DB')"));
+        assert!(content.contains("'Snijwerk_1_Motief','',IFCLABEL('Bladrank')"));
+        assert!(content.contains("'Snijwerk_1_Herhalingen','',IFCINTEGER(3)"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

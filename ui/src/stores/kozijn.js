@@ -362,6 +362,24 @@ export async function updateFrameOrnaments(ornaments) {
 }
 
 /**
+ * Replace the carvings of the current kozijn (#17). The store takes what the
+ * backend kept; a carving that cannot be made is refused there, and the error
+ * is the caller's to show.
+ */
+export async function updateCarvings(carvings) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const plain = JSON.parse(JSON.stringify(carvings));
+  const updated = await invoke("update_carvings", { id: k.id, carvingsJson: JSON.stringify(plain) });
+  if (!updated?.id) throw new Error("Snijwerk is niet opgeslagen");
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
+/**
  * Set the glazing bars of a cell of the current kozijn (#17), or take them
  * away with `null`. The store takes what the backend kept; a pattern that
  * cannot be made is refused there, and the error is the caller's to show.

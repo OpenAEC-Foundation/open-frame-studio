@@ -552,6 +552,30 @@ pub fn generate_production_xlsx(
         autofit_widths(ws, &headers, row)?;
     }
 
+    // Snijwerk (#17), only if a kozijn has carvings
+    if production_data.iter().any(|p| !p.carving_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Snijwerk").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Op stuk", "Onderdeel", "Motief", "Techniek", "Diepte", "Herhalingen", "Baanlengte"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.carving_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                for (column, text) in [&prod.kozijn_mark, &item.piece_id, &item.on_piece, &item.member, &item.motif, &item.technique].into_iter().enumerate() {
+                    ws.write_string_with_format(row, column as u16, text, &df).map_err(|e| e.to_string())?;
+                }
+                for (column, value) in [item.depth_mm, f64::from(item.repeats), item.path_length_mm.round()].into_iter().enumerate() {
+                    ws.write_number_with_format(row, 6 + column as u16, value, &dfc).map_err(|e| e.to_string())?;
+                }
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
     // Roedenlijst (#17), only if a cell has glazing bars
     if production_data.iter().any(|p| !p.roede_list.is_empty()) {
         let ws = wb.add_worksheet();

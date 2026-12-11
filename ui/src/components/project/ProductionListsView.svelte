@@ -27,6 +27,7 @@
     { id: "rubberlijst", label: $_('production.gasketList') },
     { id: "paneellijst", label: $_('production.panelList') },
     { id: "glaslatlijst", label: $_('production.glaslatList') },
+    { id: "snijwerk", label: $_('production.carvingList') },
     { id: "roedenlijst", label: $_('production.roedeList') },
     { id: "sierdelen", label: $_('production.trimList') },
     { id: "stuklijst", label: $_('production.bomList') },
@@ -79,6 +80,9 @@
   $: allPanel = ($productionDataProject || []).flatMap(p =>
     (p.panelList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
+  $: allCarving = ($productionDataProject || []).flatMap(p =>
+    (p.carvingList || []).map(i => ({ ...i, mark: p.kozijnMark }))
+  );
   $: allRoeden = ($productionDataProject || []).flatMap(p =>
     (p.roedeList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
@@ -125,6 +129,7 @@
           {:else if tab.id === "rubberlijst"}{allGasket.length}
           {:else if tab.id === "paneellijst"}{allPanel.length}
           {:else if tab.id === "glaslatlijst"}{allGlaslat.length}
+          {:else if tab.id === "snijwerk"}{allCarving.length}
           {:else if tab.id === "roedenlijst"}{allRoeden.length}
           {:else if tab.id === "sierdelen"}{allTrim.length}
           {:else if tab.id === "stuklijst"}{allBom.length}
@@ -330,6 +335,28 @@
               <td class="num">{Math.round(item.heightMm)}</td>
               <td>{item.panelType}</td>
               <td class="num">{item.quantity}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+
+    {:else if activeTab === "snijwerk"}
+      <table>
+        <thead><tr>
+          <th>{$_('production.frame')}</th><th>{$_('production.position')}</th><th>{$_('production.carvingOnPiece')}</th><th>{$_('production.carvingMember')}</th><th>{$_('production.carvingMotif')}</th><th>{$_('production.carvingTechnique')}</th><th class="num">{$_('production.carvingDepth')}</th><th class="num">{$_('production.carvingRepeats')}</th><th class="num">{$_('production.carvingPath')}</th>
+        </tr></thead>
+        <tbody>
+          {#each allCarving as item}
+            <tr>
+              <td>{item.mark}</td>
+              <td>{item.pieceId}</td>
+              <td>{item.onPiece}</td>
+              <td>{item.member}</td>
+              <td>{item.motif}</td>
+              <td>{item.technique}</td>
+              <td class="num">{item.depthMm}</td>
+              <td class="num">{item.repeats}</td>
+              <td class="num">{(item.pathLengthMm / 1000).toFixed(2)}</td>
             </tr>
           {/each}
         </tbody>

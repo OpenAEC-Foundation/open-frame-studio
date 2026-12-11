@@ -1230,6 +1230,26 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
         ifc.add_property_set(oh, "OFS_KozijnOnderdelen", element, &props);
     }
 
+    // OFS_KozijnSnijwerk (#17): what is carved into which piece
+    if !kozijn.carvings.is_empty() {
+        let frame_rects = compute_2d_geometry(kozijn).frame_rects;
+        let carved = kozijn.carving_lines(&frame_rects);
+        if !carved.is_empty() {
+            let mut props = vec![ifc.add_prop_int("Aantal", carved.len() as i64)];
+            for (i, item) in carved.iter().enumerate() {
+                let n = i + 1;
+                let motif = kozijn.carvings.get(item.index).map(|c| c.name.trim()).filter(|m| !m.is_empty()).unwrap_or("Motief");
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_OpStuk"), &item.piece_id));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Onderdeel"), &item.member));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Motief"), motif));
+                props.push(ifc.add_prop_label(&format!("Snijwerk_{n}_Techniek"), item.technique.label_nl()));
+                props.push(ifc.add_prop_real(&format!("Snijwerk_{n}_Diepte_mm"), item.depth_mm));
+                props.push(ifc.add_prop_int(&format!("Snijwerk_{n}_Herhalingen"), i64::from(item.repeats)));
+            }
+            ifc.add_property_set(oh, "OFS_KozijnSnijwerk", element, &props);
+        }
+    }
+
     // OFS_KozijnHangSluitwerk
     {
         let mut props = Vec::new();

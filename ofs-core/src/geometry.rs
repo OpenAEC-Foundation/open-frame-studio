@@ -98,6 +98,9 @@ pub struct KozijnGeometry2D {
     /// Face width used to partition the optional free subdivision tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_divider_width: Option<f64>,
+    /// The carvings of the kozijn as they lie in the elevation (#17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carvings: Vec<crate::carving::CarvingLines>,
     /// Overall bounding box (outer frame)
     pub outer_rect: Rect2D,
     /// Inner opening (inside the frame)
@@ -1134,6 +1137,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         }
     }
     KozijnGeometry2D {
+        carvings: kozijn.carving_lines(&frame_rects),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,

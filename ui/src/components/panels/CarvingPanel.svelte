@@ -1,0 +1,145 @@
+<script>
+  import { _ } from "svelte-i18n";
+  import { updateCarvings } from "../../stores/kozijn.js";
+  import { toast } from "../../stores/toast.js";
+  import { BUILTIN_MOTIFS, builtinMotif, motifFromSvg } from "../../lib/carvingMotifs.js";
+
+  let { kozijn } = $props();
+  let carvings = $derived(kozijn.carvings || []);
+  let trimParts = $derived(kozijn.trimParts || []);
+
+  const FRAME_TARGETS = ["frame_top", "frame_bottom", "frame_left", "frame_right"];
+  // A target as one value for a select: a member of the frame, or `trim:2`.
+  const targetValue = (carving) => (carving.on === "trim" ? `trim:${carving.index}` : carving.on);
+  const targetOf = (value) =>
+    value.startsWith("trim:") ? { on: "trim", index: Number(value.slice(5)) } : { on: value, index: undefined };
+
+  let target = $state("frame_top");
+  let motifId = $state("leafScroll");
+  let fileInput = $state();
+  // the carving that waits for a drawing from a file; `null` adds a new one
+  let fileFor = null;
+
+  async function save(next) {
+    try {
+      await updateCarvings(next);
+    } catch (error) {
+      toast.warning($_("carving.notSaved", { values: { reason: String(error?.message || error) } }));
+    }
+  }
+
+  const fresh = (motif, name) => ({
+    ...targetOf(target), technique: "relief", depthMm: 4, name,
+    paths: motif.paths, aspect: motif.aspect, repeat: 0, marginMm: 8,
+  });
+
+  function add() {
+    const motif = builtinMotif(motifId);
+    if (motif) save([...carvings, fresh(motif, $_("carving.motif." + motif.id))]);
+  }
+
+  const patch = (index, values) => save(carvings.map((item, i) => (i === index ? { ...item, ...values } : item)));
+  const remove = (index) => save(carvings.filter((_, i) => i !== index));
+  const number = (event) => Number(event.currentTarget.value);
+
+  function chooseFile(index) {
+    fileFor = index;
+    fileInput.value = "";
+    fileInput.click();
+  }
+
+  async function readFile(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      toast.warning($_("carving.fileTooLarge"));
+      return;
+    }
+    try {
+      const motif = await motifFromSvg(await file.text());
+      const name = file.name.replace(/\.svg$/i, "").slice(0, 60);
+      if (fileFor === null) await save([...carvings, fresh(motif, name)]);
+      else await patch(fileFor, { paths: motif.paths, aspect: motif.aspect, name });
+    } catch {
+      toast.warning($_("carving.noLines"));
+    }
+  }
+</script>
+
+<div class="section">
+  <h3>{$_("carving.title")}</h3>
+  <div class="field-row">
+    <label class="wide">{$_("carving.on")}
+      <select bind:value={target}>
+        {#each FRAME_TARGETS as option}
+          <option value={option}>{$_("carving.on." + option)}</option>
+        {/each}
+        {#each trimParts as part, index}
+          <option value={"trim:" + index}>{index + 1}. {part.name || $_("trim.kind." + part.kind)}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="wide">{$_("carving.motif")}
+      <select bind:value={motifId}>
+        {#each BUILTIN_MOTIFS as motif}
+          <option value={motif.id}>{$_("carving.motif." + motif.id)}</option>
+        {/each}
+      </select>
+    </label>
+  </div>
+  <div class="field-row">
+    <button class="convert-btn" type="button" onclick={add}>{$_("carving.add")}</button>
+    <button class="convert-btn" type="button" onclick={() => chooseFile(null)}>{$_("carving.fromFile")}</button>
+  </div>
+  <input bind:this={fileInput} type="file" accept=".svg,image/svg+xml" hidden onchange={readFile} />
+
+  {#each carvings as carving, index (carving.id ?? index)}
+    <div class="carving-row">
+      <strong>{index + 1}. {carving.name || $_("carving.unnamed")}</strong>
+      <div class="field-row">
+        <label class="wide">{$_("carving.on")}
+          <select value={targetValue(carving)} onchange={(e) => patch(index, targetOf(e.currentTarget.value))}>
+            {#each FRAME_TARGETS as option}
+              <option value={option}>{$_("carving.on." + option)}</option>
+            {/each}
+            {#each trimParts as part, partIndex}
+              <option value={"trim:" + partIndex}>{partIndex + 1}. {part.name || $_("trim.kind." + part.kind)}</option>
+            {/each}
+          </select>
+        </label>
+        <label class="wide">{$_("carving.technique")}
+          <select value={carving.technique || "relief"} onchange={(e) => patch(index, { technique: e.currentTarget.value })}>
+            <option value="relief">{$_("carving.technique.relief")}</option>
+            <option value="cut_out">{$_("carving.technique.cut_out")}</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label>{$_("carving.depth")}
+          <input type="number" min="0.5" max="60" step="0.5" value={carving.depthMm ?? 4} onchange={(e) => patch(index, { depthMm: number(e) })} /></label>
+        <label>{$_("carving.repeat")}
+          <input type="number" min="0" max="200" step="1" value={carving.repeat ?? 0}
+            onchange={(e) => patch(index, { repeat: Math.max(0, Math.round(number(e))) })} /></label>
+        <label>{$_("carving.margin")}
+          <input type="number" min="0" max="200" step="1" value={carving.marginMm ?? 8} onchange={(e) => patch(index, { marginMm: number(e) })} /></label>
+      </div>
+      <div class="field-row">
+        <button class="remove-btn" type="button" onclick={() => chooseFile(index)}>{$_("carving.replaceFromFile")}</button>
+        <button class="remove-btn" type="button" onclick={() => remove(index)}>{$_("carving.remove")}</button>
+      </div>
+    </div>
+  {/each}
+  <p class="hint-text">{$_("carving.hint")}</p>
+</div>
+
+<style>
+  .section { padding: var(--sp-3) 0; border-bottom: 1px solid var(--border-color, #333); }
+  .field-row { display: flex; gap: 6px; align-items: end; margin-top: 4px; }
+  label { flex: 1; min-width: 0; font-size: 10px; color: var(--text-secondary); }
+  select, input[type="number"] {
+    min-width: 0; width: 100%; padding: 5px 6px; background: var(--bg-surface-alt);
+    border: var(--border-default); border-radius: var(--radius-sm); color: var(--text-primary); font-size: 11px;
+  }
+  .carving-row { margin-top: 8px; padding: 7px; border: var(--border-default); border-radius: var(--radius-sm); }
+  .remove-btn { margin-top: 6px; cursor: pointer; }
+</style>
