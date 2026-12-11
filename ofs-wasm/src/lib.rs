@@ -244,10 +244,12 @@ pub fn update_cell_panel_filling(
         let idx = find_kozijn(p, id)?;
         let k = &mut p.kozijnen[idx];
         if cell_index < k.cells.len() {
-            if let Ok(filling) =
-                serde_json::from_str::<ofs_core::panel_filling::PanelFilling>(panel_filling_json)
+            // `null` takes the filling away again (a door goes back to glass, #14).
+            if let Ok(filling) = serde_json::from_str::<
+                Option<ofs_core::panel_filling::PanelFilling>,
+            >(panel_filling_json)
             {
-                k.cells[cell_index].panel_filling = Some(filling);
+                k.cells[cell_index].panel_filling = filling;
             }
         }
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())

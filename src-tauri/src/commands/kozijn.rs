@@ -589,9 +589,11 @@ pub fn update_cell_panel_filling(
         .cells
         .get_mut(cell_index)
         .ok_or("Cel niet gevonden")?;
-    let filling: ofs_core::panel_filling::PanelFilling = serde_json::from_str(&panel_filling_json)
-        .map_err(|e| format!("Ongeldige vakvulling data: {}", e))?;
-    cell.panel_filling = Some(filling);
+    // `null` takes the filling away again (a door goes back to glass, #14).
+    let filling: Option<ofs_core::panel_filling::PanelFilling> =
+        serde_json::from_str(&panel_filling_json)
+            .map_err(|e| format!("Ongeldige vakvulling data: {}", e))?;
+    cell.panel_filling = filling;
     Ok(kozijn.clone())
 }
 
