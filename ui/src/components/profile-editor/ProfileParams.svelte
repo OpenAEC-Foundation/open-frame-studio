@@ -96,6 +96,8 @@
     { key: "bovendorpel", label: "Bovendorpel" },
     { key: "onderdorpel", label: "Onderdorpel" },
     { key: "tussenstijl", label: "Tussenstijl" },
+    // a batten for the side of a frame: it can then be picked under Randen
+    { key: "spouwlat", label: "Spouwlat / lat" },
   ];
 </script>
 

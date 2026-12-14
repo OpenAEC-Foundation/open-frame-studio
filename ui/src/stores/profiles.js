@@ -7,6 +7,8 @@
 import { writable, derived } from "svelte/store";
 import { invoke } from "../lib/tauri.js";
 import profileIndex from "../../../profiles/index.json" with { type: "json" };
+// The battens are the same list in the desktop app and in the web build.
+import battenProfiles from "../../../profiles/wood/latten.json" with { type: "json" };
 import { generateProfileGeometry } from "../lib/profileContour.js";
 
 // Statische bibliotheek uit de profiles/ directory (of embedded fallback)
@@ -182,9 +184,7 @@ function getEmbeddedProfiles() {
         { id: "glaslat-15x28", name: "Glaslat 15x28mm (handelsmaat)", manufacturer: "Generiek", series: "Handel", material: "wood", materialSubtype: "hardhout", width: 28, depth: 15, sightline: 28, glazingRebate: 0, ufValue: 0, applicableAs: ["glaslat"] },
         { id: "glaslat-17x28", name: "Glaslat 17x28mm (handelsmaat)", manufacturer: "Generiek", series: "Handel", material: "wood", materialSubtype: "hardhout", width: 28, depth: 17, sightline: 28, glazingRebate: 0, ufValue: 0, applicableAs: ["glaslat"] },
         { id: "glaslat-20x34-5", name: "Glaslat 20x34,5mm (isolatie/triple)", manufacturer: "Generiek", series: "Handel", material: "wood", materialSubtype: "hardhout", width: 34.5, depth: 20, sightline: 34.5, glazingRebate: 0, ufValue: 0, applicableAs: ["glaslat"] },
-        { id: "spouwlat-22x100", name: "Spouwlat 22x100mm", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "vuren", width: 22, depth: 100, sightline: 0, glazingRebate: 0, ufValue: 0, applicableAs: ["spouwlat"] },
-        { id: "spouwlat-22x120", name: "Spouwlat 22x120mm", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "vuren", width: 22, depth: 120, sightline: 0, glazingRebate: 0, ufValue: 0, applicableAs: ["spouwlat"] },
-        { id: "spouwlat-22x140", name: "Spouwlat 22x140mm", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "vuren", width: 22, depth: 140, sightline: 0, glazingRebate: 0, ufValue: 0, applicableAs: ["spouwlat"] },
+        ...battenProfiles,
       ].map(withRealSection),
     },
     {
