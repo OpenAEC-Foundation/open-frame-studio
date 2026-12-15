@@ -1344,5 +1344,11 @@
   "edge.finding.nails": "Nägel alle {found} mm; KVT 11.6.3 verlangt höchstens {limit} mm",
   "edge.finding.anchors": "Anker alle {found} mm; BRL 0801 verlangt höchstens {limit} mm",
   "edge.finding.water": "Wassersperre {found} mm breit; KVT 11.7.2 verlangt hier mindestens {limit} mm",
-  "edge.finding.noInnerSeal": "keine Luftdichtung auf der Innenseite angegeben"
+  "edge.finding.noInnerSeal": "keine Luftdichtung auf der Innenseite angegeben",
+  "production.connectionList": "Wandanschluss",
+  "production.connectionSide": "Seite",
+  "production.connectionWhat": "Beschreibung",
+  "production.connectionDelivery": "Lieferung",
+  "production.connectionLength": "Länge",
+  "production.connectionNote": "Nur was du selbst lieferst. Oberer und unterer Träger laufen über die seitlichen durch; Folie und Band einschließlich Überlappung und Zugabe."
 }

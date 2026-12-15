@@ -868,6 +868,211 @@ impl crate::kozijn::Frame {
     }
 }
 
+// ── The connection in the lists ─────────────────────────────────────────
+
+/// KVT 11.7.2: the water layer passes the frame by this much at head and sill.
+pub const WATER_PAST_MM: f64 = 100.0;
+/// KVT 11.7.2: the water layer of a jamb laps this far onto that of the sill.
+pub const WATER_LAP_MM: f64 = 50.0;
+/// BRL 0801 asks 100 to 200 mm of a slabbe past the frame on each side.
+pub const SLABBE_PAST_MM: f64 = 150.0;
+/// A membrane or tape takes this much extra at each corner.
+pub const CORNER_EXTRA_MM: f64 = 50.0;
+/// Compriband is cut 1 cm per metre long.
+pub const COMPRIBAND_EXTRA: f64 = 0.01;
+/// KVT 11.6.3: the first nail stands about this far from the end.
+pub const FIRST_NAIL_MM: f64 = 100.0;
+/// BRL 0801: the first anchor stands 80-120 mm from the end of a dorpel and
+/// 150-200 mm from that of a stijl; the middle of each is taken.
+pub const FIRST_ANCHOR_MM: [f64; 4] = [175.0, 175.0, 100.0, 100.0];
+
+/// One line of what the connection asks of the maker: a carrier to saw, a
+/// length of membrane, a number of anchors. Only what the maker delivers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AansluitingItem {
+    pub piece_id: String,
+    /// Links, Rechts, Boven, Onder.
+    pub side: String,
+    /// Drager, Los hout, Nagels, Waterkering, Folie, Afdichting,
+    /// Ankers, Lood, Waterslag, Slabbe.
+    pub category: String,
+    pub description: String,
+    pub material: String,
+    /// Width into the wall or of the strip, thickness where it has one.
+    pub width_mm: f64,
+    pub thickness_mm: f64,
+    /// The length of one piece; 0 for what is counted by the piece.
+    pub length_mm: f64,
+    pub quantity: u32,
+    /// Af fabriek or Los meegeleverd.
+    pub delivery: String,
+}
+
+impl AansluitingItem {
+    /// Counted by the metre (a length that is cut) or by the piece.
+    pub fn is_length(&self) -> bool {
+        self.length_mm > 0.0
+    }
+
+    pub fn metres(&self) -> f64 {
+        self.length_mm * f64::from(self.quantity) / 1000.0
+    }
+}
+
+impl Delivery {
+    pub fn label_nl(self) -> &'static str {
+        match self {
+            Self::Fabriek => "Af fabriek",
+            Self::Los => "Los meegeleverd",
+            Self::Derden => "Door derden",
+            Self::Nvt => "N.v.t.",
+        }
+    }
+}
+
+impl SealType {
+    pub fn label_nl(self) -> &'static str {
+        match self {
+            Self::Compriband => "Compriband",
+            Self::Kit => "Kit",
+            Self::Pur => "PUR-schuim",
+            Self::Tape => "Tape",
+            Self::Geen => "Geen",
+        }
+    }
+}
+
+impl WaterMaterial {
+    pub fn label_nl(self) -> &'static str {
+        match self {
+            Self::Dpc => "DPC-folie",
+            Self::Epdm => "EPDM",
+            Self::Pvc => "PVC",
+            Self::Lood => "Lood",
+            Self::Loodvervanger => "Loodvervanger",
+            Self::Geen => "Geen",
+        }
+    }
+}
+
+impl FolieType {
+    pub fn label_nl(self) -> &'static str {
+        match self {
+            Self::Dampremmend => "dampremmend",
+            Self::Dampopen => "dampopen",
+            Self::Vochtvariabel => "vochtvariabel",
+            Self::Geen => "geen",
+        }
+    }
+}
+
+/// How many fasteners a length takes: the first and the last stand first
+/// from the ends, the others at most spacing apart.
+pub fn fasteners_along(length_mm: f64, first_mm: f64, spacing_mm: f64) -> u32 {
+    if !(length_mm > 0.0 && spacing_mm > 0.0) {
+        return 0;
+    }
+    let between = (length_mm - 2.0 * first_mm).max(0.0);
+    (between / spacing_mm).ceil() as u32 + 1
+}
+
+impl crate::kozijn::Frame {
+    /// What the connection asks of the maker, side by side. The head and sill
+    /// carriers run through and the jamb carriers stand between them, so a
+    /// head or sill carrier is as long as the frame is wide plus the
+    /// thickness of the carriers beside it. What others deliver is left out.
+    pub fn aansluiting_items(&self, mark: &str) -> Vec<AansluitingItem> {
+        let supply = &self.aansluiting.supply;
+        let made = |side: usize| self.edges.get(side).and_then(|e| e.carrier.as_ref()).filter(|c| c.kind.is_made());
+        let beside = made(0).map_or(0.0, |c| c.height) + made(1).map_or(0.0, |c| c.height);
+        let mut items: Vec<AansluitingItem> = Vec::new();
+        for (side, edge) in self.edges.iter().enumerate().take(4) {
+            let along = if side < 2 { self.outer_height } else { self.outer_width };
+            if !(along.is_finite() && along > 0.0) {
+                continue;
+            }
+            let mut add = |category: &str, description: String, material: &str, size: [f64; 3], quantity: u32, who: Delivery| {
+                if quantity == 0 || !who.is_counted() {
+                    return;
+                }
+                items.push(AansluitingItem {
+                    piece_id: String::new(),
+                    side: SIDE_NL[side].to_string(),
+                    category: category.to_string(),
+                    description,
+                    material: material.trim().to_string(),
+                    width_mm: size[0],
+                    thickness_mm: size[1],
+                    length_mm: size[2].round(),
+                    quantity,
+                    delivery: who.label_nl().to_string(),
+                });
+            };
+
+            if let Some(carrier) = made(side) {
+                let length = if side < 2 { along } else { along + beside };
+                let name = carrier.profile.as_ref().map_or_else(|| carrier.kind.label_nl().to_string(), |p| p.name.clone());
+                add("Drager", name, &carrier.material, [carrier.width, carrier.height, length], 1, supply.drager);
+                if carrier.joint != CarrierJoint::Los {
+                    let nails = fasteners_along(length, FIRST_NAIL_MM, carrier.nail_spacing_mm);
+                    let fastener = if carrier.joint == CarrierJoint::VlakGeschroefd { "Schroef" } else { "Nagel" };
+                    add("Nagels", format!("{fastener} {} mm", (2.0 * carrier.height).round()), "", [0.0; 3], nails, supply.drager);
+                }
+            }
+            for lat in &edge.overig {
+                let name = lat.profile.as_ref().map_or_else(|| lat.kind.label_nl().to_string(), |p| p.name.clone());
+                add("Los hout", name, &lat.material, [lat.width, lat.height, along], 1, supply.drager);
+            }
+
+            let water = &edge.water;
+            if water.material != WaterMaterial::Geen {
+                // jambs lap onto the sill; head and sill pass the frame on both sides
+                let length = if side < 2 { along + WATER_LAP_MM } else { along + 2.0 * WATER_PAST_MM };
+                let who = if water.material == WaterMaterial::Lood { supply.lood } else { supply.folie };
+                add("Waterkering", format!("{} {} mm", water.material.label_nl(), water.width_mm.round()), water.material.label_nl(),
+                    [water.width_mm, 0.0, length], 1, who);
+            }
+            for (place, folie) in [("binnen", edge.folie_binnen), ("buiten", edge.folie_buiten)] {
+                if folie != FolieType::Geen {
+                    add("Folie", format!("Folie {place}, {}", folie.label_nl()), folie.label_nl(),
+                        [0.0, 0.0, along + 2.0 * CORNER_EXTRA_MM], 1, supply.folie);
+                }
+            }
+            for (plane, seal) in [("buiten", edge.seals.buiten), ("midden", edge.seals.midden), ("binnen", edge.seals.binnen)] {
+                if seal != SealType::Geen {
+                    let length = if seal == SealType::Compriband { along * (1.0 + COMPRIBAND_EXTRA) } else { along };
+                    add("Afdichting", format!("{} {plane}", seal.label_nl()), seal.label_nl(), [0.0, 0.0, length], 1, supply.afdichting);
+                }
+            }
+            if edge.anchor_spacing_mm > 0.0 {
+                let anchors = fasteners_along(along, FIRST_ANCHOR_MM[side], edge.anchor_spacing_mm);
+                add("Ankers", format!("Kozijnanker, h.o.h. {} mm", edge.anchor_spacing_mm.round()), "", [0.0; 3], anchors, supply.ankers);
+            }
+            for part in &edge.parts {
+                let width = part.width_mm.unwrap_or(0.0);
+                match part.kind {
+                    PartKind::Lood => {
+                        let ponds = part.ponds.map_or_else(String::new, |p| format!("{p} ponds, "));
+                        let length = if side < 2 { along } else { along + 2.0 * WATER_PAST_MM };
+                        add("Lood", format!("Lood {ponds}{} mm breed", width.round()), "Lood", [width, 0.0, length], 1, supply.lood);
+                    }
+                    PartKind::Slabbe => add("Slabbe", "Slabbe".into(), "", [width, 0.0, along + 2.0 * SLABBE_PAST_MM], 1, supply.folie),
+                    PartKind::Waterslag => add("Waterslag", "Waterslag".into(), "", [width, 0.0, along], 1, supply.waterslag),
+                    PartKind::Dorpelafdekker => add("Waterslag", "Dorpelafdekker".into(), "", [width, 0.0, along], 1, supply.waterslag),
+                    PartKind::Kopschot => add("Waterslag", "Kopschot".into(), "", [0.0; 3], 2, supply.waterslag),
+                    // a sill brick is the builder's; what has no kind has no rule
+                    PartKind::Raamdorpelsteen | PartKind::Overig => {}
+                }
+            }
+        }
+        for (number, item) in items.iter_mut().enumerate() {
+            item.piece_id = format!("{mark}-A{}", number + 1);
+        }
+        items
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1052,5 +1257,119 @@ mod tests {
         let all = codes(&k);
         assert_eq!(all.iter().filter(|(_, code)| *code == "anchors").count(), 4);
         assert_eq!(all.iter().filter(|(_, code)| *code == "noInnerSeal").count(), 4);
+    }
+
+    /// What the maker delivers comes in a list: the carriers with their
+    /// lengths, the membranes by the metre, the fasteners by the piece.
+    #[test]
+    fn the_connection_comes_in_a_list_of_what_the_maker_delivers() {
+        let mut k = frame(); // 1000 wide, 1500 high
+        assert!(k.frame.aansluiting_items("K01").is_empty(), "a frame nothing was said about asks nothing");
+        for side in 0..4 {
+            put(&mut k, side, &EdgeConfig::default()); // spouwlat 100 x 38, DPC 150, compriband outside, both membranes
+        }
+        let items = k.frame.aansluiting_items("K01");
+        let of = |side: &str, category: &str| items.iter().filter(|i| i.side == side && i.category == category).collect::<Vec<_>>();
+        // head and sill run through: 1000 + 2 x 38; the jambs stand between them
+        assert_eq!(of("Boven", "Drager")[0].length_mm, 1076.0);
+        assert_eq!(of("Onder", "Drager")[0].length_mm, 1076.0);
+        assert_eq!(of("Links", "Drager")[0].length_mm, 1500.0);
+        let lat = of("Links", "Drager")[0];
+        assert_eq!((lat.width_mm, lat.thickness_mm, lat.material.as_str(), lat.delivery.as_str()), (100.0, 38.0, "vuren", "Af fabriek"));
+        // nails twice the thickness long, the first 100 from the end, then every 300
+        let nails = of("Links", "Nagels")[0];
+        assert_eq!((nails.description.as_str(), nails.quantity), ("Nagel 76 mm", 6));
+        assert_eq!(of("Boven", "Nagels")[0].quantity, 4);
+        // the water layer: jambs lap 50 onto the sill, head and sill pass the frame by 100
+        assert_eq!(of("Links", "Waterkering")[0].length_mm, 1550.0);
+        assert_eq!(of("Boven", "Waterkering")[0].length_mm, 1200.0);
+        assert_eq!(of("Onder", "Waterkering")[0].description, "DPC-folie 150 mm");
+        // membranes take 50 extra at each corner
+        assert_eq!(of("Boven", "Folie").len(), 2);
+        assert_eq!(of("Boven", "Folie")[0].length_mm, 1100.0);
+        // band, anchors, lead and waterslag are by others unless said
+        assert!(items.iter().all(|i| !["Afdichting", "Ankers", "Lood", "Waterslag"].contains(&i.category.as_str())));
+        assert_eq!(items[0].piece_id, "K01-A1");
+        assert_eq!(items.last().unwrap().piece_id, format!("K01-A{}", items.len()));
+
+        // once they are the maker's they are counted
+        k.frame.set_aansluiting(r#"{"supply":{"afdichting":"los","ankers":"los","lood":"los","waterslag":"fabriek"}}"#).unwrap();
+        let mut head = EdgeConfig::default();
+        head.parts = vec![EdgePart { kind: PartKind::Lood, width_mm: Some(150.0), ponds: Some(18), note: String::new() }];
+        put(&mut k, 2, &head);
+        let mut sill = EdgeConfig::default();
+        sill.parts = vec![
+            EdgePart { kind: PartKind::Waterslag, width_mm: None, ponds: None, note: String::new() },
+            EdgePart { kind: PartKind::Kopschot, width_mm: None, ponds: None, note: String::new() },
+            EdgePart { kind: PartKind::Raamdorpelsteen, width_mm: None, ponds: None, note: String::new() },
+        ];
+        put(&mut k, 3, &sill);
+        let items = k.frame.aansluiting_items("K01");
+        let of = |side: &str, category: &str| items.iter().filter(|i| i.side == side && i.category == category).collect::<Vec<_>>();
+        // compriband 1 cm per metre long; anchors every 700 from 175 (jamb) or 100 (dorpel)
+        assert_eq!(of("Links", "Afdichting")[0].length_mm, 1515.0);
+        assert_eq!(of("Links", "Afdichting")[0].delivery, "Los meegeleverd");
+        assert_eq!(of("Links", "Ankers")[0].quantity, 3);
+        assert_eq!(of("Boven", "Ankers")[0].quantity, 3);
+        let lead = of("Boven", "Lood")[0];
+        assert_eq!((lead.description.as_str(), lead.length_mm), ("Lood 18 ponds, 150 mm breed", 1200.0));
+        let sill_parts = of("Onder", "Waterslag");
+        assert_eq!(sill_parts.len(), 2, "the sill brick is the builder's");
+        assert_eq!((sill_parts[0].length_mm, sill_parts[1].quantity), (1000.0, 2));
+
+        // what others deliver is not counted, and a carrier already in the wall is not sawn
+        k.frame.set_aansluiting(r#"{"supply":{"drager":"derden","folie":"nvt"}}"#).unwrap();
+        assert!(k.frame.aansluiting_items("K01").is_empty());
+        k.frame.set_aansluiting("{}").unwrap();
+        let mut existing = EdgeConfig::default();
+        existing.carrier.as_mut().unwrap().kind = CarrierKind::BestaandeLat;
+        put(&mut k, 0, &existing);
+        let items = k.frame.aansluiting_items("K01");
+        assert!(items.iter().all(|i| !(i.side == "Links" && (i.category == "Drager" || i.category == "Nagels"))));
+        // the head no longer runs over a left carrier of ours
+        assert_eq!(items.iter().find(|i| i.side == "Boven" && i.category == "Drager").unwrap().length_mm, 1038.0);
+    }
+
+    /// The list reaches the production data, the bill of materials (membranes
+    /// by the metre, carriers per size) and the CSV export; a frame without a
+    /// connection has none of it.
+    #[cfg(feature = "export")]
+    #[test]
+    fn the_connection_is_in_the_bill_of_materials_and_the_csv() {
+        let mut k = frame();
+        let plain = crate::production::compute_production_data(&k);
+        assert!(plain.aansluiting_list.is_empty());
+        assert!(plain.bom.iter().all(|b| !b.category.starts_with("Aansluiting")));
+        for side in 0..4 {
+            put(&mut k, side, &EdgeConfig::default());
+        }
+        let prod = crate::production::compute_production_data(&k);
+        assert_eq!(prod.aansluiting_list.len(), k.frame.aansluiting_items("K01").len());
+        let line = |category: &str| prod.bom.iter().filter(|b| b.category == category).collect::<Vec<_>>();
+        let water = line("Aansluiting: Waterkering");
+        assert_eq!(water.len(), 1);
+        assert_eq!((water[0].description.as_str(), water[0].unit.as_str()), ("DPC-folie 150 mm", "m"));
+        assert!((water[0].quantity - 5.5).abs() < 1e-9, "{}", water[0].quantity);
+        let carriers = line("Aansluiting: Drager");
+        assert_eq!(carriers[0].description, "Spouwlat 38 x 100 mm, vuren");
+        assert!((carriers[0].quantity - 5.152).abs() < 1e-9);
+        assert_eq!(line("Aansluiting: Nagels")[0].quantity, 20.0);
+
+        let dir = std::env::temp_dir().join(format!("ofs_aansluiting_csv_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::export::csv_production::generate_production_csv(&[prod], dir.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(dir.join("aansluiting.csv")).unwrap();
+        assert!(text.lines().next().unwrap().contains("Zijde") && text.contains("K01-A1") && text.contains("Af fabriek"), "{text}");
+        crate::export::csv_production::generate_production_csv(&[plain], dir.to_str().unwrap()).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fasteners_stand_from_the_ends_and_no_further_apart_than_asked() {
+        assert_eq!(fasteners_along(1500.0, 100.0, 300.0), 6);
+        assert_eq!(fasteners_along(1100.0, 100.0, 300.0), 4);
+        assert_eq!(fasteners_along(150.0, 100.0, 300.0), 1);
+        assert_eq!(fasteners_along(0.0, 100.0, 300.0), 0);
+        assert_eq!(fasteners_along(1000.0, 100.0, 0.0), 0);
     }
 }

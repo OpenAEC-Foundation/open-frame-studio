@@ -30,6 +30,7 @@
     { id: "snijwerk", label: $_('production.carvingList') },
     { id: "roedenlijst", label: $_('production.roedeList') },
     { id: "sierdelen", label: $_('production.trimList') },
+    { id: "aansluiting", label: $_('production.connectionList') },
     { id: "stuklijst", label: $_('production.bomList') },
   ];
 
@@ -89,6 +90,10 @@
   $: allTrim = ($productionDataProject || []).flatMap(p =>
     (p.trimList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
+  $: allConnection = ($productionDataProject || []).flatMap(p =>
+    (p.aansluitingList || []).map(i => ({ ...i, mark: p.kozijnMark }))
+  );
+  const mmOrDash = (value) => (value > 0 ? Math.round(value) : "");
   $: allGlaslat = ($productionDataProject || []).flatMap(p =>
     (p.glaslatList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
@@ -132,6 +137,7 @@
           {:else if tab.id === "snijwerk"}{allCarving.length}
           {:else if tab.id === "roedenlijst"}{allRoeden.length}
           {:else if tab.id === "sierdelen"}{allTrim.length}
+          {:else if tab.id === "aansluiting"}{allConnection.length}
           {:else if tab.id === "stuklijst"}{allBom.length}
           {/if}
         </span>
@@ -382,6 +388,30 @@
         </tbody>
       </table>
 
+    {:else if activeTab === "aansluiting"}
+      <p class="cut-reference">{$_('production.connectionNote')}</p>
+      <table>
+        <thead><tr>
+          <th>{$_('production.frame')}</th><th>{$_('production.position')}</th><th>{$_('production.connectionSide')}</th><th>{$_('production.trimKind')}</th><th>{$_('production.connectionWhat')}</th><th>{$_('production.material')}</th><th>{$_('production.connectionDelivery')}</th><th class="num">{$_('production.width')}</th><th class="num">{$_('production.trimThickness')}</th><th class="num">{$_('production.connectionLength')}</th><th class="num">{$_('production.quantity')}</th>
+        </tr></thead>
+        <tbody>
+          {#each allConnection as item}
+            <tr>
+              <td>{item.mark}</td>
+              <td>{item.pieceId}</td>
+              <td>{item.side}</td>
+              <td>{item.category}</td>
+              <td>{item.description}</td>
+              <td>{item.material}</td>
+              <td>{item.delivery}</td>
+              <td class="num">{mmOrDash(item.widthMm)}</td>
+              <td class="num">{mmOrDash(item.thicknessMm)}</td>
+              <td class="num">{mmOrDash(item.lengthMm)}</td>
+              <td class="num">{item.quantity}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
     {:else if activeTab === "sierdelen"}
       <table>
         <thead><tr>

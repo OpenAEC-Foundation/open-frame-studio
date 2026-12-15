@@ -1290,5 +1290,11 @@
   "edge.finding.nails": "çiviler {found} mm arayla; KVT 11.6.3 en fazla {limit} mm ister",
   "edge.finding.anchors": "ankrajlar {found} mm arayla; BRL 0801 en fazla {limit} mm ister",
   "edge.finding.water": "su bariyeri {found} mm geniş; KVT 11.7.2 burada en az {limit} mm ister",
-  "edge.finding.noInnerSeal": "iç tarafta hava sızdırmazlığı belirtilmemiş"
+  "edge.finding.noInnerSeal": "iç tarafta hava sızdırmazlığı belirtilmemiş",
+  "production.connectionList": "Duvar bağlantısı",
+  "production.connectionSide": "Kenar",
+  "production.connectionWhat": "Açıklama",
+  "production.connectionDelivery": "Teslimat",
+  "production.connectionLength": "Uzunluk",
+  "production.connectionNote": "Yalnızca kendi teslim ettiklerin. Üst ve alt taşıyıcı yan taşıyıcıların üzerinden geçer; membran ve bant bindirme ve pay dahildir."
 }

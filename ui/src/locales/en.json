@@ -1344,5 +1344,11 @@
   "edge.finding.nails": "nails every {found} mm; KVT 11.6.3 asks at most {limit} mm",
   "edge.finding.anchors": "anchors every {found} mm; BRL 0801 asks at most {limit} mm",
   "edge.finding.water": "water barrier {found} mm wide; KVT 11.7.2 asks at least {limit} mm here",
-  "edge.finding.noInnerSeal": "no air seal given on the inside"
+  "edge.finding.noInnerSeal": "no air seal given on the inside",
+  "production.connectionList": "Wall connection",
+  "production.connectionSide": "Side",
+  "production.connectionWhat": "Description",
+  "production.connectionDelivery": "Delivery",
+  "production.connectionLength": "Length",
+  "production.connectionNote": "Only what you deliver yourself. Head and sill carriers run through over the jamb carriers; membranes and tape include lap and allowance."
 }

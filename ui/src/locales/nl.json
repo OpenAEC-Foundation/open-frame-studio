@@ -1338,5 +1338,11 @@
   "edge.finding.nails": "nagels om de {found} mm; KVT 11.6.3 vraagt ten hoogste {limit} mm",
   "edge.finding.anchors": "ankers om de {found} mm; BRL 0801 vraagt ten hoogste {limit} mm",
   "edge.finding.water": "waterkering {found} mm breed; KVT 11.7.2 vraagt hier ten minste {limit} mm",
-  "edge.finding.noInnerSeal": "geen luchtdichting aan de binnenzijde opgegeven"
+  "edge.finding.noInnerSeal": "geen luchtdichting aan de binnenzijde opgegeven",
+  "production.connectionList": "Aansluiting",
+  "production.connectionSide": "Zijde",
+  "production.connectionWhat": "Omschrijving",
+  "production.connectionDelivery": "Levering",
+  "production.connectionLength": "Lengte",
+  "production.connectionNote": "Alleen wat je zelf levert. Boven- en onderdrager lopen door over de zijdragers; folie en band inclusief overlap en overmaat."
 }

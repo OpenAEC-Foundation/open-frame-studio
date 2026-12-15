@@ -94,7 +94,41 @@ pub fn generate_production_csv(
     if production_data.iter().any(|p| !p.trim_list.is_empty()) {
         write_sierdelen(production_data, output_dir)?;
     }
+    // The connection to the wall, only if the maker delivers any of it
+    if production_data.iter().any(|p| !p.aansluiting_list.is_empty()) {
+        write_aansluiting(production_data, output_dir)?;
+    }
 
+    Ok(())
+}
+
+fn write_aansluiting(data: &[ProductionData], dir: &str) -> Result<(), String> {
+    let mut w = create_csv(dir, "aansluiting.csv")?;
+    write_row(
+        &mut w,
+        &["Kozijn", "Pos", "Zijde", "Soort", "Omschrijving", "Materiaal", "Breedte_mm", "Dikte_mm", "Lengte_mm", "Aantal", "Levering"],
+    )?;
+    let mm = |v: f64| if v > 0.0 { format!("{}", v.round() as i64) } else { String::new() };
+    for prod in data {
+        for item in &prod.aansluiting_list {
+            write_row(
+                &mut w,
+                &[
+                    &prod.kozijn_mark,
+                    &item.piece_id,
+                    &item.side,
+                    &item.category,
+                    &item.description,
+                    &item.material,
+                    &mm(item.width_mm),
+                    &mm(item.thickness_mm),
+                    &mm(item.length_mm),
+                    &format!("{}", item.quantity),
+                    &item.delivery,
+                ],
+            )?;
+        }
+    }
     Ok(())
 }
 
