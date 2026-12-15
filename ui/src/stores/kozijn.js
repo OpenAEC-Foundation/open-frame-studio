@@ -266,7 +266,7 @@ export async function updatePerimeterStop(profile) {
 export async function updateEdgeConfig(edgeIndex, changes) {
   const k = get(currentKozijn);
   if (!k) return;
-  const edge = { randsponningType: "haaks", ...k.frame.edges?.[edgeIndex], ...changes };
+  const edge = { ...k.frame.edges?.[edgeIndex], ...changes };
   pushSnapshot();
   const updated = await invoke("update_edge_config", {
     id: k.id, edgeIndex, edgeJson: JSON.stringify(edge),
@@ -274,6 +274,29 @@ export async function updateEdgeConfig(edgeIndex, changes) {
   currentKozijn.set(updated);
   markDirty();
   await refreshProject();
+}
+
+/** The wall the frame stands in, who delivers what, the air-tightness asked. */
+export async function updateAansluiting(changes) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const now = k.frame.aansluiting || {};
+  const next = {
+    ...now,
+    ...changes,
+    wall: { ...now.wall, ...changes.wall },
+    supply: { ...now.supply, ...changes.supply },
+  };
+  pushSnapshot();
+  const updated = await invoke("update_aansluiting", { id: k.id, aansluitingJson: JSON.stringify(next) });
+  currentKozijn.set(updated);
+  markDirty();
+  await refreshProject();
+}
+
+/** Where the connection departs from KVT and BRL 0801; nothing is refused. */
+export async function aansluitingFindings(id) {
+  return (await invoke("aansluiting_findings", { id })) || [];
 }
 
 export async function updateSillProfile(profileId, profileName) {
