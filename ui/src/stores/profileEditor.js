@@ -5,10 +5,22 @@
 import { writable, derived, get } from "svelte/store";
 
 import { profileRebate, woodCrossSection, woodSectionFits } from "../lib/profileContour.js";
+import { composeMember, rebateOf, roundedOutline } from "../lib/sponningFiguur.js";
 
 const standardRebate = { width: 51, depth: 17, position: "binnen", sponningType: "binnensponning" };
 const roundMm = (value) => Math.round(value * 10) / 10;
 const verticesOf = (points) => points.map(([x, y]) => ({ x, y, radius: 0 }));
+// A profile that was saved with rounded corners keeps its corner points and
+// their radii beside the drawn-out section: those are what is edited.
+const editedOutline = (profile) => (Array.isArray(profile.outline) && profile.outline.length >= 3
+  ? profile.outline.map(([x, y, radius]) => ({ x, y, radius: radius || 0 }))
+  : verticesOf(profile.crossSection || []));
+// A section that is moved by hand is no longer the one its figures describe.
+const byHand = (profile) => {
+  if (!profile?.figures) return profile;
+  const { figures: _gone, ...free } = profile;
+  return free;
+};
 
 function snapshot(s) {
   return JSON.stringify({ vertices: s.vertices, innerWalls: s.innerWalls, sponning: s.sponning, profile: s.profile });
@@ -88,7 +100,7 @@ function createProfileEditorStore() {
     update,
 
     loadProfile(profile) {
-      const verts = verticesOf(profile.crossSection || []);
+      const verts = editedOutline(profile);
       set({
         profile: { ...profile },
         vertices: verts,
@@ -153,8 +165,8 @@ function createProfileEditorStore() {
     moveVertex(index, x, y) {
       update((s) => {
         const verts = [...s.vertices];
-        verts[index] = { x, y };
-        return { ...s, vertices: verts, isDirty: true };
+        verts[index] = { ...verts[index], x, y };
+        return { ...s, vertices: verts, profile: byHand(s.profile), isDirty: true };
       });
     },
 
@@ -169,6 +181,7 @@ function createProfileEditorStore() {
         verts.splice(afterIndex + 1, 0, { x, y, radius: 0 });
         return {
           ...s,
+          profile: byHand(s.profile),
           vertices: verts,
           selectedVertex: afterIndex + 1,
           isDirty: true,
@@ -184,6 +197,7 @@ function createProfileEditorStore() {
         const verts = s.vertices.filter((_, i) => i !== index);
         return {
           ...s,
+          profile: byHand(s.profile),
           vertices: verts,
           selectedVertex: -1,
           isDirty: true,
@@ -214,9 +228,9 @@ function createProfileEditorStore() {
       pushUndo();
       update((s) => {
         const maxX = Math.max(...s.vertices.map((v) => v.x));
-        const verts = s.vertices.map((v) => ({ x: maxX - v.x, y: v.y }));
+        const verts = s.vertices.map((v) => ({ ...v, x: maxX - v.x }));
         const walls = (s.innerWalls || []).map((poly) => poly.map(([x, y]) => [maxX - x, y]));
-        return { ...s, vertices: verts, innerWalls: walls, isDirty: true };
+        return { ...s, vertices: verts, innerWalls: walls, profile: byHand(s.profile), isDirty: true };
       });
     },
 
@@ -224,7 +238,7 @@ function createProfileEditorStore() {
       pushUndo();
       update((s) => {
         const maxY = Math.max(...s.vertices.map((v) => v.y));
-        const verts = s.vertices.map((v) => ({ x: v.x, y: maxY - v.y }));
+        const verts = s.vertices.map((v) => ({ ...v, y: maxY - v.y }));
         const walls = (s.innerWalls || []).map((poly) => poly.map(([x, y]) => [x, maxY - y]));
         const position = { binnen: "buiten", buiten: "binnen" }[s.sponning.position] ?? s.sponning.position;
         const sponning = { ...s.sponning, position };
@@ -237,7 +251,7 @@ function createProfileEditorStore() {
           sponning.secondWidth = s.sponning.width;
           sponning.secondDepth = s.sponning.depth;
         }
-        return { ...s, vertices: verts, innerWalls: walls, sponning, isDirty: true };
+        return { ...s, vertices: verts, innerWalls: walls, sponning, profile: byHand(s.profile), isDirty: true };
       });
     },
 
@@ -249,6 +263,18 @@ function createProfileEditorStore() {
       const oldW = Math.max(...xs) - Math.min(...xs);
       const oldH = Math.max(...ys) - Math.min(...ys);
       if (oldW === 0 || oldH === 0) return false;
+      // a section made of figures keeps its rebates and takes the new timber size
+      if (s.profile?.figures) {
+        if (!(newWidth > 1 && newHeight > 1)) return false;
+        pushUndo();
+        update((s) => ({
+          ...s,
+          vertices: composeMember({ ...s.profile.figures, width: newWidth, depth: newHeight }),
+          selectedVertex: -1,
+          isDirty: true,
+        }));
+        return true;
+      }
       if (isGeneratedWood(s)) {
         const resized = { ...woodSpec(s), width: newWidth, depth: newHeight };
         if (!woodSectionFits(resized)) return false;
@@ -264,6 +290,7 @@ function createProfileEditorStore() {
       update((s) => ({
         ...s,
         vertices: s.vertices.map((v) => ({
+          ...v,
           x: Math.round((minX + (v.x - minX) * sx) * 10) / 10,
           y: Math.round((minY + (v.y - minY) * sy) * 10) / 10,
         })),
@@ -334,6 +361,27 @@ function createProfileEditorStore() {
       return true;
     },
 
+    /**
+     * The section as two figures and a thickness: a figure on the daylight
+     * side, one on the wall side, the timber size the section has now.
+     */
+    setFigures(figures) {
+      pushUndo();
+      update((s) => {
+        const { width, height } = boundsOf(s.vertices);
+        const vertices = composeMember({ ...figures, width, depth: height });
+        const rebate = rebateOf(figures.dag);
+        return {
+          ...s,
+          profile: { ...s.profile, figures },
+          vertices,
+          sponning: rebate ? profileRebate({ ...s.sponning, ...rebate }) : s.sponning,
+          selectedVertex: -1,
+          isDirty: true,
+        };
+      });
+    },
+
     updateProfile(partial) {
       update((s) => {
         const profile = { ...s.profile, ...partial };
@@ -349,12 +397,17 @@ function createProfileEditorStore() {
     getExportData() {
       const s = get({ subscribe });
       const { width, height: depth } = boundsOf(s.vertices);
+      // Rounded corners are drawn out in the section the program reads; the
+      // corner points themselves go along so the profile opens as it was drawn.
+      const rounded = s.vertices.some((v) => v.radius > 0);
+      const { outline: _was, ...profile } = s.profile;
       return {
-        ...s.profile,
+        ...profile,
         width: Math.round(width * 10) / 10,
         depth: Math.round(depth * 10) / 10,
         ...dimensionsFor(s),
-        crossSection: s.vertices.map((v) => [v.x, v.y]),
+        crossSection: rounded ? roundedOutline(s.vertices) : s.vertices.map((v) => [v.x, v.y]),
+        ...(rounded ? { outline: s.vertices.map((v) => [v.x, v.y, v.radius || 0]) } : {}),
         // Meegespiegeld/-geschaald met de contour; bij losse punt-edits
         // blijft de binnenstructuur als decoratieve laag ongewijzigd.
         innerWalls: cloneWalls(s.innerWalls),
