@@ -817,6 +817,9 @@ pub struct Aansluiting {
     /// The threshold under a door; the sill of the frame where there is none.
     #[serde(default)]
     pub threshold: Threshold,
+    /// The manchet round the foot of the stijl of a door on a Premax BU.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manchet: bool,
     #[serde(default)]
     pub wall: WallContext,
     #[serde(default)]

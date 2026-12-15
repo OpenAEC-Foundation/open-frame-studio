@@ -183,6 +183,10 @@
         {/if}
       </div>
       {#if aansluiting.threshold === "premax_bu"}
+        <label class="check">
+          <input type="checkbox" checked={aansluiting.manchet === true} onchange={(e) => saveWhole({ manchet: e.currentTarget.checked })} />
+          {$_("edge.manchet")}
+        </label>
         <div class="field-row">
           <label>{$_("edge.doorSillOut")}
             <input type="number" min="0" step="0.1" value={raam.doorSillClearanceOutMm ?? 10.2} onchange={(e) => saveWhole({ raam: { doorSillClearanceOutMm: number(e) } })} /></label>

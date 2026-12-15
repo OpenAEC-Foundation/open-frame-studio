@@ -1425,5 +1425,6 @@
   "edge.doorInsideRecess": "Deur achter de binnenkant (mm)",
   "edge.doorBiClearance": "Speling deur boven Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (binnendraaiend, zoals getekend)",
-  "edge.threshold.dts": "DTS (buitendraaiend, zoals getekend)"
+  "edge.threshold.dts": "DTS (buitendraaiend, zoals getekend)",
+  "edge.manchet": "Manchet bij de stijlvoet"
 }

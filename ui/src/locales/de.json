@@ -1431,5 +1431,6 @@
   "edge.doorInsideRecess": "Tür hinter der Innenkante (mm)",
   "edge.doorBiClearance": "Spiel Tür über Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (nach innen öffnend, wie gezeichnet)",
-  "edge.threshold.dts": "DTS (nach außen öffnend, wie gezeichnet)"
+  "edge.threshold.dts": "DTS (nach außen öffnend, wie gezeichnet)",
+  "edge.manchet": "Manschette am Pfostenfuß"
 }

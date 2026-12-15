@@ -100,6 +100,7 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
     ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
     ("leg.threshold", ["Dorpel", "Threshold", "Schwelle", "Eşik"]),
+    ("leg.manchet", ["Manchet", "Collar sleeve", "Manschette", "Manşet"]),
     ("leg.glass", ["Glas", "Glass", "Glas", "Cam"]),
     ("leg.bead", ["Glaslat", "Glazing bead", "Glasleiste", "Cam çıtası"]),
     ("note.noRebate", [
@@ -706,6 +707,13 @@ impl Frame {
         if sash_notes {
             notes.push("beadOutside");
         }
+        // the manchet stands on the threshold the sheet draws it on
+        if threshold_on && !threshold_bi && assembly.is_none() && self.aansluiting.manchet {
+            for (index, line) in MANCHET.iter().enumerate() {
+                let n = (index == 0).then(|| number(text(lang, "leg.manchet").to_string(), who(supply.waterslag), &mut legend));
+                shapes.push(SectionShape { kind: ShapeKind::Drawn, n, line: true, dash: None, points: line.to_vec() });
+            }
+        }
         for (mut shape, label, delivery) in sash_shapes {
             if !label.is_empty() {
                 shape.n = Some(number(label, delivery, &mut legend));
@@ -874,6 +882,14 @@ const PREMAX_BI: [[f64; 2]; 15] = [
     [38.7, 88.7], [38.7, 96.5], [35.7, 100.4], [38.7, 104.2], [38.7, 111.0], [35.7, 114.0], [0.0, 114.0],
 ];
 const PREMAX_BI_CAVITY: [[f64; 2]; 4] = [[4.6, 44.5], [12.1, 44.5], [12.1, 98.7], [4.6, 98.7]];
+/// The manchet round the foot of the stijl of a door on a Premax BU (C-310,
+/// "Manchet"): a thin sleeve that rises from the nose of the threshold along
+/// the outside and the inside of the frame to 78.3, with its top lips over the
+/// stijl either side of the leaf. Drawn as the sheet has it, in lines.
+const MANCHET: [[[f64; 2]; 2]; 8] = [
+    [[16.9, 0.0], [73.3, 0.0]], [[73.3, 0.0], [76.3, 3.0]], [[76.3, 3.0], [76.3, 24.0]], [[78.3, 0.0], [78.3, 24.0]],
+    [[76.3, 78.0], [76.3, 111.0]], [[78.3, 78.0], [78.3, 114.0]], [[73.3, 114.0], [76.3, 111.0]], [[45.3, 114.0], [73.3, 114.0]],
+];
 /// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
 const POCKET_V0: f64 = 13.0;
 const POCKET_U: f64 = 61.0;
@@ -1354,6 +1370,36 @@ mod tests {
         assert_eq!((right[0], right[2]), (-131.1, -53.1));
         k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
         assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn the_manchet_stands_round_the_foot_of_the_stijl_on_a_premax_bu() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu"}"#).unwrap();
+        let count = |k: &Kozijn| k.connection_section_in(3, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Drawn).count();
+        assert_eq!(count(&k), 0, "without it there is no manchet");
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","manchet":true}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        let lines: Vec<&SectionShape> = s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).collect();
+        assert_eq!(lines.len(), 8);
+        assert!(lines.iter().all(|l| l.line && l.points.len() == 2));
+        assert!(s.legend.iter().any(|l| l.text == "Manchet"), "{:?}", s.legend);
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the sheet turns a sill: the top lips lie at 76.3 and 78.3 over the outside and the inside of the frame
+        let top: Vec<f64> = lines.iter().filter(|l| l.points.iter().all(|p| p[1] <= -76.0)).map(|l| -l.points[0][1]).collect();
+        assert!(top.contains(&76.3) && top.contains(&78.3), "{top:?}");
+        // it rises from the nose of the threshold (16.9) and stands at the outside and the inside end of the depth
+        let all: Vec<[f64; 2]> = lines.iter().flat_map(|l| l.points.iter().copied()).collect();
+        let b = bounds(&all);
+        assert_eq!((b[0], b[2], b[1], b[3]), (0.0, 114.0, -78.3, -16.9));
+        // on another threshold, or without a door, it is not drawn
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi","manchet":true}"#).unwrap();
+        assert_eq!(count(&k), 0);
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","manchet":true}"#).unwrap();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert_eq!(count(&k), 0);
+        assert_eq!(text(Lang::De, "leg.manchet"), "Manschette");
     }
 
     #[test]

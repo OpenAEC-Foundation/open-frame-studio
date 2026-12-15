@@ -1431,5 +1431,6 @@
   "edge.doorInsideRecess": "Door behind the inside face (mm)",
   "edge.doorBiClearance": "Room door over Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (inward opening, as drawn)",
-  "edge.threshold.dts": "DTS (outward opening, as drawn)"
+  "edge.threshold.dts": "DTS (outward opening, as drawn)",
+  "edge.manchet": "Collar sleeve at the foot of the jamb"
 }
