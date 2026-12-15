@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.2
+# Open Frame Studio v2026.51.3
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,16 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.3 (2026-12-16)
+
+De deur in de doorsnede van de aansluiting, naar de sheets C-310 en C-313 van een afkijktekening:
+
+- **Deurblad.** Een deur die aan een zijde van het kozijn grenst, wordt getekend als deurblad van 54 mm met de rand uit de tekening, in een buitensponning (24 mm achter de buitenkant) of in een binnensponning (de binnenkant 7 mm achter de binnenkant van het kozijn, de rand omgekeerd). Het blad staat niet in het hout van het kozijn.
+- **Dorpel van de deur.** Per kozijn te kiezen onder Wand en levering: de kunststof dorpel Premax BU (buitendraaiend) of Premax BI (binnendraaiend), met afschot, trap en holle kamer, in de plaats van de onderdorpel van het kozijn. De speling tussen blad en dorpel is instelbaar.
+- **Raam volgt het afschot.** Het raam in een sponning met afschot (een onderdorpel) volgt het afschot, zodat aan het lage einde geen spleet blijft.
+
+Beperkingen: alleen de Premax-dorpels (de Holonite en DTS uit de tekening nog niet), geen manchet, geen glas of paneel in het deurblad, en de dorpel staat niet in de lijsten of de IFC-uitvoer.
 
 ## Changelog v2026.51.2 (2026-12-16)
 
