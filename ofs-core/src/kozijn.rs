@@ -254,6 +254,7 @@ impl Kozijn {
                 ],
                 joints_configured: false,
                 edges: vec![],
+                aansluiting: Default::default(),
             },
             grid: Grid {
                 rows_from_day: false,
@@ -328,6 +329,7 @@ impl Kozijn {
                 ],
                 joints_configured: false,
                 edges: vec![],
+                aansluiting: Default::default(),
             },
             grid: Grid {
                 rows_from_day: false,
@@ -1339,6 +1341,9 @@ pub struct Frame {
     /// Edge configurations [left, right, top, bottom] — wall connection details
     #[serde(default)]
     pub edges: Vec<crate::edge::EdgeConfig>,
+    /// The wall the frame stands in and who delivers which part of the connection
+    #[serde(default)]
+    pub aansluiting: crate::edge::Aansluiting,
 }
 
 /// Frame shape definition for arched/round kozijnen

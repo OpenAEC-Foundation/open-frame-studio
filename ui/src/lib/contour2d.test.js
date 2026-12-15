@@ -8,7 +8,10 @@ const circle = { segments: [half, { ...half, from: left, to: right }] };
 
 test("battens project their actual thickness on all four sides of the elevation", () => {
   const rect = {x: 10, y: 20, width: 100, height: 80};
-  const edge = height => ({spouwlat: {width: 121, height}});
+  // a side with battens, the thickest of which shows; one side still as an older project wrote it
+  const edge = height => height === 27
+    ? {spouwlat: {width: 121, height}}
+    : {carrier: {kind: "spouwlat", width: 121, height}, overig: [{kind: "aftimmerlat", width: 45, height: 18}]};
   assert.deepEqual(battenElevationPaths(rect, [edge(33), edge(27), edge(29), edge(31)]), [
     {side: "top", path: "M-23,-9 L137,-9"}, {side: "right", path: "M137,-9 L137,131"},
     {side: "bottom", path: "M137,131 L-23,131"}, {side: "left", path: "M-23,131 L-23,-9"},

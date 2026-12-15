@@ -17,7 +17,6 @@
     updateFrameProfile,
     updateSillProfile,
     updateFrameShape,
-    updateEdgeConfig,
     updateGridSizes,
     updateFrameColors,
     calculateThermal,
@@ -43,6 +42,7 @@
   import PanelFillingPanel from "./PanelFillingPanel.svelte";
   import FrameOrnamentPanel from "./FrameOrnamentPanel.svelte";
   import TrimPartsPanel from "./TrimPartsPanel.svelte";
+  import EdgePanel from "./EdgePanel.svelte";
   import CarvingPanel from "./CarvingPanel.svelte";
   import OrnamentLibraryPanel from "./OrnamentLibraryPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
@@ -61,7 +61,6 @@
   const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
   let contourText = "";
   let formPreset = "basket";
-  const battenWidths = [100, 120, 140, 160];
 
   $: if ($currentKozijn) {
     editWidth = $currentKozijn.frame.outerWidth;
@@ -808,44 +807,7 @@
       {/key}
     {/if}
     {#if !systemMaterial || $currentKozijn.frame.edges?.length}
-    <div class="section">
-      <h3>Randen</h3>
-      {#each ["Links", "Rechts", "Boven", "Onder"] as eName, ei}
-        {@const edge = ($currentKozijn.frame.edges || [])[ei]}
-        <div class="field">
-          <label>{eName}</label>
-          <div class="edge-row">
-            <select
-              value={edge?.randsponningType || "haaks"}
-              onchange={(e) => updateEdgeConfig(ei, { randsponningType: e.target.value })}
-            >
-              <option value="haaks">Haaks</option>
-              <option value="kalksponning">Kalksponning</option>
-              <option value="renovatie">Renovatie</option>
-              <option value="vlak">Vlak</option>
-            </select>
-            <select
-              value={String(edge?.spouwlat?.width ?? "")}
-              onchange={(e) => {
-                const width = e.target.value;
-                updateEdgeConfig(ei, { spouwlat: width === "" ? null : {
-                  height: 27, material: "vuren", glued: true, nailSpacingMm: 300,
-                  ...edge?.spouwlat, width: Number(width),
-                } });
-              }}
-            >
-              <option value="">{$_('props.noSpouwlat')}</option>
-              {#if edge?.spouwlat && !battenWidths.includes(edge.spouwlat.width)}
-                <option value={String(edge.spouwlat.width)}>SL {edge.spouwlat.width}</option>
-              {/if}
-              {#each battenWidths as width}
-                <option value={String(width)}>SL {width}</option>
-              {/each}
-            </select>
-          </div>
-        </div>
-      {/each}
-    </div>
+    <EdgePanel kozijn={$currentKozijn} />
 
     {/if}
     <div class="section">
@@ -1164,26 +1126,6 @@
   .ext-add:hover {
     border-color: var(--amber);
     color: var(--amber);
-  }
-
-  .edge-row {
-    display: flex;
-    gap: var(--sp-1);
-  }
-
-  .edge-row select {
-    flex: 1;
-    padding: 3px 4px;
-    background: var(--bg-surface-alt);
-    border: var(--border-default);
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
-    font-size: 11px;
-  }
-
-  .edge-row select:focus {
-    outline: none;
-    border-color: var(--amber);
   }
 
   .material-switch {

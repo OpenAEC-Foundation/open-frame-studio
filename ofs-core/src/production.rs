@@ -46,6 +46,10 @@ pub struct ProductionData {
     /// The ornamental parts of the frame (#17), each a blank of its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trim_list: Vec<TrimListItem>,
+    /// What the connection to the wall asks of the maker: carriers, membranes,
+    /// fasteners. Only what the maker delivers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aansluiting_list: Vec<crate::edge::AansluitingItem>,
     pub bom: Vec<BomItem>,
 }
 
@@ -2311,9 +2315,26 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         })
         .collect();
 
+    // ── Connection to the wall ─────────────────────────────────
+    let aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    // Lengths by the metre and pieces by the piece, the same thing on one line.
+    let mut connection = std::collections::BTreeMap::<(String, String, &str), f64>::new();
+    for item in &aansluiting_list {
+        let size = if item.category == "Drager" || item.category == "Los hout" {
+            format!("{} {} x {} mm, {}", item.description, item.thickness_mm, item.width_mm, item.material)
+        } else {
+            item.description.clone()
+        };
+        let (unit, amount) = if item.is_length() { ("m", item.metres()) } else { ("stuk", f64::from(item.quantity)) };
+        *connection.entry((item.category.clone(), size, unit)).or_default() += amount;
+    }
+    for ((category, description, unit), quantity) in connection {
+        bom.push(BomItem { category: format!("Aansluiting: {category}"), description, unit: unit.into(), quantity });
+    }
     for ((kind, width), metres) in &roede_metres {
         bom.push(BomItem {
             category: "Roede".into(),
@@ -2488,6 +2509,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         carving_list,
         roede_list,
         trim_list,
+        aansluiting_list,
         bom,
     }
 }

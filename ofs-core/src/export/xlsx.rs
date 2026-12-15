@@ -626,6 +626,36 @@ pub fn generate_production_xlsx(
         autofit_widths(ws, &headers, row)?;
     }
 
+    // Aansluiting: what the maker delivers of the connection to the wall
+    if production_data.iter().any(|p| !p.aansluiting_list.is_empty()) {
+        let ws = wb.add_worksheet();
+        ws.set_name("Aansluiting").map_err(|e| e.to_string())?;
+        let headers = ["Kozijn", "Pos.", "Zijde", "Soort", "Omschrijving", "Materiaal", "Levering", "Breedte", "Dikte", "Lengte", "Aantal"];
+        write_headers(ws, &headers, &hfmt)?;
+        let mut row = 1u32;
+        for prod in production_data {
+            for item in &prod.aansluiting_list {
+                let alt = row % 2 == 0;
+                let df = data_format(alt);
+                let dfc = data_format_center(alt);
+                let texts = [&prod.kozijn_mark, &item.piece_id, &item.side, &item.category, &item.description, &item.material, &item.delivery];
+                for (column, text) in texts.into_iter().enumerate() {
+                    ws.write_string_with_format(row, column as u16, text, &df).map_err(|e| e.to_string())?;
+                }
+                for (column, value) in [item.width_mm, item.thickness_mm, item.length_mm].into_iter().enumerate() {
+                    if value > 0.0 {
+                        ws.write_number_with_format(row, 7 + column as u16, value.round(), &dfc).map_err(|e| e.to_string())?;
+                    } else {
+                        ws.write_string_with_format(row, 7 + column as u16, "", &dfc).map_err(|e| e.to_string())?;
+                    }
+                }
+                ws.write_number_with_format(row, 10, f64::from(item.quantity), &dfc).map_err(|e| e.to_string())?;
+                row += 1;
+            }
+        }
+        autofit_widths(ws, &headers, row)?;
+    }
+
     // Stuklijst
     {
         let ws = wb.add_worksheet();

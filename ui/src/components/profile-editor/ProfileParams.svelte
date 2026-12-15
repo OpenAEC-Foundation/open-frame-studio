@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { profileEditor, editorProfile, editorBounds, editorIsDirty, editorDimensions, editorParametric } from "../../stores/profileEditor.js";
+  import FigurePanel from "./FigurePanel.svelte";
   import { invoke } from "../../lib/tauri.js";
   import { refreshCustomProfiles } from "../../stores/profiles.js";
   import { markDirty, refreshProject } from "../../stores/project.js";
@@ -96,6 +97,8 @@
     { key: "bovendorpel", label: "Bovendorpel" },
     { key: "onderdorpel", label: "Onderdorpel" },
     { key: "tussenstijl", label: "Tussenstijl" },
+    // a batten for the side of a frame: it can then be picked under Randen
+    { key: "spouwlat", label: "Spouwlat / lat" },
   ];
 </script>
 
@@ -172,6 +175,8 @@
       </label>
     </div>
   </div>
+
+  <FigurePanel />
 
   <div class="section">
     <div class="section-header">{$_("profileEditor.thermal") || "Thermisch"}</div>

@@ -1,4 +1,5 @@
 <script>
+  import { roundedOutline } from "../../lib/sponningFiguur.js";
   import { profileEditor, editorProfile, editorVertices, editorInnerWalls, editorBounds, editorSelectedVertex, editorSnap } from "../../stores/profileEditor.js";
   import { systemProfileSolids } from "../../lib/systemProfileSolids.js";
   import SystemProfileFill from "../panels/SystemProfileFill.svelte";
@@ -142,6 +143,9 @@
     if (verts.length < 3) return "";
 
     const hasRadius = verts.some(v => (v.radius || 0) > 0);
+    if (hasRadius) {
+      return "M " + roundedOutline(verts).map(([x, y]) => `${x} ${y}`).join(" L ") + " Z";
+    }
     if (!hasRadius) {
       // Simple polygon (no radii)
       return "M " + verts.map(v => `${v.x} ${v.y}`).join(" L ") + " Z";

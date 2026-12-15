@@ -226,6 +226,14 @@ function wasmCommand(cmd, args) {
         return typeof wasm.update_edge_config === "function"
           ? J(wasm.update_edge_config(args?.id, args?.edgeIndex, args?.edgeJson))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_aansluiting":
+        return typeof wasm.update_aansluiting === "function"
+          ? J(wasm.update_aansluiting(args?.id, args?.aansluitingJson))
+          : unavailableInWeb(cmd);
+      case "aansluiting_findings":
+        return typeof wasm.aansluiting_findings === "function" && args?.id
+          ? J(wasm.aansluiting_findings(args.id))
+          : [];
       case "update_corner_joints":
         return typeof wasm.update_corner_joints === "function"
           ? J(wasm.update_corner_joints(args?.id, args?.jointsJson, args?.configured))

@@ -2,7 +2,7 @@ use crate::kozijn::Material;
 use serde::{Deserialize, Serialize};
 
 /// Reference to a profile in the library
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileRef {
     pub id: String,

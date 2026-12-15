@@ -24,12 +24,19 @@ fn main() {
     let mut inward_window_frames = BTreeMap::new();
     let mut stock_articles = BTreeMap::new();
     let mut divider_articles = BTreeMap::new();
+    let mut wood_sections = BTreeMap::new();
     for category in index["categories"].as_array().unwrap() {
         for file in category["files"].as_array().unwrap() {
             let records = read_json(&root.join(file.as_str().unwrap()));
             for profile in records.as_array().unwrap() {
                 let id = profile["id"].as_str().unwrap();
                 let material = profile["material"].as_str().unwrap();
+                if material == "wood" {
+                    if let Some(points) = profile["crossSection"].as_array().filter(|p| p.len() >= 3) {
+                        let points = points.iter().map(|p| format!("[{:?}, {:?}]", p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect::<Vec<_>>().join(", ");
+                        wood_sections.insert(id.to_owned(), format!("({:?}, {:?}, &[{}])", id, profile["name"].as_str().unwrap_or(id), points));
+                    }
+                }
                 if let Some(frame) = profile["inwardWindowFrame"].as_str() {
                     let seals: Vec<String> = profile["closingSeals"].as_array().into_iter().flatten().map(|seal| {
                         let zone = match seal["position"].as_str() {
@@ -184,6 +191,9 @@ fn main() {
         format!("&[{}]", stock.into_values().collect::<Vec<_>>().join(",\n")),
     )
     .unwrap();
+    let sections_path = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("wood_sections.rs");
+    fs::write(sections_path, format!("&[{}]", wood_sections.into_values().collect::<Vec<_>>().join(",
+"))).unwrap();
     let path = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("profile_snapshots.rs");
     fs::write(path, format!("&[\n{table}\n]")).unwrap();
 }

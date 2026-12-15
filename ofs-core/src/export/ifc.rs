@@ -402,6 +402,9 @@ fn generate_ifc_collection(
             elements.extend(add_trim_elements(
                 &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
             ));
+            elements.extend(add_connection_elements(
+                &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
+            ));
             continue;
         }
 
@@ -435,6 +438,9 @@ fn generate_ifc_collection(
         add_ils_psets(&mut ifc, &owner_history, &element, kozijn);
         elements.push(element);
         elements.extend(add_trim_elements(
+            &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
+        ));
+        elements.extend(add_connection_elements(
             &mut ifc, &owner_history, &body_context, kozijn, &local_placement,
         ));
     }
@@ -825,6 +831,114 @@ fn add_parts_element(
     ];
     ifc.add_property_set(owner_history, "CPset_31", &element, &ils_props);
     element
+}
+
+/// What the maker delivers of the connection to the wall, as the NBvT ILS
+/// asks: outside the frame assembly, each part an object of its own with the
+/// same KozijncombinatieID and `CPset_31.Onderdeel`. Carriers and loose timber
+/// have their box beside the frame; membranes, seals and flashings come as
+/// elements without a body, with their sizes in a property set. What others
+/// deliver is not exported, as it is not in the lists.
+///
+/// The classes are a choice the ILS leaves open: carriers are building element
+/// parts, membranes coverings of type MEMBRANE, the rest discrete accessories.
+fn add_connection_elements(
+    ifc: &mut IfcWriter,
+    owner_history: &str,
+    body_context: &str,
+    kozijn: &Kozijn,
+    placement: &str,
+) -> Vec<String> {
+    let frame = &kozijn.frame;
+    let (w, h) = (frame.outer_width / 1000.0, frame.outer_height / 1000.0);
+    let thickness_of = |side: usize| {
+        frame.edges.get(side).and_then(|e| e.carrier.as_ref()).filter(|c| c.kind.is_made()).map_or(0.0, |c| c.height / 1000.0)
+    };
+    let mut elements = Vec::new();
+    let mut by_material: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for (index, item) in frame.aansluiting_items(&kozijn.mark).iter().enumerate() {
+        // nails and screws are counted with the carrier they hold
+        if item.category == "Nagels" {
+            continue;
+        }
+        let side = ["Links", "Rechts", "Boven", "Onder"].iter().position(|s| *s == item.side).unwrap_or(0);
+        let edge = &frame.edges[side];
+        // the box: a carrier on the wall side of the member, loose timber beside it
+        let timber = match item.category.as_str() {
+            "Drager" => edge.carrier.as_ref().map(|c| (c.height, c.width, c.offset_mm, 0.0)),
+            "Los hout" => edge.overig.iter().find(|lat| lat.width == item.width_mm && lat.height == item.thickness_mm)
+                .map(|lat| (lat.height, lat.width, lat.offset_mm, edge.carrier.as_ref().map_or(0.0, |c| c.height))),
+            _ => None,
+        };
+        let body = timber.map(|(t, depth, offset, beyond)| {
+            let (t, beyond, along) = (t / 1000.0, beyond / 1000.0, item.length_mm / 1000.0);
+            let points = match side {
+                0 => [(-beyond - t, 0.0), (-beyond, 0.0), (-beyond, along), (-beyond - t, along)],
+                1 => [(w + beyond, 0.0), (w + beyond + t, 0.0), (w + beyond + t, along), (w + beyond, along)],
+                2 => {
+                    let start = if item.category == "Drager" { -thickness_of(0) } else { 0.0 };
+                    [(start, h + beyond), (start + along, h + beyond), (start + along, h + beyond + t), (start, h + beyond + t)]
+                }
+                _ => {
+                    let start = if item.category == "Drager" { -thickness_of(0) } else { 0.0 };
+                    [(start, -beyond - t), (start + along, -beyond - t), (start + along, -beyond), (start, -beyond)]
+                }
+            };
+            add_polygon_solid(ifc, &points, offset, depth, "ConnectionPart")
+        });
+        let shape = match &body {
+            Some(solid) => {
+                let rep = ifc.add_entity(&format!("IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))", body_context, solid));
+                ifc.add_entity(&format!("IFCPRODUCTDEFINITIONSHAPE($,$,({}))", rep))
+            }
+            None => "$".to_string(),
+        };
+        let guid = crate::ifc_guid::uuid_to_ifc_guid(&uuid::Uuid::from_u128(
+            kozijn.id.as_u128() ^ (0xA5A5_u128 << 96) ^ (index as u128 + 1),
+        ));
+        let (class, predefined, object_type) = match item.category.as_str() {
+            "Drager" | "Los hout" => ("IFCBUILDINGELEMENTPART", ".NOTDEFINED.", "$".to_string()),
+            "Waterkering" | "Folie" | "Slabbe" | "Lood" => ("IFCCOVERING", ".MEMBRANE.", "$".to_string()),
+            other => ("IFCDISCRETEACCESSORY", ".USERDEFINED.", format!("'{}'", step_str(other))),
+        };
+        let element = ifc.add_entity(&format!(
+            "{}('{}',{},'{}',$,{},{},{},'{}',{})",
+            class, guid, owner_history, step_str(&item.description), object_type, placement, shape, step_str(&item.piece_id), predefined,
+        ));
+        let mut props = vec![
+            ifc.add_prop_label("KozijnID", &kozijn.id.to_string()),
+            ifc.add_prop_label("Merk", &kozijn.mark),
+            ifc.add_prop_label("StukID", &item.piece_id),
+            ifc.add_prop_label("Zijde", &item.side),
+            ifc.add_prop_label("Soort", &item.category),
+            ifc.add_prop_label("Omschrijving", &item.description),
+            ifc.add_prop_label("Levering", &item.delivery),
+            ifc.add_prop_int("Aantal", i64::from(item.quantity)),
+        ];
+        if !item.material.is_empty() {
+            props.push(ifc.add_prop_label("Materiaal", &item.material));
+        }
+        for (name, value) in [("Breedte_mm", item.width_mm), ("Dikte_mm", item.thickness_mm), ("Lengte_mm", item.length_mm)] {
+            if value > 0.0 {
+                props.push(ifc.add_prop_real(name, value));
+            }
+        }
+        ifc.add_property_set(owner_history, "OFS_Aansluiting", &element, &props);
+        let ils = vec![
+            ifc.add_prop_label("KozijncombinatieID", &kozijn.id.to_string()),
+            ifc.add_prop_label("Onderdeel", frame.aansluiting_onderdeel(item)),
+        ];
+        ifc.add_property_set(owner_history, "CPset_31", &element, &ils);
+        if !item.material.is_empty() {
+            by_material.entry(item.material.clone()).or_default().push(element.clone());
+        }
+        elements.push(element);
+    }
+    for (material, of_it) in by_material {
+        let entity = ifc.add_entity(&format!("IFCMATERIAL('{}',$,'Aansluiting')", step_str(&material)));
+        ifc.add_rel_material(owner_history, &of_it, &entity);
+    }
+    elements
 }
 
 /// The ornamental parts of a kozijn (#17) as elements of their own: each a
@@ -2095,6 +2209,61 @@ mod tests {
         assert_eq!(first.iter().collect::<std::collections::BTreeSet<_>>().len(), 3);
         assert_eq!(first, ids(&export(&kozijn)));
         assert!(content.contains("=IFCWINDOW("), "the frame itself is still there");
+    }
+
+    #[test]
+    fn the_connection_is_exported_as_objects_of_its_own_with_the_ils_onderdeel() {
+        use crate::edge::EdgeConfig;
+        let export = |kozijn: &Kozijn| {
+            let path = std::env::temp_dir().join(format!("ofs_connection_{}.ifc", kozijn.id));
+            let path_str = path.to_string_lossy().into_owned();
+            generate_ifc_with_lod(kozijn, &path_str, LodLevel::Lod200).unwrap();
+            let content = std::fs::read_to_string(&path).unwrap();
+            let _ = std::fs::remove_file(&path);
+            content
+        };
+        let mut kozijn = Kozijn::new("Raam", "K09", 1000.0, 1400.0);
+        let plain = export(&kozijn);
+        assert!(!plain.contains("IFCBUILDINGELEMENTPART(") && !plain.contains("IFCCOVERING("));
+
+        for side in 0..4 {
+            kozijn.frame.set_edge_config(side, &serde_json::to_string(&EdgeConfig::default()).unwrap()).unwrap();
+        }
+        let content = export(&kozijn);
+        // a carrier a side, a water layer and two foils a side; band, anchors and flashings are by others
+        assert_eq!(content.matches("=IFCBUILDINGELEMENTPART(").count(), 4, "{content}");
+        assert_eq!(content.matches("=IFCCOVERING(").count(), 12);
+        assert_eq!(content.matches(".MEMBRANE.)").count(), 12);
+        assert!(!content.contains("=IFCDISCRETEACCESSORY("));
+        // the ILS value says fitted to the frame, and everything else is a provision
+        assert_eq!(content.matches("'Onderdeel','',IFCLABEL('Spouwlatten aan kozijn')").count(), 4);
+        assert_eq!(content.matches("'Onderdeel','',IFCLABEL('Randaansluitingsvoorzieningen')").count(), 12);
+        assert_eq!(content.matches("'KozijncombinatieID'").count() >= 16, true);
+        // the left carrier stands beside the frame: 38 mm out, the height of the frame
+        assert!(content.contains("IFCCARTESIANPOINT((-0.038000,0.000000))"), "{content}");
+        assert!(content.contains("IFCCARTESIANPOINT((-0.038000,1.400000))"));
+        // the head runs over the jambs: 1000 + 2 x 38
+        assert!(content.contains("IFCCARTESIANPOINT((1.038000,1.438000))"), "{content}");
+        assert!(content.contains("'StukID','',IFCLABEL('K09-A1')"));
+        assert!(content.contains("'Levering','',IFCLABEL('Af fabriek')"));
+        assert!(content.contains("IFCMATERIAL('vuren',$,'Aansluiting')"));
+        assert!(content.contains("=IFCWINDOW("), "the frame itself is still there");
+        assert_eq!(content, export(&kozijn), "the same again on a second export");
+
+        // loose, with a rekje, a stelkozijn, band and anchors that are ours, and what others deliver left out
+        kozijn.frame.set_aansluiting(r#"{"supply":{"drager":"los","afdichting":"los","ankers":"los","waterslag":"fabriek","folie":"derden"}}"#).unwrap();
+        let mut sill = EdgeConfig::default();
+        sill.carrier.as_mut().unwrap().kind = crate::edge::CarrierKind::Stelkozijn;
+        sill.parts = vec![crate::edge::EdgePart { kind: crate::edge::PartKind::Waterslag, width_mm: Some(120.0), ponds: None, note: String::new() }];
+        kozijn.frame.set_edge_config(3, &serde_json::to_string(&sill).unwrap()).unwrap();
+        let content = export(&kozijn);
+        assert_eq!(content.matches("'Onderdeel','',IFCLABEL('Spouwlatten los')").count(), 3);
+        assert_eq!(content.matches("'Onderdeel','',IFCLABEL('Stelkozijn los')").count(), 1);
+        assert!(!content.contains("=IFCCOVERING("), "the foils are by others");
+        assert!(content.contains("=IFCDISCRETEACCESSORY("));
+        assert!(content.contains("'Kozijnanker, h.o.h. 700 mm'"));
+        assert!(content.contains(".USERDEFINED.)") && content.contains("'Waterslag'"));
+        assert!(content.contains("'Levering','',IFCLABEL('Los meegeleverd')"));
     }
 
     #[test]

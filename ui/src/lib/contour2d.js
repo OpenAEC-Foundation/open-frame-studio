@@ -1,3 +1,4 @@
+import { outwardOf } from "./edgeLatten.js";
 /** SVG uses the same y-down plane as the core. A complete circle arrives
  * as two arcs since SVG ignores an arc whose endpoints are identical. */
 export function segmentPath(edges) {
@@ -31,9 +32,13 @@ export function openingPath(contour, rect) {
   return `M${rect.x},${rect.y}h${rect.width}v${rect.height}h${-rect.width}Z`;
 }
 
-/** The spouwlat width runs into the wall. Its thickness is the offset seen in elevation. */
+/**
+ * A batten's width runs into the wall; its thickness is the offset seen in
+ * elevation. The battens of a side stand beside each other, so the thickest
+ * one shows.
+ */
 export function battenElevationPaths(rect, edges = []) {
-  const thickness = (index) => Math.max(0, edges[index]?.spouwlat?.height || 0);
+  const thickness = (index) => outwardOf(edges[index]);
   const top = thickness(2), right = thickness(1), bottom = thickness(3), left = thickness(0);
   const {x, y, width, height} = rect;
   const x2 = x + width, y2 = y + height;

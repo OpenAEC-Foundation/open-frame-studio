@@ -353,6 +353,24 @@ pub fn update_edge_config(id: &str, edge_index: usize, edge_json: &str) -> Resul
 }
 
 #[wasm_bindgen]
+pub fn update_aansluiting(id: &str, aansluiting_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let k = &mut p.kozijnen[idx];
+        k.frame.set_aansluiting(aansluiting_json)?;
+        serde_json::to_string(k).map_err(|e| e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
+pub fn aansluiting_findings(id: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        serde_json::to_string(&p.kozijnen[idx].frame.aansluiting_findings()).map_err(|e| e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
 pub fn update_corner_joints(
     id: &str,
     joints_json: &str,

@@ -124,6 +124,41 @@ pub fn update_edge_config(
     Ok(kozijn.clone())
 }
 
+/// The wall a frame stands in and who delivers which part of its connection.
+#[tauri::command]
+pub fn update_aansluiting(
+    state: State<'_, AppState>,
+    id: String,
+    aansluiting_json: String,
+) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter_mut()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+
+    kozijn.frame.set_aansluiting(&aansluiting_json)?;
+    Ok(kozijn.clone())
+}
+
+/// Where the connection of a frame departs from KVT and BRL 0801.
+#[tauri::command]
+pub fn aansluiting_findings(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<ofs_core::edge::Finding>, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    Ok(kozijn.frame.aansluiting_findings())
+}
+
 #[tauri::command]
 pub fn add_frame_extension(
     state: State<'_, AppState>,

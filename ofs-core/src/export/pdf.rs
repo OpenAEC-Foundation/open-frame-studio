@@ -376,7 +376,141 @@ pub fn generate_workshop_pdf(
 
     doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
     workshop_dimensions::append_overflow(&mut doc, &kozijn.mark, &extra);
+    if let Some(ops) = connection_page_ops(kozijn, project) {
+        doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
+    }
     save_doc(&doc, output_path)
+}
+
+// ── The connection to the wall ─────────────────────────────────
+
+fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32, f32)> {
+    use crate::connection_section::ShapeKind::*;
+    match kind {
+        Frame => Some((0.85, 0.73, 0.54)),
+        Carrier | Lat => Some((0.72, 0.53, 0.29)),
+        OuterLeaf => Some((0.71, 0.40, 0.29)),
+        InnerLeaf => Some((0.60, 0.60, 0.60)),
+        Insulation => Some((0.90, 0.83, 0.42)),
+        Seal => Some((0.29, 0.56, 0.85)),
+        Existing => Some(WHITE_C),
+        Water | Folie => None,
+    }
+}
+
+fn section_note(note: &str) -> &'static str {
+    match note {
+        "noWall" => "De wand is niet ingevuld; alleen het kozijn en de aansluiting zijn getekend.",
+        "negge" => "Zonder negge is het buitenblad vanaf de buitenkant van het kozijn getekend.",
+        _ => "",
+    }
+}
+
+/// A page with the section of every side that has a connection: drawn at the
+/// largest of 1:2, 1:5 and 1:10 that fits, each with its numbered legend.
+/// `None` when no side has one.
+fn connection_page_ops(kozijn: &Kozijn, project: &Project) -> Option<Vec<Op>> {
+    let sides = kozijn.frame.connection_sides();
+    if sides.is_empty() {
+        return None;
+    }
+    let margin: f32 = 15.0;
+    let header: f32 = 22.0;
+    let mut ops = Vec::new();
+    ops.extend(fill_rect_ops(margin, A3_H - margin - header, A3_W - 2.0 * margin, header, DEEP_FORGE));
+    ops.extend(line_ops(margin, A3_H - margin - header, A3_W - margin, A3_H - margin - header, AMBER, 3.0));
+    ops.extend(text_ops("Aansluiting op de wand", 14.0, margin + 8.0, A3_H - margin - 10.0, font_bold(), WHITE_C));
+    ops.extend(text_ops(
+        &format!("{} {}", kozijn.mark, kozijn.name), 10.0, margin + 100.0, A3_H - margin - 10.0, font(), AMBER,
+    ));
+    ops.extend(text_ops(
+        &format!("{} | {}", project.project_info.number, project.project_info.client),
+        8.0, margin + 8.0, A3_H - margin - 17.0, font(), (0.8, 0.8, 0.8),
+    ));
+
+    let cw = (A3_W - 2.0 * margin) / 2.0;
+    let ch = (A3_H - 2.0 * margin - header) / 2.0;
+    for (index, side) in sides.iter().take(4).enumerate() {
+        let section = kozijn.frame.connection_section(*side);
+        let cell_x = margin + (index % 2) as f32 * cw;
+        let cell_top = A3_H - margin - header - (index / 2) as f32 * ch;
+        let [bx0, by0, bx1, by1] = section.bounds.map(|v| v as f32);
+        let (area_w, area_h) = (cw * 0.5 - 6.0, ch - 34.0);
+        let sc = [0.5_f32, 0.2, 0.1]
+            .into_iter()
+            .find(|sc| (bx1 - bx0) * sc <= area_w && (by1 - by0) * sc <= area_h)
+            .unwrap_or(0.1);
+        let px = |x: f64| cell_x + 3.0 + (x as f32 - bx0) * sc;
+        let py = |y: f64| cell_top - 14.0 - (y as f32 - by0) * sc;
+
+        ops.extend(text_ops(
+            &format!("{} ({})", crate::connection_section::side_name(*side), if section.is_plan() { "horizontale doorsnede" } else { "verticale doorsnede" }),
+            9.0, cell_x + 3.0, cell_top - 8.0, font_bold(), DEEP_FORGE,
+        ));
+        ops.extend(text_ops(&format!("1:{}", (1.0 / sc).round() as i32), 8.0, cell_x + 3.0, cell_top - ch + 12.0, font(), (0.5, 0.5, 0.5)));
+        ops.extend(text_ops(
+            &format!("buiten {}", if section.is_plan() { "boven" } else { "links" }),
+            7.0, cell_x + 3.0, cell_top - ch + 7.0, font(), (0.5, 0.5, 0.5),
+        ));
+
+        ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+        for shape in &section.shapes {
+            let points: Vec<LinePoint> = shape.points.iter().map(|p| LinePoint {
+                p: Point { x: Mm(px(p[0])).into(), y: Mm(py(p[1])).into() },
+                bezier: false,
+            }).collect();
+            let dash = shape.dash.map_or_else(LineDashPattern::default, |(on, off)| LineDashPattern {
+                dash_1: Some(on), gap_1: Some(off), ..Default::default()
+            });
+            ops.push(Op::SetLineDashPattern { dash });
+            if shape.line {
+                let (colour, thickness) = if shape.kind == crate::connection_section::ShapeKind::Water {
+                    ((0.17, 0.42, 0.23), 1.6)
+                } else {
+                    ((0.75, 0.22, 0.17), 0.9)
+                };
+                ops.push(Op::SetOutlineColor { col: col(colour) });
+                ops.push(Op::SetOutlineThickness { pt: Pt(thickness) });
+                ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
+            } else {
+                ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+                ops.push(Op::SetOutlineThickness { pt: Pt(0.3) });
+                ops.push(Op::SetFillColor { col: col(section_fill(shape.kind).unwrap_or(WHITE_C)) });
+                ops.push(Op::DrawPolygon { polygon: Polygon {
+                    rings: vec![PolygonRing { points }], mode: PaintMode::FillStroke,
+                    winding_order: WindingOrder::NonZero,
+                }});
+            }
+        }
+        ops.push(Op::SetLineDashPattern { dash: LineDashPattern::default() });
+        for shape in section.shapes.iter().filter(|s| s.n.is_some()) {
+            let count = shape.points.len() as f64;
+            let (cx, cy) = (
+                shape.points.iter().map(|p| p[0]).sum::<f64>() / count,
+                shape.points.iter().map(|p| p[1]).sum::<f64>() / count,
+            );
+            ops.extend(text_ops(&format!("{}", shape.n.unwrap_or(0)), 7.0, px(cx) - 1.0, py(cy) - 1.0, font_bold(), (0.1, 0.1, 0.1)));
+        }
+
+        // the legend beside the drawing, with who delivers what
+        let lx = cell_x + cw * 0.5 + 2.0;
+        let mut ly = cell_top - 14.0;
+        for line in &section.legend {
+            let delivery = line.delivery.map(|d| format!("  ({d})")).unwrap_or_default();
+            ops.extend(text_ops(&format!("{}  {}{}", line.n, line.text, delivery), 7.5, lx, ly, font(), DEEP_FORGE));
+            ly -= 4.6;
+        }
+        ly -= 2.0;
+        for note in &section.notes {
+            ops.extend(text_ops(section_note(note), 6.5, lx, ly, font(), (0.5, 0.5, 0.5)));
+            ly -= 4.0;
+        }
+    }
+    ops.extend(text_ops(
+        "Schematisch, uit de gegevens van het kozijn. Gestippeld: wat er al zit of wat derden leveren. De nummers staan ook in de lijst Aansluiting.",
+        7.0, margin + 3.0, margin + 2.0, font(), (0.5, 0.5, 0.5),
+    ));
+    Some(ops)
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -845,6 +979,49 @@ mod kozijnstaat_columns {
             ..Default::default()
         });
         assert_eq!(cell_infills(&k), "HR++, Deurpaneel");
+    }
+}
+
+#[cfg(test)]
+mod connection_pages {
+    use super::*;
+    use crate::edge::EdgeConfig;
+
+    #[test]
+    fn the_workshop_drawing_has_a_page_of_sections_where_there_is_a_connection() {
+        let project = Project::new("P", "1");
+        let mut kozijn = Kozijn::new("Raam", "K11", 1000.0, 1400.0);
+        assert!(connection_page_ops(&kozijn, &project).is_none(), "nothing to show");
+        for side in 0..4 {
+            kozijn.frame.set_edge_config(side, &serde_json::to_string(&EdgeConfig::default()).unwrap()).unwrap();
+        }
+        kozijn.frame.set_aansluiting(r#"{"wall":{"outerLeafMm":100,"neggeMm":70,"cavityMm":140,"insulationMm":120,"innerLeafMm":150}}"#).unwrap();
+        let ops = connection_page_ops(&kozijn, &project).expect("a page");
+        let polygons = ops.iter().filter(|op| matches!(op, Op::DrawPolygon { .. })).count();
+        // the header band, and per side the wall (3), the member and the carrier, the seal
+        assert!(polygons >= 1 + 4 * 6, "{polygons}");
+        // a line each for the water layer and the foils, dashed once for the dampopen one
+        assert_eq!(ops.iter().filter(|op| matches!(op, Op::DrawLine { .. })).count() >= 4 * 3, true);
+        let dashed = ops.iter().filter(|op| matches!(op, Op::SetLineDashPattern { dash } if dash.dash_1.is_some())).count();
+        assert_eq!(dashed, 4, "one dashed foil a side");
+        let texts: Vec<String> = ops.iter().filter_map(|op| match op {
+            Op::ShowText { items } => Some(items.iter().filter_map(|i| if let TextItem::Text(t) = i { Some(t.clone()) } else { None }).collect::<String>()),
+            _ => None,
+        }).collect();
+        assert!(texts.iter().any(|t| t.starts_with("Links (horizontale doorsnede)")), "{texts:?}");
+        assert!(texts.iter().any(|t| t.starts_with("Onder (verticale doorsnede)")));
+        assert!(texts.iter().any(|t| t.contains("Spouwlat 38 × 100 vuren  (Af fabriek)")), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "1:2" || t == "1:5"));
+
+        let dir = std::env::temp_dir().join(format!("ofs_connection_pdf_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let with = dir.join("with.pdf");
+        generate_workshop_pdf(&kozijn, &project, with.to_str().unwrap()).unwrap();
+        let plain = Kozijn::new("Gewoon", "K12", 1000.0, 1400.0);
+        let without = dir.join("without.pdf");
+        generate_workshop_pdf(&plain, &project, without.to_str().unwrap()).unwrap();
+        assert!(std::fs::metadata(&with).unwrap().len() > std::fs::metadata(&without).unwrap().len());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

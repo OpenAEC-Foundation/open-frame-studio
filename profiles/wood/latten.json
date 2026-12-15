@@ -1,0 +1,268 @@
+[
+  {
+    "id": "spouwlat-27x100",
+    "name": "Spouwlat 27x100mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 27,
+    "depth": 100,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        27,
+        0
+      ],
+      [
+        27,
+        100
+      ],
+      [
+        0,
+        100
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "dikte 27 mm en breedten 100-160 zijn de standaardwaarden van de randinstelling in de app; niet aan een fabrikantblad getoetst"
+    ]
+  },
+  {
+    "id": "spouwlat-27x120",
+    "name": "Spouwlat 27x120mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 27,
+    "depth": 120,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        27,
+        0
+      ],
+      [
+        27,
+        120
+      ],
+      [
+        0,
+        120
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "dikte 27 mm en breedten 100-160 zijn de standaardwaarden van de randinstelling in de app; niet aan een fabrikantblad getoetst"
+    ]
+  },
+  {
+    "id": "spouwlat-27x140",
+    "name": "Spouwlat 27x140mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 27,
+    "depth": 140,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        27,
+        0
+      ],
+      [
+        27,
+        140
+      ],
+      [
+        0,
+        140
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "dikte 27 mm en breedten 100-160 zijn de standaardwaarden van de randinstelling in de app; niet aan een fabrikantblad getoetst"
+    ]
+  },
+  {
+    "id": "spouwlat-27x160",
+    "name": "Spouwlat 27x160mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 27,
+    "depth": 160,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        27,
+        0
+      ],
+      [
+        27,
+        160
+      ],
+      [
+        0,
+        160
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "dikte 27 mm en breedten 100-160 zijn de standaardwaarden van de randinstelling in de app; niet aan een fabrikantblad getoetst"
+    ]
+  },
+  {
+    "id": "spouwlat-22x100",
+    "name": "Spouwlat 22x100mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 22,
+    "depth": 100,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        22,
+        0
+      ],
+      [
+        22,
+        100
+      ],
+      [
+        0,
+        100
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "bestond al in de webversie; 22 mm is dunner dan de 27 mm die de randinstelling als minimum tegen hout noemt"
+    ]
+  },
+  {
+    "id": "spouwlat-22x120",
+    "name": "Spouwlat 22x120mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 22,
+    "depth": 120,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        22,
+        0
+      ],
+      [
+        22,
+        120
+      ],
+      [
+        0,
+        120
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "bestond al in de webversie; 22 mm is dunner dan de 27 mm die de randinstelling als minimum tegen hout noemt"
+    ]
+  },
+  {
+    "id": "spouwlat-22x140",
+    "name": "Spouwlat 22x140mm",
+    "manufacturer": "Generiek",
+    "series": "Standaard",
+    "material": "wood",
+    "materialSubtype": "vuren",
+    "width": 22,
+    "depth": 140,
+    "sightline": 0,
+    "glazingRebate": 0,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        22,
+        0
+      ],
+      [
+        22,
+        140
+      ],
+      [
+        0,
+        140
+      ]
+    ],
+    "ufValue": 0,
+    "applicableAs": [
+      "spouwlat"
+    ],
+    "dataNotes": [
+      "notatie dikte x breedte: width = dikte (uit het kozijn), depth = breedte (de muur in)",
+      "bestond al in de webversie; 22 mm is dunner dan de 27 mm die de randinstelling als minimum tegen hout noemt"
+    ]
+  }
+]
