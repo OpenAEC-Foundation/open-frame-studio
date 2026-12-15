@@ -49,11 +49,11 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 
 ---
 
-## Changelog v2026.51.4 (2026-12-16)
+## Changelog v2026.51.5 (2026-12-16)
 
-- **Dorpels Holonite en DTS.** Naast de Premax BU en BI kun je bij Dorpel van de deur nu de Holonite (binnendraaiende deur, sheet C-324) en de DTS (buitendraaiende deur, sheet C-336) kiezen. Ze komen zoals de tekening ze heeft, als vaste samenstelling van dorpel en onderkant van het deurblad, zonder instelbare speling. De Holonite en DTS staan in de legenda als één dorpel en worden voor het grootste deel als lijnen getekend.
+- **Manchet bij de stijlvoet.** Bij een deur op de Premax BU kun je onder Dorpel van de deur "Manchet bij de stijlvoet" aanvinken. De doorsnede tekent dan de manchet van sheet C-310: een dunne huls die uit de neus van de dorpel langs de buitenkant en de binnenkant van het kozijn omhoog loopt, met een lip over de stijl. Hij staat in de legenda met levering door derden.
 
-Beperkingen: de lijnen hebben geen nummer, levering of eigen deel; geen manchet; de dorpels staan niet in de lijsten of de IFC-uitvoer.
+Beperkingen: gemeten op sheet C-310 en als lijnen getekend (geen eigen deel); niet in de lijsten of de IFC-uitvoer; niet bij de Premax BI, Holonite en DTS.
 
 ## Changelog v2026.51.4 (2026-12-16)
 
