@@ -22,6 +22,7 @@
   let aansluiting = $derived(kozijn.frame.aansluiting || {});
   let wall = $derived(aansluiting.wall || {});
   let supply = $derived(aansluiting.supply || {});
+  let raam = $derived(aansluiting.raam || {});
 
   // The rules are the core's; they are asked again whenever the frame changes.
   $effect(() => {
@@ -140,6 +141,25 @@
         {/each}
       </div>
       <p class="hint-text">{$_("edge.supplyHint")}</p>
+
+      <p class="sub">{$_("edge.raam")}</p>
+      <label class="check">
+        <input type="checkbox" checked={raam.show !== false} onchange={(e) => saveWhole({ raam: { show: e.currentTarget.checked } })} />
+        {$_("edge.raamShow")}
+      </label>
+      <div class="field-row">
+        <label>{$_("edge.clearanceOut")}
+          <input type="number" min="0" step="0.1" value={raam.clearanceOutMm ?? 3.1} onchange={(e) => saveWhole({ raam: { clearanceOutMm: number(e) } })} /></label>
+        <label>{$_("edge.clearanceIn")}
+          <input type="number" min="0" step="0.1" value={raam.clearanceInMm ?? 4.9} onchange={(e) => saveWhole({ raam: { clearanceInMm: number(e) } })} /></label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.behindOutside")}
+          <input type="number" min="0" step="0.1" value={raam.behindOutsideMm ?? 22} onchange={(e) => saveWhole({ raam: { behindOutsideMm: number(e) } })} /></label>
+        <label>{$_("edge.insideRecess")}
+          <input type="number" min="0" step="0.1" value={raam.insideRecessMm ?? 1.3} onchange={(e) => saveWhole({ raam: { insideRecessMm: number(e) } })} /></label>
+      </div>
+      <p class="hint-text">{$_("edge.raamHint")}</p>
     {/if}
   </div>
 
@@ -342,5 +362,7 @@
   .remove-btn:hover { color: var(--text-primary); }
   .findings { margin: 8px 0 0; padding: 6px 8px 6px 20px; border-left: 2px solid var(--amber); font-size: 10px; color: var(--text-primary); }
   .findings li { margin: 2px 0; }
+  .check { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text-primary); }
+  .check input { width: auto; }
   .hint-text { margin: 6px 0 0; font-size: 10px; color: var(--text-muted); }
 </style>

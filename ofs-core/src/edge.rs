@@ -724,12 +724,56 @@ impl Default for Supply {
     }
 }
 
+/// Where the stile of a hinged window stands in the rebate of the frame, as
+/// the section draws it. The figures are those of the maker's drawing (C-101,
+/// C-103); each can be set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RaamDetail {
+    /// Draw the stile of the window beside the jamb.
+    #[serde(default = "default_true")]
+    pub show: bool,
+    /// The room between the sash and the floor of the rebate, at the outside
+    /// end of the sash edge and at the inside end (the edge has a draft).
+    #[serde(default = "default_clearance_out")]
+    pub clearance_out_mm: f64,
+    #[serde(default = "default_clearance_in")]
+    pub clearance_in_mm: f64,
+    /// A sash in a rebate from the outside stands this far behind the outside
+    /// face of the frame.
+    #[serde(default = "default_behind_outside")]
+    pub behind_outside_mm: f64,
+    /// A sash in a rebate from the inside stands this far inside the inside
+    /// face of the frame.
+    #[serde(default = "default_inside_recess")]
+    pub inside_recess_mm: f64,
+}
+
+fn default_clearance_out() -> f64 { 3.1 }
+fn default_clearance_in() -> f64 { 4.9 }
+fn default_behind_outside() -> f64 { 22.0 }
+fn default_inside_recess() -> f64 { 1.3 }
+
+impl Default for RaamDetail {
+    fn default() -> Self {
+        Self {
+            show: true,
+            clearance_out_mm: default_clearance_out(),
+            clearance_in_mm: default_clearance_in(),
+            behind_outside_mm: default_behind_outside(),
+            inside_recess_mm: default_inside_recess(),
+        }
+    }
+}
+
 /// The connection of a frame as a whole.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aansluiting {
     #[serde(default)]
     pub wall: WallContext,
+    #[serde(default)]
+    pub raam: RaamDetail,
     #[serde(default)]
     pub supply: Supply,
     /// The air-tightness asked of the connection, as the order words it.
@@ -751,6 +795,12 @@ impl Aansluiting {
         }
         if self.air_class.chars().count() > 120 {
             return Err("Luchtdichtheid: de omschrijving is te lang".into());
+        }
+        let raam = &self.raam;
+        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.inside_recess_mm] {
+            if !(size.is_finite() && (0.0..=100.0).contains(&size)) {
+                return Err("Raam: een speling of maat is geen bruikbaar getal".into());
+            }
         }
         Ok(())
     }

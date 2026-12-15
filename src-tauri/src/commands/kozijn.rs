@@ -143,6 +143,25 @@ pub fn update_aansluiting(
     Ok(kozijn.clone())
 }
 
+/// The section of one side of a frame, with its texts in the language of the app.
+#[tauri::command]
+pub fn connection_section(
+    state: State<'_, AppState>,
+    id: String,
+    side: usize,
+    locale: Option<String>,
+) -> Result<ofs_core::connection_section::ConnectionSection, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    let lang = ofs_core::connection_section::Lang::from_code(locale.as_deref());
+    Ok(kozijn.connection_section_in(side, lang))
+}
+
 /// Where the connection of a frame departs from KVT and BRL 0801.
 #[tauri::command]
 pub fn aansluiting_findings(

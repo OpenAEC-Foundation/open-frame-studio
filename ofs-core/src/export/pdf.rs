@@ -398,7 +398,9 @@ pub fn generate_workshop_pdf_in(
 fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32, f32)> {
     use crate::connection_section::ShapeKind::*;
     match kind {
-        Frame => Some((0.85, 0.73, 0.54)),
+        Frame | Sash => Some((0.85, 0.73, 0.54)),
+        Glass => Some((0.74, 0.88, 0.97)),
+        Bead => Some((0.72, 0.53, 0.29)),
         Carrier | Lat => Some((0.72, 0.53, 0.29)),
         OuterLeaf => Some((0.71, 0.40, 0.29)),
         InnerLeaf => Some((0.60, 0.60, 0.60)),
@@ -439,7 +441,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
     let cw = (A3_W - 2.0 * margin) / 2.0;
     let ch = (A3_H - 2.0 * margin - header) / 2.0;
     for (index, side) in sides.iter().take(4).enumerate() {
-        let section = kozijn.frame.connection_section_in(*side, lang);
+        let section = kozijn.connection_section_in(*side, lang);
         let cell_x = margin + (index % 2) as f32 * cw;
         let cell_top = A3_H - margin - header - (index / 2) as f32 * ch;
         let [bx0, by0, bx1, by1] = section.bounds.map(|v| v as f32);

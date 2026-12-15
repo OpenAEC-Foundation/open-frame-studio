@@ -12,6 +12,7 @@
 
 use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, WaterMaterial};
 use crate::kozijn::Frame;
+use serde::Serialize;
 
 /// The language of the texts a document carries. Dutch is what the lists and
 /// older exports have always been in.
@@ -95,6 +96,21 @@ const TEXTS: &[(&str, [&str; 4])] = &[
         "The wall is not filled in; only the frame and the connection are drawn.",
         "Die Wand ist nicht ausgefüllt; nur Rahmen und Anschluss sind gezeichnet.",
         "Duvar girilmedi; yalnızca kasa ve bağlantı çizildi.",
+    ]),
+    ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
+    ("leg.glass", ["Glas", "Glass", "Glas", "Cam"]),
+    ("leg.bead", ["Glaslat", "Glazing bead", "Glasleiste", "Cam çıtası"]),
+    ("note.noRebate", [
+        "Het kozijn heeft geen sponning waarin het raam kan staan; het raam is niet getekend.",
+        "The frame has no rebate for the window to stand in; the window is not drawn.",
+        "Der Rahmen hat keinen Falz für den Flügel; der Flügel ist nicht gezeichnet.",
+        "Kasada kanadın duracağı lamba yok; kanat çizilmedi.",
+    ]),
+    ("note.beadOutside", [
+        "Een glaslat aan de buitenzijde is niet getekend.",
+        "A glazing bead on the outside is not drawn.",
+        "Eine Glasleiste auf der Außenseite ist nicht gezeichnet.",
+        "Dış taraftaki cam çıtası çizilmedi.",
     ]),
     ("note.negge", [
         "Zonder negge is het buitenblad vanaf de buitenkant van het kozijn getekend.",
@@ -217,8 +233,13 @@ fn delivery_key(delivery: Delivery) -> &'static str {
 const WOOD_SECTIONS: &[(&str, &str, &[[f64; 2]])] = include!(concat!(env!("OUT_DIR"), "/wood_sections.rs"));
 
 /// The part of a section a shape stands for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ShapeKind {
+    /// The stile of a hinged window, its glass and its glazing bead.
+    Sash,
+    Glass,
+    Bead,
     OuterLeaf,
     Insulation,
     InnerLeaf,
@@ -232,7 +253,8 @@ pub enum ShapeKind {
     Folie,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SectionShape {
     pub kind: ShapeKind,
     /// The number of its legend line.
@@ -244,15 +266,26 @@ pub struct SectionShape {
     pub points: Vec<[f64; 2]>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SectionLegend {
     pub n: usize,
     pub text: String,
     /// Who delivers it, where that is a question for this part.
     pub delivery: Option<&'static str>,
+    /// The same as a code: fabriek, los, derden or nvt.
+    pub delivery_code: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+/// The code of a delivery text in any of the languages.
+fn delivery_code(label: &str) -> Option<&'static str> {
+    ["fabriek", "los", "derden", "nvt"]
+        .into_iter()
+        .find(|code| TEXTS.iter().any(|(key, values)| key.strip_prefix("delivery.") == Some(*code) && values.contains(&label)))
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConnectionSection {
     pub side: usize,
     pub shapes: Vec<SectionShape>,
@@ -383,14 +416,21 @@ impl Frame {
         self.connection_section_in(side, Lang::Nl)
     }
 
-    /// The section of one side with its texts in `lang`.
+    /// The section of one side with its texts in `lang`, without a window.
     pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        self.connection_section_with(side, lang, None)
+    }
+
+    /// The section of one side, with the stile of the window beside it where
+    /// one is given.
+    pub fn connection_section_with(&self, side: usize, lang: Lang, sash: Option<&SashCell>) -> ConnectionSection {
         let side = side.min(3);
         let supply = &self.aansluiting.supply;
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
         let (outline, member_name) = self.member_outline(side);
         let outline = with_wall_side(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type));
+        let member_outline = outline.clone();
         let width = outline.iter().map(|p| p[0]).fold(0.0, f64::max);
         let depth = outline.iter().map(|p| p[1]).fold(0.0, f64::max);
 
@@ -399,7 +439,7 @@ impl Frame {
         let mut notes: Vec<&'static str> = Vec::new();
         let number = |text: String, delivery: Option<&'static str>, legend: &mut Vec<SectionLegend>| {
             let n = legend.len() + 1;
-            legend.push(SectionLegend { n, text, delivery });
+            legend.push(SectionLegend { n, text, delivery, delivery_code: delivery.and_then(delivery_code) });
             n
         };
         let who = |d: Delivery| Some(text(lang, delivery_key(d)));
@@ -445,6 +485,88 @@ impl Frame {
         let detail = member_name.clone().unwrap_or_else(|| format!("{}×{}", size(width), size(depth)));
         let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
         shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
+
+        // ── the stile of a hinged window beside the jamb ──
+        let mut sash_notes = false;
+        let mut sash_shapes: Vec<(SectionShape, String, Option<&'static str>)> = Vec::new();
+        if let Some(cell) = sash {
+            let raam = &self.aansluiting.raam;
+            let (outside_rebate, inside_rebate) = rebates(&member_outline);
+            let pick = match (cell.outward, outside_rebate, inside_rebate) {
+                (Some(true), Some(r), _) => Some((r, true)),
+                (_, _, Some(r)) => Some((r, false)),
+                (_, Some(r), None) => Some((r, true)),
+                _ => None,
+            };
+            match pick {
+                None => notes.push("noRebate"),
+                Some((rebate, from_outside)) => {
+                    // from the outside the sash stands behind the face; from the inside its inside face
+                    // is level with the frame, but a sash thicker than the rebate stands out beyond it
+                    let y0 = if from_outside {
+                        raam.behind_outside_mm
+                    } else {
+                        (depth - raam.inside_recess_mm - SASH_THICKNESS).max(rebate.shoulder)
+                    };
+                    let x0 = rebate.floor + raam.clearance_out_mm;
+                    // the edge of the sash has a draft of 1.9 over its height: the room at the inside end is set apart
+                    let draft = (raam.clearance_in_mm - raam.clearance_out_mm) - SASH_DRAFT;
+                    let place = |u: f64, v: f64| [x0 + u, y0 + v];
+                    let outline: Vec<[f64; 2]> = SASH
+                        .iter()
+                        .map(|&[u, v]| place(if v >= 38.0 && u < 4.0 { u + draft } else { u }, v))
+                        .collect();
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Sash, n: None, line: false, dash: None, points: outline },
+                        format!("{} {} × {}", text(lang, "leg.sash"), size(SASH_THICKNESS), size(SASH_FACE)),
+                        None,
+                    ));
+                    // the glass stands 4 from the floor of the pocket, the bead 3 beyond it
+                    let glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 23.8 };
+                    let (outer, inner) = (
+                        cell.panes.first().copied().unwrap_or(5.0).min(glass / 2.0),
+                        cell.panes.last().copied().filter(|_| cell.panes.len() > 1).unwrap_or(4.0).min(glass / 2.0),
+                    );
+                    let cavity = (glass - outer - inner).max(0.0);
+                    let rect_at = |v0: f64, v1: f64| vec![place(GLASS_U0, v0), place(GLASS_U1, v0), place(GLASS_U1, v1), place(GLASS_U0, v1)];
+                    let glass_v0 = POCKET_V0 + 4.0;
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect_at(glass_v0, glass_v0 + outer) },
+                        format!("{} {}-{}-{} ({} mm)", text(lang, "leg.glass"), size(outer), size((cavity * 10.0).round() / 10.0), size(inner), size(glass)),
+                        None,
+                    ));
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect_at(glass_v0 + glass - inner, glass_v0 + glass) },
+                        String::new(),
+                        None,
+                    ));
+                    if cell.bead_inside {
+                        let (su, sv) = (cell.bead_u / BEAD_U, cell.bead_v / BEAD_V);
+                        let bead_v0 = glass_v0 + glass + 3.0;
+                        let bead: Vec<[f64; 2]> = BEAD
+                            .iter()
+                            .map(|&[u, v]| place(POCKET_U + (u - POCKET_U) * su, bead_v0 + v * sv))
+                            .collect();
+                        sash_shapes.push((
+                            SectionShape { kind: ShapeKind::Bead, n: None, line: false, dash: None, points: bead },
+                            format!("{} {} × {}", text(lang, "leg.bead"), size(cell.bead_v), size(cell.bead_u)),
+                            None,
+                        ));
+                    } else {
+                        sash_notes = true;
+                    }
+                }
+            }
+        }
+        if sash_notes {
+            notes.push("beadOutside");
+        }
+        for (mut shape, label, delivery) in sash_shapes {
+            if !label.is_empty() {
+                shape.n = Some(number(label, delivery, &mut legend));
+            }
+            shapes.push(shape);
+        }
 
         // ── the carrier and the other timber ──
         let loose = edge.map(|e| e.overig.as_slice()).unwrap_or(&[]);
@@ -543,6 +665,126 @@ pub fn side_name(side: usize, lang: Lang) -> &'static str {
 /// What is missing for a complete drawing, as a sentence.
 pub fn note_text(note: &str, lang: Lang) -> &'static str {
     text(lang, &format!("note.{note}"))
+}
+
+
+/// The stile of a hinged window as the maker's drawing has it (C-101,
+/// "56X78"): thickness 56 through the wall, 78 across, with the pocket for the
+/// glass on the daylight side. Local coordinates of the sash: u from the wall
+/// side of the sash to the daylight side, v from its outside face to its
+/// inside face. The arcs of the drawing are corners.
+const SASH_THICKNESS: f64 = 56.0;
+const SASH_FACE: f64 = 78.0;
+const SASH_DRAFT: f64 = 1.9;
+const SASH: [[f64; 2]; 15] = [
+    [61.0, 54.0], [59.0, 56.0], [21.0, 56.0], [19.0, 54.0], [19.0, 45.0], [25.0, 45.0], [25.0, 40.0],
+    [3.9, 40.0], [1.9, 38.2], [0.0, 2.2], [2.0, 0.0], [72.6, 0.0], [75.5, 2.5], [78.0, 13.0], [61.0, 13.0],
+];
+/// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
+const POCKET_V0: f64 = 13.0;
+const POCKET_U: f64 = 61.0;
+const GLASS_U0: f64 = 65.0;
+const GLASS_U1: f64 = 106.3;
+/// The glazing bead of the drawing, 15 by 17, with its nose.
+const BEAD_U: f64 = 17.0;
+const BEAD_V: f64 = 15.0;
+const BEAD: [[f64; 2]; 8] = [
+    [61.0, 0.0], [78.0, 0.0], [75.5, 12.6], [72.6, 15.0], [68.0, 15.0], [65.0, 12.0], [65.0, 11.0], [61.0, 11.0],
+];
+
+/// The window beside a jamb: what the section needs of its cell.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SashCell {
+    pub glass_mm: f64,
+    /// The thickness of the panes, outermost first; empty where it is not known.
+    pub panes: Vec<f64>,
+    pub bead_v: f64,
+    pub bead_u: f64,
+    pub bead_inside: bool,
+    /// Opens outward (\`Some(true)\`), inward, or it is not said.
+    pub outward: Option<bool>,
+}
+
+/// The rebate of a member on the daylight side: where its floor is and where
+/// it ends along the depth (its shoulder).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Rebate {
+    floor: f64,
+    shoulder: f64,
+}
+
+/// The rebate of a member on the daylight side, from the outside face and from
+/// the inside face: where the member is cut back from its full width.
+fn rebates(points: &[[f64; 2]]) -> (Option<Rebate>, Option<Rebate>) {
+    let width = points.iter().map(|p| p[0]).fold(0.0, f64::max);
+    let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+    let rightmost = |y: f64| -> f64 {
+        let mut right = f64::NEG_INFINITY;
+        for i in 0..points.len() {
+            let [xa, ya] = points[i];
+            let [xb, yb] = points[(i + 1) % points.len()];
+            if ya == yb || y < ya.min(yb) || y >= ya.max(yb) {
+                continue;
+            }
+            right = right.max(xa + (xb - xa) * (y - ya) / (yb - ya));
+        }
+        right
+    };
+    let cut = |y: f64| rightmost(y) < width - 1.0;
+    let scan = |start: f64, step: f64| -> Option<Rebate> {
+        if !cut(start) {
+            return None;
+        }
+        let (mut y, mut floor) = (start, f64::INFINITY);
+        while y > 0.0 && y < depth && cut(y) {
+            floor = floor.min(rightmost(y));
+            y += step;
+        }
+        floor.is_finite().then(|| {
+            // the shoulder is a corner of the outline: the one the scan stopped next to
+            let at = points.iter().map(|p| p[1]).filter(|v| (v - y).abs() < 0.6).fold(f64::NAN, |best, v| if best.is_nan() || (v - y).abs() < (best - y).abs() { v } else { best });
+            Rebate { floor: mm(floor), shoulder: mm(if at.is_nan() { y.clamp(0.0, depth) } else { at }) }
+        })
+    };
+    (scan(0.01, 0.5), scan(depth - 0.01, -0.5))
+}
+
+impl crate::kozijn::Kozijn {
+    /// The window beside a jamb: the hinged cell at the outer edge of the frame
+    /// on that side. A window that is not at the jamb stands against a divider.
+    fn sash_beside(&self, side: usize) -> Option<SashCell> {
+        use crate::kozijn::PanelType;
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        let rects = &geometry.cell_rects;
+        let edge = |cr: &crate::geometry::CellRect| if side == 0 { cr.rect.x } else { -(cr.rect.x + cr.rect.width) };
+        let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
+        let cr = rects.iter().find(|cr| {
+            edge(cr) <= outermost + 1.0
+                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt))
+        })?;
+        let cell = self.cells.get(cr.cell_index)?;
+        let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
+        let bead = cell.glaslat.as_ref();
+        Some(SashCell {
+            glass_mm: cell.glazing.thickness_mm,
+            panes: cell.glazing.panes.iter().map(|p| p.thickness_mm).collect(),
+            bead_v: usual(bead.map_or(0.0, |b| b.width_mm), BEAD_V),
+            bead_u: usual(bead.map_or(0.0, |b| b.height_mm), BEAD_U),
+            bead_inside: bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
+            outward: match cell.opening_direction {
+                Some(crate::kozijn::OpeningDirection::Outward) => Some(true),
+                Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
+                _ => None,
+            },
+        })
+    }
+
+    /// The section of one side of the frame with its texts in \`lang\`: the
+    /// connection to the wall and, beside a jamb, the stile of the window.
+    pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        let sash = if side < 2 && self.frame.aansluiting.raam.show { self.sash_beside(side) } else { None };
+        self.frame.connection_section_with(side, lang, sash.as_ref())
+    }
 }
 
 #[cfg(test)]
@@ -793,5 +1035,103 @@ mod tests {
         k.frame.set_edge_config(0, &serde_json::to_string(&edge).unwrap()).unwrap();
         let carrier = bounds(&of(&k.frame.connection_section(0), ShapeKind::Carrier)[0].points);
         assert_eq!((carrier[0], carrier[2]), (0.0, 10.0));
+    }
+
+    fn with_outline(k: &mut Kozijn, outline: Vec<[f64; 2]>) {
+        let profile = crate::profile::ProfileDefinition {
+            id: "eigen".into(), name: "Eigen".into(), material: "wood".into(), material_subtype: None,
+            width: 67.0, depth: 114.0, sightline: 0.0, glazing_rebate: 0.0, cross_section: outline,
+            details: Default::default(), uf_value: 0.0, applicable_as: vec![], sponning: None, kvt_type: None,
+            profile_series: None, is_parametric: false, groove_figures: vec![], glaslat_width: None,
+            glaslat_height: None, achterhout: None, glasinval: None,
+        };
+        k.frame.member_profiles = std::sync::Arc::new([("eigen".to_string(), profile)].into_iter().collect());
+        k.frame.profile = crate::profile::ProfileRef { id: "eigen".into(), name: "Eigen".into() };
+        k.frame.left_profile = None;
+        k.frame.right_profile = None;
+    }
+
+    fn hinged(k: &mut Kozijn) {
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        k.cells[0].glazing.thickness_mm = 23.8;
+        k.cells[0].glazing.panes = vec![
+            crate::kozijn::Pane { thickness_mm: 5.0, pane_type: "float".into() },
+            crate::kozijn::Pane { thickness_mm: 4.0, pane_type: "float".into() },
+        ];
+    }
+
+    #[test]
+    fn the_stile_of_a_hinged_window_stands_in_the_rebate_beside_the_jamb() {
+        let mut k = kozijn();
+        // a fixed pane has no stile to draw
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+        hinged(&mut k);
+        // the library frame has its rebate on the inside (17 deep from 50, 51 wide): the sash stands in it,
+        // 3.1 from the floor; being 56 thick it starts at the shoulder (63) and stands 5 out beyond the frame
+        let s = k.connection_section_in(0, Lang::Nl);
+        let sash = of(&s, ShapeKind::Sash);
+        assert_eq!(sash.len(), 1);
+        assert_eq!(bounds(&sash[0].points), [53.1, 63.0, 131.1, 119.0]);
+        // the glass 4 from the floor of the pocket: 5 mm outer pane and 4 mm inner pane, cavity 14.8
+        let panes = of(&s, ShapeKind::Glass);
+        assert_eq!(panes.len(), 2);
+        assert_eq!(bounds(&panes[0].points), [118.1, 80.0, 159.4, 85.0]);
+        assert_eq!(bounds(&panes[1].points), [118.1, 99.8, 159.4, 103.8]);
+        // the bead 3 beyond the glass, 15 thick and 17 deep as the drawing has it
+        let bead = bounds(&of(&s, ShapeKind::Bead)[0].points);
+        assert_eq!((bead[0], bead[2]), (114.1, 131.1));
+        assert_eq!((bead[1], bead[3]), (106.8, 121.8));
+        let texts: Vec<&str> = s.legend.iter().map(|l| l.text.as_str()).collect();
+        assert!(texts.contains(&"Raamhout 56 × 78"), "{texts:?}");
+        assert!(texts.contains(&"Glas 5-14.8-4 (23.8 mm)"), "{texts:?}");
+        assert!(texts.contains(&"Glaslat 15 × 17"), "{texts:?}");
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the right jamb is the mirror, a head or a sill has no stile, and it can be left out
+        let right = bounds(&of(&k.connection_section_in(1, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert_eq!((right[0], right[2]), (-131.1, -53.1));
+        assert!(of(&k.connection_section_in(2, Lang::Nl), ShapeKind::Sash).is_empty());
+        k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn a_rebate_from_the_outside_takes_the_sash_behind_the_outside_face_and_the_room_can_be_set() {
+        let mut k = kozijn();
+        hinged(&mut k);
+        // buitensponning 17 x 67: a pocket from the outside face
+        with_outline(&mut k, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]);
+        let s = k.connection_section_in(0, Lang::Nl);
+        assert_eq!(bounds(&of(&s, ShapeKind::Sash)[0].points), [53.1, 22.0, 131.1, 78.0], "22 behind the outside face, as on C-101");
+        // the room is the maker's to set: 4 at the outside end of the edge and 6 at the inside end
+        k.frame.set_aansluiting(r#"{"raam":{"clearanceOutMm":4.0,"clearanceInMm":6.0,"behindOutsideMm":20.0}}"#).unwrap();
+        let moved = of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).remove(0).clone();
+        assert_eq!(bounds(&moved.points), [54.0, 20.0, 132.0, 76.0]);
+        // the edge has a draft: 4 from the floor (50) at v = 2.2 and 6 at the inside end
+        let at = |v: f64| moved.points.iter().find(|p| (p[1] - (20.0 + v)).abs() < 1e-6 && p[0] < 60.0).map(|p| p[0]);
+        assert_eq!(at(2.2), Some(54.0));
+        assert_eq!(at(38.2), Some(56.0), "floor 50 + 6 at the inside end");
+        assert!(k.frame.set_aansluiting(r#"{"raam":{"clearanceOutMm":-1.0}}"#).is_err());
+        // a frame without a rebate says so and draws no window
+        with_outline(&mut k, vec![[0.0, 0.0], [67.0, 0.0], [67.0, 114.0], [0.0, 114.0]]);
+        let none = k.connection_section_in(0, Lang::Nl);
+        assert!(of(&none, ShapeKind::Sash).is_empty() && none.notes.contains(&"noRebate"));
+        assert!(note_text("noRebate", Lang::En).starts_with("The frame has no rebate"));
+    }
+
+    #[test]
+    fn the_section_goes_over_the_wire_with_its_codes() {
+        let mut k = kozijn();
+        hinged(&mut k);
+        let json = serde_json::to_value(k.connection_section_in(0, Lang::En)).unwrap();
+        assert_eq!(json["side"], 0);
+        let kinds: Vec<&str> = json["shapes"].as_array().unwrap().iter().map(|s| s["kind"].as_str().unwrap()).collect();
+        for kind in ["outerLeaf", "frame", "sash", "glass", "bead", "carrier", "water", "folie"] {
+            assert!(kinds.contains(&kind), "{kind}");
+        }
+        let carrier = json["legend"].as_array().unwrap().iter().find(|l| l["text"].as_str().unwrap().starts_with("Cavity batten")).unwrap();
+        assert_eq!((carrier["delivery"].as_str(), carrier["deliveryCode"].as_str()), (Some("Factory-fitted"), Some("fabriek")));
+        assert!(json["bounds"].as_array().unwrap().len() == 4 && json["notes"].is_array());
+        let folie = json["shapes"].as_array().unwrap().iter().find(|s| s["kind"] == "folie" && !s["dash"].is_null()).unwrap();
+        assert_eq!(folie["dash"], serde_json::json!([4, 2]));
     }
 }
