@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.50.4
+# Open Frame Studio v2026.51.0
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,19 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.0 (2026-12-15)
+
+De aansluiting van een kozijn op de wand, uitgewerkt na een onderzoek naar spouwlatdetails bij houten kozijnen:
+
+- **Eén drager per zijde.** Een spouwlat, rekje (een lat breder dan 100 mm), stelkozijn, bestaande lat of bestaand kozijn, met vrije maat, hout (standaard gegrond vuren) en verbinding met het kozijn. Daarbij een waterkering, afdichting per vlak (buiten, midden, binnen), folie binnen en buiten en onderdelen zoals waterslag, lood en kopschot. Projecten met een lijst latten of een enkele spouwlat openen met de spouwlat als drager.
+- **Wand en levering.** Per kozijn de wand (buitenblad, spouw, isolatie, binnenblad, negge) en per onderdeelsoort wie levert: af fabriek, los, door derden of n.v.t. De regels van KVT katern 11 en BRL 0801 komen als opmerking, niets wordt geweigerd.
+- **Lijsten.** Een lijst Aansluiting met drager, folie, afdichting, ankers en lood met zaaglengtes en overmaten, in de stuklijst, de XLSX en `aansluiting.csv`. Alleen wat je zelf levert wordt geteld.
+- **Doorsnede.** Per zijde een doorsnede uit het model, met genummerde legenda, in het paneel, als SVG (1:5) en als tweede blad op de werkplaatstekening.
+- **Profieleditor.** Een doorsnede opgebouwd uit een figuur aan de dagzijde, een figuur aan de muurzijde en de houtmaat, met sjablonen voor sponningen, waterhol, afschot, kalksponning en renovatiesponning. Afgeronde hoeken gaan niet meer verloren bij opslaan.
+- **IFC.** De aansluiting als eigen objecten met `CPset_31.Onderdeel` volgens de NBvT-ILS Houten Kozijnen.
+
+Beperkingen: de doorsnede staat alleen op de werkplaatstekening, niet op de kozijnstaat, en de teksten op dat blad zijn nog niet vertaald; alleen houten profielen worden getekend zoals ze zijn; er zijn nog geen eigen doorsneden voor renovatie, houtskeletbouw en stelkozijnen; waterslag, lood en kopschot staan in de lijsten maar nog niet in de tekening; de IFC-klassen zijn een keuze waar de ILS ruimte voor laat en zijn niet door een ILS-controle gehaald.
 
 ## Changelog v2026.50.4 (2026-12-11)
 
