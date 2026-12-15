@@ -1430,5 +1430,6 @@
   "edge.sectionNote.negge": "Zonder negge is het buitenblad vanaf de buitenkant van het kozijn getekend.",
   "edge.sectionHint": "Schematisch, uit de gegevens hierboven; de nummers staan ook in de lijsten. Gestippeld is wat er al zit of wat derden leveren.",
   "edge.outerLeafMm": "Buitenblad dikte (mm)",
-  "edge.innerLeafMm": "Binnenblad dikte (mm)"
+  "edge.innerLeafMm": "Binnenblad dikte (mm)",
+  "edge.saveSection": "Doorsnede bewaren (SVG, 1:5)"
 }

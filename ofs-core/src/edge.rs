@@ -814,6 +814,21 @@ impl crate::kozijn::Frame {
         Ok(())
     }
 
+    /// The value the NBvT ILS Houten Kozijnen asks for in `CPset_31.Onderdeel`
+    /// for a line of the list: the carriers say whether they are fitted to the
+    /// frame or delivered loose; everything else is a connection provision.
+    pub fn aansluiting_onderdeel(&self, item: &AansluitingItem) -> &'static str {
+        let factory = item.delivery == Delivery::Fabriek.label_nl();
+        let kind = ["Links", "Rechts", "Boven", "Onder"].iter().position(|s| *s == item.side)
+            .and_then(|side| self.edges.get(side)).and_then(|edge| edge.carrier.as_ref()).map(|c| c.kind);
+        match (item.category.as_str(), kind) {
+            ("Drager", Some(CarrierKind::Stelkozijn)) => "Stelkozijn los",
+            ("Drager", Some(CarrierKind::Rekje)) => if factory { "Kozijnrek aan kozijn" } else { "Kozijnrek los" },
+            ("Drager", _) => if factory { "Spouwlatten aan kozijn" } else { "Spouwlatten los" },
+            _ => "Randaansluitingsvoorzieningen",
+        }
+    }
+
     /// Where the connection departs from KVT katern 11 and BRL 0801, and where
     /// a batten has become a rekje. Parts that others deliver are theirs to
     /// judge and are left alone.

@@ -1382,5 +1382,6 @@
   "edge.sectionNote.negge": "Dış pervaz olmadan dış duvar kasanın dış yüzünden çizilir.",
   "edge.sectionHint": "Yukarıdaki verilerden şematik; numaralar listelerde de var. Kesikli olan mevcut olandır.",
   "edge.outerLeafMm": "Dış duvar kalınlığı (mm)",
-  "edge.innerLeafMm": "İç duvar kalınlığı (mm)"
+  "edge.innerLeafMm": "İç duvar kalınlığı (mm)",
+  "edge.saveSection": "Kesiti kaydet (SVG, 1:5)"
 }

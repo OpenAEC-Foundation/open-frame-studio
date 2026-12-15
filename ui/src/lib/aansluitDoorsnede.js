@@ -150,3 +150,41 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
     box: { ...box, width: box.x1 - box.x0, height: box.y1 - box.y0 },
   };
 }
+
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const FILL = { frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
+const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };
+
+/**
+ * The section as a standalone SVG for print: drawn 1 unit = 1 mm, shown at
+ * 1:`scale` on paper, with a title and the legend under it. `rows` are the
+ * lines of the legend, already in the reader's language.
+ */
+export function aansluitSvg(section, { title = "", outside = "", rows = [], scale = 5 } = {}) {
+  const { box } = section;
+  const rowHeight = 9, head = title ? 14 : 0, foot = rows.length * rowHeight + 8;
+  const width = Math.max(box.width, 120), total = head + box.height + foot;
+  const path = (points, closed) => "M " + points.map(([x, y]) => `${x} ${y}`).join(" L ") + (closed ? " Z" : "");
+  const parts = section.shapes.map((shape) => {
+    if (shape.line) {
+      const [stroke, w] = LINE[shape.kind] || ["#1f2933", 1.6];
+      return `<path d="${path(shape.points, false)}" fill="none" stroke="${stroke}" stroke-width="${w}"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`;
+    }
+    return `<path d="${path(shape.points, true)}" fill="${FILL[shape.kind] || "none"}" stroke="#222" stroke-width="0.5"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`;
+  });
+  const tags = section.shapes.filter((s) => s.n).map((shape) => {
+    const cx = mm(shape.points.reduce((sum, p) => sum + p[0], 0) / shape.points.length);
+    const cy = mm(shape.points.reduce((sum, p) => sum + p[1], 0) / shape.points.length);
+    return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#fff" stroke="#d97706" stroke-width="0.8"/><text x="${cx}" y="${cy + 2.4}" font-size="6.5" text-anchor="middle">${shape.n}</text>`;
+  });
+  const legend = rows.map((row, i) => `<text x="${box.x0 + 2}" y="${box.y1 + 8 + i * rowHeight}" font-size="6.5">${esc(row)}</text>`);
+  const lines = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${mm(width / scale)}mm" height="${mm(total / scale)}mm" viewBox="${box.x0} ${box.y0 - head} ${width} ${total}" font-family="Inter, Arial, sans-serif">`,
+    title ? `<text x="${box.x0 + 2}" y="${box.y0 - 4}" font-size="9" font-weight="bold">${esc(title)}</text>` : "",
+    `<g>${parts.join("")}${tags.join("")}</g>`,
+    outside ? `<text x="${box.x0 + 3}" y="${box.y0 + 8}" font-size="6.5" fill="#666">${esc(outside)}${section.orientation === "plan" ? " ↑" : " ←"}</text>` : "",
+    ...legend,
+    "</svg>",
+  ];
+  return lines.filter(Boolean).join("\n");
+}

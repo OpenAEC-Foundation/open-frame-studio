@@ -104,3 +104,18 @@ test("a side with nothing says what is missing and still draws the member", () =
   const folies = aansluitDoorsnede(kozijn(), 0, { profiles: [profile] }).shapes.filter((s) => s.kind === "folie");
   assert.deepEqual(folies.map((s) => s.dash), ["5 2", null]);
 });
+
+test("the section as an SVG for print: 1:5 on paper, with a title and the legend under it", async () => {
+  const { aansluitSvg } = await import("./aansluitDoorsnede.js");
+  const section = aansluitDoorsnede(kozijn(), 0, { profiles: [profile] });
+  const rows = section.legend.map((l) => `${l.n} ${l.kind} & ${l.detail}`);
+  const svg = aansluitSvg(section, { title: "K01 links <jamb>", outside: "buiten", rows });
+  assert.ok(svg.startsWith("<svg xmlns=") && svg.trimEnd().endsWith("</svg>"));
+  assert.ok(svg.includes("K01 links &lt;jamb&gt;") && svg.includes("&amp;"), "text is escaped");
+  assert.equal(svg.match(/<circle/g).length, section.legend.length);
+  assert.equal(svg.match(/<path/g).length, section.shapes.length);
+  const mmWide = Number(svg.match(/width="([\d.]+)mm"/)[1]);
+  assert.ok(Math.abs(mmWide - section.box.width / 5) < 0.02 || mmWide >= 24, `${mmWide}`);
+  assert.ok(svg.includes('stroke-dasharray="5 2"'), "the dampopen foil is dashed");
+  assert.ok(!svg.includes("NaN") && !svg.includes("undefined"));
+});
