@@ -1359,12 +1359,12 @@
   "edge.innerLeafMm": "İç duvar kalınlığı (mm)",
   "edge.saveSection": "Kesiti kaydet (SVG, 1:5)",
   "edge.raam": "Kesitte pencere",
-  "edge.raamShow": "Pencereyi dikmenin yanına çiz",
+  "edge.raamShow": "Pencereyi kesitte çiz",
   "edge.clearanceOut": "Dış boşluk (mm)",
   "edge.clearanceIn": "İç boşluk (mm)",
   "edge.behindOutside": "Pencere dış yüzün gerisinde (mm)",
   "edge.insideRecess": "Pencere iç yüzün gerisinde (mm)",
-  "edge.raamHint": "Sol ve sağ dikmenin yanındaki döner veya vasistas pencere, referans çiziminde olduğu gibi (kanat ahşabı 56 × 78, cam ve çıta gözden). Boşluk kanat kenarının eğimini izler: dış ve iç, kenarın başındaki ve sonundaki ölçülerdir.",
+  "edge.raamHint": "Çerçevenin her kenarındaki döner veya vasistas pencere, referans çiziminde olduğu gibi (kanat ahşabı 56 × 78; pencerenin üstü dikmesinin kesitidir, alt kısım eğim boyunca üçe kesilmiştir). Cam ve çıta gözden gelir. Boşluk kanat kenarının eğimini izler: dış ve iç, kenarın başındaki ve sonundaki ölçülerdir. Eğimde pencere yüksek uçta durur.",
   "edge.sectionNote.noRebate": "Kasada kanadın duracağı lamba yok; kanat çizilmedi.",
   "edge.sectionNote.beadOutside": "Dış taraftaki cam çıtası çizilmedi."
 }
