@@ -400,6 +400,8 @@ fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32,
     match kind {
         Frame | Sash => Some((0.85, 0.73, 0.54)),
         Glass => Some((0.74, 0.88, 0.97)),
+        Threshold => Some((0.56, 0.80, 1.0)),
+        Cavity => Some(WHITE_C),
         Bead => Some((0.72, 0.53, 0.29)),
         Carrier | Lat => Some((0.72, 0.53, 0.29)),
         OuterLeaf => Some((0.71, 0.40, 0.29)),

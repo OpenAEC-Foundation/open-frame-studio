@@ -163,6 +163,22 @@
         <label>{$_("edge.doorBehindOutside")}
           <input type="number" min="0" step="0.1" value={raam.doorBehindOutsideMm ?? 24} onchange={(e) => saveWhole({ raam: { doorBehindOutsideMm: number(e) } })} /></label>
       </div>
+      <div class="field-row">
+        <label>{$_("edge.threshold")}
+          <select value={aansluiting.threshold || "geen"} onchange={(e) => saveWhole({ threshold: e.currentTarget.value })}>
+            <option value="geen">{$_("edge.threshold.geen")}</option>
+            <option value="premax_bu">{$_("edge.threshold.premax_bu")}</option>
+          </select>
+        </label>
+      </div>
+      {#if aansluiting.threshold === "premax_bu"}
+        <div class="field-row">
+          <label>{$_("edge.doorSillOut")}
+            <input type="number" min="0" step="0.1" value={raam.doorSillClearanceOutMm ?? 10.2} onchange={(e) => saveWhole({ raam: { doorSillClearanceOutMm: number(e) } })} /></label>
+          <label>{$_("edge.doorSillIn")}
+            <input type="number" min="0" step="0.1" value={raam.doorSillClearanceInMm ?? 6.1} onchange={(e) => saveWhole({ raam: { doorSillClearanceInMm: number(e) } })} /></label>
+        </div>
+      {/if}
       <p class="hint-text">{$_("edge.raamHint")}</p>
     {/if}
   </div>

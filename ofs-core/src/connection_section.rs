@@ -10,7 +10,7 @@
 //! sill below it. In the plan sections outside is up, in the vertical ones it
 //! is left. The sheet has y pointing down.
 
-use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, WaterMaterial};
+use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, Threshold, WaterMaterial};
 use crate::kozijn::Frame;
 use serde::Serialize;
 
@@ -99,6 +99,7 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ]),
     ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
     ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
+    ("leg.threshold", ["Dorpel", "Threshold", "Schwelle", "Eşik"]),
     ("leg.glass", ["Glas", "Glass", "Glas", "Cam"]),
     ("leg.bead", ["Glaslat", "Glazing bead", "Glasleiste", "Cam çıtası"]),
     ("note.noRebate", [
@@ -237,6 +238,9 @@ const WOOD_SECTIONS: &[(&str, &str, &[[f64; 2]])] = include!(concat!(env!("OUT_D
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ShapeKind {
+    /// What a door stands on, and the empty chamber in it.
+    Threshold,
+    Cavity,
     /// The stile of a hinged window, its glass and its glazing bead.
     Sash,
     Glass,
@@ -429,8 +433,18 @@ impl Frame {
         let supply = &self.aansluiting.supply;
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
-        let (outline, member_name) = self.member_outline(side);
-        let outline = with_wall_side(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type));
+        // a door at the sill stands on its threshold where one is chosen, and the frame has no timber sill
+        let threshold_on = side == 3 && self.aansluiting.threshold == Threshold::PremaxBu && sash.is_some_and(|c| c.door);
+        let (outline, member_name) = if threshold_on {
+            (PREMAX_BU.to_vec(), Some("Premax BU".to_string()))
+        } else {
+            self.member_outline(side)
+        };
+        let outline = if threshold_on {
+            outline
+        } else {
+            with_wall_side(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type))
+        };
         let member_outline = outline.clone();
         let width = outline.iter().map(|p| p[0]).fold(0.0, f64::max);
         let depth = outline.iter().map(|p| p[1]).fold(0.0, f64::max);
@@ -484,8 +498,14 @@ impl Frame {
 
         // ── the member ──
         let detail = member_name.clone().unwrap_or_else(|| format!("{}×{}", size(width), size(depth)));
-        let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
-        shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
+        if threshold_on {
+            let n = number(format!("{} {detail}", text(lang, "leg.threshold")), who(supply.waterslag), &mut legend);
+            shapes.push(SectionShape { kind: ShapeKind::Threshold, n: Some(n), line: false, dash: None, points: outline });
+            shapes.push(SectionShape { kind: ShapeKind::Cavity, n: None, line: false, dash: None, points: PREMAX_BU_CAVITY.to_vec() });
+        } else {
+            let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
+            shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
+        }
 
         // ── the stile of a hinged window beside the jamb ──
         let mut sash_notes = false;
@@ -493,11 +513,16 @@ impl Frame {
         if let Some(cell) = sash {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
-            let pick = match (cell.outward, outside_rebate, inside_rebate) {
-                (Some(true), Some(r), _) => Some((r, true)),
-                (_, _, Some(r)) => Some((r, false)),
-                (_, Some(r), None) => Some((r, true)),
-                _ => None,
+            let pick = if threshold_on {
+                // the threshold is for an outward opening door: the leaf stands in the rebate from the outside
+                outside_rebate.map(|r| (r, true))
+            } else {
+                match (cell.outward, outside_rebate, inside_rebate) {
+                    (Some(true), Some(r), _) => Some((r, true)),
+                    (_, _, Some(r)) => Some((r, false)),
+                    (_, Some(r), None) => Some((r, true)),
+                    _ => None,
+                }
             };
             match pick {
                 None => notes.push("noRebate"),
@@ -525,7 +550,13 @@ impl Frame {
                         }
                     };
                     // the edge has a draft of 1.9 over its height of its own; the rest is what the floor and the room ask
-                    let draft = (floor_in - floor_out) + (raam.clearance_in_mm - raam.clearance_out_mm) - SASH_DRAFT;
+                    // a door leaf on its threshold has the room of the drawing, which is more than a window's
+                    let (room_out, room_in) = if threshold_on {
+                        (raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm)
+                    } else {
+                        (raam.clearance_out_mm, raam.clearance_in_mm)
+                    };
+                    let draft = (floor_in - floor_out) + (room_in - room_out) - SASH_DRAFT;
                     // the head of the sash is the section of its stile; the sill is cut in three along the fall
                     let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
                         let adjust = |p: &[f64; 2]| [x0 + if p[1] >= 30.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, y0 + p[1]];
@@ -539,7 +570,7 @@ impl Frame {
                     };
                     // The sash does not stand in the wood of the frame: where the fall of a sill and its lip
                     // would have it do so, it is set out until it clears.
-                    let start = floor_out + raam.clearance_out_mm;
+                    let start = floor_out + room_out;
                     let mut x0 = start;
                     while x0 - start < 15.0 && collides(&member_outline, &sash_pieces(x0)) {
                         x0 += 0.1;
@@ -748,6 +779,15 @@ const DOOR: [[f64; 2]; 11] = [
     [0.0, 2.1], [2.0, 0.0], [DOOR_CROP, 0.0], [DOOR_CROP, 54.0], [21.0, 54.0], [19.0, 52.0], [19.0, 43.0],
     [25.0, 43.0], [25.0, 38.0], [3.9, 38.0], [1.9, 36.1],
 ];
+/// The threshold of an outward opening door (C-310, "Premax BU"): 114 deep, a
+/// slope of 10 degrees to the outside, the step the door leaf has its notch
+/// for, and a chamber. Local coordinates of a sill: x from the wall side up,
+/// y across the depth from the outside. The arcs of the drawing are corners.
+const PREMAX_BU: [[f64; 2]; 9] = [
+    [45.3, 114.0], [48.3, 111.0], [48.3, 69.0], [46.3, 67.0], [31.3, 67.0], [19.9, 2.5], [16.9, 0.0], [0.0, 0.0],
+    [0.0, 114.0],
+];
+const PREMAX_BU_CAVITY: [[f64; 2]; 4] = [[7.6, 40.6], [19.3, 40.6], [19.3, 103.3], [7.6, 103.3]];
 /// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
 const POCKET_V0: f64 = 13.0;
 const POCKET_U: f64 = 61.0;
@@ -1228,6 +1268,47 @@ mod tests {
         assert_eq!((right[0], right[2]), (-131.1, -53.1));
         k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
         assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn a_door_stands_on_its_threshold_with_the_room_of_the_drawing() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // without a threshold the sill of the frame is drawn
+        let plain = k.connection_section_in(3, Lang::Nl);
+        assert!(of(&plain, ShapeKind::Threshold).is_empty() && of(&plain, ShapeKind::Frame).len() == 1);
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        // the threshold takes the place of the frame's sill, with its chamber
+        assert!(of(&s, ShapeKind::Frame).is_empty());
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), 1);
+        assert_eq!(of(&s, ShapeKind::Cavity).len(), 1);
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Premax BU"), "{:?}", s.legend);
+        // the sheet turns a sill (wall below): x is the depth, y is minus the height
+        let threshold = bounds(&of(&s, ShapeKind::Threshold)[0].points);
+        assert_eq!(threshold, [0.0, -48.3, 114.0, 0.0]);
+        // the leaf stands 24 behind the outside face and rests 34.3 up, as on C-310 (10.2 over the fall at its outside end)
+        let leaf = bounds(&of(&s, ShapeKind::Sash)[0].points);
+        assert_eq!((leaf[0], leaf[2]), (24.0, 78.0));
+        assert!((-leaf[3] - 34.27).abs() < 0.2, "{leaf:?}");
+        // and 6.1 over the fall at its inside end
+        let inner = of(&s, ShapeKind::Sash)[0].points.iter().find(|p| (p[0] - (24.0 + 36.1)).abs() < 1e-6).copied().unwrap();
+        let fall = 19.9 + (60.1 - 2.5) * (31.3 - 19.9) / (67.0 - 2.5);
+        assert!((-inner[1] - fall - 6.1).abs() < 0.3, "{inner:?} over {fall}");
+        // the leaf does not stand in the wood of the threshold
+        let outline: Vec<[f64; 2]> = PREMAX_BU.to_vec();
+        let pieces: Vec<Vec<[f64; 2]>> = of(&s, ShapeKind::Sash).iter().map(|p| p.points.iter().map(|q| [-q[1], q[0]]).collect()).collect();
+        assert!(!collides(&outline, &pieces));
+        // a window at the sill, or a threshold at another side, is not touched by it
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert!(of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Threshold).is_empty());
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Threshold).is_empty());
+        // the room is the maker's to set
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","raam":{"doorSillClearanceOutMm":12.0}}"#).unwrap();
+        let higher = bounds(&of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert!((-higher[3] - 36.09).abs() < 0.2, "{higher:?}");
+        assert_eq!(text(Lang::De, "leg.threshold"), "Schwelle");
     }
 
     #[test]

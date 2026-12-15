@@ -5,7 +5,7 @@
 const mm = (v) => Math.round(v * 100) / 100 || 0;
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const FILL = {
-  frame: "#d9b98a", sash: "#d9b98a", glass: "#bde0f7", bead: "#b8864b", carrier: "#b8864b", lat: "#b8864b",
+  frame: "#d9b98a", sash: "#d9b98a", threshold: "#8fcdff", cavity: "#ffffff", glass: "#bde0f7", bead: "#b8864b", carrier: "#b8864b", lat: "#b8864b",
   outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none",
 };
 const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };

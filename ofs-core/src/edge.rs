@@ -746,6 +746,12 @@ pub struct RaamDetail {
     /// A door leaf in a rebate from the outside stands this far behind it.
     #[serde(default = "default_door_behind_outside")]
     pub door_behind_outside_mm: f64,
+    /// The room between a door leaf and its threshold, at the outside end of
+    /// the edge and at the inside end (the threshold falls outward).
+    #[serde(default = "default_door_sill_out")]
+    pub door_sill_clearance_out_mm: f64,
+    #[serde(default = "default_door_sill_in")]
+    pub door_sill_clearance_in_mm: f64,
     /// A sash in a rebate from the inside stands this far inside the inside
     /// face of the frame.
     #[serde(default = "default_inside_recess")]
@@ -756,6 +762,8 @@ fn default_clearance_out() -> f64 { 3.1 }
 fn default_clearance_in() -> f64 { 4.9 }
 fn default_behind_outside() -> f64 { 22.0 }
 fn default_door_behind_outside() -> f64 { 24.0 }
+fn default_door_sill_out() -> f64 { 10.2 }
+fn default_door_sill_in() -> f64 { 6.1 }
 fn default_inside_recess() -> f64 { 1.3 }
 
 impl Default for RaamDetail {
@@ -766,15 +774,31 @@ impl Default for RaamDetail {
             clearance_in_mm: default_clearance_in(),
             behind_outside_mm: default_behind_outside(),
             door_behind_outside_mm: default_door_behind_outside(),
+            door_sill_clearance_out_mm: default_door_sill_out(),
+            door_sill_clearance_in_mm: default_door_sill_in(),
             inside_recess_mm: default_inside_recess(),
         }
     }
+}
+
+/// What a door stands on, where the frame has no timber sill of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Threshold {
+    /// The sill of the frame, from the library.
+    #[default]
+    Geen,
+    /// Premax BU: the plastic threshold of an outward opening door (C-310).
+    PremaxBu,
 }
 
 /// The connection of a frame as a whole.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aansluiting {
+    /// The threshold under a door; the sill of the frame where there is none.
+    #[serde(default)]
+    pub threshold: Threshold,
     #[serde(default)]
     pub wall: WallContext,
     #[serde(default)]
@@ -802,7 +826,7 @@ impl Aansluiting {
             return Err("Luchtdichtheid: de omschrijving is te lang".into());
         }
         let raam = &self.raam;
-        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.inside_recess_mm] {
+        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm, raam.inside_recess_mm] {
             if !(size.is_finite() && (0.0..=100.0).contains(&size)) {
                 return Err("Raam: een speling of maat is geen bruikbaar getal".into());
             }

@@ -1421,5 +1421,10 @@
   "edge.raamHint": "The turn or turn-tilt window at each side of the frame, as your reference drawing has it (sash timber 56 × 78; the head of the window is the section of its stile, the sill is cut in three). Glass and bead come from the cell. The room follows the draft of the sash edge: outside and inside are the figures at its start and its end, measured from the floor of the rebate. On a rebate with a fall the window follows the fall. A door is the door leaf of 54 mm with the same edge, without glass.",
   "edge.sectionNote.noRebate": "The frame has no rebate for the window to stand in; the window is not drawn.",
   "edge.sectionNote.beadOutside": "A glazing bead on the outside is not drawn.",
-  "edge.doorBehindOutside": "Door behind the outside face (mm)"
+  "edge.doorBehindOutside": "Door behind the outside face (mm)",
+  "edge.threshold": "Threshold of the door",
+  "edge.threshold.geen": "The sill of the frame",
+  "edge.threshold.premax_bu": "Premax BU (plastic, outward opening)",
+  "edge.doorSillOut": "Room door over threshold, outside (mm)",
+  "edge.doorSillIn": "Room door over threshold, inside (mm)"
 }

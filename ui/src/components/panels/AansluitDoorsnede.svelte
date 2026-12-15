@@ -76,6 +76,8 @@
   .part { stroke: var(--text-primary); stroke-width: 0.5; vector-effect: non-scaling-stroke; fill: none; }
   .part.frame, .part.sash { fill: #d9b98a; }
   .part.glass { fill: #bde0f7; }
+  .part.threshold { fill: #8fcdff; }
+  .part.cavity { fill: #ffffff; }
   .part.carrier, .part.lat, .part.bead { fill: #b8864b; }
   .part.existing { fill: none; stroke-width: 1; }
   .part.outerLeaf { fill: #b5654a; }
