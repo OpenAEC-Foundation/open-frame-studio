@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.4
+# Open Frame Studio v2026.51.5
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.4 (2026-12-16)
+
+- **Dorpels Holonite en DTS.** Naast de Premax BU en BI kun je bij Dorpel van de deur nu de Holonite (binnendraaiende deur, sheet C-324) en de DTS (buitendraaiende deur, sheet C-336) kiezen. Ze komen zoals de tekening ze heeft, als vaste samenstelling van dorpel en onderkant van het deurblad, zonder instelbare speling. De Holonite en DTS staan in de legenda als één dorpel en worden voor het grootste deel als lijnen getekend.
+
+Beperkingen: de lijnen hebben geen nummer, levering of eigen deel; geen manchet; de dorpels staan niet in de lijsten of de IFC-uitvoer.
 
 ## Changelog v2026.51.4 (2026-12-16)
 
