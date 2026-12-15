@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { aansluitingFindings, updateAansluiting, updateEdgeConfig } from "../../stores/kozijn.js";
+  import AansluitDoorsnede from "./AansluitDoorsnede.svelte";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
   import {
@@ -118,6 +119,12 @@
           <input type="number" min="0" value={wall.cavityMm ?? ""} onchange={(e) => saveWhole({ wall: { cavityMm: optional(e) } })} /></label>
         <label>{$_("edge.insulation")}
           <input type="number" min="0" value={wall.insulationMm ?? ""} onchange={(e) => saveWhole({ wall: { insulationMm: optional(e) } })} /></label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.outerLeafMm")}
+          <input type="number" min="0" value={wall.outerLeafMm ?? ""} onchange={(e) => saveWhole({ wall: { outerLeafMm: optional(e) } })} /></label>
+        <label>{$_("edge.innerLeafMm")}
+          <input type="number" min="0" value={wall.innerLeafMm ?? ""} onchange={(e) => saveWhole({ wall: { innerLeafMm: optional(e) } })} /></label>
       </div>
       <label class="block">{$_("edge.airClass")}
         <input value={aansluiting.airClass || ""} maxlength="120" onchange={(e) => saveWhole({ airClass: e.currentTarget.value.trim() })} /></label>
@@ -289,6 +296,7 @@
             <button class="remove-btn" type="button" title={$_("edge.remove")} onclick={() => saveOverig(side, overig.filter((_, i) => i !== index))}>&times;</button>
           </div>
         {/each}
+        <AansluitDoorsnede {kozijn} {side} />
         <div class="field-row buttons">
           {#if parts.length < MAX_PARTS}
             <button class="convert-btn" type="button" onclick={() => save(side, { parts: [...parts, defaultPart(side === 3 ? "waterslag" : side === 2 ? "lood" : "overig")] })}>+ {$_("edge.addPart")}</button>
