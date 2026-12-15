@@ -184,6 +184,7 @@ impl StopGeometry {
                     divider_start: None,
                     divider_end: None,
                     masonry_notches: vec![],
+                    tenoning_length_mm: None,
                 }
             })
             .collect()

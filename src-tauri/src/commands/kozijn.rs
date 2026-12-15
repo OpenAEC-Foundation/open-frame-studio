@@ -643,6 +643,26 @@ pub fn update_corner_joints(
     Ok(kozijn.clone())
 }
 
+/// Set (or clear with `null`) the corner joint of every timber sash.
+#[tauri::command]
+pub fn update_sash_joint(
+    state: State<'_, AppState>,
+    id: String,
+    joint_json: String,
+) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter_mut()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    let joint: Option<ofs_core::joint::Joint> =
+        serde_json::from_str(&joint_json).map_err(|e| format!("Ongeldige joint JSON: {}", e))?;
+    kozijn.frame.sash_joint = joint;
+    Ok(kozijn.clone())
+}
+
 #[tauri::command]
 pub fn add_custom_profile(state: State<'_, AppState>, profile_json: String) -> Result<(), String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;

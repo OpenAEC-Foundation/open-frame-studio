@@ -1555,6 +1555,7 @@ mod tests {
             through_member: crate::joint::ThroughMember::Stijl,
             angle: 90.0,
             pen_length: 30.0,
+            finger: None,
         };
         k.frame.corner_joints = vec![pen.clone(), pen.clone(), pen.clone(), pen];
         let g = compute_2d_geometry(&k);
@@ -1597,6 +1598,7 @@ mod tests {
             through_member: crate::joint::ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         k.frame.corner_joints = vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
         let g = compute_2d_geometry(&k);

@@ -108,6 +108,10 @@ async function restoreKozijn(snapshot) {
       });
     }
 
+    if (JSON.stringify(updated.frame.sashJoint ?? null) !== JSON.stringify(snapshot.frame.sashJoint ?? null)) {
+      await invoke("update_sash_joint", { id: snapshot.id, jointJson: JSON.stringify(snapshot.frame.sashJoint ?? null) });
+    }
+
     // Restore cell types
     for (let i = 0; i < snapshot.cells.length; i++) {
       const cell = snapshot.cells[i];

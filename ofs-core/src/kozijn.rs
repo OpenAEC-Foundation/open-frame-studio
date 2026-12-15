@@ -253,6 +253,7 @@ impl Kozijn {
                     crate::joint::Joint::default(),
                 ],
                 joints_configured: false,
+                sash_joint: None,
                 edges: vec![],
                 aansluiting: Default::default(),
             },
@@ -328,6 +329,7 @@ impl Kozijn {
                     crate::joint::Joint::default(),
                 ],
                 joints_configured: false,
+                sash_joint: None,
                 edges: vec![],
                 aansluiting: Default::default(),
             },
@@ -1338,6 +1340,10 @@ pub struct Frame {
     /// sentinel fallback (`crate::joint::effective_corner_joints`).
     #[serde(default)]
     pub joints_configured: bool,
+    /// Corner joint of every timber sash in this frame (all four corners).
+    /// `None` keeps the historic rule: stiles run through, rails between.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sash_joint: Option<crate::joint::Joint>,
     /// Edge configurations [left, right, top, bottom] — wall connection details
     #[serde(default)]
     pub edges: Vec<crate::edge::EdgeConfig>,

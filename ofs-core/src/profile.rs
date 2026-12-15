@@ -261,6 +261,14 @@ pub struct ProfileDefinition {
     /// JSON key: `glasinval`.
     #[serde(default)]
     pub glasinval: Option<f64>,
+    /// Joint planes (liitostasot) of a finger joint: depths in the
+    /// cross-section's own coordinates (`cross_section` y, the same axis as
+    /// `depth`), drawn as lines across the profile in the profile editor.
+    /// The layers between them alternate between the two members of a
+    /// finger-jointed corner whose through member has this profile; the
+    /// room-side layer belongs to the through member.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub joint_planes: Vec<f64>,
 }
 
 /// Sponning type classification per KVT

@@ -455,6 +455,19 @@ export async function updateCornerJoints(joints) {
   await refreshGeometry(updated.id);
 }
 
+/** Corner joint of every timber sash; `null` restores stiles-through. */
+export async function updateSashJoint(joint) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  pushSnapshot();
+  const updated = await invoke("update_sash_joint", {
+    id: k.id, jointJson: JSON.stringify(joint ?? null),
+  });
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(updated.id);
+}
+
 export async function updateGridSizes(columnSizes, rowSizes, rowsFromDay = false) {
   const k = get(currentKozijn);
   if (!k) return;

@@ -52,6 +52,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
             divider_start: None,
             divider_end: None,
             masonry_notches: Vec::new(),
+            tenoning_length_mm: None,
         });
     }
 
@@ -78,6 +79,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
             divider_start: None,
             divider_end: None,
             masonry_notches: Vec::new(),
+            tenoning_length_mm: None,
         });
     }
 
@@ -108,6 +110,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
                     divider_start: None,
                     divider_end: None,
                     masonry_notches: Vec::new(),
+                    tenoning_length_mm: None,
                 });
             }
         }
@@ -138,6 +141,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
                     divider_start: None,
                     divider_end: None,
                     masonry_notches: Vec::new(),
+                    tenoning_length_mm: None,
                 });
             }
         }

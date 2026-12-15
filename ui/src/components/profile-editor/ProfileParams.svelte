@@ -1,6 +1,6 @@
 <script>
   import { _ } from "svelte-i18n";
-  import { profileEditor, editorProfile, editorBounds, editorIsDirty, editorDimensions, editorParametric } from "../../stores/profileEditor.js";
+  import { profileEditor, editorProfile, editorBounds, editorIsDirty, editorDimensions, editorParametric, editorJointPlanes } from "../../stores/profileEditor.js";
   import FigurePanel from "./FigurePanel.svelte";
   import { invoke } from "../../lib/tauri.js";
   import { refreshCustomProfiles } from "../../stores/profiles.js";
@@ -178,6 +178,21 @@
 
   <FigurePanel />
 
+  <div class="section" data-testid="joint-plane-params">
+    <div class="section-header">{$_("profileEditor.jointPlanes")}</div>
+    <span class="meta">{$_("profileEditor.jointPlanesHint")}</span>
+    {#each $editorJointPlanes as y, index (index + ":" + y)}
+      <div class="plane-row">
+        <input type="number" aria-label={$_("profileEditor.jointPlanes") + " " + (index + 1)} value={y}
+          min={bounds.minY} max={bounds.maxY} step="0.05"
+          onchange={(e) => profileEditor.setJointPlane(index, e.target.valueAsNumber) || (e.target.value = y)} />
+        <span class="unit">mm</span>
+        <button class="plane-remove" title="×" onclick={() => profileEditor.removeJointPlane(index)}>×</button>
+      </div>
+    {/each}
+    <button class="plane-add" onclick={() => profileEditor.addJointPlane()}>+ {$_("profileEditor.addJointPlane")}</button>
+  </div>
+
   <div class="section">
     <div class="section-header">{$_("profileEditor.thermal") || "Thermisch"}</div>
     <label class="field">
@@ -230,6 +245,16 @@
     flex-direction: column;
     gap: 2px;
   }
+
+  .plane-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .plane-row input { width: 80px; }
+  .plane-row .unit { font-size: 11px; color: var(--text-muted); }
+  .plane-remove, .plane-add {
+    font-size: 11px; padding: 2px 8px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color, #444); background: transparent; color: var(--text-secondary);
+  }
+  .plane-add { margin-top: 4px; }
+  .plane-remove:hover, .plane-add:hover { color: var(--amber); border-color: var(--amber); }
 
   .section {
     padding: 8px 0;

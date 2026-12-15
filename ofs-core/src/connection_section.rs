@@ -1250,7 +1250,7 @@ mod tests {
             width: 67.0, depth: 114.0, sightline: 0.0, glazing_rebate: 0.0, cross_section: renovation.to_vec(),
             details: Default::default(), uf_value: 0.0, applicable_as: vec![], sponning: None, kvt_type: None,
             profile_series: None, is_parametric: false, groove_figures: vec![], glaslat_width: None,
-            glaslat_height: None, achterhout: None, glasinval: None,
+            glaslat_height: None, achterhout: None, glasinval: None, joint_planes: vec![],
         };
         k.frame.member_profiles = std::sync::Arc::new([("renovatie".to_string(), profile)].into_iter().collect());
         k.frame.profile = crate::profile::ProfileRef { id: "renovatie".into(), name: "Renovatie".into() };
@@ -1322,7 +1322,7 @@ mod tests {
             width: 67.0, depth: 114.0, sightline: 0.0, glazing_rebate: 0.0, cross_section: outline,
             details: Default::default(), uf_value: 0.0, applicable_as: vec![], sponning: None, kvt_type: None,
             profile_series: None, is_parametric: false, groove_figures: vec![], glaslat_width: None,
-            glaslat_height: None, achterhout: None, glasinval: None,
+            glaslat_height: None, achterhout: None, glasinval: None, joint_planes: vec![],
         };
         k.frame.member_profiles = std::sync::Arc::new([("eigen".to_string(), profile)].into_iter().collect());
         k.frame.profile = crate::profile::ProfileRef { id: "eigen".into(), name: "Eigen".into() };

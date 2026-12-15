@@ -1432,5 +1432,17 @@
   "edge.doorBiClearance": "Spiel Tür über Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (nach innen öffnend, wie gezeichnet)",
   "edge.threshold.dts": "DTS (nach außen öffnend, wie gezeichnet)",
-  "edge.manchet": "Manschette am Pfostenfuß"
+  "edge.manchet": "Manschette am Pfostenfuß",
+  "joint.finger.name": "Schlitz-Zapfen (Finger)",
+  "joint.finger.tenonShoulder": "Zapfenschulter (Zapfenholz)",
+  "joint.finger.throughShoulder": "Zapfenschulter (durchgehendes Holz)",
+  "joint.finger.endDeduction": "Endabzug",
+  "joint.finger.planesHint": "Die Lagen folgen den Verbindungsebenen des durchgehenden Profils (Profileditor).",
+  "joint.sash.title": "Flügeleckverbindungen",
+  "joint.sash.type": "Flügelverbindung",
+  "joint.sash.default": "Standard (Höhen durch)",
+  "profileEditor.jointPlanes": "Verbindungsebenen",
+  "profileEditor.addJointPlane": "Ebene hinzufügen",
+  "profileEditor.jointPlanesHint": "Fingerlagen über die Tiefe; die raumseitige Lage gehört dem durchgehenden Holz.",
+  "production.tenoningLength": "Zapfenmaß"
 }
