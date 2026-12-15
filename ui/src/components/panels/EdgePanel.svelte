@@ -169,6 +169,8 @@
             <option value="geen">{$_("edge.threshold.geen")}</option>
             <option value="premax_bu">{$_("edge.threshold.premax_bu")}</option>
             <option value="premax_bi">{$_("edge.threshold.premax_bi")}</option>
+            <option value="holonite">{$_("edge.threshold.holonite")}</option>
+            <option value="dts">{$_("edge.threshold.dts")}</option>
           </select>
         </label>
       </div>

@@ -804,6 +804,10 @@ pub enum Threshold {
     PremaxBu,
     /// Premax BI: the plastic threshold of an inward opening door (C-313).
     PremaxBi,
+    /// Holonite, with the bottom of an inward opening door, as C-324 draws it.
+    Holonite,
+    /// DTS, with the bottom of an outward opening door, as C-336 draws it.
+    Dts,
 }
 
 /// The connection of a frame as a whole.

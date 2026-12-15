@@ -241,6 +241,8 @@ pub enum ShapeKind {
     /// What a door stands on, and the empty chamber in it.
     Threshold,
     Cavity,
+    /// A line of the maker's drawing that is not a part of its own.
+    Drawn,
     /// The stile of a hinged window, its glass and its glazing bead.
     Sash,
     Glass,
@@ -435,8 +437,17 @@ impl Frame {
         let edge = self.edges.get(side);
         // a door at the sill stands on its threshold where one is chosen, and the frame has no timber sill
         let threshold_on = side == 3 && self.aansluiting.threshold != Threshold::Geen && sash.is_some_and(|c| c.door);
+        // Holonite and DTS come as the maker draws them: the product and the bottom of the leaf in one piece
+        let assembly: Option<&'static crate::door_sills::Assembly> = match (threshold_on, self.aansluiting.threshold) {
+            (true, Threshold::Holonite) => Some(&crate::door_sills::HOLONITE),
+            (true, Threshold::Dts) => Some(&crate::door_sills::DTS),
+            _ => None,
+        };
         let threshold_bi = threshold_on && self.aansluiting.threshold == Threshold::PremaxBi;
-        let (outline, member_name) = if threshold_bi {
+        let (outline, member_name) = if let Some(a) = assembly {
+            // only the extent matters here: the wall and the seals are placed by it
+            (vec![[0.0, 0.0], [a.height, 0.0], [a.height, 114.0], [0.0, 114.0]], Some(a.name.to_string()))
+        } else if threshold_bi {
             (PREMAX_BI.to_vec(), Some("Premax BI".to_string()))
         } else if threshold_on {
             (PREMAX_BU.to_vec(), Some("Premax BU".to_string()))
@@ -501,7 +512,36 @@ impl Frame {
 
         // ── the member ──
         let detail = member_name.clone().unwrap_or_else(|| format!("{}×{}", size(width), size(depth)));
-        if threshold_on {
+        if let Some(a) = assembly {
+            let mut named = false;
+            let mut leaf_named = false;
+            for piece in a.pieces {
+                let (kind, label) = if piece.leaf && !leaf_named {
+                    leaf_named = true;
+                    (ShapeKind::Sash, Some(format!("{} {}", text(lang, "leg.door"), size(DOOR_THICKNESS))))
+                } else if piece.leaf {
+                    (ShapeKind::Sash, None)
+                } else if !named {
+                    named = true;
+                    (ShapeKind::Threshold, Some(format!("{} {}", text(lang, "leg.threshold"), a.name)))
+                } else {
+                    (ShapeKind::Threshold, None)
+                };
+                let delivery = if kind == ShapeKind::Threshold { who(supply.waterslag) } else { who(supply.drager) };
+                let n = label.map(|l| number(l, delivery, &mut legend));
+                shapes.push(SectionShape { kind, n, line: false, dash: None, points: piece.points.to_vec() });
+            }
+            for (index, line) in a.lines.iter().enumerate() {
+                // a product that has no piece of its own to number is numbered on its first line
+                let n = if !named && index == 0 {
+                    named = true;
+                    Some(number(format!("{} {}", text(lang, "leg.threshold"), a.name), who(supply.waterslag), &mut legend))
+                } else {
+                    None
+                };
+                shapes.push(SectionShape { kind: ShapeKind::Drawn, n, line: true, dash: None, points: line.to_vec() });
+            }
+        } else if threshold_on {
             let n = number(format!("{} {detail}", text(lang, "leg.threshold")), who(supply.waterslag), &mut legend);
             shapes.push(SectionShape { kind: ShapeKind::Threshold, n: Some(n), line: false, dash: None, points: outline });
             let cavity = if threshold_bi { PREMAX_BI_CAVITY } else { PREMAX_BU_CAVITY };
@@ -514,7 +554,7 @@ impl Frame {
         // ── the stile of a hinged window beside the jamb ──
         let mut sash_notes = false;
         let mut sash_shapes: Vec<(SectionShape, String, Option<&'static str>)> = Vec::new();
-        if let Some(cell) = sash {
+        if let Some(cell) = sash.filter(|_| assembly.is_none()) {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
             let pick = if threshold_bi {
@@ -1314,6 +1354,39 @@ mod tests {
         assert_eq!((right[0], right[2]), (-131.1, -53.1));
         k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
         assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn holonite_and_dts_come_as_the_maker_draws_them() {
+        use crate::door_sills::{DTS, HOLONITE};
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // Holonite: the blue pieces and the lines of the sheet, in the place of the sill of the frame
+        k.frame.set_aansluiting(r#"{"threshold":"holonite"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert!(of(&s, ShapeKind::Frame).is_empty() && of(&s, ShapeKind::Sash).is_empty());
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), HOLONITE.pieces.len());
+        assert_eq!(s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).count(), HOLONITE.lines.len());
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Holonite"), "{:?}", s.legend);
+        // the product is 116 wide, standing 3.5 outside the frame, and 52 high (the sheet turns a sill)
+        let all: Vec<[f64; 2]> = of(&s, ShapeKind::Threshold).iter().flat_map(|p| p.points.iter().copied()).collect();
+        let b = bounds(&all);
+        assert_eq!((b[0], b[1], b[2], b[3]), (-3.5, -52.0, 112.5, 0.0));
+        // DTS: its lines, and the two pieces of the bottom of the leaf
+        k.frame.set_aansluiting(r#"{"threshold":"dts"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert_eq!(of(&s, ShapeKind::Sash).len(), DTS.pieces.len());
+        assert!(of(&s, ShapeKind::Threshold).is_empty());
+        assert_eq!(s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).count(), DTS.lines.len());
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel DTS") && s.legend.iter().any(|l| l.text == "Deurblad 54"), "{:?}", s.legend);
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the leaf stands 24 behind the outside face, as in the drawing
+        let leaf: Vec<[f64; 2]> = of(&s, ShapeKind::Sash).iter().flat_map(|p| p.points.iter().copied()).collect();
+        assert_eq!((bounds(&leaf)[0], bounds(&leaf)[2]), (24.0, 78.0));
+        // a window at the sill is not touched, and nothing else of the frame moves
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert!(s.legend.len() > 3 && of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Drawn).is_empty());
+        assert_eq!(text(Lang::En, "leg.door"), "Door leaf");
     }
 
     #[test]

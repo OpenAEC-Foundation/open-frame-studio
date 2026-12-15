@@ -21,6 +21,7 @@ pub mod template;
 pub mod joint;
 pub mod edge;
 pub mod connection_section;
+pub mod door_sills;
 pub mod perimeter_stop;
 pub mod export;
 pub mod import;

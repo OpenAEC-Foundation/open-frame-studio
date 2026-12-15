@@ -1423,5 +1423,7 @@
   "edge.doorSillIn": "Speling deur boven dorpel, binnen (mm)",
   "edge.threshold.premax_bi": "Premax BI (kunststof, binnendraaiend)",
   "edge.doorInsideRecess": "Deur achter de binnenkant (mm)",
-  "edge.doorBiClearance": "Speling deur boven Premax BI (mm)"
+  "edge.doorBiClearance": "Speling deur boven Premax BI (mm)",
+  "edge.threshold.holonite": "Holonite (binnendraaiend, zoals getekend)",
+  "edge.threshold.dts": "DTS (buitendraaiend, zoals getekend)"
 }

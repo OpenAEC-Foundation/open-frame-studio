@@ -1375,5 +1375,7 @@
   "edge.doorSillIn": "Kapı ile eşik arası, iç (mm)",
   "edge.threshold.premax_bi": "Premax BI (plastik, içe açılan)",
   "edge.doorInsideRecess": "Kapı iç yüzün gerisinde (mm)",
-  "edge.doorBiClearance": "Kapı ile Premax BI arası (mm)"
+  "edge.doorBiClearance": "Kapı ile Premax BI arası (mm)",
+  "edge.threshold.holonite": "Holonite (içe açılan, çizildiği gibi)",
+  "edge.threshold.dts": "DTS (dışa açılan, çizildiği gibi)"
 }

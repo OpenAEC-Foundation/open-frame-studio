@@ -87,6 +87,7 @@
   .line { fill: none; stroke: #1f2933; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .line.water { stroke: #2b6a3a; stroke-width: 2.4; }
   .line.folie { stroke: #c0392b; stroke-width: 1.4; }
+  .line.drawn { stroke: #333; stroke-width: 0.8; }
   .tag circle { fill: var(--bg-surface, #fff); stroke: var(--amber); stroke-width: 0.8; }
   .tag text { font-size: 6.5px; text-anchor: middle; fill: var(--text-primary); }
   .face { font-size: 6.5px; fill: var(--text-muted); }

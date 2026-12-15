@@ -1429,5 +1429,7 @@
   "edge.doorSillIn": "Spiel Tür über Schwelle, innen (mm)",
   "edge.threshold.premax_bi": "Premax BI (Kunststoff, nach innen öffnend)",
   "edge.doorInsideRecess": "Tür hinter der Innenkante (mm)",
-  "edge.doorBiClearance": "Spiel Tür über Premax BI (mm)"
+  "edge.doorBiClearance": "Spiel Tür über Premax BI (mm)",
+  "edge.threshold.holonite": "Holonite (nach innen öffnend, wie gezeichnet)",
+  "edge.threshold.dts": "DTS (nach außen öffnend, wie gezeichnet)"
 }

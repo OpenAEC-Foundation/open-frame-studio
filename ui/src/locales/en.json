@@ -1429,5 +1429,7 @@
   "edge.doorSillIn": "Room door over threshold, inside (mm)",
   "edge.threshold.premax_bi": "Premax BI (plastic, inward opening)",
   "edge.doorInsideRecess": "Door behind the inside face (mm)",
-  "edge.doorBiClearance": "Room door over Premax BI (mm)"
+  "edge.doorBiClearance": "Room door over Premax BI (mm)",
+  "edge.threshold.holonite": "Holonite (inward opening, as drawn)",
+  "edge.threshold.dts": "DTS (outward opening, as drawn)"
 }
