@@ -168,8 +168,17 @@
           <select value={aansluiting.threshold || "geen"} onchange={(e) => saveWhole({ threshold: e.currentTarget.value })}>
             <option value="geen">{$_("edge.threshold.geen")}</option>
             <option value="premax_bu">{$_("edge.threshold.premax_bu")}</option>
+            <option value="premax_bi">{$_("edge.threshold.premax_bi")}</option>
           </select>
         </label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.doorInsideRecess")}
+          <input type="number" min="0" step="0.1" value={raam.doorInsideRecessMm ?? 7} onchange={(e) => saveWhole({ raam: { doorInsideRecessMm: number(e) } })} /></label>
+        {#if aansluiting.threshold === "premax_bi"}
+          <label>{$_("edge.doorBiClearance")}
+            <input type="number" min="0" step="0.1" value={raam.doorBiClearanceMm ?? 4} onchange={(e) => saveWhole({ raam: { doorBiClearanceMm: number(e) } })} /></label>
+        {/if}
       </div>
       {#if aansluiting.threshold === "premax_bu"}
         <div class="field-row">

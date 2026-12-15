@@ -1420,5 +1420,8 @@
   "edge.threshold.geen": "De onderdorpel van het kozijn",
   "edge.threshold.premax_bu": "Premax BU (kunststof, buitendraaiend)",
   "edge.doorSillOut": "Speling deur boven dorpel, buiten (mm)",
-  "edge.doorSillIn": "Speling deur boven dorpel, binnen (mm)"
+  "edge.doorSillIn": "Speling deur boven dorpel, binnen (mm)",
+  "edge.threshold.premax_bi": "Premax BI (kunststof, binnendraaiend)",
+  "edge.doorInsideRecess": "Deur achter de binnenkant (mm)",
+  "edge.doorBiClearance": "Speling deur boven Premax BI (mm)"
 }

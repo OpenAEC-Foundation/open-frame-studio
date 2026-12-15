@@ -434,8 +434,11 @@ impl Frame {
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
         // a door at the sill stands on its threshold where one is chosen, and the frame has no timber sill
-        let threshold_on = side == 3 && self.aansluiting.threshold == Threshold::PremaxBu && sash.is_some_and(|c| c.door);
-        let (outline, member_name) = if threshold_on {
+        let threshold_on = side == 3 && self.aansluiting.threshold != Threshold::Geen && sash.is_some_and(|c| c.door);
+        let threshold_bi = threshold_on && self.aansluiting.threshold == Threshold::PremaxBi;
+        let (outline, member_name) = if threshold_bi {
+            (PREMAX_BI.to_vec(), Some("Premax BI".to_string()))
+        } else if threshold_on {
             (PREMAX_BU.to_vec(), Some("Premax BU".to_string()))
         } else {
             self.member_outline(side)
@@ -501,7 +504,8 @@ impl Frame {
         if threshold_on {
             let n = number(format!("{} {detail}", text(lang, "leg.threshold")), who(supply.waterslag), &mut legend);
             shapes.push(SectionShape { kind: ShapeKind::Threshold, n: Some(n), line: false, dash: None, points: outline });
-            shapes.push(SectionShape { kind: ShapeKind::Cavity, n: None, line: false, dash: None, points: PREMAX_BU_CAVITY.to_vec() });
+            let cavity = if threshold_bi { PREMAX_BI_CAVITY } else { PREMAX_BU_CAVITY };
+            shapes.push(SectionShape { kind: ShapeKind::Cavity, n: None, line: false, dash: None, points: cavity.to_vec() });
         } else {
             let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
             shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
@@ -513,8 +517,11 @@ impl Frame {
         if let Some(cell) = sash {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
-            let pick = if threshold_on {
-                // the threshold is for an outward opening door: the leaf stands in the rebate from the outside
+            let pick = if threshold_bi {
+                // the leaf of an inward opening door stands against the inside of the frame
+                Some((Rebate { floor: 0.0, shoulder: 0.0 }, false))
+            } else if threshold_on {
+                // the threshold of an outward opening door: the leaf stands in the rebate from the outside
                 outside_rebate.map(|r| (r, true))
             } else {
                 match (cell.outward, outside_rebate, inside_rebate) {
@@ -530,8 +537,12 @@ impl Frame {
                     // from the outside the sash stands behind the face; from the inside its inside face
                     // is level with the frame, but a sash thicker than the rebate stands out beyond it
                     let thick = if cell.door { DOOR_THICKNESS } else { SASH_THICKNESS };
+                    // a door that opens inward has its leaf the other way round across its thickness
+                    let mirrored = cell.door && !from_outside;
                     let y0 = if from_outside {
                         if cell.door { raam.door_behind_outside_mm } else { raam.behind_outside_mm }
+                    } else if cell.door {
+                        depth - raam.door_inside_recess_mm - thick
                     } else {
                         (depth - raam.inside_recess_mm - thick).max(rebate.shoulder)
                     };
@@ -542,10 +553,12 @@ impl Frame {
                     // a fall (a sill) the sash follows the fall, so there is no gap at its low end.
                     let width = member_outline.iter().map(|p| p[0]).fold(0.0, f64::max);
                     let floor_at = |v: f64| Some(rightmost_at(&member_outline, y0 + v)).filter(|x| x.is_finite() && *x < width - 1.0);
-                    let (floor_out, floor_in) = match (floor_at(2.2), floor_at(edge_end)) {
+                    // the ends of the edge: where the room is set (the other way round on a mirrored leaf)
+                    let (end_a, end_b) = if mirrored { (thick - 2.2, thick - edge_end) } else { (2.2, edge_end) };
+                    let (floor_out, floor_in) = match (floor_at(end_a), floor_at(end_b)) {
                         (Some(out), Some(inside)) => (out, inside),
                         _ => {
-                            let flat = floor_under(&member_outline, y0 + 2.2, y0 + edge_end).unwrap_or(rebate.floor);
+                            let flat = floor_under(&member_outline, y0 + end_a.min(end_b), y0 + end_a.max(end_b)).unwrap_or(rebate.floor);
                             (flat, flat)
                         }
                     };
@@ -556,12 +569,20 @@ impl Frame {
                     } else {
                         (raam.clearance_out_mm, raam.clearance_in_mm)
                     };
-                    let draft = (floor_in - floor_out) + (room_in - room_out) - SASH_DRAFT;
+                    let draft = if threshold_bi { 0.0 } else { (floor_in - floor_out) + (room_in - room_out) - SASH_DRAFT };
+                    let door_edge: Vec<[f64; 2]> = if threshold_bi {
+                        DOOR_FLAT.to_vec()
+                    } else if mirrored {
+                        DOOR.iter().map(|p| [p[0], DOOR_THICKNESS - p[1]]).collect()
+                    } else {
+                        DOOR.to_vec()
+                    };
                     // the head of the sash is the section of its stile; the sill is cut in three along the fall
                     let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
-                        let adjust = |p: &[f64; 2]| [x0 + if p[1] >= 30.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, y0 + p[1]];
+                        let drafted = |p: &[f64; 2]| p[0] < 4.0 && if mirrored { p[1] <= thick - 30.0 } else { p[1] >= 30.0 };
+                        let adjust = |p: &[f64; 2]| [x0 + if drafted(p) { p[0] + draft } else { p[0] }, y0 + p[1]];
                         if cell.door {
-                            vec![DOOR.iter().map(adjust).collect()]
+                            vec![door_edge.iter().map(adjust).collect()]
                         } else if side == 3 {
                             SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
                         } else {
@@ -570,9 +591,20 @@ impl Frame {
                     };
                     // The sash does not stand in the wood of the frame: where the fall of a sill and its lip
                     // would have it do so, it is set out until it clears.
-                    let start = floor_out + room_out;
+                    let start = if threshold_bi {
+                        // a flat bottom over the highest point of the threshold under the leaf
+                        let mut top = f64::NEG_INFINITY;
+                        let mut y = y0;
+                        while y <= y0 + thick {
+                            top = top.max(rightmost_at(&member_outline, y + 0.01));
+                            y += 0.5;
+                        }
+                        top + raam.door_bi_clearance_mm
+                    } else {
+                        floor_out + room_out
+                    };
                     let mut x0 = start;
-                    while x0 - start < 15.0 && collides(&member_outline, &sash_pieces(x0)) {
+                    while !threshold_bi && x0 - start < 15.0 && collides(&member_outline, &sash_pieces(x0)) {
                         x0 += 0.1;
                     }
                     let x0 = mm(x0);
@@ -788,6 +820,20 @@ const PREMAX_BU: [[f64; 2]; 9] = [
     [0.0, 114.0],
 ];
 const PREMAX_BU_CAVITY: [[f64; 2]; 4] = [[7.6, 40.6], [19.3, 40.6], [19.3, 103.3], [7.6, 103.3]];
+/// The leaf of an inward opening door (C-313) has the same edge, the other way
+/// round across its thickness; the bottom of the leaf on a Premax BI is flat,
+/// with a chamfer of 1.5.
+const DOOR_FLAT: [[f64; 2]; 6] = [
+    [0.0, 1.5], [1.5, 0.0], [DOOR_CROP, 0.0], [DOOR_CROP, 54.0], [1.5, 54.0], [0.0, 52.5],
+];
+/// The threshold of an inward opening door (C-313, "Premax BI"): 114 deep, a
+/// slope of 7 degrees to the outside, a step and a ribbed top, and a chamber.
+/// The shallow curves of the ribs are corners.
+const PREMAX_BI: [[f64; 2]; 15] = [
+    [0.0, 0.0], [9.1, 0.0], [12.1, 2.6], [20.9, 73.0], [35.7, 73.0], [38.7, 76.0], [38.7, 80.9], [35.7, 84.8],
+    [38.7, 88.7], [38.7, 96.5], [35.7, 100.4], [38.7, 104.2], [38.7, 111.0], [35.7, 114.0], [0.0, 114.0],
+];
+const PREMAX_BI_CAVITY: [[f64; 2]; 4] = [[4.6, 44.5], [12.1, 44.5], [12.1, 98.7], [4.6, 98.7]];
 /// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
 const POCKET_V0: f64 = 13.0;
 const POCKET_U: f64 = 61.0;
@@ -1271,6 +1317,43 @@ mod tests {
     }
 
     #[test]
+    fn an_inward_opening_door_has_its_leaf_the_other_way_round_and_a_flat_bottom_on_its_threshold() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // the library frame has its rebate on the inside: the leaf has its inside face 7 behind the frame's
+        let s = k.connection_section_in(0, Lang::Nl);
+        let leaf = of(&s, ShapeKind::Sash);
+        assert_eq!(bounds(&leaf[0].points), [53.1, 53.0, 143.1, 107.0]);
+        // the edge is that of the outward leaf, mirrored across its thickness: the notch is on the outside end
+        let notch = leaf[0].points.iter().find(|p| (p[1] - (53.0 + 54.0 - 38.0)).abs() < 1e-6 && p[0] > 60.0).copied();
+        assert!(notch.is_some(), "{:?}", leaf[0].points);
+        // nothing of the leaf stands in the wood of the frame
+        let outline = k.frame.member_outline(0).0;
+        assert!(!collides(&outline, &[leaf[0].points.clone()]));
+        // an outward opening door is not mirrored
+        let outward = of(&{ let mut o = kozijn(); o.cells[0].panel_type = crate::kozijn::PanelType::Door; with_outline(&mut o, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]); o.connection_section_in(0, Lang::Nl) }, ShapeKind::Sash)[0].points.clone();
+        assert_eq!(bounds(&outward)[1], 24.0);
+        // on its threshold: the bottom is flat, 4 over the highest point (38.7) of the Premax BI
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Premax BI"), "{:?}", s.legend);
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), 1);
+        assert_eq!(of(&s, ShapeKind::Cavity).len(), 1);
+        assert!(of(&s, ShapeKind::Frame).is_empty());
+        let sill = bounds(&of(&s, ShapeKind::Threshold)[0].points);
+        assert_eq!(sill, [0.0, -38.7, 114.0, 0.0]);
+        let leaf = bounds(&of(&s, ShapeKind::Sash)[0].points);
+        assert_eq!((leaf[0], leaf[2]), (53.0, 107.0));
+        assert!((-leaf[3] - 42.7).abs() < 1e-6, "{leaf:?}");
+        assert_eq!(of(&s, ShapeKind::Sash)[0].points.len(), 6, "a flat bottom, with its chamfers");
+        // the room is the maker's
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi","raam":{"doorBiClearanceMm":6.0,"doorInsideRecessMm":10.0}}"#).unwrap();
+        let moved = bounds(&of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert_eq!((moved[0], moved[2]), (50.0, 104.0));
+        assert!((-moved[3] - 44.7).abs() < 1e-6, "{moved:?}");
+    }
+
+    #[test]
     fn a_door_stands_on_its_threshold_with_the_room_of_the_drawing() {
         let mut k = kozijn();
         k.cells[0].panel_type = crate::kozijn::PanelType::Door;
@@ -1315,11 +1398,11 @@ mod tests {
     fn a_door_leaf_stands_in_the_rebate_with_the_edge_of_the_drawing_and_without_glass() {
         let mut k = kozijn();
         k.cells[0].panel_type = crate::kozijn::PanelType::Door;
-        // the library frame: rebate from the inside, 51 wide; a leaf of 54 starts at the shoulder (63)
+        // the library frame: rebate from the inside, 51 wide; a leaf that opens inward has its inside face 7 behind the frame's (C-313)
         let s = k.connection_section_in(0, Lang::Nl);
         let leaf = of(&s, ShapeKind::Sash);
         assert_eq!(leaf.len(), 1);
-        assert_eq!(bounds(&leaf[0].points), [53.1, 63.0, 143.1, 117.0]);
+        assert_eq!(bounds(&leaf[0].points), [53.1, 53.0, 143.1, 107.0]);
         assert!(of(&s, ShapeKind::Glass).is_empty() && of(&s, ShapeKind::Bead).is_empty(), "the stile of a door has no glass");
         assert!(s.legend.iter().any(|l| l.text == "Deurblad 54"), "{:?}", s.legend);
         // from the outside the leaf stands 24 behind the face, as on C-310

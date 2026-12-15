@@ -1426,5 +1426,8 @@
   "edge.threshold.geen": "Die Unterschwelle des Rahmens",
   "edge.threshold.premax_bu": "Premax BU (Kunststoff, nach außen öffnend)",
   "edge.doorSillOut": "Spiel Tür über Schwelle, außen (mm)",
-  "edge.doorSillIn": "Spiel Tür über Schwelle, innen (mm)"
+  "edge.doorSillIn": "Spiel Tür über Schwelle, innen (mm)",
+  "edge.threshold.premax_bi": "Premax BI (Kunststoff, nach innen öffnend)",
+  "edge.doorInsideRecess": "Tür hinter der Innenkante (mm)",
+  "edge.doorBiClearance": "Spiel Tür über Premax BI (mm)"
 }

@@ -1372,5 +1372,8 @@
   "edge.threshold.geen": "Kasanın alt kaydı",
   "edge.threshold.premax_bu": "Premax BU (plastik, dışa açılan)",
   "edge.doorSillOut": "Kapı ile eşik arası, dış (mm)",
-  "edge.doorSillIn": "Kapı ile eşik arası, iç (mm)"
+  "edge.doorSillIn": "Kapı ile eşik arası, iç (mm)",
+  "edge.threshold.premax_bi": "Premax BI (plastik, içe açılan)",
+  "edge.doorInsideRecess": "Kapı iç yüzün gerisinde (mm)",
+  "edge.doorBiClearance": "Kapı ile Premax BI arası (mm)"
 }

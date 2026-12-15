@@ -1426,5 +1426,8 @@
   "edge.threshold.geen": "The sill of the frame",
   "edge.threshold.premax_bu": "Premax BU (plastic, outward opening)",
   "edge.doorSillOut": "Room door over threshold, outside (mm)",
-  "edge.doorSillIn": "Room door over threshold, inside (mm)"
+  "edge.doorSillIn": "Room door over threshold, inside (mm)",
+  "edge.threshold.premax_bi": "Premax BI (plastic, inward opening)",
+  "edge.doorInsideRecess": "Door behind the inside face (mm)",
+  "edge.doorBiClearance": "Room door over Premax BI (mm)"
 }

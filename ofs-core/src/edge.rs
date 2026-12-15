@@ -752,6 +752,14 @@ pub struct RaamDetail {
     pub door_sill_clearance_out_mm: f64,
     #[serde(default = "default_door_sill_in")]
     pub door_sill_clearance_in_mm: f64,
+    /// A door leaf in a rebate from the inside has its inside face this far
+    /// behind the inside face of the frame.
+    #[serde(default = "default_door_inside_recess")]
+    pub door_inside_recess_mm: f64,
+    /// The room between the flat bottom of an inward opening door and the
+    /// highest point of its threshold.
+    #[serde(default = "default_door_bi_clearance")]
+    pub door_bi_clearance_mm: f64,
     /// A sash in a rebate from the inside stands this far inside the inside
     /// face of the frame.
     #[serde(default = "default_inside_recess")]
@@ -764,6 +772,8 @@ fn default_behind_outside() -> f64 { 22.0 }
 fn default_door_behind_outside() -> f64 { 24.0 }
 fn default_door_sill_out() -> f64 { 10.2 }
 fn default_door_sill_in() -> f64 { 6.1 }
+fn default_door_inside_recess() -> f64 { 7.0 }
+fn default_door_bi_clearance() -> f64 { 4.0 }
 fn default_inside_recess() -> f64 { 1.3 }
 
 impl Default for RaamDetail {
@@ -776,6 +786,8 @@ impl Default for RaamDetail {
             door_behind_outside_mm: default_door_behind_outside(),
             door_sill_clearance_out_mm: default_door_sill_out(),
             door_sill_clearance_in_mm: default_door_sill_in(),
+            door_inside_recess_mm: default_door_inside_recess(),
+            door_bi_clearance_mm: default_door_bi_clearance(),
             inside_recess_mm: default_inside_recess(),
         }
     }
@@ -790,6 +802,8 @@ pub enum Threshold {
     Geen,
     /// Premax BU: the plastic threshold of an outward opening door (C-310).
     PremaxBu,
+    /// Premax BI: the plastic threshold of an inward opening door (C-313).
+    PremaxBi,
 }
 
 /// The connection of a frame as a whole.
@@ -826,7 +840,7 @@ impl Aansluiting {
             return Err("Luchtdichtheid: de omschrijving is te lang".into());
         }
         let raam = &self.raam;
-        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm, raam.inside_recess_mm] {
+        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm, raam.door_inside_recess_mm, raam.door_bi_clearance_mm, raam.inside_recess_mm] {
             if !(size.is_finite() && (0.0..=100.0).contains(&size)) {
                 return Err("Raam: een speling of maat is geen bruikbaar getal".into());
             }
