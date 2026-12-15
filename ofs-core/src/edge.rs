@@ -743,6 +743,9 @@ pub struct RaamDetail {
     /// face of the frame.
     #[serde(default = "default_behind_outside")]
     pub behind_outside_mm: f64,
+    /// A door leaf in a rebate from the outside stands this far behind it.
+    #[serde(default = "default_door_behind_outside")]
+    pub door_behind_outside_mm: f64,
     /// A sash in a rebate from the inside stands this far inside the inside
     /// face of the frame.
     #[serde(default = "default_inside_recess")]
@@ -752,6 +755,7 @@ pub struct RaamDetail {
 fn default_clearance_out() -> f64 { 3.1 }
 fn default_clearance_in() -> f64 { 4.9 }
 fn default_behind_outside() -> f64 { 22.0 }
+fn default_door_behind_outside() -> f64 { 24.0 }
 fn default_inside_recess() -> f64 { 1.3 }
 
 impl Default for RaamDetail {
@@ -761,6 +765,7 @@ impl Default for RaamDetail {
             clearance_out_mm: default_clearance_out(),
             clearance_in_mm: default_clearance_in(),
             behind_outside_mm: default_behind_outside(),
+            door_behind_outside_mm: default_door_behind_outside(),
             inside_recess_mm: default_inside_recess(),
         }
     }
@@ -797,7 +802,7 @@ impl Aansluiting {
             return Err("Luchtdichtheid: de omschrijving is te lang".into());
         }
         let raam = &self.raam;
-        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.inside_recess_mm] {
+        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.inside_recess_mm] {
             if !(size.is_finite() && (0.0..=100.0).contains(&size)) {
                 return Err("Raam: een speling of maat is geen bruikbaar getal".into());
             }

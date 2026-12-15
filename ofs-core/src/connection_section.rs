@@ -98,6 +98,7 @@ const TEXTS: &[(&str, [&str; 4])] = &[
         "Duvar girilmedi; yalnızca kasa ve bağlantı çizildi.",
     ]),
     ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
+    ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
     ("leg.glass", ["Glas", "Glass", "Glas", "Cam"]),
     ("leg.bead", ["Glaslat", "Glazing bead", "Glasleiste", "Cam çıtası"]),
     ("note.noRebate", [
@@ -503,20 +504,23 @@ impl Frame {
                 Some((rebate, from_outside)) => {
                     // from the outside the sash stands behind the face; from the inside its inside face
                     // is level with the frame, but a sash thicker than the rebate stands out beyond it
+                    let thick = if cell.door { DOOR_THICKNESS } else { SASH_THICKNESS };
                     let y0 = if from_outside {
-                        raam.behind_outside_mm
+                        if cell.door { raam.door_behind_outside_mm } else { raam.behind_outside_mm }
                     } else {
-                        (depth - raam.inside_recess_mm - SASH_THICKNESS).max(rebate.shoulder)
+                        (depth - raam.inside_recess_mm - thick).max(rebate.shoulder)
                     };
+                    // the wall-side edge runs to 38.1 behind the outside face of a sash, to 36.1 of a door
+                    let edge_end = if cell.door { DOOR_EDGE_END } else { 38.1 } + 0.1;
                     // The wall-side edge of the sash runs from 2.2 to 38.2 behind its outside face. The room
                     // is set at both ends of it, from the floor of the rebate as it is there: on a floor with
                     // a fall (a sill) the sash follows the fall, so there is no gap at its low end.
                     let width = member_outline.iter().map(|p| p[0]).fold(0.0, f64::max);
                     let floor_at = |v: f64| Some(rightmost_at(&member_outline, y0 + v)).filter(|x| x.is_finite() && *x < width - 1.0);
-                    let (floor_out, floor_in) = match (floor_at(2.2), floor_at(38.2)) {
+                    let (floor_out, floor_in) = match (floor_at(2.2), floor_at(edge_end)) {
                         (Some(out), Some(inside)) => (out, inside),
                         _ => {
-                            let flat = floor_under(&member_outline, y0 + 2.2, y0 + 38.2).unwrap_or(rebate.floor);
+                            let flat = floor_under(&member_outline, y0 + 2.2, y0 + edge_end).unwrap_or(rebate.floor);
                             (flat, flat)
                         }
                     };
@@ -524,8 +528,10 @@ impl Frame {
                     let draft = (floor_in - floor_out) + (raam.clearance_in_mm - raam.clearance_out_mm) - SASH_DRAFT;
                     // the head of the sash is the section of its stile; the sill is cut in three along the fall
                     let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
-                        let adjust = |p: &[f64; 2]| [x0 + if p[1] >= 38.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, y0 + p[1]];
-                        if side == 3 {
+                        let adjust = |p: &[f64; 2]| [x0 + if p[1] >= 30.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, y0 + p[1]];
+                        if cell.door {
+                            vec![DOOR.iter().map(adjust).collect()]
+                        } else if side == 3 {
                             SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
                         } else {
                             vec![SASH.iter().map(adjust).collect()]
@@ -542,7 +548,9 @@ impl Frame {
                     let place = |u: f64, v: f64| [x0 + u, y0 + v];
                     let pieces = sash_pieces(x0);
                     for (index, outline) in pieces.into_iter().enumerate() {
-                        let label = if index == 0 {
+                        let label = if index == 0 && cell.door {
+                            format!("{} {}", text(lang, "leg.door"), size(DOOR_THICKNESS))
+                        } else if index == 0 {
                             format!("{} {} × {}", text(lang, "leg.sash"), size(SASH_THICKNESS), size(SASH_FACE))
                         } else {
                             String::new()
@@ -553,6 +561,7 @@ impl Frame {
                             None,
                         ));
                     }
+                    if !cell.door {
                     // the glass stands 4 from the floor of the pocket, the bead 3 beyond it
                     let glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 23.8 };
                     let (outer, inner) = (
@@ -586,6 +595,7 @@ impl Frame {
                         ));
                     } else {
                         sash_notes = true;
+                    }
                     }
                 }
             }
@@ -727,6 +737,17 @@ const SASH_SILL: [&[[f64; 2]]; 3] = [
         [0.3, 7.0], [6.2, 8.5],
     ],
 ];
+/// The leaf of a door (C-310, "Kader 5500-S"): 54 thick, with the same edge as
+/// the sash (the draft, the step of the draught strip) and no pocket for glass
+/// in the stretch the section shows. The drawing breaks the leaf off; so does
+/// this, at 90.
+const DOOR_THICKNESS: f64 = 54.0;
+const DOOR_CROP: f64 = 90.0;
+const DOOR_EDGE_END: f64 = 36.1;
+const DOOR: [[f64; 2]; 11] = [
+    [0.0, 2.1], [2.0, 0.0], [DOOR_CROP, 0.0], [DOOR_CROP, 54.0], [21.0, 54.0], [19.0, 52.0], [19.0, 43.0],
+    [25.0, 43.0], [25.0, 38.0], [3.9, 38.0], [1.9, 36.1],
+];
 /// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
 const POCKET_V0: f64 = 13.0;
 const POCKET_U: f64 = 61.0;
@@ -748,8 +769,10 @@ pub struct SashCell {
     pub bead_v: f64,
     pub bead_u: f64,
     pub bead_inside: bool,
-    /// Opens outward (\`Some(true)\`), inward, or it is not said.
+    /// Opens outward (`Some(true)`), inward, or it is not said.
     pub outward: Option<bool>,
+    /// A door leaf and not a window: its edge only, no glass.
+    pub door: bool,
 }
 
 /// How far the member goes toward the daylight side at depth `y`.
@@ -873,7 +896,7 @@ impl crate::kozijn::Kozijn {
         let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
         let cr = rects.iter().find(|cr| {
             edge(cr) <= outermost + 1.0
-                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt))
+                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door))
         })?;
         let cell = self.cells.get(cr.cell_index)?;
         let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
@@ -884,6 +907,7 @@ impl crate::kozijn::Kozijn {
             bead_v: usual(bead.map_or(0.0, |b| b.width_mm), BEAD_V),
             bead_u: usual(bead.map_or(0.0, |b| b.height_mm), BEAD_U),
             bead_inside: bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
+            door: cell.panel_type == PanelType::Door,
             outward: match cell.opening_direction {
                 Some(crate::kozijn::OpeningDirection::Outward) => Some(true),
                 Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
@@ -892,7 +916,7 @@ impl crate::kozijn::Kozijn {
         })
     }
 
-    /// The section of one side of the frame with its texts in \`lang\`: the
+    /// The section of one side of the frame with its texts in `lang`: the
     /// connection to the wall and, beside a jamb, the stile of the window.
     pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
         let sash = if self.frame.aansluiting.raam.show { self.sash_beside(side) } else { None };
@@ -1204,6 +1228,34 @@ mod tests {
         assert_eq!((right[0], right[2]), (-131.1, -53.1));
         k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
         assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn a_door_leaf_stands_in_the_rebate_with_the_edge_of_the_drawing_and_without_glass() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // the library frame: rebate from the inside, 51 wide; a leaf of 54 starts at the shoulder (63)
+        let s = k.connection_section_in(0, Lang::Nl);
+        let leaf = of(&s, ShapeKind::Sash);
+        assert_eq!(leaf.len(), 1);
+        assert_eq!(bounds(&leaf[0].points), [53.1, 63.0, 143.1, 117.0]);
+        assert!(of(&s, ShapeKind::Glass).is_empty() && of(&s, ShapeKind::Bead).is_empty(), "the stile of a door has no glass");
+        assert!(s.legend.iter().any(|l| l.text == "Deurblad 54"), "{:?}", s.legend);
+        // from the outside the leaf stands 24 behind the face, as on C-310
+        with_outline(&mut k, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]);
+        assert_eq!(bounds(&of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points), [53.1, 24.0, 143.1, 78.0]);
+        // the head and the sill have the same edge, and nothing of the leaf stands in the frame
+        for side in [1, 2, 3] {
+            let section = k.connection_section_in(side, Lang::Nl);
+            let pieces = of(&section, ShapeKind::Sash);
+            assert_eq!(pieces.len(), 1, "side {side}");
+            let local: Vec<[f64; 2]> = pieces[0].points.iter().map(|p| [p[0], p[1]]).collect();
+            assert_eq!(local.len(), 11);
+        }
+        assert_eq!(text(Lang::En, "leg.door"), "Door leaf");
+        // the room for the door is set apart from the window's
+        k.frame.set_aansluiting(r#"{"raam":{"doorBehindOutsideMm":30.0}}"#).unwrap();
+        assert_eq!(bounds(&of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points)[1], 30.0);
     }
 
     #[test]

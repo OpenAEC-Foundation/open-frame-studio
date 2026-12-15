@@ -159,6 +159,10 @@
         <label>{$_("edge.insideRecess")}
           <input type="number" min="0" step="0.1" value={raam.insideRecessMm ?? 1.3} onchange={(e) => saveWhole({ raam: { insideRecessMm: number(e) } })} /></label>
       </div>
+      <div class="field-row">
+        <label>{$_("edge.doorBehindOutside")}
+          <input type="number" min="0" step="0.1" value={raam.doorBehindOutsideMm ?? 24} onchange={(e) => saveWhole({ raam: { doorBehindOutsideMm: number(e) } })} /></label>
+      </div>
       <p class="hint-text">{$_("edge.raamHint")}</p>
     {/if}
   </div>
