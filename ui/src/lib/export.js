@@ -3,7 +3,7 @@
  * Keeps business logic out of UI components.
  */
 import { get } from "svelte/store";
-import { _ } from "svelte-i18n";
+import { _, locale } from "svelte-i18n";
 import { isTauri, isWeb } from "./tauri.js";
 import { api } from "./api.js";
 import { toast } from "../stores/toast.js";
@@ -90,7 +90,7 @@ export async function exportWorkshop() {
     defaultPath: `${k.mark}_werkplaats.pdf`,
   });
   if (!path) return;
-  const result = await api("export_workshop_drawing", { id: k.id, outputPath: path });
+  const result = await api("export_workshop_drawing", { id: k.id, outputPath: path, locale: get(locale) });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: "PDF", path } }));
 }

@@ -6,6 +6,7 @@ pub async fn export_workshop_drawing(
     state: State<'_, AppState>,
     id: String,
     output_path: String,
+    locale: Option<String>,
 ) -> Result<String, String> {
     let (kozijn, project) = {
         let project = state.project.lock().map_err(|e| e.to_string())?;
@@ -19,7 +20,8 @@ pub async fn export_workshop_drawing(
         (kozijn, project.clone())
     };
 
-    ofs_core::export::pdf::generate_workshop_pdf(&kozijn, &project, &output_path)?;
+    let lang = ofs_core::connection_section::Lang::from_code(locale.as_deref());
+    ofs_core::export::pdf::generate_workshop_pdf_in(&kozijn, &project, &output_path, lang)?;
 
     Ok(output_path)
 }

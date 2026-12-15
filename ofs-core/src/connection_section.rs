@@ -10,8 +10,208 @@
 //! sill below it. In the plan sections outside is up, in the vertical ones it
 //! is left. The sheet has y pointing down.
 
-use crate::edge::{Delivery, FolieType, Fixing, SealType, WaterMaterial};
+use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, SealType, WaterMaterial};
 use crate::kozijn::Frame;
+
+/// The language of the texts a document carries. Dutch is what the lists and
+/// older exports have always been in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    Nl,
+    En,
+    De,
+    Tr,
+}
+
+impl Lang {
+    /// From the language code of the app (nl, en, de, tr). Nothing given is
+    /// Dutch; a language that is not offered is English, as the app starts.
+    pub fn from_code(code: Option<&str>) -> Self {
+        match code.map(|c| c.trim().to_ascii_lowercase()) {
+            None => Self::Nl,
+            Some(c) if c.is_empty() || c.starts_with("nl") => Self::Nl,
+            Some(c) if c.starts_with("de") => Self::De,
+            Some(c) if c.starts_with("tr") => Self::Tr,
+            Some(_) => Self::En,
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::Nl => 0,
+            Self::En => 1,
+            Self::De => 2,
+            Self::Tr => 3,
+        }
+    }
+}
+
+/// key: nl, en, de, tr
+const TEXTS: &[(&str, [&str; 4])] = &[
+    ("carrier.spouwlat", ["Spouwlat", "Cavity batten", "Hohlraumlatte", "Boşluk çıtası"]),
+    ("carrier.rekje", ["Rekje", "Rack", "Gestell", "Izgara"]),
+    ("carrier.stelkozijn", ["Stelkozijn", "Sub-frame", "Blindrahmen", "Kör kasa"]),
+    ("carrier.bestaande_lat", ["Bestaande spouwlat", "Existing batten", "Bestehende Latte", "Mevcut çıta"]),
+    ("carrier.bestaand_kozijn", ["Bestaand kozijn", "Existing frame", "Bestehender Rahmen", "Mevcut kasa"]),
+    ("carrier.strook", ["Strook", "Strip", "Streifen", "Şerit"]),
+    ("carrier.stalen_hoek", ["Stalen hoek", "Steel angle", "Stahlwinkel", "Çelik köşebent"]),
+    ("lat.spouwlat", ["Spouwlat", "Cavity batten", "Hohlraumlatte", "Boşluk çıtası"]),
+    ("lat.stellat", ["Stellat", "Setting batten", "Stelllatte", "Ayar çıtası"]),
+    ("lat.aftimmerlat", ["Aftimmerlat", "Trim batten", "Abdeckleiste", "Kaplama çıtası"]),
+    ("lat.overig", ["Lat", "Batten", "Latte", "Çıta"]),
+    ("seal.compriband", ["Compriband", "Expanding tape", "Kompriband", "Genleşen bant"]),
+    ("seal.kit", ["Kit", "Sealant", "Dichtstoff", "Mastik"]),
+    ("seal.pur", ["PUR-schuim", "PU foam", "PU-Schaum", "PU köpük"]),
+    ("seal.tape", ["Tape", "Tape", "Band", "Bant"]),
+    ("water.dpc", ["DPC-folie", "DPC membrane", "DPC-Folie", "DPC membran"]),
+    ("water.epdm", ["EPDM", "EPDM", "EPDM", "EPDM"]),
+    ("water.pvc", ["PVC", "PVC", "PVC", "PVC"]),
+    ("water.lood", ["Lood", "Lead", "Blei", "Kurşun"]),
+    ("water.loodvervanger", ["Loodvervanger", "Lead substitute", "Bleiersatz", "Kurşun muadili"]),
+    ("folie.dampremmend", ["dampremmend", "vapour-retarding", "dampfbremsend", "buhar kesici"]),
+    ("folie.dampopen", ["dampopen", "vapour-permeable", "diffusionsoffen", "buhar geçirgen"]),
+    ("folie.vochtvariabel", ["vochtvariabel", "humidity-variable", "feuchtevariabel", "nem değişkenli"]),
+    ("fixing.geniet", ["geniet", "stapled", "getackert", "zımbalı"]),
+    ("fixing.gelijmd", ["gelijmd", "glued", "geklebt", "yapıştırılmış"]),
+    ("fixing.zelfklevend", ["zelfklevend", "self-adhesive", "selbstklebend", "kendinden yapışkanlı"]),
+    ("fixing.keder", ["keder in groef", "keder in groove", "Keder in Nut", "kanalda keder"]),
+    ("fixing.geklemd", ["geklemd", "clamped", "geklemmt", "sıkıştırılmış"]),
+    ("fixing.los", ["los", "loose", "lose", "serbest"]),
+    ("delivery.fabriek", ["Af fabriek", "Factory-fitted", "Ab Werk montiert", "Fabrikada takılı"]),
+    ("delivery.los", ["Los meegeleverd", "Delivered loose", "Lose mitgeliefert", "Ayrı teslim"]),
+    ("delivery.derden", ["Door derden", "By others", "Durch Dritte", "Başkaları tarafından"]),
+    ("delivery.nvt", ["N.v.t.", "N/A", "Entfällt", "Yok"]),
+    ("plane.buiten", ["buiten", "outside", "außen", "dış"]),
+    ("plane.midden", ["midden", "middle", "Mitte", "orta"]),
+    ("plane.binnen", ["binnen", "inside", "innen", "iç"]),
+    ("leg.outer", ["Buitenblad", "Outer leaf", "Außenschale", "Dış duvar"]),
+    ("leg.insulation", ["Isolatie", "Insulation", "Dämmung", "Yalıtım"]),
+    ("leg.inner", ["Binnenblad", "Inner leaf", "Innenschale", "İç duvar"]),
+    ("leg.frame", ["Kozijnhout", "Frame member", "Rahmenholz", "Kasa ahşabı"]),
+    ("leg.folie", ["Folie", "Membrane", "Folie", "Membran"]),
+    ("note.noWall", [
+        "De wand is niet ingevuld; alleen het kozijn en de aansluiting zijn getekend.",
+        "The wall is not filled in; only the frame and the connection are drawn.",
+        "Die Wand ist nicht ausgefüllt; nur Rahmen und Anschluss sind gezeichnet.",
+        "Duvar girilmedi; yalnızca kasa ve bağlantı çizildi.",
+    ]),
+    ("note.negge", [
+        "Zonder negge is het buitenblad vanaf de buitenkant van het kozijn getekend.",
+        "Without a reveal the outer leaf is drawn from the outside face of the frame.",
+        "Ohne Anschlag ist die Außenschale ab der Außenseite des Rahmens gezeichnet.",
+        "Dış pervaz olmadan dış duvar kasanın dış yüzünden çizilir.",
+    ]),
+    ("side.0", ["Links", "Left", "Links", "Sol"]),
+    ("side.1", ["Rechts", "Right", "Rechts", "Sağ"]),
+    ("side.2", ["Boven", "Top", "Oben", "Üst"]),
+    ("side.3", ["Onder", "Bottom", "Unten", "Alt"]),
+    ("pdf.title", ["Aansluiting op de wand", "Connection to the wall", "Anschluss an die Wand", "Duvara bağlantı"]),
+    ("pdf.plan", ["horizontale doorsnede", "horizontal section", "Horizontalschnitt", "yatay kesit"]),
+    ("pdf.vertical", ["verticale doorsnede", "vertical section", "Vertikalschnitt", "düşey kesit"]),
+    ("pdf.outTop", ["buiten boven", "outside at the top", "außen oben", "dış üstte"]),
+    ("pdf.outLeft", ["buiten links", "outside on the left", "außen links", "dış solda"]),
+    ("pdf.footer", [
+        "Schematisch, uit de gegevens van het kozijn. Gestippeld: wat er al zit of wat derden leveren. De nummers staan ook in de lijst Aansluiting.",
+        "Schematic, from the data of the frame. Dashed: what is already there or what others deliver. The numbers are also in the Connection list.",
+        "Schematisch, aus den Daten des Rahmens. Gestrichelt: was schon da ist oder was Dritte liefern. Die Nummern stehen auch in der Liste Anschluss.",
+        "Kasanın verilerinden şematik. Kesikli: mevcut olan veya başkalarının teslim ettiği. Numaralar Bağlantı listesinde de yer alır.",
+    ]),
+];
+
+/// A text in a language. A key that is not in the table is a mistake of the
+/// program, not of the user: it is shown as the key.
+pub fn text(lang: Lang, key: &str) -> &'static str {
+    TEXTS.iter().find(|(k, _)| *k == key).map_or("?", |(_, values)| values[lang.index()])
+}
+
+/// The text for a PDF that is set in a built-in font, which has no glyphs for
+/// the Turkish letters ş ğ ı İ: they are written as the Latin letters they
+/// come from. The other languages need nothing.
+pub fn for_builtin_font(lang: Lang, s: &str) -> String {
+    if lang != Lang::Tr {
+        return s.to_string();
+    }
+    s.chars()
+        .map(|c| match c {
+            'ş' => 's',
+            'Ş' => 'S',
+            'ğ' => 'g',
+            'Ğ' => 'G',
+            'ı' => 'i',
+            'İ' => 'I',
+            other => other,
+        })
+        .collect()
+}
+
+fn carrier_key(kind: CarrierKind) -> &'static str {
+    match kind {
+        CarrierKind::Spouwlat => "carrier.spouwlat",
+        CarrierKind::Rekje => "carrier.rekje",
+        CarrierKind::Stelkozijn => "carrier.stelkozijn",
+        CarrierKind::BestaandeLat => "carrier.bestaande_lat",
+        CarrierKind::BestaandKozijn => "carrier.bestaand_kozijn",
+        CarrierKind::Strook => "carrier.strook",
+        CarrierKind::StalenHoek => "carrier.stalen_hoek",
+    }
+}
+
+fn lat_key(kind: LatKind) -> &'static str {
+    match kind {
+        LatKind::Spouwlat => "lat.spouwlat",
+        LatKind::Stellat => "lat.stellat",
+        LatKind::Aftimmerlat => "lat.aftimmerlat",
+        LatKind::Overig => "lat.overig",
+    }
+}
+
+fn seal_key(seal: SealType) -> &'static str {
+    match seal {
+        SealType::Compriband => "seal.compriband",
+        SealType::Kit => "seal.kit",
+        SealType::Pur => "seal.pur",
+        SealType::Tape | SealType::Geen => "seal.tape",
+    }
+}
+
+fn water_key(material: WaterMaterial) -> &'static str {
+    match material {
+        WaterMaterial::Dpc | WaterMaterial::Geen => "water.dpc",
+        WaterMaterial::Epdm => "water.epdm",
+        WaterMaterial::Pvc => "water.pvc",
+        WaterMaterial::Lood => "water.lood",
+        WaterMaterial::Loodvervanger => "water.loodvervanger",
+    }
+}
+
+fn folie_key(folie: FolieType) -> &'static str {
+    match folie {
+        FolieType::Dampremmend | FolieType::Geen => "folie.dampremmend",
+        FolieType::Dampopen => "folie.dampopen",
+        FolieType::Vochtvariabel => "folie.vochtvariabel",
+    }
+}
+
+fn fixing_key(fixing: Fixing) -> &'static str {
+    match fixing {
+        Fixing::Geniet => "fixing.geniet",
+        Fixing::Gelijmd => "fixing.gelijmd",
+        Fixing::Zelfklevend => "fixing.zelfklevend",
+        Fixing::Keder => "fixing.keder",
+        Fixing::Geklemd => "fixing.geklemd",
+        Fixing::Los => "fixing.los",
+    }
+}
+
+fn delivery_key(delivery: Delivery) -> &'static str {
+    match delivery {
+        Delivery::Fabriek => "delivery.fabriek",
+        Delivery::Los => "delivery.los",
+        Delivery::Derden => "delivery.derden",
+        Delivery::Nvt => "delivery.nvt",
+    }
+}
 
 /// Outlines of the wood profiles of the library: id, name, section.
 const WOOD_SECTIONS: &[(&str, &str, &[[f64; 2]])] = include!(concat!(env!("OUT_DIR"), "/wood_sections.rs"));
@@ -69,8 +269,6 @@ impl ConnectionSection {
     }
 }
 
-const SIDE_NL: [&str; 4] = ["Links", "Rechts", "Boven", "Onder"];
-
 /// Where a point of the local section stands on the sheet.
 pub fn turn(side: usize, [x, y]: [f64; 2]) -> [f64; 2] {
     match side {
@@ -88,17 +286,6 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<[f64; 2]> {
 fn mm(v: f64) -> f64 {
     let r = (v * 100.0).round() / 100.0;
     if r == 0.0 { 0.0 } else { r }
-}
-
-fn fixing_nl(fixing: Fixing) -> &'static str {
-    match fixing {
-        Fixing::Geniet => "geniet",
-        Fixing::Gelijmd => "gelijmd",
-        Fixing::Zelfklevend => "zelfklevend",
-        Fixing::Keder => "keder in groef",
-        Fixing::Geklemd => "geklemd",
-        Fixing::Los => "los",
-    }
 }
 
 fn size(v: f64) -> String {
@@ -127,6 +314,11 @@ impl Frame {
 
     /// The section of one side, as shapes and a numbered legend.
     pub fn connection_section(&self, side: usize) -> ConnectionSection {
+        self.connection_section_in(side, Lang::Nl)
+    }
+
+    /// The section of one side with its texts in `lang`.
+    pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
         let side = side.min(3);
         let supply = &self.aansluiting.supply;
         let wall = &self.aansluiting.wall;
@@ -143,7 +335,7 @@ impl Frame {
             legend.push(SectionLegend { n, text, delivery });
             n
         };
-        let who = |d: Delivery| Some(d.label_nl());
+        let who = |d: Delivery| Some(text(lang, delivery_key(d)));
 
         let carrier = edge.and_then(|e| e.carrier.as_ref());
         let made = carrier.is_some_and(|c| c.kind.is_made());
@@ -162,15 +354,15 @@ impl Frame {
         if outer > 0.0 || cavity > 0.0 || inner > 0.0 {
             let inner_at = -negge + outer + cavity;
             if outer > 0.0 {
-                let n = number(format!("Buitenblad {} mm", size(outer)), None, &mut legend);
+                let n = number(format!("{} {} mm", text(lang, "leg.outer"), size(outer)), None, &mut legend);
                 shapes.push(SectionShape { kind: ShapeKind::OuterLeaf, n: Some(n), line: false, dash: None, points: rect(reveal - reach, -negge, reveal, -negge + outer) });
             }
             if insulation > 0.0 && cavity > 0.0 {
-                let n = number(format!("Isolatie {} mm", size(insulation)), None, &mut legend);
+                let n = number(format!("{} {} mm", text(lang, "leg.insulation"), size(insulation)), None, &mut legend);
                 shapes.push(SectionShape { kind: ShapeKind::Insulation, n: Some(n), line: false, dash: None, points: rect(reveal - reach, inner_at - insulation.min(cavity), reveal, inner_at) });
             }
             if inner > 0.0 {
-                let n = number(format!("Binnenblad {} mm", size(inner)), None, &mut legend);
+                let n = number(format!("{} {} mm", text(lang, "leg.inner"), size(inner)), None, &mut legend);
                 shapes.push(SectionShape { kind: ShapeKind::InnerLeaf, n: Some(n), line: false, dash: None, points: rect(reveal - reach, inner_at, reveal, inner_at + inner) });
             }
             if wall.negge_mm.is_none() && outer > 0.0 {
@@ -182,7 +374,7 @@ impl Frame {
 
         // ── the member ──
         let detail = member_name.clone().unwrap_or_else(|| format!("{}×{}", size(width), size(depth)));
-        let n = number(format!("Kozijnhout {detail}"), None, &mut legend);
+        let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
         shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
 
         // ── the carrier and the other timber ──
@@ -190,18 +382,18 @@ impl Frame {
         if let Some(c) = carrier {
             let label = c.profile.as_ref().map(|p| format!(", {}", p.name)).unwrap_or_default();
             let material = if c.material.is_empty() { String::new() } else { format!(" {}", c.material) };
-            let text = format!("{} {} × {}{material}{label}", c.kind.label_nl(), size(c.height), size(c.width));
+            let described = format!("{} {} × {}{material}{label}", text(lang, carrier_key(c.kind)), size(c.height), size(c.width));
             let (kind, delivery, dash) = if made {
                 (ShapeKind::Carrier, who(supply.drager), None)
             } else {
-                (ShapeKind::Existing, Some(Delivery::Derden.label_nl()), Some((3, 2)))
+                (ShapeKind::Existing, Some(text(lang, "delivery.derden")), Some((3, 2)))
             };
-            let n = number(text, delivery, &mut legend);
+            let n = number(described, delivery, &mut legend);
             shapes.push(SectionShape { kind, n: Some(n), line: false, dash, points: rect(-thickness, c.offset_mm, 0.0, c.offset_mm + c.width) });
         }
         for lat in loose {
             let material = if lat.material.is_empty() { String::new() } else { format!(" {}", lat.material) };
-            let n = number(format!("{} {} × {}{material}", lat.kind.label_nl(), size(lat.height), size(lat.width)), who(supply.drager), &mut legend);
+            let n = number(format!("{} {} × {}{material}", text(lang, lat_key(lat.kind)), size(lat.height), size(lat.width)), who(supply.drager), &mut legend);
             shapes.push(SectionShape { kind: ShapeKind::Lat, n: Some(n), line: false, dash: None, points: rect(-thickness - lat.height, lat.offset_mm, -thickness, lat.offset_mm + lat.width) });
         }
         let base = -thickness - loose.iter().map(|l| l.height).fold(0.0, f64::max);
@@ -218,7 +410,7 @@ impl Frame {
                 if seal == SealType::Geen {
                     continue;
                 }
-                let n = number(format!("{} {plane}", seal.label_nl()), who(supply.afdichting), &mut legend);
+                let n = number(format!("{} {}", text(lang, seal_key(seal)), text(lang, &format!("plane.{plane}"))), who(supply.afdichting), &mut legend);
                 shapes.push(SectionShape { kind: ShapeKind::Seal, n: Some(n), line: false, dash: None, points: rect(base - gap, y0, base, y1) });
             }
 
@@ -229,7 +421,7 @@ impl Frame {
                 let along = carrier.map_or(strip, |c| strip.min(if c.width > 0.0 { c.width } else { strip }));
                 let start = carrier.map_or(0.0, |c| c.offset_mm);
                 let delivery = if water.material == WaterMaterial::Lood { supply.lood } else { supply.folie };
-                let n = number(format!("{} {} mm, {}", water.material.label_nl(), size(strip), fixing_nl(water.fixing)), who(delivery), &mut legend);
+                let n = number(format!("{} {} mm, {}", text(lang, water_key(water.material)), size(strip), text(lang, fixing_key(water.fixing))), who(delivery), &mut legend);
                 shapes.push(SectionShape {
                     kind: ShapeKind::Water, n: Some(n), line: true, dash: None,
                     points: vec![[-thickness - 1.5, start + along], [-thickness - 1.5, start], [-0.5, start]],
@@ -246,7 +438,7 @@ impl Frame {
                     FolieType::Vochtvariabel => Some((1, 2)),
                     _ => None,
                 };
-                let n = number(format!("Folie {}, {place}", folie.label_nl()), who(supply.folie), &mut legend);
+                let n = number(format!("{} {}, {}", text(lang, "leg.folie"), text(lang, folie_key(folie)), text(lang, &format!("plane.{place}"))), who(supply.folie), &mut legend);
                 shapes.push(SectionShape { kind: ShapeKind::Folie, n: Some(n), line: true, dash, points: vec![[reveal - 25.0, y], [0.0, y]] });
             }
         }
@@ -275,8 +467,13 @@ impl Frame {
 }
 
 /// The name of a side for a title.
-pub fn side_name(side: usize) -> &'static str {
-    SIDE_NL[side.min(3)]
+pub fn side_name(side: usize, lang: Lang) -> &'static str {
+    text(lang, &format!("side.{}", side.min(3)))
+}
+
+/// What is missing for a complete drawing, as a sentence.
+pub fn note_text(note: &str, lang: Lang) -> &'static str {
+    text(lang, &format!("note.{note}"))
 }
 
 #[cfg(test)]
@@ -404,5 +601,49 @@ mod tests {
         parts.parts = vec![EdgePart { kind: PartKind::Waterslag, width_mm: None, ponds: None, note: String::new() }];
         k.frame.set_edge_config(3, &serde_json::to_string(&parts).unwrap()).unwrap();
         assert_eq!(k.frame.connection_sides(), [0, 3]);
+    }
+
+    #[test]
+    fn every_text_is_in_all_four_languages_and_the_turkish_one_fits_a_builtin_font() {
+        for (key, values) in TEXTS {
+            assert!(values.iter().all(|v| !v.trim().is_empty()), "{key}");
+        }
+        // what differs between languages does: only names that are the same word are shared
+        for (key, values) in TEXTS.iter().filter(|(_, v)| v[0] == v[1]) {
+            assert!(["water.epdm", "water.pvc", "seal.tape"].contains(key), "{key} reads the same in Dutch and English: {values:?}");
+        }
+        for (_, values) in TEXTS {
+            let flat = for_builtin_font(Lang::Tr, values[3]);
+            assert!(flat.chars().all(|c| (c as u32) < 0x100), "{flat}");
+        }
+        assert_eq!(for_builtin_font(Lang::Tr, "Şekil ığ İ"), "Sekil ig I");
+        assert_eq!(for_builtin_font(Lang::De, "Dämmung"), "Dämmung");
+        assert_eq!(text(Lang::En, "pdf.title"), "Connection to the wall");
+        assert_eq!(text(Lang::Nl, "no.such.key"), "?");
+    }
+
+    #[test]
+    fn the_legend_is_in_the_language_asked_for() {
+        let k = kozijn();
+        let nl = k.frame.connection_section(0);
+        assert_eq!(nl.legend, k.frame.connection_section_in(0, Lang::Nl).legend);
+        let first = |lang| k.frame.connection_section_in(0, lang).legend.into_iter().map(|l| l.text).collect::<Vec<_>>();
+        let (en, de, tr) = (first(Lang::En), first(Lang::De), first(Lang::Tr));
+        assert!(en.contains(&"Cavity batten 38 × 100 vuren".to_string()), "{en:?}");
+        assert!(de.contains(&"Hohlraumlatte 38 × 100 vuren".to_string()), "{de:?}");
+        assert!(tr.iter().any(|t| t.starts_with("Boşluk çıtası")), "{tr:?}");
+        assert!(en.contains(&"Outer leaf 100 mm".to_string()));
+        assert!(en.contains(&"DPC membrane 150 mm, stapled".to_string()), "{en:?}");
+        assert!(en.contains(&"Membrane vapour-permeable, outside".to_string()), "{en:?}");
+        assert!(de.contains(&"Kompriband außen".to_string()), "{de:?}");
+        let who = |lang| k.frame.connection_section_in(0, lang).legend.into_iter().filter_map(|l| l.delivery).collect::<Vec<_>>();
+        assert!(who(Lang::En).contains(&"Factory-fitted") && who(Lang::En).contains(&"By others"));
+        assert!(who(Lang::De).contains(&"Ab Werk montiert"));
+        assert_eq!(side_name(3, Lang::De), "Unten");
+        assert_eq!(note_text("noWall", Lang::En), "The wall is not filled in; only the frame and the connection are drawn.");
+        assert_eq!(Lang::from_code(None), Lang::Nl);
+        assert_eq!(Lang::from_code(Some("de-DE")), Lang::De);
+        assert_eq!(Lang::from_code(Some("TR")), Lang::Tr);
+        assert_eq!(Lang::from_code(Some("fr")), Lang::En);
     }
 }
