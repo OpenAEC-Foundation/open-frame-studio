@@ -37,6 +37,54 @@ export function memberOutline(kozijn, side, profiles = []) {
   return { points: rect(0, 0, w, d), name: ref?.name || null };
 }
 
+// The wall sides of the library: a mortar groove takes 10 deep with 20 of timber
+// at each edge; a renovation rebate 13 deep behind a lip of 30 (the "..40" and
+// "..32" figures of the maker's catalogue).
+const KALK = { depth: 10, edge: 20 };
+const RENOVATIE = { depth: 13, lip: 30 };
+
+/**
+ * The member with the wall side that was chosen. Only a member whose wall side
+ * is a flat face (its first and last point stand on x = 0 at both ends) takes
+ * it; a section that already has its own wall side keeps it.
+ */
+export function withWallSide(points, type) {
+  const depth = Math.max(...points.map((p) => p[1]));
+  const n = points.length;
+  const at = points.findIndex((p, i) => p[0] === 0 && p[1] === depth && points[(i + 1) % n][0] === 0 && points[(i + 1) % n][1] === 0);
+  if (at < 0 || !["kalksponning", "renovatie"].includes(type)) return points;
+  const cut = type === "kalksponning"
+    ? (D) => [[0, D - KALK.edge], [KALK.depth, D - KALK.edge], [KALK.depth, KALK.edge], [0, KALK.edge]]
+    : (D) => [[RENOVATIE.depth, D], [RENOVATIE.depth, RENOVATIE.lip], [0, RENOVATIE.lip]];
+  if (type === "kalksponning" && depth <= 2 * KALK.edge) return points;
+  if (type === "renovatie" && depth <= RENOVATIE.lip) return points;
+  return [...points.slice(0, at + 1), ...cut(depth), ...points.slice(at + 1)];
+}
+
+/**
+ * How far the wall side of the member lies from x = 0 over the stretch
+ * y0..y1: the least that any part of the stretch is recessed. A carrier that
+ * lies over a lip stays at the face; one that lies wholly in a rebate sits in
+ * it. A stretch outside the member has none.
+ */
+export function wallSeat(points, y0, y1) {
+  const depth = Math.max(...points.map((p) => p[1]));
+  const from = Math.max(0, y0), to = Math.min(depth, y1);
+  if (!(to > from)) return 0;
+  const leftmost = (y) => {
+    let left = Infinity;
+    for (let i = 0; i < points.length; i += 1) {
+      const [xa, ya] = points[i], [xb, yb] = points[(i + 1) % points.length];
+      if (ya === yb || y < Math.min(ya, yb) || y >= Math.max(ya, yb)) continue;
+      left = Math.min(left, xa + ((xb - xa) * (y - ya)) / (yb - ya));
+    }
+    return left;
+  };
+  let seat = Infinity;
+  for (let y = from; y < to; y += 0.5) seat = Math.min(seat, leftmost(y + 0.01));
+  return Number.isFinite(seat) ? mm(Math.max(0, seat)) : 0;
+}
+
 const DELIVERY = { fabriek: "fabriek", los: "los", derden: "derden", nvt: "nvt" };
 
 /**
@@ -48,6 +96,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   const frame = kozijn.frame || {};
   const { wall = {}, supply = {} } = frame.aansluiting || {};
   const member = memberOutline(kozijn, side, profiles);
+  member.points = withWallSide(member.points, (edge || kozijn.frame?.edges?.[side])?.randsponningType);
   const xs = member.points.map((p) => p[0]), ys = member.points.map((p) => p[1]);
   const W = Math.max(...xs), D = Math.max(...ys);
   const shapes = [], legend = [], notes = [];
@@ -61,7 +110,9 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   const t = num(c?.height);
   const gap = Math.max(0, num(edge?.stelruimteMm, 5));
   // the opening face of the wall: beyond the carrier, and the setting room
-  const reveal = -(t + gap);
+  // where the member's wall side is over the stretch the carrier covers
+  const seat = c ? wallSeat(member.points, num(c.offsetMm), num(c.offsetMm) + num(c.width)) : 0;
+  const reveal = seat - (t + gap);
 
   // ── the wall, as far as it is known ──
   const outer = num(wall.outerLeafMm), cavity = num(wall.cavityMm), insulation = num(wall.insulationMm), inner = num(wall.innerLeafMm);
@@ -88,9 +139,9 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
     const label = c.profile?.name || null;
     const detail = `${t} × ${width}${c.material ? ` ${c.material}` : ""}${label ? `, ${label}` : ""}`;
     if (made) {
-      push({ kind: "carrier", n: number({ kind: "carrier." + c.kind, detail, delivery: who("drager") }), points: rect(-t, off, 0, off + width) });
+      push({ kind: "carrier", n: number({ kind: "carrier." + c.kind, detail, delivery: who("drager") }), points: rect(seat - t, off, seat, off + width) });
     } else {
-      push({ kind: "existing", n: number({ kind: "carrier." + c.kind, detail, delivery: "derden" }), points: rect(-t, off, 0, off + width), dash: "3 2" });
+      push({ kind: "existing", n: number({ kind: "carrier." + c.kind, detail, delivery: "derden" }), points: rect(seat - t, off, seat, off + width), dash: "3 2" });
     }
   }
   loose.forEach((lat) => {
@@ -98,10 +149,10 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
     push({
       kind: "lat",
       n: number({ kind: "lat." + (lat.kind || "overig"), detail: `${h} × ${w}${lat.material ? ` ${lat.material}` : ""}`, delivery: who("drager") }),
-      points: rect(-t - h, off, -t, off + w),
+      points: rect(seat - t - h, off, seat - t, off + w),
     });
   });
-  const base = -t - loose.reduce((most, lat) => Math.max(most, num(lat.height)), 0);
+  const base = seat - t - loose.reduce((most, lat) => Math.max(most, num(lat.height)), 0);
 
   // ── the seal in each plane of the joint ──
   const seals = edge?.seals || {};
@@ -120,7 +171,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
     push({
       kind: "water", line: true,
       n: number({ kind: "water." + water.material, detail: `${num(water.widthMm, 150)} mm, ${water.fixing || "geniet"}`, delivery: water.material === "lood" ? who("lood") : who("folie") }),
-      points: [[-t - 1.5, start + along], [-t - 1.5, start], [-0.5, start]],
+      points: [[seat - t - 1.5, start + along], [seat - t - 1.5, start], [seat - 0.5, start]],
     });
   }
 

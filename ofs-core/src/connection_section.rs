@@ -10,7 +10,7 @@
 //! sill below it. In the plan sections outside is up, in the vertical ones it
 //! is left. The sheet has y pointing down.
 
-use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, SealType, WaterMaterial};
+use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, WaterMaterial};
 use crate::kozijn::Frame;
 
 /// The language of the texts a document carries. Dutch is what the lists and
@@ -292,6 +292,72 @@ fn size(v: f64) -> String {
     if v.fract() == 0.0 { format!("{}", v as i64) } else { format!("{}", mm(v)) }
 }
 
+/// The wall sides of the library: a mortar groove takes 10 deep with 20 of
+/// timber at each edge; a renovation rebate 13 deep behind a lip of 30 (the
+/// "..40" and "..32" figures of the maker's catalogue).
+const KALK_DEPTH: f64 = 10.0;
+const KALK_EDGE: f64 = 20.0;
+const RENOVATIE_DEPTH: f64 = 13.0;
+const RENOVATIE_LIP: f64 = 30.0;
+
+/// The member with the wall side that was chosen. Only a member whose wall
+/// side is a flat face (the last point and the first stand on x = 0, at the
+/// depth and at 0) takes it; a section that already has its own wall side
+/// keeps it.
+pub fn with_wall_side(points: Vec<[f64; 2]>, kind: RandsponningType) -> Vec<[f64; 2]> {
+    let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+    let n = points.len();
+    let at = (0..n).find(|&i| {
+        let (a, b) = (points[i], points[(i + 1) % n]);
+        a[0] == 0.0 && a[1] == depth && b[0] == 0.0 && b[1] == 0.0
+    });
+    let cut: Vec<[f64; 2]> = match kind {
+        RandsponningType::Kalksponning if depth > 2.0 * KALK_EDGE => vec![
+            [0.0, depth - KALK_EDGE], [KALK_DEPTH, depth - KALK_EDGE], [KALK_DEPTH, KALK_EDGE], [0.0, KALK_EDGE],
+        ],
+        RandsponningType::Renovatie if depth > RENOVATIE_LIP => vec![
+            [RENOVATIE_DEPTH, depth], [RENOVATIE_DEPTH, RENOVATIE_LIP], [0.0, RENOVATIE_LIP],
+        ],
+        _ => return points,
+    };
+    let Some(at) = at else { return points };
+    let mut out = points[..=at].to_vec();
+    out.extend(cut);
+    out.extend_from_slice(&points[at + 1..]);
+    out
+}
+
+/// How far the wall side of a member lies from x = 0 over the stretch
+/// `y0..y1`: the least that any part of the stretch is recessed. A carrier that
+/// lies over a lip stays at the face; one that lies wholly in a rebate sits in
+/// it. A stretch outside the member has none.
+pub fn wall_seat(points: &[[f64; 2]], y0: f64, y1: f64) -> f64 {
+    let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+    let (from, to) = (y0.max(0.0), y1.min(depth));
+    if !(to > from) {
+        return 0.0;
+    }
+    let leftmost = |y: f64| -> f64 {
+        let mut left = f64::INFINITY;
+        for i in 0..points.len() {
+            let [xa, ya] = points[i];
+            let [xb, yb] = points[(i + 1) % points.len()];
+            if ya == yb || y < ya.min(yb) || y >= ya.max(yb) {
+                continue;
+            }
+            left = left.min(xa + (xb - xa) * (y - ya) / (yb - ya));
+        }
+        left
+    };
+    let mut seat = f64::INFINITY;
+    let mut y = from;
+    while y < to {
+        seat = seat.min(leftmost(y + 0.01));
+        y += 0.5;
+    }
+    if seat.is_finite() { mm(seat.max(0.0)) } else { 0.0 }
+}
+
 impl Frame {
     /// The member of one side: the outline of its profile, or a block of the
     /// frame's size where the profile is not one of the wood profiles.
@@ -324,6 +390,7 @@ impl Frame {
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
         let (outline, member_name) = self.member_outline(side);
+        let outline = with_wall_side(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type));
         let width = outline.iter().map(|p| p[0]).fold(0.0, f64::max);
         let depth = outline.iter().map(|p| p[1]).fold(0.0, f64::max);
 
@@ -342,7 +409,9 @@ impl Frame {
         let thickness = carrier.map_or(0.0, |c| c.height);
         let gap = edge.map_or(5.0, |e| e.stelruimte_mm.max(0.0));
         // the opening face of the wall: beyond the carrier and the setting room
-        let reveal = -(thickness + gap);
+        // where the member's wall side is over the stretch the carrier covers
+        let seat = carrier.map_or(0.0, |c| wall_seat(&outline, c.offset_mm, c.offset_mm + c.width));
+        let reveal = seat - (thickness + gap);
 
         // ── the wall, as far as it is known ──
         let outer = wall.outer_leaf_mm.unwrap_or(0.0);
@@ -389,14 +458,14 @@ impl Frame {
                 (ShapeKind::Existing, Some(text(lang, "delivery.derden")), Some((3, 2)))
             };
             let n = number(described, delivery, &mut legend);
-            shapes.push(SectionShape { kind, n: Some(n), line: false, dash, points: rect(-thickness, c.offset_mm, 0.0, c.offset_mm + c.width) });
+            shapes.push(SectionShape { kind, n: Some(n), line: false, dash, points: rect(seat - thickness, c.offset_mm, seat, c.offset_mm + c.width) });
         }
         for lat in loose {
             let material = if lat.material.is_empty() { String::new() } else { format!(" {}", lat.material) };
             let n = number(format!("{} {} × {}{material}", text(lang, lat_key(lat.kind)), size(lat.height), size(lat.width)), who(supply.drager), &mut legend);
-            shapes.push(SectionShape { kind: ShapeKind::Lat, n: Some(n), line: false, dash: None, points: rect(-thickness - lat.height, lat.offset_mm, -thickness, lat.offset_mm + lat.width) });
+            shapes.push(SectionShape { kind: ShapeKind::Lat, n: Some(n), line: false, dash: None, points: rect(seat - thickness - lat.height, lat.offset_mm, seat - thickness, lat.offset_mm + lat.width) });
         }
-        let base = -thickness - loose.iter().map(|l| l.height).fold(0.0, f64::max);
+        let base = seat - thickness - loose.iter().map(|l| l.height).fold(0.0, f64::max);
 
         // ── the seal in each plane of the joint ──
         if let Some(e) = edge {
@@ -424,7 +493,7 @@ impl Frame {
                 let n = number(format!("{} {} mm, {}", text(lang, water_key(water.material)), size(strip), text(lang, fixing_key(water.fixing))), who(delivery), &mut legend);
                 shapes.push(SectionShape {
                     kind: ShapeKind::Water, n: Some(n), line: true, dash: None,
-                    points: vec![[-thickness - 1.5, start + along], [-thickness - 1.5, start], [-0.5, start]],
+                    points: vec![[seat - thickness - 1.5, start + along], [seat - thickness - 1.5, start], [seat - 0.5, start]],
                 });
             }
 
@@ -645,5 +714,84 @@ mod tests {
         assert_eq!(Lang::from_code(Some("de-DE")), Lang::De);
         assert_eq!(Lang::from_code(Some("TR")), Lang::Tr);
         assert_eq!(Lang::from_code(Some("fr")), Lang::En);
+    }
+
+    #[test]
+    fn the_carrier_sits_in_the_rebate_of_the_wall_side_and_stays_at_the_face_over_a_lip() {
+        // a renovation rebate: 13 deep from 30 mm behind the outside face, a lip of 30 in front
+        let renovation = [[0.0, 0.0], [67.0, 0.0], [67.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]];
+        assert_eq!(wall_seat(&renovation, 35.0, 114.0), 13.0, "wholly in the rebate");
+        assert_eq!(wall_seat(&renovation, 10.0, 110.0), 0.0, "over the lip");
+        assert_eq!(wall_seat(&renovation, 200.0, 300.0), 0.0, "beyond the member");
+        let mut k = kozijn();
+        let profile = crate::profile::ProfileDefinition {
+            id: "renovatie".into(), name: "Renovatie".into(), material: "wood".into(), material_subtype: None,
+            width: 67.0, depth: 114.0, sightline: 0.0, glazing_rebate: 0.0, cross_section: renovation.to_vec(),
+            details: Default::default(), uf_value: 0.0, applicable_as: vec![], sponning: None, kvt_type: None,
+            profile_series: None, is_parametric: false, groove_figures: vec![], glaslat_width: None,
+            glaslat_height: None, achterhout: None, glasinval: None,
+        };
+        k.frame.member_profiles = std::sync::Arc::new([("renovatie".to_string(), profile)].into_iter().collect());
+        k.frame.profile = crate::profile::ProfileRef { id: "renovatie".into(), name: "Renovatie".into() };
+        k.frame.left_profile = None;
+        let mut edge = k.frame.edges[0].clone();
+        {
+            let c = edge.carrier.as_mut().unwrap();
+            c.kind = crate::edge::CarrierKind::Strook;
+            c.width = 79.0;
+            c.height = 18.0;
+            c.offset_mm = 35.0;
+        }
+        k.frame.set_edge_config(0, &serde_json::to_string(&edge).unwrap()).unwrap();
+        let s = k.frame.connection_section(0);
+        let carrier = bounds(&of(&s, ShapeKind::Carrier)[0].points);
+        assert_eq!((carrier[0], carrier[2]), (-5.0, 13.0), "18 thick, standing in the 13 deep rebate");
+        assert_eq!(bounds(&of(&s, ShapeKind::OuterLeaf)[0].points)[2], 13.0 - 18.0 - 5.0);
+        assert_eq!(bounds(&of(&s, ShapeKind::Seal)[0].points)[2], -5.0);
+        assert_eq!(bounds(&of(&s, ShapeKind::Water)[0].points)[0], 13.0 - 18.0 - 1.5);
+        // over the lip the same strip stays at the face
+        edge.carrier.as_mut().unwrap().offset_mm = 10.0;
+        edge.carrier.as_mut().unwrap().width = 100.0;
+        k.frame.set_edge_config(0, &serde_json::to_string(&edge).unwrap()).unwrap();
+        let carrier = bounds(&of(&k.frame.connection_section(0), ShapeKind::Carrier)[0].points);
+        assert_eq!((carrier[0], carrier[2]), (-18.0, 0.0));
+    }
+
+    #[test]
+    fn the_wall_side_chosen_on_a_side_is_drawn() {
+        let flat = vec![[0.0, 0.0], [67.0, 0.0], [67.0, 63.0], [50.0, 63.0], [50.0, 114.0], [0.0, 114.0]];
+        assert_eq!(with_wall_side(flat.clone(), RandsponningType::Vlak), flat);
+        let kalk = with_wall_side(flat.clone(), RandsponningType::Kalksponning);
+        assert_eq!(kalk[kalk.len() - 5..], [[0.0, 114.0], [0.0, 94.0], [10.0, 94.0], [10.0, 20.0], [0.0, 20.0]]);
+        let reno = with_wall_side(flat.clone(), RandsponningType::Renovatie);
+        assert_eq!(reno[reno.len() - 4..], [[0.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]]);
+        // a section with its own wall side keeps it; a member too shallow for the figure is left
+        let own = vec![[0.0, 0.0], [67.0, 0.0], [67.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]];
+        assert_eq!(with_wall_side(own.clone(), RandsponningType::Kalksponning), own);
+        let shallow = vec![[0.0, 0.0], [67.0, 0.0], [67.0, 30.0], [0.0, 30.0]];
+        assert_eq!(with_wall_side(shallow.clone(), RandsponningType::Kalksponning), shallow);
+        // in the section: the member has the groove, and a carrier over the lips stays at the face
+        let mut k = kozijn();
+        for side in 0..4 {
+            let mut edge = k.frame.edges[side].clone();
+            edge.randsponning_type = RandsponningType::Kalksponning;
+            k.frame.set_edge_config(side, &serde_json::to_string(&edge).unwrap()).unwrap();
+        }
+        let s = k.frame.connection_section(0);
+        let member = &of(&s, ShapeKind::Frame)[0].points;
+        assert!(member.contains(&[10.0, 94.0]) && member.contains(&[10.0, 20.0]));
+        assert_eq!(bounds(&of(&s, ShapeKind::Carrier)[0].points)[0], -38.0);
+        // a carrier lying wholly in the groove sits in it
+        let mut edge = k.frame.edges[0].clone();
+        {
+            let c = edge.carrier.as_mut().unwrap();
+            c.kind = crate::edge::CarrierKind::Strook;
+            c.width = 50.0;
+            c.height = 10.0;
+            c.offset_mm = 30.0;
+        }
+        k.frame.set_edge_config(0, &serde_json::to_string(&edge).unwrap()).unwrap();
+        let carrier = bounds(&of(&k.frame.connection_section(0), ShapeKind::Carrier)[0].points);
+        assert_eq!((carrier[0], carrier[2]), (0.0, 10.0));
     }
 }

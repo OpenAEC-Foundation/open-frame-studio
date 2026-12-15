@@ -119,3 +119,53 @@ test("the section as an SVG for print: 1:5 on paper, with a title and the legend
   assert.ok(svg.includes('stroke-dasharray="5 2"'), "the dampopen foil is dashed");
   assert.ok(!svg.includes("NaN") && !svg.includes("undefined"));
 });
+
+test("the carrier sits in the rebate of the wall side, and stays at the face where it lies over a lip", async () => {
+  const { wallSeat } = await import("./aansluitDoorsnede.js");
+  // a renovation rebate: 13 deep from 30 mm behind the outside face, a lip of 30 in front
+  const renovation = { id: "renovatie", name: "Renovatie", crossSection: [[0, 0], [67, 0], [67, 114], [13, 114], [13, 30], [0, 30]] };
+  assert.equal(wallSeat(renovation.crossSection, 35, 114), 13, "wholly in the rebate");
+  assert.equal(wallSeat(renovation.crossSection, 10, 110), 0, "over the lip");
+  assert.equal(wallSeat(renovation.crossSection, 200, 300), 0, "beyond the member");
+  assert.equal(wallSeat(profile.crossSection, 0, 114), 0, "a flat wall side");
+  const k = kozijn({ profile: { id: "renovatie", name: "Renovatie" } });
+  const strip = { kind: "strook", width: 79, height: 18, material: "multiplex", offsetMm: 35 };
+  const inRebate = aansluitDoorsnede(k, 0, { profiles: [renovation], carrier: strip, overig: [] });
+  const carrier = bounds(inRebate.shapes.find((s) => s.kind === "carrier").points);
+  assert.deepEqual([carrier.x0, carrier.x1], [-5, 13], "18 thick, standing in the 13 deep rebate");
+  // the wall, the seal and the water layer move with it
+  const outer = bounds(inRebate.shapes.find((s) => s.kind === "outerLeaf").points);
+  assert.equal(outer.x1, 13 - 18 - 5);
+  const seal = bounds(inRebate.shapes.find((s) => s.kind === "seal").points);
+  assert.equal(seal.x1, -5);
+  const water = bounds(inRebate.shapes.find((s) => s.kind === "water").points);
+  assert.equal(water.x0, 13 - 18 - 1.5);
+  const overLip = aansluitDoorsnede(k, 0, { profiles: [renovation], carrier: { ...strip, offsetMm: 10, width: 100 }, overig: [] });
+  assert.deepEqual([bounds(overLip.shapes.find((s) => s.kind === "carrier").points).x0, bounds(overLip.shapes.find((s) => s.kind === "carrier").points).x1], [-18, 0]);
+});
+
+test("the wall side chosen on a side is drawn: a mortar groove and a renovation rebate", async () => {
+  const { withWallSide } = await import("./aansluitDoorsnede.js");
+  const flat = profile.crossSection; // 67 x 114 with a flat wall side
+  assert.equal(withWallSide(flat, "vlak"), flat);
+  assert.equal(withWallSide(flat, "haaks"), flat);
+  const kalk = withWallSide(flat, "kalksponning");
+  assert.deepEqual(kalk.slice(-5), [[0, 114], [0, 94], [10, 94], [10, 20], [0, 20]]);
+  const reno = withWallSide(flat, "renovatie");
+  assert.deepEqual(reno.slice(-4), [[0, 114], [13, 114], [13, 30], [0, 30]]);
+  // a section that has its own wall side keeps it, and a member too shallow for the figure is left
+  const own = [[0, 0], [67, 0], [67, 114], [13, 114], [13, 30], [0, 30]];
+  assert.equal(withWallSide(own, "kalksponning"), own);
+  const shallow = [[0, 0], [67, 0], [67, 30], [0, 30]];
+  assert.equal(withWallSide(shallow, "kalksponning"), shallow);
+  // in the section of a side: the member has the groove, and a carrier over the lips stays at the face
+  const k = kozijn();
+  k.frame.edges = k.frame.edges.map((e) => ({ ...e, randsponningType: "kalksponning" }));
+  const section = aansluitDoorsnede(k, 0, { profiles: [profile] });
+  const member = section.shapes.find((s) => s.kind === "frame").points;
+  assert.ok(member.some(([x, y]) => x === 10 && y === 94) && member.some(([x, y]) => x === 10 && y === 20));
+  assert.deepEqual(bounds(section.shapes.find((s) => s.kind === "carrier").points).x0, -38);
+  // a carrier lying wholly in the groove sits in it
+  const inGroove = aansluitDoorsnede(k, 0, { profiles: [profile], carrier: { kind: "strook", width: 50, height: 10, material: "vuren", offsetMm: 30 }, overig: [] });
+  assert.deepEqual([bounds(inGroove.shapes.find((s) => s.kind === "carrier").points).x0, bounds(inGroove.shapes.find((s) => s.kind === "carrier").points).x1], [0, 10]);
+});
