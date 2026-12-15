@@ -508,19 +508,39 @@ impl Frame {
                     } else {
                         (depth - raam.inside_recess_mm - SASH_THICKNESS).max(rebate.shoulder)
                     };
-                    // the sash stands where its wall-side edge starts, 2.2 from its outside face, to where it ends
-                    let floor = floor_under(&member_outline, y0 + 2.2, y0 + 38.2).unwrap_or(rebate.floor);
-                    let x0 = floor + raam.clearance_out_mm;
-                    // the edge of the sash has a draft of 1.9 over its height: the room at the inside end is set apart
-                    let draft = (raam.clearance_in_mm - raam.clearance_out_mm) - SASH_DRAFT;
-                    let place = |u: f64, v: f64| [x0 + u, y0 + v];
-                    let adjust = |p: &[f64; 2]| place(if p[1] >= 38.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, p[1]);
-                    // the head of the sash is the section of its stile; the sill is cut in three along the fall
-                    let pieces: Vec<Vec<[f64; 2]>> = if side == 3 {
-                        SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
-                    } else {
-                        vec![SASH.iter().map(adjust).collect()]
+                    // The wall-side edge of the sash runs from 2.2 to 38.2 behind its outside face. The room
+                    // is set at both ends of it, from the floor of the rebate as it is there: on a floor with
+                    // a fall (a sill) the sash follows the fall, so there is no gap at its low end.
+                    let width = member_outline.iter().map(|p| p[0]).fold(0.0, f64::max);
+                    let floor_at = |v: f64| Some(rightmost_at(&member_outline, y0 + v)).filter(|x| x.is_finite() && *x < width - 1.0);
+                    let (floor_out, floor_in) = match (floor_at(2.2), floor_at(38.2)) {
+                        (Some(out), Some(inside)) => (out, inside),
+                        _ => {
+                            let flat = floor_under(&member_outline, y0 + 2.2, y0 + 38.2).unwrap_or(rebate.floor);
+                            (flat, flat)
+                        }
                     };
+                    // the edge has a draft of 1.9 over its height of its own; the rest is what the floor and the room ask
+                    let draft = (floor_in - floor_out) + (raam.clearance_in_mm - raam.clearance_out_mm) - SASH_DRAFT;
+                    // the head of the sash is the section of its stile; the sill is cut in three along the fall
+                    let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
+                        let adjust = |p: &[f64; 2]| [x0 + if p[1] >= 38.0 && p[0] < 4.0 { p[0] + draft } else { p[0] }, y0 + p[1]];
+                        if side == 3 {
+                            SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
+                        } else {
+                            vec![SASH.iter().map(adjust).collect()]
+                        }
+                    };
+                    // The sash does not stand in the wood of the frame: where the fall of a sill and its lip
+                    // would have it do so, it is set out until it clears.
+                    let start = floor_out + raam.clearance_out_mm;
+                    let mut x0 = start;
+                    while x0 - start < 15.0 && collides(&member_outline, &sash_pieces(x0)) {
+                        x0 += 0.1;
+                    }
+                    let x0 = mm(x0);
+                    let place = |u: f64, v: f64| [x0 + u, y0 + v];
+                    let pieces = sash_pieces(x0);
                     for (index, outline) in pieces.into_iter().enumerate() {
                         let label = if index == 0 {
                             format!("{} {} × {}", text(lang, "leg.sash"), size(SASH_THICKNESS), size(SASH_FACE))
@@ -744,6 +764,44 @@ fn rightmost_at(points: &[[f64; 2]], y: f64) -> f64 {
         right = right.max(xa + (xb - xa) * (y - ya) / (yb - ya));
     }
     right
+}
+
+/// How far a point is from the nearest edge of the outline.
+fn edge_distance(polygon: &[[f64; 2]], p: [f64; 2]) -> f64 {
+    let mut nearest = f64::INFINITY;
+    for i in 0..polygon.len() {
+        let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let length2 = dx * dx + dy * dy;
+        let t = if length2 == 0.0 { 0.0 } else { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0) };
+        nearest = nearest.min((p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy));
+    }
+    nearest
+}
+
+/// Whether a point lies in the outline, and not on its edge (ray casting).
+fn inside(polygon: &[[f64; 2]], p: [f64; 2]) -> bool {
+    if edge_distance(polygon, p) < 0.05 {
+        return false;
+    }
+    let mut within = false;
+    let mut j = polygon.len().wrapping_sub(1);
+    for i in 0..polygon.len() {
+        let (a, b) = (polygon[i], polygon[j]);
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+            within = !within;
+        }
+        j = i;
+    }
+    within
+}
+
+/// Whether the pieces of a sash stand in the wood of the member: a corner of
+/// one lies in the other.
+fn collides(member: &[[f64; 2]], pieces: &[Vec<[f64; 2]>]) -> bool {
+    pieces.iter().any(|piece| {
+        piece.iter().any(|p| inside(member, *p)) || member.iter().any(|p| inside(piece, *p))
+    })
 }
 
 /// The floor of the rebate under a sash standing over the stretch `y0..y1`:
@@ -1163,7 +1221,7 @@ mod tests {
         let stile = of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points.clone();
         let turned: Vec<[f64; 2]> = stile.iter().map(|p| turn(2, *p)).collect();
         assert_eq!(sash[0].points, turned);
-        // the sill: the library sill has a fall (42.1 to 50 over its rebate); the sash rests on its high end
+        // the sill: the library sill has a fall (42.1 to 50 over its rebate); the sash follows it
         let sill = k.connection_section_in(3, Lang::Nl);
         let pieces = of(&sill, ShapeKind::Sash);
         assert_eq!(pieces.len(), 3, "the upper rail, the wedge between the saw cuts, the lower piece");
@@ -1173,8 +1231,17 @@ mod tests {
         assert_eq!((b[0], b[2]), (61.0, 117.0), "starts at the shoulder of the rebate (61), 56 thick");
         let face = b[3] - b[1];
         assert!((face - 78.0).abs() < 1e-6, "78 across: {face}");
+        // the room is 3.1 at the low end of the fall (42.5 at 2.2 behind the outside face of the sash) ...
+        // the low end of the fall, set out a little where the lip of the sill would stand in the sash
         let floor = -b[3] - 3.1;
-        assert!((48.7..48.9).contains(&floor), "the high end of the fall: {floor}");
+        assert!((42.4..43.3).contains(&floor), "the low end of the fall: {floor}");
+        // nothing of the sash stands in the wood of the sill, and nothing of the sill in the sash
+        let outline = k.frame.member_outline(3).0;
+        assert!(!collides(&outline, &pieces.iter().map(|p| p.points.iter().map(|q| [-q[1], q[0]]).collect()).collect::<Vec<Vec<[f64; 2]>>>()));
+        // ... and 4.9 at the other end of the edge, where the floor has risen to 48.8 (and a little more where the sill's lip asked it)
+        let inner = all.iter().find(|p| (p[0] - (61.0 + 38.1)).abs() < 1e-6).expect("the end of the edge");
+        let room = (-inner[1]) - 48.79;
+        assert!((4.9..5.8).contains(&room), "4.9 and what the lip of the sill asked: {room} at {inner:?}");
         // one legend line for the three pieces, the glass and the bead as at the stile
         assert_eq!(sill.legend.iter().filter(|l| l.text.starts_with("Raamhout")).count(), 1);
         assert_eq!(of(&sill, ShapeKind::Glass).len(), 2);

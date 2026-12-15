@@ -1412,7 +1412,7 @@
   "edge.clearanceIn": "Speling binnen (mm)",
   "edge.behindOutside": "Raam achter de buitenkant (mm)",
   "edge.insideRecess": "Raam achter de binnenkant (mm)",
-  "edge.raamHint": "Het draairaam of draaikiepraam bij elke zijde van het kozijn, zoals je afkijktekening het geeft (raamhout 56 × 78; de kop van het raam is de doorsnede van zijn stijl, de dorpel is in drie delen gezaagd langs het afschot). Glas en glaslat komen uit het vak. De speling loopt af over de rand van het raam: buiten en binnen zijn de maten bij het begin en het einde van die rand. Op een afschot rust het raam op het hoge einde.",
+  "edge.raamHint": "Het draairaam of draaikiepraam bij elke zijde van het kozijn, zoals je afkijktekening het geeft (raamhout 56 × 78; de kop van het raam is de doorsnede van zijn stijl, de dorpel is in drie delen gezaagd). Glas en glaslat komen uit het vak. De speling loopt af over de rand van het raam: buiten en binnen zijn de maten bij het begin en het einde van die rand, gemeten vanaf de vloer van de sponning. Op een sponning met afschot volgt het raam het afschot.",
   "edge.sectionNote.noRebate": "Het kozijn heeft geen sponning waarin het raam kan staan; het raam is niet getekend.",
   "edge.sectionNote.beadOutside": "Een glaslat aan de buitenzijde is niet getekend."
 }

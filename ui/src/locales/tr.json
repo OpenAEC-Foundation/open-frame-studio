@@ -1364,7 +1364,7 @@
   "edge.clearanceIn": "İç boşluk (mm)",
   "edge.behindOutside": "Pencere dış yüzün gerisinde (mm)",
   "edge.insideRecess": "Pencere iç yüzün gerisinde (mm)",
-  "edge.raamHint": "Çerçevenin her kenarındaki döner veya vasistas pencere, referans çiziminde olduğu gibi (kanat ahşabı 56 × 78; pencerenin üstü dikmesinin kesitidir, alt kısım eğim boyunca üçe kesilmiştir). Cam ve çıta gözden gelir. Boşluk kanat kenarının eğimini izler: dış ve iç, kenarın başındaki ve sonundaki ölçülerdir. Eğimde pencere yüksek uçta durur.",
+  "edge.raamHint": "Çerçevenin her kenarındaki döner veya vasistas pencere, referans çiziminde olduğu gibi (kanat ahşabı 56 × 78; pencerenin üstü dikmesinin kesitidir, alt kısım üçe kesilmiştir). Cam ve çıta gözden gelir. Boşluk kanat kenarının eğimini izler: dış ve iç, kenarın başındaki ve sonundaki ölçülerdir, lambanın tabanından ölçülür. Eğimli bir lambada pencere eğimi izler.",
   "edge.sectionNote.noRebate": "Kasada kanadın duracağı lamba yok; kanat çizilmedi.",
   "edge.sectionNote.beadOutside": "Dış taraftaki cam çıtası çizilmedi."
 }
