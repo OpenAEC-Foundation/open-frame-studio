@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.0
+# Open Frame Studio v2026.51.1
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,10 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.1 (2026-12-15)
+
+- **Werkplaatstekening in je taal.** Het blad Aansluiting op de wand volgt de taal van de app (Nederlands, Engels, Duits of Turks): titel, zijden, legenda met wie levert, opmerkingen en voettekst. De tekening zelf en het titelblok blijven Nederlands. In het Turks staan ş, ğ, ı en İ als s, g, i en I, omdat de ingebouwde PDF-letter die tekens niet heeft.
 
 ## Changelog v2026.51.0 (2026-12-15)
 
