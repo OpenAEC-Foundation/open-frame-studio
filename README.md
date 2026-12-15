@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.1
+# Open Frame Studio v2026.51.2
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,17 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.2 (2026-12-16)
+
+Het draaiende raam in de doorsnede van de aansluiting, naar sheet C-101 van een afkijktekening:
+
+- **Raam naast het kozijn.** Bij elke zijde waar een draairaam of draaikiepraam aan grenst tekent de doorsnede het raamhout (56 × 78), het glas en de glaslat in de sponning van het kozijn. Een buitensponning of binnensponning wordt uit het kozijnhout gelezen. De kop van het raam heeft dezelfde doorsnede als zijn stijl; de dorpel is in drie delen gezaagd.
+- **Speling instelbaar.** Per kozijn onder Wand en levering: de speling buiten (3,1 mm) en binnen (4,9 mm), en hoe ver het raam achter de buiten- of binnenkant staat. Op een sponning met afschot volgt het raam het afschot.
+- **Drager in de sponning.** De drager zit in de sponning van de muurzijde van het hout (een kalksponning of renovatiesponning) in plaats van tegen het vlak, en de gekozen muurzijde wordt getekend.
+- **Eén doorsnede.** De doorsnede wordt op één plek gemaakt en komt in het paneel, als SVG en op het PDF-blad hetzelfde uit.
+
+Beperkingen: het raamhout is nu vast 56 × 78; geen raam bij deuren of vaste ruiten; een glaslat aan de buitenzijde wordt niet getekend; de zaagsneden in de dorpel van het raam komen uit de tekening en volgen het afschot niet.
 
 ## Changelog v2026.51.1 (2026-12-15)
 
