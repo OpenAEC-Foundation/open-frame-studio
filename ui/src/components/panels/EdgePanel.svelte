@@ -2,6 +2,7 @@
   import { _ } from "svelte-i18n";
   import { aansluitingFindings, updateAansluiting, updateEdgeConfig } from "../../stores/kozijn.js";
   import AansluitDoorsnede from "./AansluitDoorsnede.svelte";
+  import { memberOutline, rebateSize, withWallSide } from "../../lib/aansluitDoorsnede.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
   import {
@@ -31,6 +32,15 @@
   });
 
   const failed = (error) => toast.warning($_("edge.notSaved", { values: { reason: String(error?.message || error) } }));
+  function resize(side, size, change) {
+    const points = memberOutline(kozijn, side, $allProfiles).points;
+    const next = { customRebate: true, randsponningWidth: size.width, randsponningDepth: size.depth, ...change };
+    if (withWallSide(points, edges[side].randsponningType, next) === points) {
+      toast.warning($_("edge.sectionNote.rebateConflict"));
+      return;
+    }
+    save(side, next);
+  }
   async function save(side, changes) {
     try {
       // the forms of older projects are let go once a side is written again
@@ -76,7 +86,11 @@
 
   async function copyToAll(from) {
     for (const side of [0, 1, 2, 3].filter((s) => s !== from)) {
-      await save(side, copyOfSide(edges[from]));
+      const copy=copyOfSide(edges[from]);
+      delete copy.dtsArticle;
+      delete copy.sillFastener;
+      if(copy.timberDetail) copy.timberDetail.measuredGaps=edges[side]?.timberDetail?.measuredGaps ?? {};
+      await save(side, copy);
     }
   }
 
@@ -204,7 +218,7 @@
         {/if}
         <div class="field-row">
           <label>{$_("edge.sponning")}
-            <select value={edge?.randsponningType || "vlak"} onchange={(e) => save(side, { randsponningType: e.currentTarget.value })}>
+            <select value={edge?.randsponningType || "vlak"} onchange={(e) => save(side, { randsponningType: e.currentTarget.value, customRebate: false })}>
               {#each SPONNINGEN as type}<option value={type}>{$_("edge.sponning." + type)}</option>{/each}
             </select>
           </label>
@@ -214,6 +228,17 @@
             <input type="number" min="0" value={edge?.anchorSpacingMm ?? 700} onchange={(e) => save(side, { anchorSpacingMm: number(e) })} /></label>
         </div>
 
+        {#if ["kalksponning","renovatie"].includes(edge?.randsponningType)}
+          {@const size = rebateSize(memberOutline(kozijn,side,$allProfiles).points, edge.randsponningType, edge)}
+          <div class="field-row">
+            <label>{$_("edge.width")}<input type="number" min="0.1" step="0.1" value={size.width}
+              onchange={e => { resize(side,size,{randsponningWidth:number(e)}); e.currentTarget.value = size.width; }} /></label>
+            <label>{$_("edge.cutDepth")}<input type="number" min="0.1" step="0.1" value={size.depth}
+              onchange={e => { resize(side,size,{randsponningDepth:number(e)}); e.currentTarget.value = size.depth; }} /></label>
+            <button type="button" disabled={!edge.customRebate} onclick={() => save(side,{customRebate:false})}>{$_("edge.standard")}</button>
+          </div>
+          <p class="hint-text">{$_("edge.lip")} · {edge.randsponningType === "kalksponning" ? "2 × " : ""}{size.margin} mm</p>
+        {/if}
         <p class="sub">{$_("edge.water")}</p>
         <div class="field-row">
           <label>{$_("edge.waterMaterial")}

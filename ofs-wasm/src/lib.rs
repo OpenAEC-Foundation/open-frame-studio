@@ -34,6 +34,11 @@ fn find_kozijn(project: &Project, id: &str) -> Result<usize, String> {
 // ── Project commands ───────────────────────────────────────────
 
 #[wasm_bindgen]
+pub fn update_workshop(project_id: &str, payload: &str) -> Result<(), String> {
+    with_project(|p| p.update_workshop(project_id, payload))?
+}
+
+#[wasm_bindgen]
 pub fn get_project() -> Result<String, String> {
     with_project(|p| serde_json::to_string(p).unwrap())
 }

@@ -90,7 +90,7 @@ test("a right jamb is the mirror, a head and a sill stand on edge", () => {
 test("a side with nothing says what is missing and still draws the member", () => {
   const bare = aansluitDoorsnede({ frame: { frameWidth: 67, frameDepth: 114, edges: [] } }, 0, {});
   assert.deepEqual(bare.shapes.map((s) => s.kind), ["frame"]);
-  assert.deepEqual(bare.notes, ["noWall"]);
+  assert.deepEqual(bare.notes, ["schematic","noWall"]);
   assert.ok(bare.box.width > 67 && bare.box.height > 114);
   // a carrier that is already in the wall is dashed and never ours
   const existing = aansluitDoorsnede(kozijn(), 0, { carrier: { kind: "bestaande_lat", width: 100, height: 27 } });
@@ -99,7 +99,7 @@ test("a side with nothing says what is missing and still draws the member", () =
   assert.equal(existing.legend.find((l) => l.kind === "carrier.bestaande_lat").delivery, "derden");
   // a wall without a negge is drawn from the outside face, and says so
   const noNegge = aansluitDoorsnede(kozijn({ aansluiting: { wall: { outerLeafMm: 100 } } }), 0, {});
-  assert.deepEqual(noNegge.notes, ["negge"]);
+  assert.deepEqual(noNegge.notes, ["schematic","negge"]);
   // the foils differ in their line
   const folies = aansluitDoorsnede(kozijn(), 0, { profiles: [profile] }).shapes.filter((s) => s.kind === "folie");
   assert.deepEqual(folies.map((s) => s.dash), ["5 2", null]);
@@ -113,7 +113,7 @@ test("the section as an SVG for print: 1:5 on paper, with a title and the legend
   assert.ok(svg.startsWith("<svg xmlns=") && svg.trimEnd().endsWith("</svg>"));
   assert.ok(svg.includes("K01 links &lt;jamb&gt;") && svg.includes("&amp;"), "text is escaped");
   assert.equal(svg.match(/<circle/g).length, section.legend.length);
-  assert.equal(svg.match(/<path/g).length, section.shapes.length);
+  assert.equal(svg.match(/<path/g).length, section.shapes.length + section.dimensions.length);
   const mmWide = Number(svg.match(/width="([\d.]+)mm"/)[1]);
   assert.ok(Math.abs(mmWide - section.box.width / 5) < 0.02 || mmWide >= 24, `${mmWide}`);
   assert.ok(svg.includes('stroke-dasharray="5 2"'), "the dampopen foil is dashed");

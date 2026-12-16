@@ -1,3 +1,4 @@
+import {hsBlanks} from "../../lib/hsBlanks.js";
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
 import { trimRects } from "../../lib/trimParts.js";
 
@@ -121,6 +122,8 @@ function resolveProfileSection(ref, profiles) {
   return { id: def.id, def, pts, minU, minV, w, d, innerWalls, solids: systemProfileSolids(def) };
 }
 
+import { machineMember, fittedHandle } from "./hsStudy.js";
+import { addDts, ttTimber } from "./dts.js";
 export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   const kozijnGroup = new THREE.Group();
   const frameColor = getFrameColor(kozijn);
@@ -653,7 +656,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     return machineRebate(stock, cutHeight, v, job.opensOut);
   }
 
+  const dts=geometry.dts?.blocks?.length ? geometry.dts : null;
+  if(dts) addDts(THREE,kozijnGroup,dts,f.outerHeight);
+  function trimForNeut(rect){
+    return dts && Math.abs(rect.y+rect.height-f.outerHeight+dts.height)<1e-5
+      ? {...rect,height:rect.height-dts.timberStart+dts.height} : rect;
+  }
   function addMember(rect, side, base, opts = {}, half = false) {
+    if(!half && dts && side==="bottom") return;
+    if(!half && (side==="left"||side==="right")) rect=trimForNeut(rect);
     const { orientation, mirrored } = memberDefaults[side];
     const vertical = orientation === "v";
     const width = vertical ? rect.width : rect.height;
@@ -691,6 +702,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
 
   function addDivider(rect, vertical, division, footprint) {
+    if(vertical) rect=trimForNeut(rect);
     const width = vertical ? rect.width : rect.height;
     const selected = getSection(footprint?.member.profile ?? division?.dividerProfile);
     const sides = vertical ? ["left","right"] : ["top","bottom"];
@@ -1200,7 +1212,73 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     }
   }
 
+  // The HS opening has two leaves on separate tracks. Keep any transom above it.
+  const study=geometry.hsStudy;
+  const mount=study?.installed;
+  const isLiftBay=job=>mount?.cell===job.cellIndex || dts?.track && Math.abs(job.rect.y+job.rect.height-f.outerHeight+dts.height)<1e-4;
   for (const job of cells) {
+    if(mount && mount.cell===job.cellIndex){
+      for(const moving of [false,true]){
+        const {x,y,width:w,height:h}=moving?mount.moving:mount.fixed;
+        const s=mount.stile,z=(moving?mount.axis:mount.fixed_axis)-frameDepth/2;
+        const role=moving?"hs-sliding":"hs-fixed";
+        for(const {suffix,start:[u,v],size:[width,height],outline} of hsBlanks(w,h,s,mount.depth,study.input.system==="ro")){
+          const part=tag(makeBox({x:x+u,y:y+h-v-height,width,height},mount.depth,sashMat,z),role);
+          if(outline){
+            const shape=new THREE.Shape(outline.map(([a,b])=>new THREE.Vector2(a-width/2,b-height/2)));
+            part.geometry.dispose();
+            part.geometry=new THREE.ExtrudeGeometry(shape,{depth:mount.depth,bevelEnabled:false}).translate(0,0,-mount.depth/2);
+          }
+          if(moving){
+            part.userData.hsPiece=mount.member.slice(0,-2)+suffix;
+            if(suffix!=="DB")machineMember(part,study,part.userData.hsPiece===mount.member);
+          }
+          kozijnGroup.add(part);
+        }
+        const fit=job.fits[moving===mount.left?0:1];
+        kozijnGroup.add(tag(makeBox({x:x+s,y:y+s,width:w-2*s,height:h-2*s},fit?.glassThickness||24,glassMat,z),"glass"));
+      }
+      fittedHandle(kozijnGroup,study,frameDepth);
+      continue;
+    }
+    if(isLiftBay(job)){
+      const t=dts.track;
+      const metal=new THREE.MeshStandardMaterial({color:0x637383,metalness:.28,roughness:.36});
+      for(const moving of [false,true]){
+        const [lo,hi]=moving?t.sliding:t.fixed;
+        const hw=dts.hardware;
+        const axis=hw?(moving?130:34):moving?t.axis:Math.min(33.5,t.axis/3);
+        const z=axis-frameDepth/2;
+        const thick=hw?68:Math.min(56,(t.axis-10)/2+20,2*axis-4,2*(dts.depth-axis)-2);
+        const top=hw?f.outerHeight-hw.fh-50:job.rect.y+4;
+        const bottom=f.outerHeight-(hw?50:moving?t.crest+29:dts.height+4);
+        const w=hi-lo-(hw?0:6),h=bottom-top;
+        if(w<=2||h<=2)continue;
+        const stile=hw?92:Math.min(67,w/4,h/4);
+        const x=hw?lo:lo+3;
+        const role=moving?"hs-sliding":"hs-fixed";
+        const box=(x,y,width,height,depth,material,centre,part)=>kozijnGroup.add(tag(makeBox({x,y,width,height},depth,material,centre),part));
+        for(const u of [x,x+w-stile]){
+          box(u,top,stile,h,thick,sashMat,z,role);
+          if(hw&&moving)ttTimber(THREE,kozijnGroup.children.at(-1),dts,true,(u===x)===dts.slideLeft);
+        }
+        for(const v of [top,bottom-stile]){
+          box(x+stile,v,w-2*stile,stile,thick,sashMat,z,role);
+          if(hw&&moving&&v!==top)ttTimber(THREE,kozijnGroup.children.at(-1),dts,false,false);
+        }
+        box(x+stile,top+stile,w-2*stile,h-2*stile,Math.min(thick-2,job.cell?.glazing?.thicknessMm||24),glassMat,z,"glass");
+        if(moving&&!hw){
+          const u=x+(dts.slideLeft?stile/2:w-stile/2);
+          const mid=top+h/2;
+          const face=z+thick/2;
+          const len=Math.min(190,h*.35);
+          box(u-12,mid-len/2,24,len,6,metal,face+3,"hs-lock");
+          box(u-6,mid-len*.38,12,14,39,metal,face+24,"hs-lever");
+          box(u-7,mid-len*.38,14,len*.8,14,metal,face+42,"hs-lever");
+        }
+      }
+      continue;
+    }
     if (job.opening && !job.opening.segments.length) continue;
     if (polygonDay && job.fits.length) {
       // Clip each leaf and pane separately so a divided sash keeps its centre stile.
@@ -1333,7 +1411,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const material = new THREE.LineBasicMaterial({ color: carved.technique === "cut_out" ? 0x2b2418 : 0x6b5a3a });
     kozijnGroup.add(tag(new THREE.LineSegments(lines, material), "carving"));
   }
-  addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
+  addHardware(THREE,kozijnGroup,cells.filter(job=>!isLiftBay(job)),frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {
     addSlab(contourPoints(stop.outer), [contourPoints(stop.inner)],

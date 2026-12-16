@@ -1,0 +1,444 @@
+{
+  "frame": "0355a610-fc59-432b-8278-bda972f2b953",
+  "mark": "P3",
+  "count": 1,
+  "cuts": [
+    {
+      "pieceId": "P3-SL",
+      "memberType": "frame_left",
+      "profileName": "56x214",
+      "material": "Meranti",
+      "netLengthMm": 2188,
+      "grossLengthMm": 2248,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-SR",
+      "memberType": "frame_right",
+      "profileName": "56x214",
+      "material": "Meranti",
+      "netLengthMm": 2188,
+      "grossLengthMm": 2248,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-DB",
+      "memberType": "frame_top",
+      "profileName": "56x214",
+      "material": "Meranti",
+      "netLengthMm": 3200,
+      "grossLengthMm": 3244,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-DO",
+      "memberType": "frame_bottom",
+      "profileName": "Dorpel 56x214",
+      "material": "Meranti",
+      "netLengthMm": 3200,
+      "grossLengthMm": 3244,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-L-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-L-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-L-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1402,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-L-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1402,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-R-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-R-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-R-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1418,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    },
+    {
+      "pieceId": "P3-V1-R-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 92",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1418,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P3",
+      "mortises": []
+    }
+  ],
+  "parts": [
+    {
+      "suffix": "SL",
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2180,
+        92
+      ],
+      "net": 2180,
+      "id": "P3-V1-L-RSL",
+      "ops": [
+        {
+          "kind": "disc",
+          "side": 1,
+          "origin": [
+            0,
+            990,
+            46
+          ],
+          "width": 22,
+          "length": 100,
+          "depth": 62
+        },
+        {
+          "kind": "cup",
+          "origin": [
+            45.5,
+            1010,
+            0
+          ],
+          "width": 26,
+          "length": 92,
+          "depth": 12
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            45.5,
+            1050,
+            92
+          ],
+          "diameter": 12,
+          "depth": 46
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            45.5,
+            1010,
+            92
+          ],
+          "diameter": 20,
+          "depth": 46
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            45.5,
+            970,
+            92
+          ],
+          "diameter": 12,
+          "depth": 46
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            45.5,
+            941,
+            92
+          ],
+          "diameter": 20,
+          "depth": 46
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            45.5,
+            925,
+            92
+          ],
+          "diameter": 20,
+          "depth": 46
+        }
+      ]
+    },
+    {
+      "suffix": "SR",
+      "start": [
+        1448,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2180,
+        92
+      ],
+      "net": 2180,
+      "id": "P3-V1-L-RSR",
+      "ops": []
+    },
+    {
+      "suffix": "DO",
+      "start": [
+        90,
+        0,
+        0
+      ],
+      "size": [
+        1358,
+        90,
+        92
+      ],
+      "net": 1358,
+      "id": "P3-V1-L-RDO",
+      "ops": []
+    },
+    {
+      "suffix": "DB",
+      "start": [
+        90,
+        2090,
+        0
+      ],
+      "size": [
+        1358,
+        90,
+        92
+      ],
+      "net": 1358,
+      "id": "P3-V1-L-RDB",
+      "ops": []
+    }
+  ],
+  "stock": null,
+  "mass": null,
+  "metrics": {
+    "uw": 1.28,
+    "day": 5.432,
+    "vent": null
+  },
+  "library": null,
+  "shape": {
+    "shapeType": "rectangular",
+    "archRadius": null,
+    "archHeight": null,
+    "topWidth": null,
+    "leftAngle": null,
+    "rightAngle": null,
+    "ellipseRx": null,
+    "ellipseRy": null,
+    "polygonPoints": null,
+    "apexOffset": null
+  },
+  "outer": [
+    3200,
+    2300
+  ],
+  "warnings": [
+    "Geen fabrieksversie gekoppeld",
+    "Conflict aandrijving: blad 6 FH-115 = 2065, blad 23 FH-120 = 2060. Niet afkorten.",
+    "Normale drempel. Controleer boormal en loopwagengroef op profieltekening.",
+    "Controleer H48.HS_HZS103DE en afkortmaat. Blad 6 en 23 wijken af.",
+    "Geen ordermal. Getekende assen en schroefpunten niet als boorposities gebruiken.",
+    "Wagenboringen ontbreken.",
+    "Massacontrole onvolledig. Controleer glas, raamwerk en beslag."
+  ],
+  "release": false,
+  "units": "mm",
+  "datum": "Per deel vanaf links onder buitenzijde, X rechts, Y omhoog, Z naar binnen. Doorlopende groeven afkappen op deelgrenzen.",
+  "trialStockPlan": {
+    "bars": [
+      {
+        "profile": "56x214",
+        "left": 504.8000000000002,
+        "items": [
+          {
+            "id": "P3-DB",
+            "length": 3244,
+            "profile": "56x214"
+          },
+          {
+            "id": "P3-SL",
+            "length": 2248,
+            "profile": "56x214"
+          }
+        ]
+      },
+      {
+        "profile": "56x214",
+        "left": 3752,
+        "items": [
+          {
+            "id": "P3-SR",
+            "length": 2248,
+            "profile": "56x214"
+          }
+        ]
+      },
+      {
+        "profile": "Dorpel 56x214",
+        "left": 2756,
+        "items": [
+          {
+            "id": "P3-DO",
+            "length": 3244,
+            "profile": "Dorpel 56x214"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 92",
+        "left": 127.60000000000014,
+        "items": [
+          {
+            "id": "P3-V1-L-RSL",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 92"
+          },
+          {
+            "id": "P3-V1-L-RSR",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 92"
+          },
+          {
+            "id": "P3-V1-R-RDB",
+            "length": 1418,
+            "profile": "Proefvleugel 90 x 92"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 92",
+        "left": 127.60000000000014,
+        "items": [
+          {
+            "id": "P3-V1-R-RSL",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 92"
+          },
+          {
+            "id": "P3-V1-R-RSR",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 92"
+          },
+          {
+            "id": "P3-V1-R-RDO",
+            "length": 1418,
+            "profile": "Proefvleugel 90 x 92"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 92",
+        "left": 3192.8,
+        "items": [
+          {
+            "id": "P3-V1-L-RDB",
+            "length": 1402,
+            "profile": "Proefvleugel 90 x 92"
+          },
+          {
+            "id": "P3-V1-L-RDO",
+            "length": 1402,
+            "profile": "Proefvleugel 90 x 92"
+          }
+        ]
+      }
+    ],
+    "material": 0,
+    "labour": 0,
+    "total": 0,
+    "excluded": [],
+    "pieces": 12
+  }
+}

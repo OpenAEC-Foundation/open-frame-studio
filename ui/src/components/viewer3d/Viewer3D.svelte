@@ -1,9 +1,119 @@
 <script>
+  import {parts as studyParts} from "./hsStudy.js";
+  import HsStudy from "./HsStudy.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
   import { currentKozijn, currentGeometry } from "../../stores/kozijn.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { theme } from "../../stores/ui.js";
   import { buildFrameGroup } from "./frameGroup.js";
+  import { inspectDts } from "./dts.js";
+  let dtsOpen=$state(false);
+  let inspection=$state("");
+  let beforeCut;
+  function showCut(mode){
+    const m=$currentGeometry?.hsStudy?.installed;
+    if(!kozijnGroup || !m)return;
+    if(dtsOpen)toggleDts();
+    if(sectionOn)toggleSection();
+    if(gridHelper)gridHelper.visible=!mode;
+    let wheels=kozijnGroup.children.find(obj=>obj.userData.role==="hs-order-wheels");
+    if(mode==="Loopwerk" && !wheels){
+      wheels=studyParts($currentGeometry.hsStudy,"Wagens");
+      wheels.userData.role="hs-order-wheels";
+      wheels.scale.x=m.left?1:-1;
+      wheels.position.set(m.moving.x+(m.left?0:m.moving.width),-m.moving.y-m.moving.height-135,m.axis-$currentKozijn.frame.frameDepth/2);
+      wheels.visible=false;
+      kozijnGroup.add(wheels);
+    }
+    if(!inspection && mode)beforeCut={target,autoFit,distance,angles};
+    activeSnap=null;
+    inspection=mode;
+    for(const obj of kozijnGroup.children){
+      if(obj.userData.assemblyPosition){
+        obj.position.copy(obj.userData.assemblyPosition);
+        delete obj.userData.assemblyPosition;
+      }
+      if(mode==="Montage"&&obj.userData.role==="hs-sliding"){
+        const r=m.moving;
+        obj.userData.assemblyPosition=obj.position.clone();
+        const delta=Math.min(170,m.stile*1.6);
+        if(Math.abs(obj.position.x-r.x-r.width/2)>1)
+          obj.position.x+=Math.sign(obj.position.x-r.x-r.width/2)*delta;
+        else obj.position.y+=Math.sign(obj.position.y+r.y+r.height/2)*delta;
+      }
+      if(mode){
+        if(!("beforeCut" in obj.userData))obj.userData.beforeCut=obj.visible;
+        obj.visible=(obj===wheels && mode==="Loopwerk") || (obj.userData.role==="hs-sliding" && (mode==="Montage" || mode==="Onderregel" || mode==="Loopwerk" || !!obj.userData.hsMember));
+      }else if("beforeCut" in obj.userData){
+        obj.visible=obj.userData.beforeCut;
+        delete obj.userData.beforeCut;
+      }
+    }
+    if(!mode){
+      if(beforeCut){({target,autoFit,distance}=beforeCut);setAngles(beforeCut.angles);beforeCut=null}
+      return;
+    }
+    const {x,y,z}=kozijnGroup.position;
+    if(mode==="Montage"){
+      const r=m.moving;
+      target=[x-r.x-r.width/2,y-r.y-r.height/2,z+m.axis-$currentKozijn.frame.frameDepth/2];
+      autoFit=false;
+      distance=fitDistance(Math.hypot(r.width,r.height)*.62+180,aspect);
+      setAngles(anglesForDirection([.48,.24,1]));
+      return;
+    }
+    const low=mode==="Onderregel" || mode==="Loopwerk";
+    const sign=m.left?1:-1;
+    target=[x-(low?m.moving.x+m.moving.width/2:m.handle_x),y-(low?m.moving.y+m.moving.height:m.handle_y),z+m.axis-$currentKozijn.frame.frameDepth/2];
+    autoFit=false;
+    distance=fitDistance(low?m.moving.width*.51:190,aspect);
+    setAngles(anglesForDirection(mode==="Loopwerk"?[.12,-.36,1]:low?[.06,-1,.3]:[sign*(mode==="Kast"?1.5:.38),.14,mode==="Kom"?-1:1]));
+  }
+  let savedView;
+  let detail=$state("Wagens");
+  function inspectHautau(to){
+    const d=$currentGeometry?.dts;
+    if(!d?.hardware||!kozijnGroup)return;
+    const h=d.hardware,sign=d.slideLeft?1:-1;
+    detail=to;
+    const {x,y,z}=kozijnGroup.position;
+    const lock=to==="Bediening"||to==="Frezingen"||to==="Kom";
+    const water=to==="Afwatering";
+    const focus=lock?h.handleX:water?(d.slideLeft?d.length-56.5-h.buildUp/2:56.5+h.buildUp/2):d.track.rollers[0];
+    target=[x-focus,y-$currentKozijn.frame.outerHeight+(lock?50+h.gh:water?-300:-67),z+(lock?40:water?-150:0)];
+    distance=fitDistance(lock?204:water?Math.max(200,h.buildUp*.41):335,aspect);
+    setAngles(anglesForDirection(lock?[sign*(to==="Frezingen"?1.2:.68),.22,to==="Kom"?-1:1]:water?[.18,.92,-1]:[sign*.82,.65,-1]));
+    for(const obj of kozijnGroup.children){
+      const role=obj.userData.role;
+      if(role==="frame-member"||role==="dts-bolt")obj.visible=to!=="Frezingen";
+      if(role==="dts-drain-sample")obj.visible=water;
+      if(["dts-cup","dts-case","dts-drive","dts-bore","dts-handle","dts-lever","dts-spindle"].includes(role))
+        obj.visible=to!=="Frezingen"&&to!=="Kom"&&role!=="dts-bore";
+    }
+    requestRender();
+  }
+  function toggleDts(){
+    if(!kozijnGroup) return;
+    dtsOpen=!dtsOpen;
+    inspectDts(kozijnGroup,dtsOpen);
+    if(gridHelper) gridHelper.visible=!dtsOpen;
+    activeSnap=null;
+    if(dtsOpen){
+      savedView={target,autoFit,distance,angles};
+      const {x,y,z}=kozijnGroup.position;
+      const hs=$currentGeometry.dts.track;
+      const left=$currentGeometry.dts.slideLeft;
+      const focus=hs ? (left?hs.rollers[0]:hs.rollers[1]) : 90;
+      target=[x+kozijnGroup.scale.x*focus,y-$currentKozijn.frame.outerHeight-52,z];
+      distance=fitDistance(hs?335:255,aspect);
+      autoFit=false;
+      setAngles(anglesForDirection(hs?[left?0.82:-0.82,0.65,-1]:[-0.95,0.55,-1]));
+      if($currentGeometry.dts.hardware)inspectHautau("Wagens");
+    }else{
+      ({target,autoFit,distance}=savedView);
+      setAngles(savedView.angles);
+    }
+  }
   import { inspectTimberJoints } from "./tenonMesh.js";
   import { sectionCapsAt } from "./systemSection.js";
   import ViewCube from "./ViewCube.svelte";
@@ -182,6 +292,8 @@
   }
 
   function homeView() {
+    if(inspection)showCut('');
+    if(dtsOpen) toggleDts();
     autoFit = true;
     distance = fitDistance(boundRadius, aspect);
     updateCamera();
@@ -268,8 +380,16 @@
       return;
     }
 
+    if(untrack(()=>inspection)){inspection='';beforeCut=null;autoFit=true;if(gridHelper)gridHelper.visible=true;}
+    if(untrack(()=>dtsOpen)){
+      dtsOpen=false;
+      autoFit=true;
+      if(gridHelper) gridHelper.visible=true;
+    }
     kozijnGroup = buildFrameGroup(THREE, kozijn, geometry, profiles);
 
+    // HS orders define X from the left as seen from outside (-Z).
+    if(geometry.dts?.track || geometry.hsStudy?.installed) kozijnGroup.scale.x=-1;
     // Center the model
     const bbox = new THREE.Box3().setFromObject(kozijnGroup);
     const center = bbox.getCenter(new THREE.Vector3());
@@ -420,11 +540,50 @@
     {#if !loading && !loadError && $currentKozijn}
       <ViewCube {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
     {/if}
+    {#if $currentGeometry?.hsStudy?.installed && !dtsOpen && !loading && !loadError}
+      <div class="hs-detail cuts">
+        <button aria-pressed={inspection==="Montage"} onclick={()=>showCut("Montage")}>Onderdelen uiteen</button>
+        <button aria-pressed={inspection==="Loopwerk"} onclick={()=>showCut("Loopwerk")}>Loopwerk · schematisch</button>
+        {#each ($currentGeometry.hsStudy.input.system==="gu"?[...($currentGeometry.hsStudy.pocket?["Kast"]:["Sluitstijl"]),...($currentGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]:["Boringen","Kast","Kom",...($currentGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]) as mode}
+          <button aria-pressed={inspection===mode} onclick={()=>showCut(mode)}>{mode}</button>
+        {/each}
+        {#if inspection}<button onclick={()=>showCut("")}>Hele pui</button>{/if}
+      </div>
+    {/if}
+    {#if !inspection && $currentGeometry?.dts?.blocks?.length && !loading && !loadError}
+      <button class="joint-view" aria-pressed={dtsOpen} onmousedown={(e)=>e.stopPropagation()} onclick={toggleDts}>
+        {#if dtsOpen}
+          {#if $currentGeometry.dts.hardware}
+            Sluiten · {$currentGeometry.dts.track.direction} · {detail==="Afwatering"?"500300 · los proefstuk":"beslagcontrole"}
+          {:else if $currentGeometry.dts.track}
+            Sluiten · {$currentGeometry.dts.track.direction} · loopwagens indicatief · cyaan = afschot
+          {:else}
+          Sluiten · goud = bevestiging · oranje = plug · blauw = {$currentGeometry.dts.supplier==="BUVA IsoStone"?"spouwlat":"anker"}
+          · cyaan = {$currentGeometry.dts.drain?"afvoer":"afschot"}
+          {#if $currentGeometry.dts.isostone} · rood = controlepunt{/if}
+          {/if}
+        {:else}
+          {$currentGeometry.dts.supplier} · montage uit elkaar
+        {/if}
+      </button>
+    {/if}
+    {#if dtsOpen && $currentGeometry?.dts?.hardware}
+      <div class="hs-detail">
+        {#each ["Wagens","Bediening","Frezingen","Kom","Afwatering"] as tab}
+          <button aria-pressed={detail===tab} onclick={()=>inspectHautau(tab)}>{tab}</button>
+        {/each}
+      </div>
+    {/if}
+    {#if !loading && !loadError && $currentKozijn && ($currentGeometry?.hsStudy || $currentGeometry?.dts?.track || $currentKozijn.cells?.some(c=>c.panelType==="lift_slide" || c.vulling?.doorKind==="hefschuif" || c.vulling?.openType==="hefschuif"))}
+      {#key $currentKozijn.id}
+        <HsStudy kozijn={$currentKozijn} study={$currentGeometry?.hsStudy}/>
+      {/key}
+    {/if}
     {#if hasJoints && !loading && !loadError}
       <button class="joint-view" aria-pressed={inspecting} onmousedown={(e) => e.stopPropagation()} onclick={toggleJoinery}>
         {$_("viewer3d.inspectTenons")}
       </button>
-    {:else if systemFrame && !loading && !loadError}
+    {:else if systemFrame && !inspection && !loading && !loadError}
       <button class="joint-view" aria-pressed={sectionOn} onmousedown={(e) => e.stopPropagation()} onclick={toggleSection}>
         {$_("viewer3d.section")}
       </button>
@@ -433,6 +592,11 @@
 {/if}
 
 <style>
+  .hs-detail{position:absolute;left:12px;top:52px;display:flex;flex-wrap:wrap;gap:4px;max-width:75%}
+  .hs-detail.cuts{top:auto;bottom:56px}
+  .hs-detail button{background:white;color:#243347;padding:6px 10px;border:1px solid #aeb8c4;border-radius:4px;cursor:pointer}
+  .hs-detail button[aria-pressed=true]{color:white;background:#243347}
+
   .viewer3d-container {
     position: relative;
     width: 100%;

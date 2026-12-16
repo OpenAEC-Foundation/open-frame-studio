@@ -76,6 +76,10 @@ pub struct Arc2D {
 #[serde(rename_all = "camelCase")]
 pub struct KozijnGeometry2D {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hs_study: Option<crate::hs_study::Study>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dts: Option<crate::dts::Assembly>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub perimeter_stop: Option<crate::perimeter_stop::StopGeometry>,
     /// Effective choices, including material defaults for untouched projects.
     #[serde(default)]
@@ -259,7 +263,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     };
 
     // Inner rect
-    let inner_rect = Rect2D {
+    let mut inner_rect = Rect2D {
         x: fw,
         y: fw,
         width: ow - 2.0 * fw,
@@ -315,7 +319,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     // picture and the cut list agree (issue 7) — and step around `Buiten`
     // leaves (issue 10). Every other shape keeps its exact historic rects.
     let mut frame_polygons: Vec<Vec<[f64; 2]>> = Vec::new();
-    let frame_rects = if is_round || is_elliptical {
+    let mut frame_rects = if is_round || is_elliptical {
         vec![
             Rect2D {
                 x: 0.0,
@@ -515,7 +519,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     // Dividers + cell rects — from the layout tree when present (cell_index =
     // stable depth-first leaf index, `Buiten` leaves yield no cell), otherwise
     // from the rectangular grid (legacy path, unchanged).
-    let (v_dividers, h_dividers, mut cell_rects) = if let Some(lg) = &layout_geom {
+    let (mut v_dividers, h_dividers, mut cell_rects) = if let Some(lg) = &layout_geom {
         layout_dividers_and_cells(lg)
     } else {
         // Vertical dividers
@@ -629,6 +633,37 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     let cells_aligned = layout_geom
         .as_ref()
         .map_or(true, |g| g.leaves.len() == kozijn.cells.len());
+    let wrong_direction=crate::dts::selected(kozijn).is_some_and(|id|
+        (crate::dts::is_lift(id) && cell_rects.iter().filter(|cr|(cr.rect.y+cr.rect.height-oh+fw).abs()<=1e-5).count()!=1)
+        || cell_rects.iter().any(|cr|{
+        if (cr.rect.y+cr.rect.height-oh+fw).abs()>1e-5{return false;}
+        let cell=kozijn.cells.get(cr.cell_index).filter(|_|cells_aligned);
+        let lift=match cr.vulling.as_ref(){
+            Some(Vakvulling::Deur{door_kind,..})=>door_kind=="hefschuif",
+            Some(Vakvulling::Raam{open_type,..})=>open_type=="hefschuif",
+            None=>cell.is_some_and(|c|c.panel_type==crate::kozijn::PanelType::LiftSlide),
+            _=>false,
+        };
+        if id==crate::dts::hautau::ID && (cell_rects.len()!=1 || (cr.rect.y-fw).abs()>1e-4){return true;}
+        if crate::dts::is_lift(id) || lift {
+            return crate::dts::is_lift(id)!=lift || (cr.rect.x-fw).abs()>1e-4 || (cr.rect.width-ow+2.*fw).abs()>1e-4;
+        }
+        let left=cr.rect.x<=fw+1e-5;
+        crate::glazing_fit::glazing_fits(&cr.rect,&kozijn.frame,cell,cr.vulling.as_ref(),None)
+            .2.is_some_and(|s|s.outward!=crate::dts::opening_outward(id,left))
+    }));
+    let dts=crate::dts::assembly(kozijn,&v_dividers,!frame_polygons.is_empty() || curved_frame.is_some(),wrong_direction);
+    // The grid remains in its editable reference dimensions. Only the bottom
+    // openings move. Update glass, door and divider geometry before fitting.
+    let extra=dts.as_ref().filter(|d|d.issue.is_none()).map_or(0.,|d|fw-d.height);
+    if extra!=0. {
+        inner_rect.height+=extra;
+        frame_rects[1].y+=extra;
+        frame_rects[1].height-=extra;
+        for r in frame_rects.iter_mut().skip(2).chain(v_dividers.iter_mut()).chain(cell_rects.iter_mut().map(|c|&mut c.rect)){
+            if (r.y+r.height-oh+fw).abs()<1e-5{r.height+=extra;}
+        }
+    }
     for cr in &mut cell_rects {
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
         let window = curved_window(&cr.rect, cr.row == 0);
@@ -666,6 +701,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         cr.hardware_leaves = crate::hardware::hardware_leaves(&kozijn.frame, cell, cr);
     }
 
+    let hs_study=crate::hs_study::resolve(kozijn,&mut cell_rects,dts.as_ref(),kozijn.frame.shape.shape_type!=ShapeType::Rectangular || !cells_aligned);
     // ── Dimension lines (NEN 3576 / GA Kozijn style) ──
     // Level 1 (closest): houtdiktes + vakmaten (stijl, kolommen, stijl)
     // Level 2: dagmaat (inner opening)
@@ -774,7 +810,9 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             // Layout chain: dorpel + segments derived from the leaves that
             // touch the right side of the opening (+ divider/rest gaps) +
             // dorpel. Same level (offset) as the grid chain.
-            for pair in layout_chain_bounds(lg, false, ow, oh, fw).windows(2) {
+            let mut chain=layout_chain_bounds(lg, false, ow, oh, fw);
+            for v in &mut chain {if (*v-oh+fw).abs()<1e-5{*v+=extra;}}
+            for pair in chain.windows(2) {
                 dimensions.push(DimensionLine {
                     x1: right_x1,
                     y1: pair[0],
@@ -815,7 +853,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             // Row heights (vakmaten) — displayed sizes (scaled for arched frames)
             for i in 0..num_rows {
                 let cy = row_positions[i];
-                let size = row_display_sizes[i];
+                let size = row_display_sizes[i]+if i+1==num_rows{extra}else{0.};
                 dimensions.push(DimensionLine {
                     x1: right_x1,
                     y1: cy,
@@ -841,10 +879,10 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             // Onderdorpel
             dimensions.push(DimensionLine {
                 x1: right_x1,
-                y1: oh - fw,
+                y1: oh - fw+extra,
                 x2: right_x1,
                 y2: oh,
-                label: format!("{:.0}", fw),
+                label: format!("{:.0}", fw-extra),
                 side: DimensionSide::Right,
             });
         }
@@ -856,8 +894,8 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         x1: right_x2,
         y1: fw,
         x2: right_x2,
-        y2: oh - fw,
-        label: format!("{:.0}", inner_h),
+        y2: oh - fw+extra,
+        label: format!("{:.0}", inner_h+extra),
         side: DimensionSide::Right,
     });
 
@@ -1137,6 +1175,8 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         }
     }
     KozijnGeometry2D {
+        hs_study,
+        dts,
         carvings: kozijn.carving_lines(&frame_rects),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(

@@ -6,6 +6,16 @@ use crate::hardware::HardwareSet;
 use crate::panel_filling::PanelFilling;
 use crate::profile::ProfileRef;
 
+/// Order-specific lower bound, valid only for the corresponding cut revision.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StockMinimum {
+    pub profile_name: String,
+    pub material: String,
+    pub net_length_mm: f64,
+    pub gross_length_mm: f64,
+}
+
 /// Complete kozijn (window frame) definition
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +34,8 @@ pub struct Kozijn {
     /// Free-form extensions beyond the grid (e.g., extended dorpel, extra stijl)
     #[serde(default)]
     pub extensions: Vec<FrameExtension>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub stock_minima: std::collections::BTreeMap<String, StockMinimum>,
     /// Decorative motifs placed in the front elevation. They are annotations
     /// for design and restoration drawings, not machining instructions.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -279,6 +291,7 @@ impl Kozijn {
             trim_parts: vec![],
             carvings: vec![],
             layout: None,
+            stock_minima: Default::default(),
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
         }
@@ -354,6 +367,7 @@ impl Kozijn {
             trim_parts: vec![],
             carvings: vec![],
             layout: None,
+            stock_minima: Default::default(),
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
         }
@@ -1840,6 +1854,8 @@ pub struct Project {
     pub quotations: Vec<crate::quotation::Quotation>,
     #[serde(default)]
     pub combinations: Vec<crate::combination::CombinationKozijn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workshop: Option<crate::workshop::Workshop>,
 }
 
 impl Serialize for Project {
@@ -1949,6 +1965,7 @@ impl Project {
             bcf_topics: vec![],
             quotations: vec![],
             combinations: vec![],
+            workshop: None,
         }
     }
 }

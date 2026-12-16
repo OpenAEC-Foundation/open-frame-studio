@@ -305,18 +305,32 @@ const RENOVATIE_LIP: f64 = 30.0;
 /// depth and at 0) takes it; a section that already has its own wall side
 /// keeps it.
 pub fn with_wall_side(points: Vec<[f64; 2]>, kind: RandsponningType) -> Vec<[f64; 2]> {
+    wall_profile(points, kind, None)
+}
+
+fn wall_profile(points: Vec<[f64; 2]>, kind: RandsponningType, custom: Option<(f64, f64)>) -> Vec<[f64; 2]> {
     let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+    let (d, w) = custom.unwrap_or_else(|| match kind {
+        RandsponningType::Renovatie => (RENOVATIE_DEPTH, depth - RENOVATIE_LIP),
+        _ => (KALK_DEPTH, depth - 2.0 * KALK_EDGE),
+    });
+    let lip = depth - w;
+    let margin = lip / 2.0;
+    if !(d > 0.0 && w > 0.0 && lip > 0.0) ||
+        points.iter().any(|p| p[0] > 0.0 && p[0] <= d) {
+        return points;
+    }
     let n = points.len();
     let at = (0..n).find(|&i| {
         let (a, b) = (points[i], points[(i + 1) % n]);
         a[0] == 0.0 && a[1] == depth && b[0] == 0.0 && b[1] == 0.0
     });
     let cut: Vec<[f64; 2]> = match kind {
-        RandsponningType::Kalksponning if depth > 2.0 * KALK_EDGE => vec![
-            [0.0, depth - KALK_EDGE], [KALK_DEPTH, depth - KALK_EDGE], [KALK_DEPTH, KALK_EDGE], [0.0, KALK_EDGE],
+        RandsponningType::Kalksponning => vec![
+            [0.0, depth - margin], [d, depth - margin], [d, margin], [0.0, margin],
         ],
-        RandsponningType::Renovatie if depth > RENOVATIE_LIP => vec![
-            [RENOVATIE_DEPTH, depth], [RENOVATIE_DEPTH, RENOVATIE_LIP], [0.0, RENOVATIE_LIP],
+        RandsponningType::Renovatie => vec![
+            [d, depth], [d, lip], [0.0, lip],
         ],
         _ => return points,
     };
@@ -390,7 +404,12 @@ impl Frame {
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
         let (outline, member_name) = self.member_outline(side);
-        let outline = with_wall_side(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type));
+        let outline = wall_profile(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type),
+            edge.filter(|e| e.custom_rebate).map(|e| (e.randsponning_depth, e.randsponning_width)));
+        let (outline,member_name)=match edge.and_then(|e|e.dts_article.as_deref()).and_then(crate::dts::profile){
+            Some((_,points)) if side==3 && edge.and_then(|e|e.dts_article.as_deref()).is_some_and(|id|self.frame_depth==crate::dts::profile_depth(id) && self.frame_width==crate::dts::jamb_width(id)) => (points,edge.and_then(|e|e.dts_article.clone())),
+            _=>(outline,member_name)
+        };
         let width = outline.iter().map(|p| p[0]).fold(0.0, f64::max);
         let depth = outline.iter().map(|p| p[1]).fold(0.0, f64::max);
 
@@ -760,6 +779,10 @@ mod tests {
     #[test]
     fn the_wall_side_chosen_on_a_side_is_drawn() {
         let flat = vec![[0.0, 0.0], [67.0, 0.0], [67.0, 63.0], [50.0, 63.0], [50.0, 114.0], [0.0, 114.0]];
+        let custom = wall_profile(flat.clone(), RandsponningType::Kalksponning, Some((8.0, 60.0)));
+        assert_eq!(wall_seat(&custom, 27.0, 87.0), 8.0);
+        assert_eq!(wall_seat(&custom, 26.0, 87.0), 0.0);
+        assert_eq!(wall_profile(flat.clone(), RandsponningType::Renovatie, Some((51.0, 60.0))), flat);
         assert_eq!(with_wall_side(flat.clone(), RandsponningType::Vlak), flat);
         let kalk = with_wall_side(flat.clone(), RandsponningType::Kalksponning);
         assert_eq!(kalk[kalk.len() - 5..], [[0.0, 114.0], [0.0, 94.0], [10.0, 94.0], [10.0, 20.0], [0.0, 20.0]]);

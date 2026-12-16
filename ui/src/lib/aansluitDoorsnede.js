@@ -10,6 +10,7 @@
 // and a sill below it. In the plan sections outside is up, in the vertical
 // ones it is left.
 
+import { timberSection } from "./timberSection.js";
 export const SIDE_NAMES = ["left", "right", "top", "bottom"];
 
 const mm = (v) => Math.round(v * 100) / 100 || 0;
@@ -32,9 +33,9 @@ export function memberOutline(kozijn, side, profiles = []) {
   const frame = kozijn.frame || {};
   const ref = [frame.leftProfile, frame.rightProfile, frame.topProfile, frame.bottomProfile ?? frame.sillProfile][side] || frame.profile;
   const found = ref && profiles.find((p) => p.id === ref.id);
-  if (found?.crossSection?.length > 2) return { points: found.crossSection.map(([x, y]) => [x, y]), name: found.name };
+  if (found?.crossSection?.length > 2) return { points: found.crossSection.map(([x, y]) => [x, y]), name: found.name, rebate: found.sponning };
   const w = num(found?.width, num(frame.frameWidth, 67)), d = num(found?.depth, num(frame.frameDepth, 114));
-  return { points: rect(0, 0, w, d), name: ref?.name || null };
+  return { points: rect(0, 0, w, d), name: ref?.name || null, schematic: true };
 }
 
 // The wall sides of the library: a mortar groove takes 10 deep with 20 of timber
@@ -48,17 +49,25 @@ const RENOVATIE = { depth: 13, lip: 30 };
  * is a flat face (its first and last point stand on x = 0 at both ends) takes
  * it; a section that already has its own wall side keeps it.
  */
-export function withWallSide(points, type) {
+export function rebateSize(points, type, edge) {
+  const D = Math.max(...points.map(p => p[1]));
+  const reno = type === "renovatie";
+  const depth = edge?.customRebate ? edge.randsponningDepth : reno ? RENOVATIE.depth : KALK.depth;
+  const width = edge?.customRebate ? edge.randsponningWidth : D - (reno ? RENOVATIE.lip : KALK.edge * 2);
+  return { depth, width, margin: (D - width) / (reno ? 1 : 2) };
+}
+
+export function withWallSide(points, type, edge) {
   const depth = Math.max(...points.map((p) => p[1]));
   const n = points.length;
   const at = points.findIndex((p, i) => p[0] === 0 && p[1] === depth && points[(i + 1) % n][0] === 0 && points[(i + 1) % n][1] === 0);
   if (at < 0 || !["kalksponning", "renovatie"].includes(type)) return points;
+  const {depth:d,width,margin:m} = rebateSize(points,type,edge);
+  if (!(d > 0 && width > 0 && m > 0) || points.some(([x]) => x > 0 && x <= d)) return points;
   const cut = type === "kalksponning"
-    ? (D) => [[0, D - KALK.edge], [KALK.depth, D - KALK.edge], [KALK.depth, KALK.edge], [0, KALK.edge]]
-    : (D) => [[RENOVATIE.depth, D], [RENOVATIE.depth, RENOVATIE.lip], [0, RENOVATIE.lip]];
-  if (type === "kalksponning" && depth <= 2 * KALK.edge) return points;
-  if (type === "renovatie" && depth <= RENOVATIE.lip) return points;
-  return [...points.slice(0, at + 1), ...cut(depth), ...points.slice(at + 1)];
+    ? [[0, depth-m], [d, depth-m], [d,m], [0,m]]
+    : [[d, depth], [d,m], [0,m]];
+  return [...points.slice(0, at + 1), ...cut, ...points.slice(at + 1)];
 }
 
 /**
@@ -92,14 +101,29 @@ const DELIVERY = { fabriek: "fabriek", los: "los", derden: "derden", nvt: "nvt" 
  * shape: { kind, n, line, points, dash } — `line` is an open line, otherwise a
  * closed outline; `n` the number in the legend, or null.
  */
-export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.frame?.edges?.[side], carrier, overig } = {}) {
+// Coordinates are taken from the same opening as the production glass list.
+export function edgeFields(frame, cells, side, sill) {
+  const width=side===3 && sill?.blocks?.length?sill.height:frame.frameWidth;
+  return cells.filter(({rect:r}) => r && Math.abs([
+    r.x, frame.outerWidth-r.x-r.width, r.y, frame.outerHeight-r.y-r.height,
+  ][side]-width)<0.1).map(field=>side===1 && field.secondFit
+    ? {...field,fit:field.secondFit} : field);
+}
+
+export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.frame?.edges?.[side], carrier, overig, field, dts } = {}) {
   const frame = kozijn.frame || {};
   const { wall = {}, supply = {} } = frame.aansluiting || {};
-  const member = memberOutline(kozijn, side, profiles);
-  member.points = withWallSide(member.points, (edge || kozijn.frame?.edges?.[side])?.randsponningType);
+  const supplier=side===3 && dts?.blocks?.length;
+  const member = supplier ? {points:dts.section,name:dts.supplier+" "+dts.series+" / "+dts.article} : memberOutline(kozijn, side, profiles);
+  const original = member.points;
+  const kind = supplier ? "vlak" : edge?.randsponningType;
+  member.points = withWallSide(original, kind, edge);
+  const rebate = member.points !== original ? rebateSize(original, kind, edge) : null;
   const xs = member.points.map((p) => p[0]), ys = member.points.map((p) => p[1]);
-  const W = Math.max(...xs), D = Math.max(...ys);
+  const W = Math.max(...xs), D = Math.max(...ys,supplier?dts.depth??0:0);
   const shapes = [], legend = [], notes = [];
+  if (!rebate && ["kalksponning", "renovatie"].includes(kind)) notes.push("rebateConflict");
+  if (member.schematic) notes.push("schematic");
   const push = (shape) => shapes.push({ n: null, line: false, dash: null, ...shape });
   const number = (entry) => { legend.push({ n: legend.length + 1, ...entry }); return legend.length; };
   const who = (cls) => DELIVERY[supply[cls]] || "derden";
@@ -117,6 +141,8 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   // ── the wall, as far as it is known ──
   const outer = num(wall.outerLeafMm), cavity = num(wall.cavityMm), insulation = num(wall.insulationMm), inner = num(wall.innerLeafMm);
   const negge = num(wall.neggeMm);
+  if (insulation > cavity) notes.push("insulation");
+  if (c && (num(c.offsetMm) >= D || num(c.offsetMm) + num(c.width) <= 0)) notes.push("noSeat");
   const reach = 70;
   if (outer || cavity || inner) {
     if (outer) push({ kind: "outerLeaf", n: number({ kind: "outerLeaf", detail: `${outer} mm` }), points: rect(reveal - reach, -negge, reveal, -negge + outer) });
@@ -131,7 +157,55 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   }
 
   // ── the member ──
-  push({ kind: "frame", n: number({ kind: "frame", detail: member.name || `${W}×${D}` }), points: member.points });
+  const index=shapes.length;
+  const moving=supplier ? null : timberSection({kozijn,side,field,profiles,edge,member,W,D,push,number,notes});
+  const frameKind=moving?.low?"threshold":"frame";
+  shapes.splice(index,0,{kind:frameKind,n:number({kind:frameKind,detail:moving ? W+" × "+D+" mm" : member.name || `${W}×${D}`}),points:member.points});
+  if(supplier){
+    if(dts.backing?.length) push({kind:"frame",points:dts.backing});
+    for (const points of dts.chambers) push({kind:"cavity",points});
+    if(dts.hardware){
+      push({kind:"frame",points:dts.track.rail});
+      for(const [i,points] of dts.hardware.support.entries())push({kind:i?"cavity":"frame",points});
+    }else if(dts.drain){
+      const {inlet,outlet,diameter,angle}=dts.drain;
+      const r=diameter/2/Math.cos(angle*Math.PI/180);
+      for (const dh of [-r,r]) push({kind:"drain",line:true,points:[inlet,outlet].map(([h,z])=>[h+dh,z])});
+    }else{
+      const [outside,high]=dts.runoff;
+      push({kind:"drain",line:true,points:[[high[0]+4,high[1]],[outside[0]+4,outside[1]],[outside[0]+8,outside[1]+6]]});
+    }
+  }
+
+  const fit = field?.fit;
+  const g = member.rebate;
+  if (fit && !fit.sashOuter && g?.width && g.depth) {
+    const isOutside = g.position === "buiten" || (g.type ?? g.sponningType) === "buitensponning";
+    const {day, glass, glassThickness:t, beadWidth:b, beadHeight:h, sealThickness:s} = fit;
+    const cover = mm([day.x-glass.x,glass.x+glass.width-day.x-day.width,
+      day.y-glass.y,glass.y+glass.height-day.y-day.height][side]);
+    const clearance = mm(g.depth-cover);
+    const spare = mm(g.width-t-b-2*s);
+    if (isOutside !== (fit.beadPosition === "buiten") || Math.abs(g.width-fit.rebateDepth)>0.1 ||
+        !(cover>0 && clearance>=0 && t>0 && b>0 && h>0 && s>=0) || spare<0) {
+      notes.push("glassConflict");
+    } else {
+      // Build from the fixed rebate shoulder towards the removable bead.
+      const y = v => isOutside ? g.width-v : D-g.width+v;
+      const part = (kind,x0,x1,y0,y1,detail) => push({kind,
+        n: detail ? number({kind,detail}) : null,points:rect(x0,y(y0),x1,y(y1))});
+      part("pane",W-cover,W+45,s,s+t,`V${field.cellIndex+1} · ${t} mm`);
+      part("bead",W-g.depth,W-g.depth+h,t+2*s,t+2*s+b,`${b} × ${h} mm`);
+      if (s>0) {
+        part("gasket",W-cover,W,0,s,null);
+        part("gasket",W-cover,W-g.depth+h,t+s,t+2*s,null);
+      }
+      number({kind:"clearance",detail:`${clearance} mm`});
+      number({kind:"cover",detail:`${cover} mm`});
+      number({kind:"packing",detail:`${s} + ${t} + ${s} + ${b} = ${mm(t+2*s+b)} mm`});
+      number({kind:"spare",detail:`${spare} mm`});
+    }
+  } else if (field && !fit?.sashOuter) notes.push("noFixed");
 
   // ── the carrier and the other timber ──
   if (c) {
@@ -190,13 +264,66 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 
   // ── what is put on the sheet ──
   const placed = shapes.map((shape) => ({ ...shape, points: shape.points.map((p) => turn(side, p).map(mm)) }));
+  // Keep the membrane numbers clear of the seal numbers at the same joint.
+  const tags = [];
+  for (const shape of placed.filter(s=>s.n)) {
+    const [x,y]=shape.kind==="threshold"
+      ? turn(side,[edge.timberDetail.base/2,D*0.68]).map(mm)
+      : [0,1].map(axis=>mm(shape.points.reduce((n,p)=>n+p[axis],0)/shape.points.length));
+    const candidates=[[0,0],[-14,0],[14,0],[0,-14],[0,14],[-14,-14],[14,14],[-14,14],[14,-14]];
+    const [dx,dy]=candidates.find(([a,b])=>tags.every(([u,v])=>Math.hypot(u-x-a,v-y-b)>12)) || [0,0];
+    shape.tag=[x+dx,y+dy];
+    if(dx || dy) shape.anchor=[x,y];
+    tags.push(shape.tag);
+  }
   const all = placed.flatMap((shape) => shape.points);
   const box = {
     x0: Math.min(...all.map((p) => p[0])) - 12, y0: Math.min(...all.map((p) => p[1])) - 12,
     x1: Math.max(...all.map((p) => p[0])) + 12, y1: Math.max(...all.map((p) => p[1])) + 12,
   };
+  const dimensions = [];
+  const dim = (a,b,offset,wallSide=false) => {
+    const [x,y] = turn(side,a), [u,v] = turn(side,b);
+    const horizontal = y === v;
+    const pos = wallSide ? (horizontal ? box.y0 : box.x0)-offset : horizontal ? box.y1 + offset : box.x1 + offset;
+    const start = horizontal ? x : y, end = horizontal ? u : v;
+    const xy = (s,p) => horizontal ? [s,p] : [p,s];
+    const [tx,ty] = xy((start+end)/2,pos-2);
+    dimensions.push({tx,ty, angle: horizontal ? 0 : -90, label:mm(Math.abs(end-start)),
+      path: 'M'+[x,y]+' L'+xy(start,pos+3)+' M'+[u,v]+' L'+xy(end,pos+3)+' M'+xy(start,pos)+' L'+xy(end,pos)
+        +' M'+xy(start-2,pos+2)+' L'+xy(start+2,pos-2)+' M'+xy(end-2,pos+2)+' L'+xy(end+2,pos-2)});
+  };
+  dim([0,D],[W,D],16);
+  dim([W,0],[W,D],16);
+  if (outer || cavity || inner) {
+    let start=-negge;
+    for (const length of [outer,cavity,inner]) {
+      if (length>0) dim([reveal-reach,start],[reveal-reach,start+length],1,true);
+      start+=length;
+    }
+    if (side<2) box.x0-=16;
+    else box.y0-=20;
+  }
+  if (rebate) {
+    dim([rebate.depth,rebate.margin],[rebate.depth,rebate.margin+rebate.width],1);
+    dim([0,rebate.margin],[rebate.depth,rebate.margin],1);
+  }
+  const glass = moving ? moving.glass : member.rebate;
+  if(moving) {
+    moving.dims.forEach(([a,b],i)=>dim(a,b,i<2?31:46));
+    box.x1+=15;
+    box.y1+=15;
+  } else if (glass?.width > 0 && glass.depth > 0 && glass.depth < W && glass.width < D) {
+    const outside = glass.position === "buiten" || (glass.type ?? glass.sponningType) === "buitensponning";
+    const y = outside ? glass.width : D - glass.width;
+    dim([W-glass.depth,y],[W,y],31);
+    dim([W-glass.depth,y],[W-glass.depth,outside ? 0 : D],31);
+  }
+  box.x1 += 38;
+  box.y1 += 38;
   return {
-    side, name: SIDE_NAMES[side], shapes: placed, legend, notes,
+    side, name: SIDE_NAMES[side], shapes: placed, legend, notes, dimensions, rebate, seat,
+    glazingRebate: glass, width: W, depth: D, moving:!!moving,opdek:moving?.opdek,joint:moving?.joint,
     orientation: side < 2 ? "plan" : "vertical",
     box: { ...box, width: box.x1 - box.x0, height: box.y1 - box.y0 },
   };
@@ -205,6 +332,10 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const FILL = { frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
 const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };
+Object.assign(FILL, {pane:"#b6e4f5",bead:"#efcd91",gasket:"#253846"});
+Object.assign(FILL,{doorLeaf:"#d89c57",sash:"#e9b879",leafPanel:"#bd895c",heel:"#00816f",threshold:"#8c9daa"});
+Object.assign(FILL,{cavity:"#f2faff",spacer:"#82919b",tray:"#677987",panelBead:"#efcd91"});
+Object.assign(LINE,{drain:["#0073b1",1.3],deflector:["#425463",2],level:["#00816f",1.1]});
 
 /**
  * The section as a standalone SVG for print: drawn 1 unit = 1 mm, shown at
@@ -214,7 +345,7 @@ const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };
 export function aansluitSvg(section, { title = "", outside = "", rows = [], scale = 5 } = {}) {
   const { box } = section;
   const rowHeight = 9, head = title ? 14 : 0, foot = rows.length * rowHeight + 8;
-  const width = Math.max(box.width, 120), total = head + box.height + foot;
+  const width = Math.max(box.width,120,title.length*6,...rows.map(row=>row.length*4.3)), total = head + box.height + foot;
   const path = (points, closed) => "M " + points.map(([x, y]) => `${x} ${y}`).join(" L ") + (closed ? " Z" : "");
   const parts = section.shapes.map((shape) => {
     if (shape.line) {
@@ -224,15 +355,15 @@ export function aansluitSvg(section, { title = "", outside = "", rows = [], scal
     return `<path d="${path(shape.points, true)}" fill="${FILL[shape.kind] || "none"}" stroke="#222" stroke-width="0.5"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`;
   });
   const tags = section.shapes.filter((s) => s.n).map((shape) => {
-    const cx = mm(shape.points.reduce((sum, p) => sum + p[0], 0) / shape.points.length);
-    const cy = mm(shape.points.reduce((sum, p) => sum + p[1], 0) / shape.points.length);
+    const [cx,cy] = shape.tag;
     return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#fff" stroke="#d97706" stroke-width="0.8"/><text x="${cx}" y="${cy + 2.4}" font-size="6.5" text-anchor="middle">${shape.n}</text>`;
   });
   const legend = rows.map((row, i) => `<text x="${box.x0 + 2}" y="${box.y1 + 8 + i * rowHeight}" font-size="6.5">${esc(row)}</text>`);
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${mm(width / scale)}mm" height="${mm(total / scale)}mm" viewBox="${box.x0} ${box.y0 - head} ${width} ${total}" font-family="Inter, Arial, sans-serif">`,
     title ? `<text x="${box.x0 + 2}" y="${box.y0 - 4}" font-size="9" font-weight="bold">${esc(title)}</text>` : "",
-    `<g>${parts.join("")}${tags.join("")}</g>`,
+    `<g>${parts.join("")}${section.shapes.filter(s=>s.anchor).map(s=>`<line x1="${s.anchor[0]}" y1="${s.anchor[1]}" x2="${s.tag[0]}" y2="${s.tag[1]}" stroke="#805821" stroke-width="0.5"/>`).join("")}${tags.join("")}</g>`,
+    ...(section.dimensions || []).map(d => `<path d="${d.path}" stroke="#345876" stroke-width="0.35" fill="none"/><text transform="translate(${d.tx} ${d.ty}) rotate(${d.angle})" text-anchor="middle" font-size="6" fill="#204866">${d.label}</text>`),
     outside ? `<text x="${box.x0 + 3}" y="${box.y0 + 8}" font-size="6.5" fill="#666">${esc(outside)}${section.orientation === "plan" ? " ↑" : " ←"}</text>` : "",
     ...legend,
     "</svg>",

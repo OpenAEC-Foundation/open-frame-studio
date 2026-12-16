@@ -1,5 +1,6 @@
 <script>
-  import { historicalForms, historicalContour } from "../../lib/historicalContours.js";
+  import PhotoTrace from "./PhotoTrace.svelte";
+  import { historicalForms, historicalContour, curveForms } from "../../lib/historicalContours.js";
   import { historicalHead } from "../../lib/ornamentDesign.js";
   import { _, locale } from "svelte-i18n";
   import { invoke } from "../../lib/tauri.js";
@@ -61,6 +62,8 @@
   const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
   let contourText = "";
   let formPreset = "basket";
+  let risePct = 44;
+  $: curvePreview=$currentKozijn&&historicalContour(formPreset,$currentKozijn.frame,$currentKozijn.frame.outerHeight*risePct/100);
 
   $: if ($currentKozijn) {
     editWidth = $currentKozijn.frame.outerWidth;
@@ -428,11 +431,22 @@
           <label>{$_('contour.title')}</label>
           <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(false)}>{$_('contour.whiplash')}</button>
           <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(true)}>{$_('contour.whiplashMirrored')}</button>
+          {#key $currentKozijn.id}
+            <PhotoTrace frame={$currentKozijn.frame} apply={points=>updateFrameShape("polygon",null,null,null,null,points)}/>
+          {/key}
           <label for="historic-contour">{$_('contour.historic')}</label>
           <select id="historic-contour" bind:value={formPreset}>
             {#each historicalForms as [value]}<option {value}>{$_('contour.form.' + value)}</option>{/each}
+            {#each curveForms as [value,name]}<option {value}>{name}</option>{/each}
           </select>
-          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, historicalContour(formPreset, $currentKozijn.frame))}>{$_('contour.apply')}</button>
+          {#if curveForms.some(c=>c[0]===formPreset)}
+            <label for="curve-rise">Booghoogte {Math.round($currentKozijn.frame.outerHeight*risePct/100)} mm</label>
+            <input id="curve-rise" type="range" min="10" max="90" bind:value={risePct}/>
+          {/if}
+          <svg viewBox={"0 0 "+$currentKozijn.frame.outerWidth+" "+$currentKozijn.frame.outerHeight} width="100%" height="125" aria-label="Buitencontour">
+            <polygon points={curvePreview.map(p=>p.join(",")).join(" ")} fill="#18837b22" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2"/>
+          </svg>
+          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, curvePreview)}>{$_('contour.apply')}</button>
           <p class="hint-text">{$_('contour.pointsHint')}</p>
           <textarea rows="7" value={contourText} onblur={applyContourText} spellcheck="false" aria-label={$_('contour.pointsLabel')}></textarea>
         </div>

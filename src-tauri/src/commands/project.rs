@@ -31,6 +31,12 @@ pub fn new_project(
 }
 
 #[tauri::command]
+pub fn update_workshop(state: State<'_, AppState>, project_id: String, payload: String) -> Result<(), String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    project.update_workshop(&project_id, &payload)
+}
+
+#[tauri::command]
 pub fn get_project(state: State<'_, AppState>) -> Result<Project, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?;
     Ok(project.clone())

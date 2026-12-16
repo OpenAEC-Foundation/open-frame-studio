@@ -216,7 +216,6 @@ pub fn generate_workshop_pdf_in(
     let dah = A3_H - 2.0 * margin - tb_h;
 
     let frame = &kozijn.frame;
-    let ow = frame.outer_width as f32;
     let oh = frame.outer_height as f32;
     let geometry = crate::geometry::compute_2d_geometry(kozijn);
     let envelope = geometry.curved_frame.as_ref().map(|curve| curve.outer.bounds());
@@ -380,6 +379,72 @@ pub fn generate_workshop_pdf_in(
             ops.push(Op::DrawLine { line: Line { points, is_closed: false } });
         }
     }
+    let mounted=geometry.hs_study.as_ref().and_then(|h|h.installed.as_ref());
+    if let Some(m)=mounted {
+        for (r,label) in [(&m.moving,"HS"),(&m.fixed,"VAST")] {
+            for s in [0.,m.stile] {
+                let x=sx((r.x+s) as f32);
+                let u=sx((r.x+r.width-s) as f32);
+                let y=sy(oh-(r.y+s) as f32);
+                let v=sy(oh-(r.y+r.height-s) as f32);
+                for (a,b,c,d) in [(x,y,u,y),(u,y,u,v),(u,v,x,v),(x,v,x,y)] {
+                    ops.extend(line_ops(a,b,c,d,DEEP_FORGE,0.65));
+                }
+            }
+            ops.extend(text_ops(label,9.,sx((r.x+r.width/2.) as f32)-3.,sy(oh-(r.y+r.height*0.4) as f32),font_bold(),DEEP_FORGE));
+        }
+        let x=sx(m.handle_x as f32);
+        let y=sy(oh-m.handle_y as f32);
+        ops.extend(line_ops(x,y-46.*sc,x,y+46.*sc,AMBER,2.));
+    }
+    if let Some(d)=&geometry.dts {
+        if let Some(t)=d.track.as_ref().filter(|_|mounted.is_none()) {
+            let top=geometry.cell_rects.iter().filter(|cr|(cr.rect.y+cr.rect.height+d.height-frame.outer_height).abs()<1e-4)
+                .map(|cr|oh-cr.rect.y as f32-4.).next().unwrap_or(oh-67.);
+            for (moving,span) in [(true,t.sliding),(false,t.fixed)] {
+                let gap=if d.hardware.is_some(){0.}else{3.};
+                let (l,r)=(span[0] as f32+gap,span[1] as f32-gap);
+                let top=d.hardware.as_ref().map_or(top,|h|50.+h.fh as f32);
+                let base=if d.hardware.is_some(){50.}else if moving{t.crest as f32+29.}else{d.height as f32+4.};
+                let stile=(if d.hardware.is_some(){92_f32}else{67_f32}).min((r-l)/4.).min((top-base)/4.);
+                if stile<=0.{continue}
+                for inset in [0.,stile] {
+                    let (x,y,w,h)=(sx(l+inset),sy(base+inset),sx(r-inset),sy(top-inset));
+                    for (a,b,c,e) in [(x,y,w,y),(w,y,w,h),(w,h,x,h),(x,h,x,y)] {
+                        ops.extend(line_ops(a,b,c,e,DEEP_FORGE,0.65));
+                    }
+                }
+                let x=sx((l+r)/2.);
+                let y=sy(base+0.61*(top-base));
+                if moving {
+                    if let Some(h)=&d.hardware{
+                        let gx=sx(h.handle_x as f32);
+                        let gy=sy(50.+h.gh as f32);
+                        ops.extend(line_ops(gx,gy-46.*sc,gx,gy+46.*sc,DEEP_FORGE,2.));
+                        for bolt in &h.bolts{
+                            let end=if d.slide_left{l}else{r};
+                            ops.extend(line_ops(sx(end)-2.,sy(65.+*bolt as f32),sx(end)+2.,sy(65.+*bolt as f32),AMBER,1.7));
+                        }
+                    }
+                    let reach=(sx(r)-sx(l))*0.26*if d.slide_left{1.}else{-1.};
+                    ops.extend(line_ops(x-reach,y,x+reach,y,DEEP_FORGE,1.3));
+                    for dy in [-1.6,1.6]{ops.extend(line_ops(x+reach,y,x+reach*0.68,y+dy,DEEP_FORGE,1.3));}
+                }
+                ops.extend(text_ops(if moving{"HS"}else{"VAST"},8.,x-3.,y+4.,font_bold(),DEEP_FORGE));
+            }
+        }
+        for b in &d.blocks {
+            ops.extend(line_ops(sx(b.x as f32),sy(d.timber_start as f32),sx((b.x+b.width) as f32),sy(d.timber_start as f32),DEEP_FORGE,0.8));
+        }
+        if let Some(drain)=&d.drain{
+            for x in &drain.positions{
+                ops.extend(line_ops(sx(*x as f32),sy(drain.outlet[0] as f32-5.),sx(*x as f32),sy(drain.outlet[0] as f32+5.),(0.,0.46,0.62),1.2));
+            }
+        }
+        let label=if d.issue.is_some(){format!("{} {} GEBLOKKEERD - basisprofiel getoond",d.supplier,d.article)}
+            else{format!("{} {} / {} - zie montageblad, hout vanaf +{}",d.supplier,d.series,d.article,d.timber_start)};
+        ops.extend(text_ops(&label,9.,margin+40.,margin+tb_h+5.,font_bold(),DEEP_FORGE));
+    }
     let extra = workshop_dimensions::draw(&mut ops, kozijn, &geometry, [ox, sy(oh)], sc);
 
     let st = if sc < 1.0 { format!("1:{:.1}", 1.0/sc) } else { format!("{:.1}:1", sc) };
@@ -387,12 +452,16 @@ pub fn generate_workshop_pdf_in(
 
     doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
     workshop_dimensions::append_overflow(&mut doc, &kozijn.mark, &extra);
+    if let Some(h)=&geometry.hs_study { hs_sheet::append(&mut doc,&kozijn.mark,h); }
+    if let Some(d)=&geometry.dts { dts_sheet::append(&mut doc,&kozijn.mark,d); }
     if let Some(ops) = connection_page_ops(kozijn, project, lang) {
         doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
     }
     save_doc(&doc, output_path)
 }
 
+mod dts_sheet;
+mod hs_sheet;
 // ── The connection to the wall ─────────────────────────────────
 
 fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32, f32)> {

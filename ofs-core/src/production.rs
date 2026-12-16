@@ -24,6 +24,10 @@ const GASKET_OVERLAP_MM: f64 = 20.0; // gasket overlap at corners
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductionData {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub hs_installation:Option<crate::hs_study::Study>,
+    #[serde(default)]
+    pub kozijn_id: uuid::Uuid,
     pub kozijn_mark: String,
     pub kozijn_name: String,
     pub cut_list: Vec<CutListItem>,
@@ -1624,6 +1628,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let inner_h = kozijn.inner_height();
 
     let geometry = crate::geometry::compute_2d_geometry(kozijn);
+    let hs_installation=geometry.hs_study.as_ref().filter(|h|h.input.mount.is_some()).cloned();
+    let mounted=hs_installation.as_ref().and_then(|h|h.installed.as_ref());
     let mut cut_list = if geometry.curved_frame.is_some() {
         let mut pieces = curved_frame_cuts(kozijn, &geometry);
         pieces.extend(curved_divider_cuts(kozijn, &geometry));
@@ -1899,7 +1905,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             .enumerate()
             .filter(|_| geometry.curved_frame.is_none())
         {
-            if i > 0 && (is_system || col.divider_profile.is_some()) {
+            if i > 0 && (is_system || col.divider_profile.is_some() || geometry.dts.as_ref().is_some_and(|d| d.issue.is_none())) {
                 let div_net = inner_h;
                 cut_list.push(CutListItem {
                     piece_id: format!("{}-TS{}", mark, i),
@@ -2028,7 +2034,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             }
 
             // Hardware list from HardwareSet
-            if let Some(hw) = cell.hardware_set.as_ref().filter(|_| !is_system) {
+            if let Some(hw) = cell.hardware_set.as_ref().filter(|_| !is_system && !mounted.is_some_and(|m|m.cell==i)) {
                 if let Some(ref hinges) = hw.hinges {
                     hardware_list.push(HardwareListItem {
                         piece_id: None,
@@ -2074,7 +2080,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let default_glazing = crate::kozijn::Glazing::default();
     for cr in &geometry.cell_rects {
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
-        if is_system {
+        if is_system && !mounted.is_some_and(|m|m.cell==cr.cell_index) {
             system::hardware(cr, cell, mark, &mut hardware_list);
         }
         let glazing = cell.map(|c| &c.glazing).unwrap_or(&default_glazing);
@@ -2318,9 +2324,76 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // ── Connection to the wall ─────────────────────────────────
     let aansluiting_list = kozijn.frame.aansluiting_items(&mark);
 
+    if let Some(h)=&hs_installation {
+        if let Some(m)=&h.installed {
+            hardware_list.push(HardwareListItem{cell_index:m.cell,piece_id:Some(m.member.clone()),
+                component:"Hefschuifbeslag / controle".into(),description:format!("{} / {}",h.title,h.rows[0]),quantity:1});
+        }
+    }
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    if let Some(msg)=hs_installation.as_ref().and_then(|h|h.issue.as_ref()){
+        bom.push(BomItem{category:"Hefschuifbeslag".into(),description:msg.clone(),unit:"controle".into(),quantity:1.});
+    }
+    if let Some(d) = &geometry.dts {
+        let mut item = |description:String, quantity:usize| bom.push(BomItem{
+            category:d.supplier.clone(),description,unit:"st".into(),quantity:quantity as f64
+        });
+        if let Some(issue)=&d.issue {
+            item(format!("GEBLOKKEERD {} - {}",d.article,issue),1);
+        }else{
+            let stock=d.hardware.as_ref().map_or(d.length,|h|h.sill);
+            item(format!("{} {} - {} mm",d.supplier,d.article,stock),1);
+            if let Some(h)=&d.hardware{
+                for part in &h.items {item(part.clone(),1);}
+            }else{
+            let mut counts=std::collections::BTreeMap::new();
+            for b in &d.blocks { *counts.entry((&b.article,b.width as u32)).or_insert(0)+=1; }
+            for ((id,width),n) in counts {item(format!("Neut {id} / {width}"),n);}
+            let axes:usize=d.blocks.iter().map(|b|b.axes.len()).sum();
+            if !d.backing.is_empty(){item(format!("Achterhout hybride / {} mm (controlemaat)",d.length),1);}
+            if let Some(t)=&d.track{
+                item(format!("{} / looprail {} mm indicatief / {}",t.direction,t.span[1]-t.span[0],t.source),1);
+                item(format!("HS-beslag volgens order / {}",t.fixing),1);
+            }
+            if d.supplier=="DTS" && d.lift {
+                item("HS-montageas / bevestiging volgens order".into(),axes);
+            }else if d.supplier=="DTS" {
+                item("Torx bout 464440".into(),axes);
+                item("Plug 464441".into(),axes);
+            }else{
+                if let Some(detail)=&d.isostone{
+                    if d.lift {item(format!("Vulstrip {}x4 / alleen bij DPS201R",if d.depth==139. {45} else {42}),1);}
+                    item("50.04.228 QuickConnect 14-6 / 14x52".into(),axes);
+                    item("50.04.380 T25 schotelkop 6x100".into(),axes);
+                    item(format!("{} neutschroef (controleer voormontage)",detail.neut_screw),d.blocks.len());
+                    if let Some(article)=&detail.end_set {item(format!("{} PE35 L50 set {}",article,d.article),1);}else{item(format!("PE35 L50 set {} (nummer controleren)",d.article),1);}
+                    if d.blocks.len()>2{item("50.04.215 Stopdop 19x17".into(),2*(d.blocks.len()-2));}
+                }else if axes>0{item(d.fixing.clone(),axes);}else{item(format!("{} / aantal volgens boormal",d.fixing),1);}
+            }
+            item("Dichting neut".into(),d.blocks.len());
+            item(match d.supplier.as_str(){"Holonite"=>"Kozijnbeugel","BUVA IsoStone"=>"Bevestiging spouwlat",_=>"Ankerpositie (type projectafhankelijk)"}.into(),d.anchors.len());
+            }
+            let mut vi=geometry.v_dividers.iter();
+            for cut in &mut cut_list {
+                match cut.member_type {
+                    MemberType::FrameBottom=>{
+                        cut.profile_name=format!("{} {}",d.supplier,d.article);
+                        cut.material=d.supplier.clone();
+                        cut.net_length_mm=stock;
+                        cut.gross_length_mm=stock;
+                    }
+                    MemberType::FrameLeft|MemberType::FrameRight|MemberType::DividerV=>{
+                        if cut.member_type==MemberType::DividerV && !vi.next().is_some_and(|r|d.blocks.iter().any(|b|(b.x-r.x).abs()<1e-5)){continue;}
+                        cut.net_length_mm-=d.timber_start-fw;
+                        cut.gross_length_mm-=d.timber_start-fw+WOOD_PEN_ALLOWANCE_MM;
+                    }
+                    _=>{}
+                }
+            }
+        }
+    }
     // Lengths by the metre and pieces by the piece, the same thing on one line.
     let mut connection = std::collections::BTreeMap::<(String, String, &str), f64>::new();
     for item in &aansluiting_list {
@@ -2355,10 +2428,28 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // Apply the order minimum before calculating material totals. Never fill
+    // an unresolved cut or shorten a larger allowance from the joint model.
+    if matches!(mat, Material::Wood(_)) {
+        for cut in &mut cut_list {
+            let Some(min) = kozijn.stock_minima.get(&cut.piece_id) else { continue };
+            if cut.arc.is_none() && !cut.requires_head_drawing()
+                && cut.miter_left_deg == 90.0 && cut.miter_right_deg == 90.0
+                && cut.profile_name == min.profile_name && cut.material == min.material
+                && (cut.net_length_mm - min.net_length_mm).abs() < 1e-6
+                && cut.gross_length_mm > 0.0 && min.gross_length_mm.is_finite()
+                && min.gross_length_mm > cut.gross_length_mm
+            {
+                cut.gross_length_mm = min.gross_length_mm;
+            }
+        }
+    }
+
     // Formed leaves and dividers with a selected profile have their own stock.
     let mut frame_stock_mm = 0.0;
     let mut other_stock_mm = std::collections::BTreeMap::<(&str, &str), f64>::new();
     for cut in &cut_list {
+        if cut.member_type==MemberType::FrameBottom && geometry.dts.as_ref().is_some_and(|d|d.issue.is_none()) {continue;}
         if cut.requires_head_drawing() || arch_joints
             .iter()
             .any(|j| j.piece_id == cut.piece_id && j.joint.issue.is_some())
@@ -2496,6 +2587,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     }
 
     ProductionData {
+        hs_installation,
+        kozijn_id: kozijn.id,
         kozijn_mark: kozijn.mark.clone(),
         kozijn_name: kozijn.name.clone(),
         cut_list,
@@ -2808,6 +2901,29 @@ mod tests {
             e,
             crate::validation::ValidationError::IncompatibleSashSystem(1, _, _)
         )));
+    }
+
+    #[test]
+    fn stock_minimum_only_extends_matching_stock_and_survives_reload() {
+        let mut k = Kozijn::new("Correctie", "PC", 900.0, 1400.0);
+        let before = compute_production_data(&k);
+        let cut = &before.cut_list[0];
+        let id = cut.piece_id.clone();
+        k.stock_minima.insert(id.clone(), crate::kozijn::StockMinimum {
+            profile_name: cut.profile_name.clone(),
+            material: cut.material.clone(),
+            net_length_mm: cut.net_length_mm,
+            gross_length_mm: cut.gross_length_mm + 16.0,
+        });
+        let mut restored: Kozijn = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
+        let after = compute_production_data(&restored);
+        assert_eq!(after.cut_list[0].gross_length_mm, cut.gross_length_mm + 16.0);
+        assert_eq!(after.cut_list[1].gross_length_mm, before.cut_list[1].gross_length_mm);
+        assert!(after.bom.iter().zip(&before.bom).any(|(a,b)| (a.quantity-b.quantity-0.016).abs()<1e-6));
+        restored.stock_minima.get_mut(&id).unwrap().net_length_mm += 1.0;
+        assert_eq!(compute_production_data(&restored).cut_list[0].gross_length_mm, cut.gross_length_mm);
+        k.stock_minima.get_mut(&id).unwrap().gross_length_mm = 1.0;
+        assert_eq!(compute_production_data(&k).cut_list[0].gross_length_mm, cut.gross_length_mm);
     }
 
     #[test]

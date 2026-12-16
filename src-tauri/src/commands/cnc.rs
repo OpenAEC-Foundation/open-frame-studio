@@ -30,5 +30,11 @@ pub fn get_cnc_parts(
     if kozijn.recovered_from_ifc {
         return Err("CNC-onderdelen zijn niet gevalideerd voor een IFC-basisproject".into());
     }
+    if let Some(h)=ofs_core::geometry::compute_2d_geometry(kozijn).hs_study.filter(|s|s.input.mount.is_some()) {
+        return Err(h.issue.unwrap_or_else(|| format!("{}: geen CNC-vrijgave. {}",h.title,h.tooling.hold.join(" "))));
+    }
+    if ofs_core::dts::selected(kozijn).is_some(){
+        return Err("Leveranciersdorpel vereist controle van de actuele boormal en machineconfiguratie. Zie het montageblad.".into());
+    }
     Ok(ofs_core::cnc::generate_cnc_parts(kozijn))
 }

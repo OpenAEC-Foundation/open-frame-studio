@@ -1179,6 +1179,32 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
     ];
     ifc.add_property_set(oh, "CPset_31", element, &identity);
 
+    let mut fitted_handle = None;
+    if frame.edges.get(3).is_some_and(|e| e.hs_study.as_ref().is_some_and(|h|h.mount.is_some())) {
+        if let Some(h) = crate::geometry::compute_2d_geometry(kozijn).hs_study {
+            let mut props = vec![
+                ifc.add_prop_label("Systeem", &h.title),
+                ifc.add_prop_label("Status", "Controle vereist - geen CNC-vrijgave"),
+                ifc.add_prop_int("OpenPunten", (h.holds.len()+h.tooling.hold.len()+usize::from(h.issue.is_some())) as i64),
+            ];
+            if let Some(m) = h.installed {
+                fitted_handle = Some((m.cell, m.height, m.left));
+                props.extend([
+                    ifc.add_prop_label("Sluitstijl", &m.member),
+                    ifc.add_prop_label("Schuifzijde", if m.left {"Links"} else {"Rechts"}),
+                    ifc.add_prop_real("Tussenruimte_mm", m.axis-m.fixed_axis-m.depth),
+                    ifc.add_prop_real("Greephoogte_mm", m.height),
+                    ifc.add_prop_int("Wagenboringen",h.tooling.drills.len() as i64),
+                    ifc.add_prop_int("VrijeContouren",h.tooling.contours.len() as i64),
+                ]);
+                if let Some(jig)=h.input.mount.and_then(|m|m.jig){
+                    props.push(ifc.add_prop_label("Ordermal",&jig.reference));
+                }
+            }
+            ifc.add_property_set(oh,"OFS_Hefschuif",element,&props);
+        }
+    }
+
     // OFS_KozijnAlgemeen
     {
         let kozijn_type = determine_kozijn_type(cells);
@@ -1392,7 +1418,11 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
                         hinges.load_capacity_kg,
                     ));
                 }
-                if let Some(ref handle) = hw.handle {
+                if let Some((_, height, left)) = fitted_handle.filter(|v| v.0==i) {
+                    props.push(ifc.add_prop_label(&format!("Cel_{}_GreepType", i+1), "Hefschuif"));
+                    props.push(ifc.add_prop_label(&format!("Cel_{}_GreepZijde", i+1), if left {"Links"} else {"Rechts"}));
+                    props.push(ifc.add_prop_real(&format!("Cel_{}_GreepHoogte_mm", i+1), height));
+                } else if let Some(ref handle) = hw.handle {
                     props.push(ifc.add_prop_label(
                         &format!("Cel_{}_GreepType", i + 1),
                         &format!("{:?}", handle.handle_type),
@@ -1755,6 +1785,21 @@ impl IfcWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hs_handle_uses_mounted_datum_in_both_sets() {
+        let project: Project = serde_json::from_str(include_str!("../../../docs/Profielcontrole/Wagenmallen.ofs")).unwrap();
+        let file = std::env::temp_dir().join(format!("hs-{}.ifc",uuid::Uuid::new_v4()));
+        generate_project_ifc_with_lod(&project,file.to_str().unwrap(),LodLevel::Lod200).unwrap();
+        let model=std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(file).unwrap();
+        assert_eq!(model.matches("'OFS_Hefschuif'").count(),6);
+        for height in [1005,1010,973]{
+            for key in ["Cel_1_GreepHoogte_mm","Greephoogte_mm"] {
+                assert_eq!(model.matches(&format!("'{key}','',IFCREAL({height}.000000)")).count(),2);
+            }
+        }
+    }
 
     /// Export a kozijn to a temp file and return the IFC text.
     fn export_to_string(kozijn: &Kozijn) -> String {

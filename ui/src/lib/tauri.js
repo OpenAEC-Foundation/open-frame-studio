@@ -184,6 +184,7 @@ function wasmCommand(cmd, args) {
   try {
     switch (cmd) {
       case "get_project": return J(wasm.get_project());
+      case "update_workshop": return wasm.update_workshop(args.projectId, args.payload);
       case "new_project": return J(wasm.new_project(args?.name || "New", args?.number || ""));
       case "open_project": return J(wasm.open_project_json(args?.json || "{}"));
       case "save_project": return wasm.save_project_json();
@@ -442,6 +443,7 @@ function wasmCommand(cmd, args) {
 
 function browserFallback(cmd, args) {
   switch (cmd) {
+    case "update_workshop": return unavailableInWeb(cmd);
     case "get_project":
       return {
         formatVersion: "1.3",
