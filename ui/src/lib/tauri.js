@@ -231,6 +231,10 @@ function wasmCommand(cmd, args) {
         return typeof wasm.update_aansluiting === "function"
           ? J(wasm.update_aansluiting(args?.id, args?.aansluitingJson))
           : unavailableInWeb(cmd);
+      case "connection_section":
+        return typeof wasm.connection_section === "function" && args?.id
+          ? J(wasm.connection_section(args.id, args.side ?? 0, args.locale || ""))
+          : null;
       case "aansluiting_findings":
         return typeof wasm.aansluiting_findings === "function" && args?.id
           ? J(wasm.aansluiting_findings(args.id))

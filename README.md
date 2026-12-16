@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.1
+# Open Frame Studio v2026.51.5
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,39 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.5 (2026-12-16)
+
+- **Manchet bij de stijlvoet.** Bij een deur op de Premax BU kun je onder Dorpel van de deur "Manchet bij de stijlvoet" aanvinken. De doorsnede tekent dan de manchet van sheet C-310: een dunne huls die uit de neus van de dorpel langs de buitenkant en de binnenkant van het kozijn omhoog loopt, met een lip over de stijl. Hij staat in de legenda met levering door derden.
+
+Beperkingen: gemeten op sheet C-310 en als lijnen getekend (geen eigen deel); niet in de lijsten of de IFC-uitvoer; niet bij de Premax BI, Holonite en DTS.
+
+## Changelog v2026.51.4 (2026-12-16)
+
+- **Dorpels Holonite en DTS.** Naast de Premax BU en BI kun je bij Dorpel van de deur nu de Holonite (binnendraaiende deur, sheet C-324) en de DTS (buitendraaiende deur, sheet C-336) kiezen. Ze komen zoals de tekening ze heeft, als vaste samenstelling van dorpel en onderkant van het deurblad, zonder instelbare speling. De Holonite en DTS staan in de legenda als één dorpel en worden voor het grootste deel als lijnen getekend.
+
+Beperkingen: de lijnen hebben geen nummer, levering of eigen deel; geen manchet; de dorpels staan niet in de lijsten of de IFC-uitvoer.
+
+## Changelog v2026.51.3 (2026-12-16)
+
+De deur in de doorsnede van de aansluiting, naar de sheets C-310 en C-313 van een afkijktekening:
+
+- **Deurblad.** Een deur die aan een zijde van het kozijn grenst, wordt getekend als deurblad van 54 mm met de rand uit de tekening, in een buitensponning (24 mm achter de buitenkant) of in een binnensponning (de binnenkant 7 mm achter de binnenkant van het kozijn, de rand omgekeerd). Het blad staat niet in het hout van het kozijn.
+- **Dorpel van de deur.** Per kozijn te kiezen onder Wand en levering: de kunststof dorpel Premax BU (buitendraaiend) of Premax BI (binnendraaiend), met afschot, trap en holle kamer, in de plaats van de onderdorpel van het kozijn. De speling tussen blad en dorpel is instelbaar.
+- **Raam volgt het afschot.** Het raam in een sponning met afschot (een onderdorpel) volgt het afschot, zodat aan het lage einde geen spleet blijft.
+
+Beperkingen: alleen de Premax-dorpels (de Holonite en DTS uit de tekening nog niet), geen manchet, geen glas of paneel in het deurblad, en de dorpel staat niet in de lijsten of de IFC-uitvoer.
+
+## Changelog v2026.51.2 (2026-12-16)
+
+Het draaiende raam in de doorsnede van de aansluiting, naar sheet C-101 van een afkijktekening:
+
+- **Raam naast het kozijn.** Bij elke zijde waar een draairaam of draaikiepraam aan grenst tekent de doorsnede het raamhout (56 × 78), het glas en de glaslat in de sponning van het kozijn. Een buitensponning of binnensponning wordt uit het kozijnhout gelezen. De kop van het raam heeft dezelfde doorsnede als zijn stijl; de dorpel is in drie delen gezaagd.
+- **Speling instelbaar.** Per kozijn onder Wand en levering: de speling buiten (3,1 mm) en binnen (4,9 mm), en hoe ver het raam achter de buiten- of binnenkant staat. Op een sponning met afschot volgt het raam het afschot.
+- **Drager in de sponning.** De drager zit in de sponning van de muurzijde van het hout (een kalksponning of renovatiesponning) in plaats van tegen het vlak, en de gekozen muurzijde wordt getekend.
+- **Eén doorsnede.** De doorsnede wordt op één plek gemaakt en komt in het paneel, als SVG en op het PDF-blad hetzelfde uit.
+
+Beperkingen: het raamhout is nu vast 56 × 78; geen raam bij deuren of vaste ruiten; een glaslat aan de buitenzijde wordt niet getekend; de zaagsneden in de dorpel van het raam komen uit de tekening en volgen het afschot niet.
 
 ## Changelog v2026.51.1 (2026-12-15)
 

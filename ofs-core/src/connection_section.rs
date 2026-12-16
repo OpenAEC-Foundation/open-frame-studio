@@ -10,8 +10,9 @@
 //! sill below it. In the plan sections outside is up, in the vertical ones it
 //! is left. The sheet has y pointing down.
 
-use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, WaterMaterial};
+use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, RandsponningType, SealType, Threshold, WaterMaterial};
 use crate::kozijn::Frame;
+use serde::Serialize;
 
 /// The language of the texts a document carries. Dutch is what the lists and
 /// older exports have always been in.
@@ -95,6 +96,24 @@ const TEXTS: &[(&str, [&str; 4])] = &[
         "The wall is not filled in; only the frame and the connection are drawn.",
         "Die Wand ist nicht ausgefüllt; nur Rahmen und Anschluss sind gezeichnet.",
         "Duvar girilmedi; yalnızca kasa ve bağlantı çizildi.",
+    ]),
+    ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
+    ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
+    ("leg.threshold", ["Dorpel", "Threshold", "Schwelle", "Eşik"]),
+    ("leg.manchet", ["Manchet", "Collar sleeve", "Manschette", "Manşet"]),
+    ("leg.glass", ["Glas", "Glass", "Glas", "Cam"]),
+    ("leg.bead", ["Glaslat", "Glazing bead", "Glasleiste", "Cam çıtası"]),
+    ("note.noRebate", [
+        "Het kozijn heeft geen sponning waarin het raam kan staan; het raam is niet getekend.",
+        "The frame has no rebate for the window to stand in; the window is not drawn.",
+        "Der Rahmen hat keinen Falz für den Flügel; der Flügel ist nicht gezeichnet.",
+        "Kasada kanadın duracağı lamba yok; kanat çizilmedi.",
+    ]),
+    ("note.beadOutside", [
+        "Een glaslat aan de buitenzijde is niet getekend.",
+        "A glazing bead on the outside is not drawn.",
+        "Eine Glasleiste auf der Außenseite ist nicht gezeichnet.",
+        "Dış taraftaki cam çıtası çizilmedi.",
     ]),
     ("note.negge", [
         "Zonder negge is het buitenblad vanaf de buitenkant van het kozijn getekend.",
@@ -217,8 +236,18 @@ fn delivery_key(delivery: Delivery) -> &'static str {
 const WOOD_SECTIONS: &[(&str, &str, &[[f64; 2]])] = include!(concat!(env!("OUT_DIR"), "/wood_sections.rs"));
 
 /// The part of a section a shape stands for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ShapeKind {
+    /// What a door stands on, and the empty chamber in it.
+    Threshold,
+    Cavity,
+    /// A line of the maker's drawing that is not a part of its own.
+    Drawn,
+    /// The stile of a hinged window, its glass and its glazing bead.
+    Sash,
+    Glass,
+    Bead,
     OuterLeaf,
     Insulation,
     InnerLeaf,
@@ -232,7 +261,8 @@ pub enum ShapeKind {
     Folie,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SectionShape {
     pub kind: ShapeKind,
     /// The number of its legend line.
@@ -244,15 +274,26 @@ pub struct SectionShape {
     pub points: Vec<[f64; 2]>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SectionLegend {
     pub n: usize,
     pub text: String,
     /// Who delivers it, where that is a question for this part.
     pub delivery: Option<&'static str>,
+    /// The same as a code: fabriek, los, derden or nvt.
+    pub delivery_code: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+/// The code of a delivery text in any of the languages.
+fn delivery_code(label: &str) -> Option<&'static str> {
+    ["fabriek", "los", "derden", "nvt"]
+        .into_iter()
+        .find(|code| TEXTS.iter().any(|(key, values)| key.strip_prefix("delivery.") == Some(*code) && values.contains(&label)))
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ConnectionSection {
     pub side: usize,
     pub shapes: Vec<SectionShape>,
@@ -397,19 +438,45 @@ impl Frame {
         self.connection_section_in(side, Lang::Nl)
     }
 
-    /// The section of one side with its texts in `lang`.
+    /// The section of one side with its texts in `lang`, without a window.
     pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        self.connection_section_with(side, lang, None)
+    }
+
+    /// The section of one side, with the stile of the window beside it where
+    /// one is given.
+    pub fn connection_section_with(&self, side: usize, lang: Lang, sash: Option<&SashCell>) -> ConnectionSection {
         let side = side.min(3);
         let supply = &self.aansluiting.supply;
         let wall = &self.aansluiting.wall;
         let edge = self.edges.get(side);
-        let (outline, member_name) = self.member_outline(side);
-        let outline = wall_profile(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type),
-            edge.filter(|e| e.custom_rebate).map(|e| (e.randsponning_depth, e.randsponning_width)));
-        let (outline,member_name)=match edge.and_then(|e|e.dts_article.as_deref()).and_then(crate::dts::profile){
-            Some((_,points)) if side==3 && edge.and_then(|e|e.dts_article.as_deref()).is_some_and(|id|self.frame_depth==crate::dts::profile_depth(id) && self.frame_width==crate::dts::jamb_width(id)) => (points,edge.and_then(|e|e.dts_article.clone())),
-            _=>(outline,member_name)
+        // a door at the sill stands on its threshold where one is chosen, and the frame has no timber sill
+        let threshold_on = side == 3 && self.aansluiting.threshold != Threshold::Geen && sash.is_some_and(|c| c.door);
+        // Holonite and DTS come as the maker draws them: the product and the bottom of the leaf in one piece
+        let assembly: Option<&'static crate::door_sills::Assembly> = match (threshold_on, self.aansluiting.threshold) {
+            (true, Threshold::Holonite) => Some(&crate::door_sills::HOLONITE),
+            (true, Threshold::Dts) => Some(&crate::door_sills::DTS),
+            _ => None,
         };
+        let threshold_bi = threshold_on && self.aansluiting.threshold == Threshold::PremaxBi;
+        let (outline, member_name) = if let Some(a) = assembly {
+            // only the extent matters here: the wall and the seals are placed by it
+            (vec![[0.0, 0.0], [a.height, 0.0], [a.height, 114.0], [0.0, 114.0]], Some(a.name.to_string()))
+        } else if threshold_bi {
+            (PREMAX_BI.to_vec(), Some("Premax BI".to_string()))
+        } else if threshold_on {
+            (PREMAX_BU.to_vec(), Some("Premax BU".to_string()))
+        } else {
+            let (outline, member_name) = self.member_outline(side);
+            let outline = wall_profile(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type),
+                edge.filter(|e| e.custom_rebate).map(|e| (e.randsponning_depth, e.randsponning_width)));
+            let (outline,member_name)=match edge.and_then(|e|e.dts_article.as_deref()).and_then(crate::dts::profile){
+                Some((_,points)) if side==3 && edge.and_then(|e|e.dts_article.as_deref()).is_some_and(|id|self.frame_depth==crate::dts::profile_depth(id) && self.frame_width==crate::dts::jamb_width(id)) => (points,edge.and_then(|e|e.dts_article.clone())),
+                _=>(outline,member_name)
+            };
+            (outline, member_name)
+        };
+        let member_outline = outline.clone();
         let width = outline.iter().map(|p| p[0]).fold(0.0, f64::max);
         let depth = outline.iter().map(|p| p[1]).fold(0.0, f64::max);
 
@@ -418,7 +485,7 @@ impl Frame {
         let mut notes: Vec<&'static str> = Vec::new();
         let number = |text: String, delivery: Option<&'static str>, legend: &mut Vec<SectionLegend>| {
             let n = legend.len() + 1;
-            legend.push(SectionLegend { n, text, delivery });
+            legend.push(SectionLegend { n, text, delivery, delivery_code: delivery.and_then(delivery_code) });
             n
         };
         let who = |d: Delivery| Some(text(lang, delivery_key(d)));
@@ -462,8 +529,213 @@ impl Frame {
 
         // ── the member ──
         let detail = member_name.clone().unwrap_or_else(|| format!("{}×{}", size(width), size(depth)));
-        let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
-        shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
+        if let Some(a) = assembly {
+            let mut named = false;
+            let mut leaf_named = false;
+            for piece in a.pieces {
+                let (kind, label) = if piece.leaf && !leaf_named {
+                    leaf_named = true;
+                    (ShapeKind::Sash, Some(format!("{} {}", text(lang, "leg.door"), size(DOOR_THICKNESS))))
+                } else if piece.leaf {
+                    (ShapeKind::Sash, None)
+                } else if !named {
+                    named = true;
+                    (ShapeKind::Threshold, Some(format!("{} {}", text(lang, "leg.threshold"), a.name)))
+                } else {
+                    (ShapeKind::Threshold, None)
+                };
+                let delivery = if kind == ShapeKind::Threshold { who(supply.waterslag) } else { who(supply.drager) };
+                let n = label.map(|l| number(l, delivery, &mut legend));
+                shapes.push(SectionShape { kind, n, line: false, dash: None, points: piece.points.to_vec() });
+            }
+            for (index, line) in a.lines.iter().enumerate() {
+                // a product that has no piece of its own to number is numbered on its first line
+                let n = if !named && index == 0 {
+                    named = true;
+                    Some(number(format!("{} {}", text(lang, "leg.threshold"), a.name), who(supply.waterslag), &mut legend))
+                } else {
+                    None
+                };
+                shapes.push(SectionShape { kind: ShapeKind::Drawn, n, line: true, dash: None, points: line.to_vec() });
+            }
+        } else if threshold_on {
+            let n = number(format!("{} {detail}", text(lang, "leg.threshold")), who(supply.waterslag), &mut legend);
+            shapes.push(SectionShape { kind: ShapeKind::Threshold, n: Some(n), line: false, dash: None, points: outline });
+            let cavity = if threshold_bi { PREMAX_BI_CAVITY } else { PREMAX_BU_CAVITY };
+            shapes.push(SectionShape { kind: ShapeKind::Cavity, n: None, line: false, dash: None, points: cavity.to_vec() });
+        } else {
+            let n = number(format!("{} {detail}", text(lang, "leg.frame")), None, &mut legend);
+            shapes.push(SectionShape { kind: ShapeKind::Frame, n: Some(n), line: false, dash: None, points: outline });
+        }
+
+        // ── the stile of a hinged window beside the jamb ──
+        let mut sash_notes = false;
+        let mut sash_shapes: Vec<(SectionShape, String, Option<&'static str>)> = Vec::new();
+        if let Some(cell) = sash.filter(|_| assembly.is_none()) {
+            let raam = &self.aansluiting.raam;
+            let (outside_rebate, inside_rebate) = rebates(&member_outline);
+            let pick = if threshold_bi {
+                // the leaf of an inward opening door stands against the inside of the frame
+                Some((Rebate { floor: 0.0, shoulder: 0.0 }, false))
+            } else if threshold_on {
+                // the threshold of an outward opening door: the leaf stands in the rebate from the outside
+                outside_rebate.map(|r| (r, true))
+            } else {
+                match (cell.outward, outside_rebate, inside_rebate) {
+                    (Some(true), Some(r), _) => Some((r, true)),
+                    (_, _, Some(r)) => Some((r, false)),
+                    (_, Some(r), None) => Some((r, true)),
+                    _ => None,
+                }
+            };
+            match pick {
+                None => notes.push("noRebate"),
+                Some((rebate, from_outside)) => {
+                    // from the outside the sash stands behind the face; from the inside its inside face
+                    // is level with the frame, but a sash thicker than the rebate stands out beyond it
+                    let thick = if cell.door { DOOR_THICKNESS } else { SASH_THICKNESS };
+                    // a door that opens inward has its leaf the other way round across its thickness
+                    let mirrored = cell.door && !from_outside;
+                    let y0 = if from_outside {
+                        if cell.door { raam.door_behind_outside_mm } else { raam.behind_outside_mm }
+                    } else if cell.door {
+                        depth - raam.door_inside_recess_mm - thick
+                    } else {
+                        (depth - raam.inside_recess_mm - thick).max(rebate.shoulder)
+                    };
+                    // the wall-side edge runs to 38.1 behind the outside face of a sash, to 36.1 of a door
+                    let edge_end = if cell.door { DOOR_EDGE_END } else { 38.1 } + 0.1;
+                    // The wall-side edge of the sash runs from 2.2 to 38.2 behind its outside face. The room
+                    // is set at both ends of it, from the floor of the rebate as it is there: on a floor with
+                    // a fall (a sill) the sash follows the fall, so there is no gap at its low end.
+                    let width = member_outline.iter().map(|p| p[0]).fold(0.0, f64::max);
+                    let floor_at = |v: f64| Some(rightmost_at(&member_outline, y0 + v)).filter(|x| x.is_finite() && *x < width - 1.0);
+                    // the ends of the edge: where the room is set (the other way round on a mirrored leaf)
+                    let (end_a, end_b) = if mirrored { (thick - 2.2, thick - edge_end) } else { (2.2, edge_end) };
+                    let (floor_out, floor_in) = match (floor_at(end_a), floor_at(end_b)) {
+                        (Some(out), Some(inside)) => (out, inside),
+                        _ => {
+                            let flat = floor_under(&member_outline, y0 + end_a.min(end_b), y0 + end_a.max(end_b)).unwrap_or(rebate.floor);
+                            (flat, flat)
+                        }
+                    };
+                    // the edge has a draft of 1.9 over its height of its own; the rest is what the floor and the room ask
+                    // a door leaf on its threshold has the room of the drawing, which is more than a window's
+                    let (room_out, room_in) = if threshold_on {
+                        (raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm)
+                    } else {
+                        (raam.clearance_out_mm, raam.clearance_in_mm)
+                    };
+                    let draft = if threshold_bi { 0.0 } else { (floor_in - floor_out) + (room_in - room_out) - SASH_DRAFT };
+                    let door_edge: Vec<[f64; 2]> = if threshold_bi {
+                        DOOR_FLAT.to_vec()
+                    } else if mirrored {
+                        DOOR.iter().map(|p| [p[0], DOOR_THICKNESS - p[1]]).collect()
+                    } else {
+                        DOOR.to_vec()
+                    };
+                    // the head of the sash is the section of its stile; the sill is cut in three along the fall
+                    let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
+                        let drafted = |p: &[f64; 2]| p[0] < 4.0 && if mirrored { p[1] <= thick - 30.0 } else { p[1] >= 30.0 };
+                        let adjust = |p: &[f64; 2]| [x0 + if drafted(p) { p[0] + draft } else { p[0] }, y0 + p[1]];
+                        if cell.door {
+                            vec![door_edge.iter().map(adjust).collect()]
+                        } else if side == 3 {
+                            SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
+                        } else {
+                            vec![SASH.iter().map(adjust).collect()]
+                        }
+                    };
+                    // The sash does not stand in the wood of the frame: where the fall of a sill and its lip
+                    // would have it do so, it is set out until it clears.
+                    let start = if threshold_bi {
+                        // a flat bottom over the highest point of the threshold under the leaf
+                        let mut top = f64::NEG_INFINITY;
+                        let mut y = y0;
+                        while y <= y0 + thick {
+                            top = top.max(rightmost_at(&member_outline, y + 0.01));
+                            y += 0.5;
+                        }
+                        top + raam.door_bi_clearance_mm
+                    } else {
+                        floor_out + room_out
+                    };
+                    let mut x0 = start;
+                    while !threshold_bi && x0 - start < 15.0 && collides(&member_outline, &sash_pieces(x0)) {
+                        x0 += 0.1;
+                    }
+                    let x0 = mm(x0);
+                    let place = |u: f64, v: f64| [x0 + u, y0 + v];
+                    let pieces = sash_pieces(x0);
+                    for (index, outline) in pieces.into_iter().enumerate() {
+                        let label = if index == 0 && cell.door {
+                            format!("{} {}", text(lang, "leg.door"), size(DOOR_THICKNESS))
+                        } else if index == 0 {
+                            format!("{} {} × {}", text(lang, "leg.sash"), size(SASH_THICKNESS), size(SASH_FACE))
+                        } else {
+                            String::new()
+                        };
+                        sash_shapes.push((
+                            SectionShape { kind: ShapeKind::Sash, n: None, line: false, dash: None, points: outline },
+                            label,
+                            None,
+                        ));
+                    }
+                    if !cell.door {
+                    // the glass stands 4 from the floor of the pocket, the bead 3 beyond it
+                    let glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 23.8 };
+                    let (outer, inner) = (
+                        cell.panes.first().copied().unwrap_or(5.0).min(glass / 2.0),
+                        cell.panes.last().copied().filter(|_| cell.panes.len() > 1).unwrap_or(4.0).min(glass / 2.0),
+                    );
+                    let cavity = (glass - outer - inner).max(0.0);
+                    let rect_at = |v0: f64, v1: f64| vec![place(GLASS_U0, v0), place(GLASS_U1, v0), place(GLASS_U1, v1), place(GLASS_U0, v1)];
+                    let glass_v0 = POCKET_V0 + 4.0;
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect_at(glass_v0, glass_v0 + outer) },
+                        format!("{} {}-{}-{} ({} mm)", text(lang, "leg.glass"), size(outer), size((cavity * 10.0).round() / 10.0), size(inner), size(glass)),
+                        None,
+                    ));
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect_at(glass_v0 + glass - inner, glass_v0 + glass) },
+                        String::new(),
+                        None,
+                    ));
+                    if cell.bead_inside {
+                        let (su, sv) = (cell.bead_u / BEAD_U, cell.bead_v / BEAD_V);
+                        let bead_v0 = glass_v0 + glass + 3.0;
+                        let bead: Vec<[f64; 2]> = BEAD
+                            .iter()
+                            .map(|&[u, v]| place(POCKET_U + (u - POCKET_U) * su, bead_v0 + v * sv))
+                            .collect();
+                        sash_shapes.push((
+                            SectionShape { kind: ShapeKind::Bead, n: None, line: false, dash: None, points: bead },
+                            format!("{} {} × {}", text(lang, "leg.bead"), size(cell.bead_v), size(cell.bead_u)),
+                            None,
+                        ));
+                    } else {
+                        sash_notes = true;
+                    }
+                    }
+                }
+            }
+        }
+        if sash_notes {
+            notes.push("beadOutside");
+        }
+        // the manchet stands on the threshold the sheet draws it on
+        if threshold_on && !threshold_bi && assembly.is_none() && self.aansluiting.manchet {
+            for (index, line) in MANCHET.iter().enumerate() {
+                let n = (index == 0).then(|| number(text(lang, "leg.manchet").to_string(), who(supply.waterslag), &mut legend));
+                shapes.push(SectionShape { kind: ShapeKind::Drawn, n, line: true, dash: None, points: line.to_vec() });
+            }
+        }
+        for (mut shape, label, delivery) in sash_shapes {
+            if !label.is_empty() {
+                shape.n = Some(number(label, delivery, &mut legend));
+            }
+            shapes.push(shape);
+        }
 
         // ── the carrier and the other timber ──
         let loose = edge.map(|e| e.overig.as_slice()).unwrap_or(&[]);
@@ -562,6 +834,252 @@ pub fn side_name(side: usize, lang: Lang) -> &'static str {
 /// What is missing for a complete drawing, as a sentence.
 pub fn note_text(note: &str, lang: Lang) -> &'static str {
     text(lang, &format!("note.{note}"))
+}
+
+
+/// The stile of a hinged window as the maker's drawing has it (C-101,
+/// "56X78"): thickness 56 through the wall, 78 across, with the pocket for the
+/// glass on the daylight side. Local coordinates of the sash: u from the wall
+/// side of the sash to the daylight side, v from its outside face to its
+/// inside face. The arcs of the drawing are corners.
+const SASH_THICKNESS: f64 = 56.0;
+const SASH_FACE: f64 = 78.0;
+const SASH_DRAFT: f64 = 1.9;
+const SASH: [[f64; 2]; 15] = [
+    [61.0, 54.0], [59.0, 56.0], [21.0, 56.0], [19.0, 54.0], [19.0, 45.0], [25.0, 45.0], [25.0, 40.0],
+    [3.9, 40.0], [1.9, 38.2], [0.0, 2.2], [2.0, 0.0], [72.6, 0.0], [75.5, 2.5], [78.0, 13.0], [61.0, 13.0],
+];
+/// The sill of the sash (C-101, ONDERDORPEL): the same outline as the stile,
+/// with the notch of the drip at its wall side and two saw cuts along the fall,
+/// so that it comes in three pieces: the upper rail, the wedge between the cuts
+/// and the lower piece with the nose.
+const SASH_SILL: [&[[f64; 2]]; 3] = [
+    &[
+        [59.0, 56.0], [61.0, 54.0], [61.0, 27.0], [57.0, 27.0], [57.0, 26.8], [6.2, 14.7], [6.2, 14.8], [0.7, 14.8],
+        [1.9, 38.1], [3.9, 40.0], [25.0, 40.0], [25.0, 45.0], [19.0, 45.0], [19.0, 54.0], [21.0, 56.0],
+    ],
+    &[[61.0, 26.8], [61.0, 21.0], [6.2, 8.5], [6.2, 14.7]],
+    &[
+        [57.0, 21.0], [61.0, 21.0], [61.0, 13.0], [78.0, 13.0], [75.4, 2.2], [72.5, 0.0], [2.0, 0.0], [0.0, 2.1],
+        [0.3, 7.0], [6.2, 8.5],
+    ],
+];
+/// The leaf of a door (C-310, "Kader 5500-S"): 54 thick, with the same edge as
+/// the sash (the draft, the step of the draught strip) and no pocket for glass
+/// in the stretch the section shows. The drawing breaks the leaf off; so does
+/// this, at 90.
+const DOOR_THICKNESS: f64 = 54.0;
+const DOOR_CROP: f64 = 90.0;
+const DOOR_EDGE_END: f64 = 36.1;
+const DOOR: [[f64; 2]; 11] = [
+    [0.0, 2.1], [2.0, 0.0], [DOOR_CROP, 0.0], [DOOR_CROP, 54.0], [21.0, 54.0], [19.0, 52.0], [19.0, 43.0],
+    [25.0, 43.0], [25.0, 38.0], [3.9, 38.0], [1.9, 36.1],
+];
+/// The threshold of an outward opening door (C-310, "Premax BU"): 114 deep, a
+/// slope of 10 degrees to the outside, the step the door leaf has its notch
+/// for, and a chamber. Local coordinates of a sill: x from the wall side up,
+/// y across the depth from the outside. The arcs of the drawing are corners.
+const PREMAX_BU: [[f64; 2]; 9] = [
+    [45.3, 114.0], [48.3, 111.0], [48.3, 69.0], [46.3, 67.0], [31.3, 67.0], [19.9, 2.5], [16.9, 0.0], [0.0, 0.0],
+    [0.0, 114.0],
+];
+const PREMAX_BU_CAVITY: [[f64; 2]; 4] = [[7.6, 40.6], [19.3, 40.6], [19.3, 103.3], [7.6, 103.3]];
+/// The leaf of an inward opening door (C-313) has the same edge, the other way
+/// round across its thickness; the bottom of the leaf on a Premax BI is flat,
+/// with a chamfer of 1.5.
+const DOOR_FLAT: [[f64; 2]; 6] = [
+    [0.0, 1.5], [1.5, 0.0], [DOOR_CROP, 0.0], [DOOR_CROP, 54.0], [1.5, 54.0], [0.0, 52.5],
+];
+/// The threshold of an inward opening door (C-313, "Premax BI"): 114 deep, a
+/// slope of 7 degrees to the outside, a step and a ribbed top, and a chamber.
+/// The shallow curves of the ribs are corners.
+const PREMAX_BI: [[f64; 2]; 15] = [
+    [0.0, 0.0], [9.1, 0.0], [12.1, 2.6], [20.9, 73.0], [35.7, 73.0], [38.7, 76.0], [38.7, 80.9], [35.7, 84.8],
+    [38.7, 88.7], [38.7, 96.5], [35.7, 100.4], [38.7, 104.2], [38.7, 111.0], [35.7, 114.0], [0.0, 114.0],
+];
+const PREMAX_BI_CAVITY: [[f64; 2]; 4] = [[4.6, 44.5], [12.1, 44.5], [12.1, 98.7], [4.6, 98.7]];
+/// The manchet round the foot of the stijl of a door on a Premax BU (C-310,
+/// "Manchet"): a thin sleeve that rises from the nose of the threshold along
+/// the outside and the inside of the frame to 78.3, with its top lips over the
+/// stijl either side of the leaf. Drawn as the sheet has it, in lines.
+const MANCHET: [[[f64; 2]; 2]; 8] = [
+    [[16.9, 0.0], [73.3, 0.0]], [[73.3, 0.0], [76.3, 3.0]], [[76.3, 3.0], [76.3, 24.0]], [[78.3, 0.0], [78.3, 24.0]],
+    [[76.3, 78.0], [76.3, 111.0]], [[78.3, 78.0], [78.3, 114.0]], [[73.3, 114.0], [76.3, 111.0]], [[45.3, 114.0], [73.3, 114.0]],
+];
+/// The pocket of the sash holds the glass from v = 13; the glass stands 4 from its floor.
+const POCKET_V0: f64 = 13.0;
+const POCKET_U: f64 = 61.0;
+const GLASS_U0: f64 = 65.0;
+const GLASS_U1: f64 = 106.3;
+/// The glazing bead of the drawing, 15 by 17, with its nose.
+const BEAD_U: f64 = 17.0;
+const BEAD_V: f64 = 15.0;
+const BEAD: [[f64; 2]; 8] = [
+    [61.0, 0.0], [78.0, 0.0], [75.5, 12.6], [72.6, 15.0], [68.0, 15.0], [65.0, 12.0], [65.0, 11.0], [61.0, 11.0],
+];
+
+/// The window beside a jamb: what the section needs of its cell.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SashCell {
+    pub glass_mm: f64,
+    /// The thickness of the panes, outermost first; empty where it is not known.
+    pub panes: Vec<f64>,
+    pub bead_v: f64,
+    pub bead_u: f64,
+    pub bead_inside: bool,
+    /// Opens outward (`Some(true)`), inward, or it is not said.
+    pub outward: Option<bool>,
+    /// A door leaf and not a window: its edge only, no glass.
+    pub door: bool,
+}
+
+/// How far the member goes toward the daylight side at depth `y`.
+fn rightmost_at(points: &[[f64; 2]], y: f64) -> f64 {
+    let mut right = f64::NEG_INFINITY;
+    for i in 0..points.len() {
+        let [xa, ya] = points[i];
+        let [xb, yb] = points[(i + 1) % points.len()];
+        if ya == yb || y < ya.min(yb) || y >= ya.max(yb) {
+            continue;
+        }
+        right = right.max(xa + (xb - xa) * (y - ya) / (yb - ya));
+    }
+    right
+}
+
+/// How far a point is from the nearest edge of the outline.
+fn edge_distance(polygon: &[[f64; 2]], p: [f64; 2]) -> f64 {
+    let mut nearest = f64::INFINITY;
+    for i in 0..polygon.len() {
+        let (a, b) = (polygon[i], polygon[(i + 1) % polygon.len()]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let length2 = dx * dx + dy * dy;
+        let t = if length2 == 0.0 { 0.0 } else { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0) };
+        nearest = nearest.min((p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy));
+    }
+    nearest
+}
+
+/// Whether a point lies in the outline, and not on its edge (ray casting).
+fn inside(polygon: &[[f64; 2]], p: [f64; 2]) -> bool {
+    if edge_distance(polygon, p) < 0.05 {
+        return false;
+    }
+    let mut within = false;
+    let mut j = polygon.len().wrapping_sub(1);
+    for i in 0..polygon.len() {
+        let (a, b) = (polygon[i], polygon[j]);
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+            within = !within;
+        }
+        j = i;
+    }
+    within
+}
+
+/// Whether the pieces of a sash stand in the wood of the member: a corner of
+/// one lies in the other.
+fn collides(member: &[[f64; 2]], pieces: &[Vec<[f64; 2]>]) -> bool {
+    pieces.iter().any(|piece| {
+        piece.iter().any(|p| inside(member, *p)) || member.iter().any(|p| inside(piece, *p))
+    })
+}
+
+/// The floor of the rebate under a sash standing over the stretch `y0..y1`:
+/// the highest the member comes there, short of the full width. A floor with
+/// a fall (a sill) is met at its high end, where the sash rests; a lip at the
+/// shoulder is not part of it.
+fn floor_under(points: &[[f64; 2]], y0: f64, y1: f64) -> Option<f64> {
+    let width = points.iter().map(|p| p[0]).fold(0.0, f64::max);
+    let mut floor = f64::NEG_INFINITY;
+    let mut y = y0;
+    while y <= y1 {
+        let x = rightmost_at(points, y + 0.01);
+        if x.is_finite() && x < width - 1.0 {
+            floor = floor.max(x);
+        }
+        y += 0.5;
+    }
+    floor.is_finite().then_some(mm(floor))
+}
+
+/// The rebate of a member on the daylight side: where its floor is and where
+/// it ends along the depth (its shoulder).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Rebate {
+    floor: f64,
+    shoulder: f64,
+}
+
+/// The rebate of a member on the daylight side, from the outside face and from
+/// the inside face: where the member is cut back from its full width.
+fn rebates(points: &[[f64; 2]]) -> (Option<Rebate>, Option<Rebate>) {
+    let width = points.iter().map(|p| p[0]).fold(0.0, f64::max);
+    let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+    let rightmost = |y: f64| rightmost_at(points, y);
+    let cut = |y: f64| rightmost(y) < width - 1.0;
+    let scan = |start: f64, step: f64| -> Option<Rebate> {
+        if !cut(start) {
+            return None;
+        }
+        let (mut y, mut floor) = (start, f64::INFINITY);
+        while y > 0.0 && y < depth && cut(y) {
+            floor = floor.min(rightmost(y));
+            y += step;
+        }
+        floor.is_finite().then(|| {
+            // the shoulder is a corner of the outline: the one the scan stopped next to
+            let at = points.iter().map(|p| p[1]).filter(|v| (v - y).abs() < 0.6).fold(f64::NAN, |best, v| if best.is_nan() || (v - y).abs() < (best - y).abs() { v } else { best });
+            Rebate { floor: mm(floor), shoulder: mm(if at.is_nan() { y.clamp(0.0, depth) } else { at }) }
+        })
+    };
+    (scan(0.01, 0.5), scan(depth - 0.01, -0.5))
+}
+
+impl crate::kozijn::Kozijn {
+    /// The window beside a side of the frame: the hinged cell at the outer edge
+    /// of the frame on that side. A window that is not at the frame stands
+    /// against a divider.
+    fn sash_beside(&self, side: usize) -> Option<SashCell> {
+        use crate::kozijn::PanelType;
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        let rects = &geometry.cell_rects;
+        // the cell that reaches furthest toward this side
+        let edge = |cr: &crate::geometry::CellRect| match side {
+            0 => cr.rect.x,
+            1 => -(cr.rect.x + cr.rect.width),
+            2 => cr.rect.y,
+            _ => -(cr.rect.y + cr.rect.height),
+        };
+        let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
+        let cr = rects.iter().find(|cr| {
+            edge(cr) <= outermost + 1.0
+                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door))
+        })?;
+        let cell = self.cells.get(cr.cell_index)?;
+        let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
+        let bead = cell.glaslat.as_ref();
+        Some(SashCell {
+            glass_mm: cell.glazing.thickness_mm,
+            panes: cell.glazing.panes.iter().map(|p| p.thickness_mm).collect(),
+            bead_v: usual(bead.map_or(0.0, |b| b.width_mm), BEAD_V),
+            bead_u: usual(bead.map_or(0.0, |b| b.height_mm), BEAD_U),
+            bead_inside: bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
+            door: cell.panel_type == PanelType::Door,
+            outward: match cell.opening_direction {
+                Some(crate::kozijn::OpeningDirection::Outward) => Some(true),
+                Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
+                _ => None,
+            },
+        })
+    }
+
+    /// The section of one side of the frame with its texts in `lang`: the
+    /// connection to the wall and, beside a jamb, the stile of the window.
+    pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        let sash = if self.frame.aansluiting.raam.show { self.sash_beside(side) } else { None };
+        self.frame.connection_section_with(side, lang, sash.as_ref())
+    }
 }
 
 #[cfg(test)]
@@ -816,5 +1334,316 @@ mod tests {
         k.frame.set_edge_config(0, &serde_json::to_string(&edge).unwrap()).unwrap();
         let carrier = bounds(&of(&k.frame.connection_section(0), ShapeKind::Carrier)[0].points);
         assert_eq!((carrier[0], carrier[2]), (0.0, 10.0));
+    }
+
+    fn with_outline(k: &mut Kozijn, outline: Vec<[f64; 2]>) {
+        let profile = crate::profile::ProfileDefinition {
+            id: "eigen".into(), name: "Eigen".into(), material: "wood".into(), material_subtype: None,
+            width: 67.0, depth: 114.0, sightline: 0.0, glazing_rebate: 0.0, cross_section: outline,
+            details: Default::default(), uf_value: 0.0, applicable_as: vec![], sponning: None, kvt_type: None,
+            profile_series: None, is_parametric: false, groove_figures: vec![], glaslat_width: None,
+            glaslat_height: None, achterhout: None, glasinval: None,
+        };
+        k.frame.member_profiles = std::sync::Arc::new([("eigen".to_string(), profile)].into_iter().collect());
+        k.frame.profile = crate::profile::ProfileRef { id: "eigen".into(), name: "Eigen".into() };
+        k.frame.left_profile = None;
+        k.frame.right_profile = None;
+    }
+
+    fn hinged(k: &mut Kozijn) {
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        k.cells[0].glazing.thickness_mm = 23.8;
+        k.cells[0].glazing.panes = vec![
+            crate::kozijn::Pane { thickness_mm: 5.0, pane_type: "float".into() },
+            crate::kozijn::Pane { thickness_mm: 4.0, pane_type: "float".into() },
+        ];
+    }
+
+    #[test]
+    fn the_stile_of_a_hinged_window_stands_in_the_rebate_beside_the_jamb() {
+        let mut k = kozijn();
+        // a fixed pane has no stile to draw
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+        hinged(&mut k);
+        // the library frame has its rebate on the inside (17 deep from 50, 51 wide): the sash stands in it,
+        // 3.1 from the floor; being 56 thick it starts at the shoulder (63) and stands 5 out beyond the frame
+        let s = k.connection_section_in(0, Lang::Nl);
+        let sash = of(&s, ShapeKind::Sash);
+        assert_eq!(sash.len(), 1);
+        assert_eq!(bounds(&sash[0].points), [53.1, 63.0, 131.1, 119.0]);
+        // the glass 4 from the floor of the pocket: 5 mm outer pane and 4 mm inner pane, cavity 14.8
+        let panes = of(&s, ShapeKind::Glass);
+        assert_eq!(panes.len(), 2);
+        assert_eq!(bounds(&panes[0].points), [118.1, 80.0, 159.4, 85.0]);
+        assert_eq!(bounds(&panes[1].points), [118.1, 99.8, 159.4, 103.8]);
+        // the bead 3 beyond the glass, 15 thick and 17 deep as the drawing has it
+        let bead = bounds(&of(&s, ShapeKind::Bead)[0].points);
+        assert_eq!((bead[0], bead[2]), (114.1, 131.1));
+        assert_eq!((bead[1], bead[3]), (106.8, 121.8));
+        let texts: Vec<&str> = s.legend.iter().map(|l| l.text.as_str()).collect();
+        assert!(texts.contains(&"Raamhout 56 × 78"), "{texts:?}");
+        assert!(texts.contains(&"Glas 5-14.8-4 (23.8 mm)"), "{texts:?}");
+        assert!(texts.contains(&"Glaslat 15 × 17"), "{texts:?}");
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the right jamb is the mirror, and the window can be left out
+        let right = bounds(&of(&k.connection_section_in(1, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert_eq!((right[0], right[2]), (-131.1, -53.1));
+        k.frame.set_aansluiting(r#"{"raam":{"show":false}}"#).unwrap();
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn the_manchet_stands_round_the_foot_of_the_stijl_on_a_premax_bu() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu"}"#).unwrap();
+        let count = |k: &Kozijn| k.connection_section_in(3, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Drawn).count();
+        assert_eq!(count(&k), 0, "without it there is no manchet");
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","manchet":true}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        let lines: Vec<&SectionShape> = s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).collect();
+        assert_eq!(lines.len(), 8);
+        assert!(lines.iter().all(|l| l.line && l.points.len() == 2));
+        assert!(s.legend.iter().any(|l| l.text == "Manchet"), "{:?}", s.legend);
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the sheet turns a sill: the top lips lie at 76.3 and 78.3 over the outside and the inside of the frame
+        let top: Vec<f64> = lines.iter().filter(|l| l.points.iter().all(|p| p[1] <= -76.0)).map(|l| -l.points[0][1]).collect();
+        assert!(top.contains(&76.3) && top.contains(&78.3), "{top:?}");
+        // it rises from the nose of the threshold (16.9) and stands at the outside and the inside end of the depth
+        let all: Vec<[f64; 2]> = lines.iter().flat_map(|l| l.points.iter().copied()).collect();
+        let b = bounds(&all);
+        assert_eq!((b[0], b[2], b[1], b[3]), (0.0, 114.0, -78.3, -16.9));
+        // on another threshold, or without a door, it is not drawn
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi","manchet":true}"#).unwrap();
+        assert_eq!(count(&k), 0);
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","manchet":true}"#).unwrap();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert_eq!(count(&k), 0);
+        assert_eq!(text(Lang::De, "leg.manchet"), "Manschette");
+    }
+
+    #[test]
+    fn holonite_and_dts_come_as_the_maker_draws_them() {
+        use crate::door_sills::{DTS, HOLONITE};
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // Holonite: the blue pieces and the lines of the sheet, in the place of the sill of the frame
+        k.frame.set_aansluiting(r#"{"threshold":"holonite"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert!(of(&s, ShapeKind::Frame).is_empty() && of(&s, ShapeKind::Sash).is_empty());
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), HOLONITE.pieces.len());
+        assert_eq!(s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).count(), HOLONITE.lines.len());
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Holonite"), "{:?}", s.legend);
+        // the product is 116 wide, standing 3.5 outside the frame, and 52 high (the sheet turns a sill)
+        let all: Vec<[f64; 2]> = of(&s, ShapeKind::Threshold).iter().flat_map(|p| p.points.iter().copied()).collect();
+        let b = bounds(&all);
+        assert_eq!((b[0], b[1], b[2], b[3]), (-3.5, -52.0, 112.5, 0.0));
+        // DTS: its lines, and the two pieces of the bottom of the leaf
+        k.frame.set_aansluiting(r#"{"threshold":"dts"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert_eq!(of(&s, ShapeKind::Sash).len(), DTS.pieces.len());
+        assert!(of(&s, ShapeKind::Threshold).is_empty());
+        assert_eq!(s.shapes.iter().filter(|x| x.kind == ShapeKind::Drawn).count(), DTS.lines.len());
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel DTS") && s.legend.iter().any(|l| l.text == "Deurblad 54"), "{:?}", s.legend);
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // the leaf stands 24 behind the outside face, as in the drawing
+        let leaf: Vec<[f64; 2]> = of(&s, ShapeKind::Sash).iter().flat_map(|p| p.points.iter().copied()).collect();
+        assert_eq!((bounds(&leaf)[0], bounds(&leaf)[2]), (24.0, 78.0));
+        // a window at the sill is not touched, and nothing else of the frame moves
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert!(s.legend.len() > 3 && of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Drawn).is_empty());
+        assert_eq!(text(Lang::En, "leg.door"), "Door leaf");
+    }
+
+    #[test]
+    fn an_inward_opening_door_has_its_leaf_the_other_way_round_and_a_flat_bottom_on_its_threshold() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // the library frame has its rebate on the inside: the leaf has its inside face 7 behind the frame's
+        let s = k.connection_section_in(0, Lang::Nl);
+        let leaf = of(&s, ShapeKind::Sash);
+        assert_eq!(bounds(&leaf[0].points), [53.1, 53.0, 143.1, 107.0]);
+        // the edge is that of the outward leaf, mirrored across its thickness: the notch is on the outside end
+        let notch = leaf[0].points.iter().find(|p| (p[1] - (53.0 + 54.0 - 38.0)).abs() < 1e-6 && p[0] > 60.0).copied();
+        assert!(notch.is_some(), "{:?}", leaf[0].points);
+        // nothing of the leaf stands in the wood of the frame
+        let outline = k.frame.member_outline(0).0;
+        assert!(!collides(&outline, &[leaf[0].points.clone()]));
+        // an outward opening door is not mirrored
+        let outward = of(&{ let mut o = kozijn(); o.cells[0].panel_type = crate::kozijn::PanelType::Door; with_outline(&mut o, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]); o.connection_section_in(0, Lang::Nl) }, ShapeKind::Sash)[0].points.clone();
+        assert_eq!(bounds(&outward)[1], 24.0);
+        // on its threshold: the bottom is flat, 4 over the highest point (38.7) of the Premax BI
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Premax BI"), "{:?}", s.legend);
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), 1);
+        assert_eq!(of(&s, ShapeKind::Cavity).len(), 1);
+        assert!(of(&s, ShapeKind::Frame).is_empty());
+        let sill = bounds(&of(&s, ShapeKind::Threshold)[0].points);
+        assert_eq!(sill, [0.0, -38.7, 114.0, 0.0]);
+        let leaf = bounds(&of(&s, ShapeKind::Sash)[0].points);
+        assert_eq!((leaf[0], leaf[2]), (53.0, 107.0));
+        assert!((-leaf[3] - 42.7).abs() < 1e-6, "{leaf:?}");
+        assert_eq!(of(&s, ShapeKind::Sash)[0].points.len(), 6, "a flat bottom, with its chamfers");
+        // the room is the maker's
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bi","raam":{"doorBiClearanceMm":6.0,"doorInsideRecessMm":10.0}}"#).unwrap();
+        let moved = bounds(&of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert_eq!((moved[0], moved[2]), (50.0, 104.0));
+        assert!((-moved[3] - 44.7).abs() < 1e-6, "{moved:?}");
+    }
+
+    #[test]
+    fn a_door_stands_on_its_threshold_with_the_room_of_the_drawing() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // without a threshold the sill of the frame is drawn
+        let plain = k.connection_section_in(3, Lang::Nl);
+        assert!(of(&plain, ShapeKind::Threshold).is_empty() && of(&plain, ShapeKind::Frame).len() == 1);
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu"}"#).unwrap();
+        let s = k.connection_section_in(3, Lang::Nl);
+        // the threshold takes the place of the frame's sill, with its chamber
+        assert!(of(&s, ShapeKind::Frame).is_empty());
+        assert_eq!(of(&s, ShapeKind::Threshold).len(), 1);
+        assert_eq!(of(&s, ShapeKind::Cavity).len(), 1);
+        assert!(s.legend.iter().any(|l| l.text == "Dorpel Premax BU"), "{:?}", s.legend);
+        // the sheet turns a sill (wall below): x is the depth, y is minus the height
+        let threshold = bounds(&of(&s, ShapeKind::Threshold)[0].points);
+        assert_eq!(threshold, [0.0, -48.3, 114.0, 0.0]);
+        // the leaf stands 24 behind the outside face and rests 34.3 up, as on C-310 (10.2 over the fall at its outside end)
+        let leaf = bounds(&of(&s, ShapeKind::Sash)[0].points);
+        assert_eq!((leaf[0], leaf[2]), (24.0, 78.0));
+        assert!((-leaf[3] - 34.27).abs() < 0.2, "{leaf:?}");
+        // and 6.1 over the fall at its inside end
+        let inner = of(&s, ShapeKind::Sash)[0].points.iter().find(|p| (p[0] - (24.0 + 36.1)).abs() < 1e-6).copied().unwrap();
+        let fall = 19.9 + (60.1 - 2.5) * (31.3 - 19.9) / (67.0 - 2.5);
+        assert!((-inner[1] - fall - 6.1).abs() < 0.3, "{inner:?} over {fall}");
+        // the leaf does not stand in the wood of the threshold
+        let outline: Vec<[f64; 2]> = PREMAX_BU.to_vec();
+        let pieces: Vec<Vec<[f64; 2]>> = of(&s, ShapeKind::Sash).iter().map(|p| p.points.iter().map(|q| [-q[1], q[0]]).collect()).collect();
+        assert!(!collides(&outline, &pieces));
+        // a window at the sill, or a threshold at another side, is not touched by it
+        k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
+        assert!(of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Threshold).is_empty());
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        assert!(of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Threshold).is_empty());
+        // the room is the maker's to set
+        k.frame.set_aansluiting(r#"{"threshold":"premax_bu","raam":{"doorSillClearanceOutMm":12.0}}"#).unwrap();
+        let higher = bounds(&of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Sash)[0].points);
+        assert!((-higher[3] - 36.09).abs() < 0.2, "{higher:?}");
+        assert_eq!(text(Lang::De, "leg.threshold"), "Schwelle");
+    }
+
+    #[test]
+    fn a_door_leaf_stands_in_the_rebate_with_the_edge_of_the_drawing_and_without_glass() {
+        let mut k = kozijn();
+        k.cells[0].panel_type = crate::kozijn::PanelType::Door;
+        // the library frame: rebate from the inside, 51 wide; a leaf that opens inward has its inside face 7 behind the frame's (C-313)
+        let s = k.connection_section_in(0, Lang::Nl);
+        let leaf = of(&s, ShapeKind::Sash);
+        assert_eq!(leaf.len(), 1);
+        assert_eq!(bounds(&leaf[0].points), [53.1, 53.0, 143.1, 107.0]);
+        assert!(of(&s, ShapeKind::Glass).is_empty() && of(&s, ShapeKind::Bead).is_empty(), "the stile of a door has no glass");
+        assert!(s.legend.iter().any(|l| l.text == "Deurblad 54"), "{:?}", s.legend);
+        // from the outside the leaf stands 24 behind the face, as on C-310
+        with_outline(&mut k, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]);
+        assert_eq!(bounds(&of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points), [53.1, 24.0, 143.1, 78.0]);
+        // the head and the sill have the same edge, and nothing of the leaf stands in the frame
+        for side in [1, 2, 3] {
+            let section = k.connection_section_in(side, Lang::Nl);
+            let pieces = of(&section, ShapeKind::Sash);
+            assert_eq!(pieces.len(), 1, "side {side}");
+            let local: Vec<[f64; 2]> = pieces[0].points.iter().map(|p| [p[0], p[1]]).collect();
+            assert_eq!(local.len(), 11);
+        }
+        assert_eq!(text(Lang::En, "leg.door"), "Door leaf");
+        // the room for the door is set apart from the window's
+        k.frame.set_aansluiting(r#"{"raam":{"doorBehindOutsideMm":30.0}}"#).unwrap();
+        assert_eq!(bounds(&of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points)[1], 30.0);
+    }
+
+    #[test]
+    fn the_head_of_the_sash_is_the_section_of_its_stile_and_the_sill_comes_in_three_pieces() {
+        let mut k = kozijn();
+        hinged(&mut k);
+        // the head: the same sash, in the rebate of the head; the sheet turns it (depth along, wall above)
+        let head = k.connection_section_in(2, Lang::Nl);
+        let sash = of(&head, ShapeKind::Sash);
+        assert_eq!(sash.len(), 1);
+        assert_eq!(bounds(&sash[0].points), [63.0, 53.1, 119.0, 131.1]);
+        assert_eq!(of(&head, ShapeKind::Glass).len(), 2);
+        assert_eq!(of(&head, ShapeKind::Bead).len(), 1);
+        // the same outline as the stile of the jamb, turned
+        let stile = of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash)[0].points.clone();
+        let turned: Vec<[f64; 2]> = stile.iter().map(|p| turn(2, *p)).collect();
+        assert_eq!(sash[0].points, turned);
+        // the sill: the library sill has a fall (42.1 to 50 over its rebate); the sash follows it
+        let sill = k.connection_section_in(3, Lang::Nl);
+        let pieces = of(&sill, ShapeKind::Sash);
+        assert_eq!(pieces.len(), 3, "the upper rail, the wedge between the saw cuts, the lower piece");
+        let all: Vec<[f64; 2]> = pieces.iter().flat_map(|p| p.points.iter().copied()).collect();
+        let b = bounds(&all);
+        // the sheet turns a sill (wall below): x is the depth, y the face
+        assert_eq!((b[0], b[2]), (61.0, 117.0), "starts at the shoulder of the rebate (61), 56 thick");
+        let face = b[3] - b[1];
+        assert!((face - 78.0).abs() < 1e-6, "78 across: {face}");
+        // the room is 3.1 at the low end of the fall (42.5 at 2.2 behind the outside face of the sash) ...
+        // the low end of the fall, set out a little where the lip of the sill would stand in the sash
+        let floor = -b[3] - 3.1;
+        assert!((42.4..43.3).contains(&floor), "the low end of the fall: {floor}");
+        // nothing of the sash stands in the wood of the sill, and nothing of the sill in the sash
+        let outline = k.frame.member_outline(3).0;
+        assert!(!collides(&outline, &pieces.iter().map(|p| p.points.iter().map(|q| [-q[1], q[0]]).collect()).collect::<Vec<Vec<[f64; 2]>>>()));
+        // ... and 4.9 at the other end of the edge, where the floor has risen to 48.8 (and a little more where the sill's lip asked it)
+        let inner = all.iter().find(|p| (p[0] - (61.0 + 38.1)).abs() < 1e-6).expect("the end of the edge");
+        let room = (-inner[1]) - 48.79;
+        assert!((4.9..5.8).contains(&room), "4.9 and what the lip of the sill asked: {room} at {inner:?}");
+        // one legend line for the three pieces, the glass and the bead as at the stile
+        assert_eq!(sill.legend.iter().filter(|l| l.text.starts_with("Raamhout")).count(), 1);
+        assert_eq!(of(&sill, ShapeKind::Glass).len(), 2);
+        // a head or a sill that is not at a window of ours has none
+        k.cells[0].panel_type = crate::kozijn::PanelType::FixedGlass;
+        assert!(of(&k.connection_section_in(2, Lang::Nl), ShapeKind::Sash).is_empty());
+        assert!(of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Sash).is_empty());
+    }
+
+    #[test]
+    fn a_rebate_from_the_outside_takes_the_sash_behind_the_outside_face_and_the_room_can_be_set() {
+        let mut k = kozijn();
+        hinged(&mut k);
+        // buitensponning 17 x 67: a pocket from the outside face
+        with_outline(&mut k, vec![[0.0, 0.0], [50.0, 0.0], [50.0, 67.0], [67.0, 67.0], [67.0, 114.0], [0.0, 114.0]]);
+        let s = k.connection_section_in(0, Lang::Nl);
+        assert_eq!(bounds(&of(&s, ShapeKind::Sash)[0].points), [53.1, 22.0, 131.1, 78.0], "22 behind the outside face, as on C-101");
+        // the room is the maker's to set: 4 at the outside end of the edge and 6 at the inside end
+        k.frame.set_aansluiting(r#"{"raam":{"clearanceOutMm":4.0,"clearanceInMm":6.0,"behindOutsideMm":20.0}}"#).unwrap();
+        let moved = of(&k.connection_section_in(0, Lang::Nl), ShapeKind::Sash).remove(0).clone();
+        assert_eq!(bounds(&moved.points), [54.0, 20.0, 132.0, 76.0]);
+        // the edge has a draft: 4 from the floor (50) at v = 2.2 and 6 at the inside end
+        let at = |v: f64| moved.points.iter().find(|p| (p[1] - (20.0 + v)).abs() < 1e-6 && p[0] < 60.0).map(|p| p[0]);
+        assert_eq!(at(2.2), Some(54.0));
+        assert_eq!(at(38.2), Some(56.0), "floor 50 + 6 at the inside end");
+        assert!(k.frame.set_aansluiting(r#"{"raam":{"clearanceOutMm":-1.0}}"#).is_err());
+        // a frame without a rebate says so and draws no window
+        with_outline(&mut k, vec![[0.0, 0.0], [67.0, 0.0], [67.0, 114.0], [0.0, 114.0]]);
+        let none = k.connection_section_in(0, Lang::Nl);
+        assert!(of(&none, ShapeKind::Sash).is_empty() && none.notes.contains(&"noRebate"));
+        assert!(note_text("noRebate", Lang::En).starts_with("The frame has no rebate"));
+    }
+
+    #[test]
+    fn the_section_goes_over_the_wire_with_its_codes() {
+        let mut k = kozijn();
+        hinged(&mut k);
+        let json = serde_json::to_value(k.connection_section_in(0, Lang::En)).unwrap();
+        assert_eq!(json["side"], 0);
+        let kinds: Vec<&str> = json["shapes"].as_array().unwrap().iter().map(|s| s["kind"].as_str().unwrap()).collect();
+        for kind in ["outerLeaf", "frame", "sash", "glass", "bead", "carrier", "water", "folie"] {
+            assert!(kinds.contains(&kind), "{kind}");
+        }
+        let carrier = json["legend"].as_array().unwrap().iter().find(|l| l["text"].as_str().unwrap().starts_with("Cavity batten")).unwrap();
+        assert_eq!((carrier["delivery"].as_str(), carrier["deliveryCode"].as_str()), (Some("Factory-fitted"), Some("fabriek")));
+        assert!(json["bounds"].as_array().unwrap().len() == 4 && json["notes"].is_array());
+        let folie = json["shapes"].as_array().unwrap().iter().find(|s| s["kind"] == "folie" && !s["dash"].is_null()).unwrap();
+        assert_eq!(folie["dash"], serde_json::json!([4, 2]));
     }
 }

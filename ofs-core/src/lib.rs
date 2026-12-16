@@ -23,6 +23,7 @@ pub mod edge;
 pub mod dts;
 pub mod hs_study;
 pub mod connection_section;
+pub mod door_sills;
 pub mod perimeter_stop;
 pub mod export;
 pub mod import;

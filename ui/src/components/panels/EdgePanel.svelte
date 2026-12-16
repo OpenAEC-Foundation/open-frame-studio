@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { aansluitingFindings, updateAansluiting, updateEdgeConfig } from "../../stores/kozijn.js";
+  import CoreDoorsnede from "./CoreDoorsnede.svelte";
   import AansluitDoorsnede from "./AansluitDoorsnede.svelte";
   import { memberOutline, rebateSize, withWallSide } from "../../lib/aansluitDoorsnede.js";
   import { allProfiles } from "../../stores/profiles.js";
@@ -23,6 +24,7 @@
   let aansluiting = $derived(kozijn.frame.aansluiting || {});
   let wall = $derived(aansluiting.wall || {});
   let supply = $derived(aansluiting.supply || {});
+  let raam = $derived(aansluiting.raam || {});
 
   // The rules are the core's; they are asked again whenever the frame changes.
   $effect(() => {
@@ -154,6 +156,60 @@
         {/each}
       </div>
       <p class="hint-text">{$_("edge.supplyHint")}</p>
+
+      <p class="sub">{$_("edge.raam")}</p>
+      <label class="check">
+        <input type="checkbox" checked={raam.show !== false} onchange={(e) => saveWhole({ raam: { show: e.currentTarget.checked } })} />
+        {$_("edge.raamShow")}
+      </label>
+      <div class="field-row">
+        <label>{$_("edge.clearanceOut")}
+          <input type="number" min="0" step="0.1" value={raam.clearanceOutMm ?? 3.1} onchange={(e) => saveWhole({ raam: { clearanceOutMm: number(e) } })} /></label>
+        <label>{$_("edge.clearanceIn")}
+          <input type="number" min="0" step="0.1" value={raam.clearanceInMm ?? 4.9} onchange={(e) => saveWhole({ raam: { clearanceInMm: number(e) } })} /></label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.behindOutside")}
+          <input type="number" min="0" step="0.1" value={raam.behindOutsideMm ?? 22} onchange={(e) => saveWhole({ raam: { behindOutsideMm: number(e) } })} /></label>
+        <label>{$_("edge.insideRecess")}
+          <input type="number" min="0" step="0.1" value={raam.insideRecessMm ?? 1.3} onchange={(e) => saveWhole({ raam: { insideRecessMm: number(e) } })} /></label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.doorBehindOutside")}
+          <input type="number" min="0" step="0.1" value={raam.doorBehindOutsideMm ?? 24} onchange={(e) => saveWhole({ raam: { doorBehindOutsideMm: number(e) } })} /></label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.threshold")}
+          <select value={aansluiting.threshold || "geen"} onchange={(e) => saveWhole({ threshold: e.currentTarget.value })}>
+            <option value="geen">{$_("edge.threshold.geen")}</option>
+            <option value="premax_bu">{$_("edge.threshold.premax_bu")}</option>
+            <option value="premax_bi">{$_("edge.threshold.premax_bi")}</option>
+            <option value="holonite">{$_("edge.threshold.holonite")}</option>
+            <option value="dts">{$_("edge.threshold.dts")}</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label>{$_("edge.doorInsideRecess")}
+          <input type="number" min="0" step="0.1" value={raam.doorInsideRecessMm ?? 7} onchange={(e) => saveWhole({ raam: { doorInsideRecessMm: number(e) } })} /></label>
+        {#if aansluiting.threshold === "premax_bi"}
+          <label>{$_("edge.doorBiClearance")}
+            <input type="number" min="0" step="0.1" value={raam.doorBiClearanceMm ?? 4} onchange={(e) => saveWhole({ raam: { doorBiClearanceMm: number(e) } })} /></label>
+        {/if}
+      </div>
+      {#if aansluiting.threshold === "premax_bu"}
+        <label class="check">
+          <input type="checkbox" checked={aansluiting.manchet === true} onchange={(e) => saveWhole({ manchet: e.currentTarget.checked })} />
+          {$_("edge.manchet")}
+        </label>
+        <div class="field-row">
+          <label>{$_("edge.doorSillOut")}
+            <input type="number" min="0" step="0.1" value={raam.doorSillClearanceOutMm ?? 10.2} onchange={(e) => saveWhole({ raam: { doorSillClearanceOutMm: number(e) } })} /></label>
+          <label>{$_("edge.doorSillIn")}
+            <input type="number" min="0" step="0.1" value={raam.doorSillClearanceInMm ?? 6.1} onchange={(e) => saveWhole({ raam: { doorSillClearanceInMm: number(e) } })} /></label>
+        </div>
+      {/if}
+      <p class="hint-text">{$_("edge.raamHint")}</p>
     {/if}
   </div>
 
@@ -321,7 +377,10 @@
             <button class="remove-btn" type="button" title={$_("edge.remove")} onclick={() => saveOverig(side, overig.filter((_, i) => i !== index))}>&times;</button>
           </div>
         {/each}
-        <AansluitDoorsnede {kozijn} {side} />
+        <CoreDoorsnede {kozijn} {side} />
+        <details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
+          <AansluitDoorsnede {kozijn} {side} />
+        </details>
         <div class="field-row buttons">
           {#if parts.length < MAX_PARTS}
             <button class="convert-btn" type="button" onclick={() => save(side, { parts: [...parts, defaultPart(side === 3 ? "waterslag" : side === 2 ? "lood" : "overig")] })}>+ {$_("edge.addPart")}</button>
@@ -367,5 +426,7 @@
   .remove-btn:hover { color: var(--text-primary); }
   .findings { margin: 8px 0 0; padding: 6px 8px 6px 20px; border-left: 2px solid var(--amber); font-size: 10px; color: var(--text-primary); }
   .findings li { margin: 2px 0; }
+  .check { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text-primary); }
+  .check input { width: auto; }
   .hint-text { margin: 6px 0 0; font-size: 10px; color: var(--text-muted); }
 </style>

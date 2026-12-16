@@ -794,12 +794,106 @@ impl Default for Supply {
     }
 }
 
+/// Where the stile of a hinged window stands in the rebate of the frame, as
+/// the section draws it. The figures are those of the maker's drawing (C-101,
+/// C-103); each can be set.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RaamDetail {
+    /// Draw the stile of the window beside the jamb.
+    #[serde(default = "default_true")]
+    pub show: bool,
+    /// The room between the sash and the floor of the rebate, at the outside
+    /// end of the sash edge and at the inside end (the edge has a draft).
+    #[serde(default = "default_clearance_out")]
+    pub clearance_out_mm: f64,
+    #[serde(default = "default_clearance_in")]
+    pub clearance_in_mm: f64,
+    /// A sash in a rebate from the outside stands this far behind the outside
+    /// face of the frame.
+    #[serde(default = "default_behind_outside")]
+    pub behind_outside_mm: f64,
+    /// A door leaf in a rebate from the outside stands this far behind it.
+    #[serde(default = "default_door_behind_outside")]
+    pub door_behind_outside_mm: f64,
+    /// The room between a door leaf and its threshold, at the outside end of
+    /// the edge and at the inside end (the threshold falls outward).
+    #[serde(default = "default_door_sill_out")]
+    pub door_sill_clearance_out_mm: f64,
+    #[serde(default = "default_door_sill_in")]
+    pub door_sill_clearance_in_mm: f64,
+    /// A door leaf in a rebate from the inside has its inside face this far
+    /// behind the inside face of the frame.
+    #[serde(default = "default_door_inside_recess")]
+    pub door_inside_recess_mm: f64,
+    /// The room between the flat bottom of an inward opening door and the
+    /// highest point of its threshold.
+    #[serde(default = "default_door_bi_clearance")]
+    pub door_bi_clearance_mm: f64,
+    /// A sash in a rebate from the inside stands this far inside the inside
+    /// face of the frame.
+    #[serde(default = "default_inside_recess")]
+    pub inside_recess_mm: f64,
+}
+
+fn default_clearance_out() -> f64 { 3.1 }
+fn default_clearance_in() -> f64 { 4.9 }
+fn default_behind_outside() -> f64 { 22.0 }
+fn default_door_behind_outside() -> f64 { 24.0 }
+fn default_door_sill_out() -> f64 { 10.2 }
+fn default_door_sill_in() -> f64 { 6.1 }
+fn default_door_inside_recess() -> f64 { 7.0 }
+fn default_door_bi_clearance() -> f64 { 4.0 }
+fn default_inside_recess() -> f64 { 1.3 }
+
+impl Default for RaamDetail {
+    fn default() -> Self {
+        Self {
+            show: true,
+            clearance_out_mm: default_clearance_out(),
+            clearance_in_mm: default_clearance_in(),
+            behind_outside_mm: default_behind_outside(),
+            door_behind_outside_mm: default_door_behind_outside(),
+            door_sill_clearance_out_mm: default_door_sill_out(),
+            door_sill_clearance_in_mm: default_door_sill_in(),
+            door_inside_recess_mm: default_door_inside_recess(),
+            door_bi_clearance_mm: default_door_bi_clearance(),
+            inside_recess_mm: default_inside_recess(),
+        }
+    }
+}
+
+/// What a door stands on, where the frame has no timber sill of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Threshold {
+    /// The sill of the frame, from the library.
+    #[default]
+    Geen,
+    /// Premax BU: the plastic threshold of an outward opening door (C-310).
+    PremaxBu,
+    /// Premax BI: the plastic threshold of an inward opening door (C-313).
+    PremaxBi,
+    /// Holonite, with the bottom of an inward opening door, as C-324 draws it.
+    Holonite,
+    /// DTS, with the bottom of an outward opening door, as C-336 draws it.
+    Dts,
+}
+
 /// The connection of a frame as a whole.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aansluiting {
+    /// The threshold under a door; the sill of the frame where there is none.
+    #[serde(default)]
+    pub threshold: Threshold,
+    /// The manchet round the foot of the stijl of a door on a Premax BU.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manchet: bool,
     #[serde(default)]
     pub wall: WallContext,
+    #[serde(default)]
+    pub raam: RaamDetail,
     #[serde(default)]
     pub supply: Supply,
     /// The air-tightness asked of the connection, as the order words it.
@@ -821,6 +915,12 @@ impl Aansluiting {
         }
         if self.air_class.chars().count() > 120 {
             return Err("Luchtdichtheid: de omschrijving is te lang".into());
+        }
+        let raam = &self.raam;
+        for size in [raam.clearance_out_mm, raam.clearance_in_mm, raam.behind_outside_mm, raam.door_behind_outside_mm, raam.door_sill_clearance_out_mm, raam.door_sill_clearance_in_mm, raam.door_inside_recess_mm, raam.door_bi_clearance_mm, raam.inside_recess_mm] {
+            if !(size.is_finite() && (0.0..=100.0).contains(&size)) {
+                return Err("Raam: een speling of maat is geen bruikbaar getal".into());
+            }
         }
         Ok(())
     }

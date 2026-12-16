@@ -296,12 +296,18 @@ export async function updateAansluiting(changes) {
     ...changes,
     wall: { ...now.wall, ...changes.wall },
     supply: { ...now.supply, ...changes.supply },
+    raam: { ...now.raam, ...changes.raam },
   };
   pushSnapshot();
   const updated = await invoke("update_aansluiting", { id: k.id, aansluitingJson: JSON.stringify(next) });
   currentKozijn.set(updated);
   markDirty();
   await refreshProject();
+}
+
+/** The section of one side with its texts in the language of the app. */
+export async function connectionSection(id, side, locale) {
+  return invoke("connection_section", { id, side, locale });
 }
 
 /** Where the connection departs from KVT and BRL 0801; nothing is refused. */

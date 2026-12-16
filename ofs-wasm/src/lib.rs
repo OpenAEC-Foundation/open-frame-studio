@@ -367,6 +367,16 @@ pub fn update_aansluiting(id: &str, aansluiting_json: &str) -> Result<String, St
     })?
 }
 
+/// The section of one side of a frame, with its texts in the language of the app.
+#[wasm_bindgen]
+pub fn connection_section(id: &str, side: usize, locale: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let lang = ofs_core::connection_section::Lang::from_code(Some(locale));
+        serde_json::to_string(&p.kozijnen[idx].connection_section_in(side, lang)).map_err(|e| e.to_string())
+    })?
+}
+
 #[wasm_bindgen]
 pub fn aansluiting_findings(id: &str) -> Result<String, String> {
     with_project(|p| {
