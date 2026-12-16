@@ -126,6 +126,9 @@ async function restoreKozijn(snapshot) {
       layoutJson: JSON.stringify(snapshot.layout ?? null),
     });
 
+    if(JSON.stringify(snapshot.hingeRouting)!==JSON.stringify(updated.hingeRouting)){
+      await invoke("set_hinge_routing",{id:snapshot.id,jobJson:JSON.stringify(snapshot.hingeRouting??null)});
+    }
     // Re-fetch the current state. Keep the snapshot's own layout tree rather
     // than the backend echo: older backends strip vulling extras (glaslat/
     // opensOutward/hardware) on the roundtrip, which would make undo lossy.

@@ -22,6 +22,8 @@ const qty = items => items.reduce((sum, item) => sum + item.quantity, 0);
 
 // Both backends return one production record per frame in project order.
 // Never join on mark alone (copied frames can share a mark).
+import {glassCheck} from "./sectionAudit.js";
+import {routingCheck,berduLeaf} from "./supplierSections.js";
 export function scheduleRows(frames, data, t) {
   const marks = new Map();
   const normalized = frames.map(k => k.mark.trim().toLowerCase());
@@ -40,8 +42,21 @@ export function scheduleRows(frames, data, t) {
     const summary = [...counts].map(([type,n]) => n + "× " + panelLabel(t,type)).join(", ");
     const material = materialName(t, k.frame.material);
     const issues = new Set();
+    const routing=routingCheck(k),leaf=berduLeaf(k);
+    if(k.frame.profile?.id==="provix-bu-4"||k.frame.profile?.id==="ofs-vast-stijl")
+      for(const check of glassCheck(k))if(!check.ok)issues.add(check.what);
+    if(routing.issue)issues.add(routing.issue);
+    for(const note of routing.notes??[])issues.add(note);
+    if(leaf&&!leaf.standard)issues.add("Berdu · deurmaat buiten maattabel");
+    if(k.frame.profile?.id?.startsWith("berdu-")&&!leaf)issues.add("Berdu · controleer binnenkozijn en enkel deurvak");
     if (!normalized[i]) issues.add(t("schedule.noMark"));
     else if (marks.get(normalized[i]) > 1) issues.add(t("schedule.duplicate"));
+    if (k.frame.sillProfile?.id==="ofs-vast-voet" && !k.frame.bottomProfile) {
+      const stop=k.frame.frameDepth-(k.frame.profileSnapshot?.sponningDiepte??51);
+      const exceeds=k.cells?.some(cell=>stop+4+(cell.glazing?.thicknessMm??24)+
+        (cell.glaslat?.widthMm||k.frame.profileSnapshot?.glaslatBreedte||15)>106);
+      if(exceeds)issues.add("Controleer de onderdorpel · glas, rubbers en glaslat raken de opstand");
+    }
     if (!positive(k.frame.outerWidth) || !positive(k.frame.outerHeight)) issues.add(t("schedule.size"));
     if (!types.length || (!k.layout && types.length !== k.grid.columns.length * k.grid.rows.length))
       issues.add(t("schedule.layout"));
@@ -56,7 +71,7 @@ export function scheduleRows(frames, data, t) {
     }
     const fillings = unique([...glass.map(g => g.glassType), ...panels.map(a => a.panelType)]);
     const ug = [...new Set(glass.map(g => g.ugValue).filter(positive))];
-    const details = [k.mark, k.name, material, summary, fillings, k.frame.profile?.name,
+    const details = [k.mark, k.name, k.interior?"binnenkozijn":"buitenkozijn", material, summary, fillings, k.frame.profile?.name,
       ...cuts.map(c => c.profileName), ...issues].join(" ").toLowerCase();
     return { k, material, summary, fillings, ug, issues: [...issues], details, production,
       cells: types.length, panes: production ? qty(glass) : null, panels: production ? qty(panels) : null,

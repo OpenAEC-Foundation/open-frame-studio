@@ -655,7 +655,9 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     let dts=crate::dts::assembly(kozijn,&v_dividers,!frame_polygons.is_empty() || curved_frame.is_some(),wrong_direction);
     // The grid remains in its editable reference dimensions. Only the bottom
     // openings move. Update glass, door and divider geometry before fitting.
-    let extra=dts.as_ref().filter(|d|d.issue.is_none()).map_or(0.,|d|fw-d.height);
+    let extra=if kozijn.berdu_open_base() { fw } else {
+        dts.as_ref().filter(|d|d.issue.is_none()).map_or(0.,|d|fw-d.height)
+    };
     if extra!=0. {
         inner_rect.height+=extra;
         frame_rects[1].y+=extra;

@@ -141,6 +141,24 @@ pub fn duplicate_kozijn(id: &str, new_mark: &str) -> Result<String, String> {
 // ── Kozijn mutations ───────────────────────────────────────────
 
 #[wasm_bindgen]
+pub fn set_hinge_routing(id:&str, job_json:&str) -> Result<String,String> {
+    with_project(|p| {
+        let idx=find_kozijn(p,id)?;
+        p.kozijnen[idx].set_hinge_routing(job_json)?;
+        serde_json::to_string(&p.kozijnen[idx]).map_err(|e|e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
+pub fn set_frame_identity(id: &str, name: &str, mark: &str, interior: bool) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let k = p.set_frame_identity(p.kozijnen[idx].id, name, mark, interior)?;
+        serde_json::to_string(&k).map_err(|e| e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
 pub fn update_kozijn_dimensions(id: &str, width: f64, height: f64) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;

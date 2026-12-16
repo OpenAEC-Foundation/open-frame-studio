@@ -201,6 +201,8 @@ function wasmCommand(cmd, args) {
       case "remove_kozijn": return wasm.remove_kozijn(args?.id);
       case "duplicate_kozijn": return J(wasm.duplicate_kozijn(args?.id, args?.newMark || "K01"));
 
+      case "set_hinge_routing": return J(wasm.set_hinge_routing(args.id,args.jobJson));
+      case "set_frame_identity": return J(wasm.set_frame_identity(args.id,args.name,args.mark,args.interior));
       case "update_kozijn_dimensions": return J(wasm.update_kozijn_dimensions(args?.id, args?.width, args?.height));
       case "update_cell_type": return J(wasm.update_cell_type(args?.id, args?.cellIndex, args?.panelType, args?.openingDirection));
       case "update_cell_panel_filling":

@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.6
+# Open Frame Studio v2026.51.7
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.7 (2026-12-16)
+
+- Bewerkbare merken, binnenkozijnen, aanzicht vanaf buiten, 3D-doorsneden en barcodeafdrukken.
+- Leveranciersprofielen, gekoppelde scharnier- en slotbewerkingen en werkplaatstekeningen met maatcontrole.
+- [Nemef 4119/17 en 4139/17](docs/Nemef-maatproef.md) met montagebladkeuze, EAN-, partij- en revisiecontrole en CAD-metingen. Alleen voor proef en maatcontrole. Geen CNC-vrijgave.
 
 ## Changelog v2026.51.6 (2026-12-16)
 

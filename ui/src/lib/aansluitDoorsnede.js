@@ -10,6 +10,7 @@
 // and a sill below it. In the plan sections outside is up, in the vertical
 // ones it is left.
 
+import {berduLeaf,sections,provixDoorStudy} from "./supplierSections.js";
 import { timberSection } from "./timberSection.js";
 export const SIDE_NAMES = ["left", "right", "top", "bottom"];
 
@@ -32,7 +33,7 @@ const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 export function memberOutline(kozijn, side, profiles = []) {
   const frame = kozijn.frame || {};
   const ref = [frame.leftProfile, frame.rightProfile, frame.topProfile, frame.bottomProfile ?? frame.sillProfile][side] || frame.profile;
-  const found = ref && profiles.find((p) => p.id === ref.id);
+  const found = ref && (profiles.find((p) => p.id === ref.id)??sections.get(ref.id));
   if (found?.crossSection?.length > 2) return { points: found.crossSection.map(([x, y]) => [x, y]), name: found.name, rebate: found.sponning };
   const w = num(found?.width, num(frame.frameWidth, 67)), d = num(found?.depth, num(frame.frameDepth, 114));
   return { points: rect(0, 0, w, d), name: ref?.name || null, schematic: true };
@@ -113,6 +114,29 @@ export function edgeFields(frame, cells, side, sill) {
 export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.frame?.edges?.[side], carrier, overig, field, dts } = {}) {
   const frame = kozijn.frame || {};
   const { wall = {}, supply = {} } = frame.aansluiting || {};
+  const leaf=berduLeaf(kozijn);
+  const study=side<2&&provixDoorStudy(kozijn);
+  if(leaf||study){
+    const floor=side===3;
+    const profile=memberOutline(kozijn,side,profiles);
+    const shapes=[],legend=[];
+    function add(kind,detail,pts){
+      const n=legend.length+1;
+      legend.push({n,kind,detail});
+      const points=pts.map(p=>turn(side,p));
+      const tag=[0,1].map(i=>points.reduce((s,p)=>s+p[i],0)/points.length);
+      shapes.push({kind,n,points,tag,line:false,dash:null});
+    }
+    if(floor)add("innerLeaf","Vloerpeil",rect(-8,0,0,102));
+    else add("frame",profile.name,profile.points);
+    if(study)add("sash","Referentieblad · proefmaten",[[53,0],[118,0],[118,79],[75,79],[75,64],[53,64]]);
+    else if(leaf.standard)add("sash","Stomp "+leaf.thickness+" mm",rect(floor?leaf.gap:53,102-leaf.thickness,118,102));
+    const box=side===1?{x0:-130,x1:15,y0:-12,y1:130}:side===3?
+      {x0:-12,x1:118,y0:-132,y1:30}:{x0:-12,x1:134,y0:-12,y1:134};
+    return {side,name:SIDE_NAMES[side],shapes,legend,notes:leaf?.standard?[]:["schematic"],dimensions:[],
+      rebate:null,seat:0,glazingRebate:null,width:floor?0:67,depth:study?114:102,moving:study||leaf.standard,
+      orientation:side<2?"plan":"vertical",box:{...box,width:box.x1-box.x0,height:box.y1-box.y0}};
+  }
   const supplier=side===3 && dts?.blocks?.length;
   const member = supplier ? {points:dts.section,name:dts.supplier+" "+dts.series+" / "+dts.article} : memberOutline(kozijn, side, profiles);
   const original = member.points;

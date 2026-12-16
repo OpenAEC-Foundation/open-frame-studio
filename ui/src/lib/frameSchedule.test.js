@@ -41,3 +41,17 @@ test("CSV escapes quotes, separators and formula prefixes", () => {
   assert.equal(scheduleCsv(["A","B"], [['=1+1','a;"b"']]),
     '\uFEFF"A";"B"\r\n"\'=1+1";"a;""b"""');
 });
+
+test("fixed light flags a bead or glazing package crossing the 106 mm sill shoulder",()=>{
+  const k=structuredClone(frame);
+  Object.assign(k.frame,{frameDepth:114,profileSnapshot:{sponningDiepte:51,glaslatBreedte:15},sillProfile:{id:"ofs-vast-voet"}});
+  k.cells[0].panelType="fixed_glass";
+  const clash=()=>scheduleRows([k],[parts],t)[0].issues.some(s=>s.includes("opstand"));
+  k.cells[0].glazing.thicknessMm=24;
+  assert.equal(clash(),false);
+  k.cells[0].glazing.thicknessMm=28;
+  assert.equal(clash(),true);
+  k.cells[0].glazing.thicknessMm=24;
+  k.cells[0].glaslat={widthMm:17};
+  assert.equal(clash(),true);
+});

@@ -93,6 +93,7 @@
     requestRender();
   }
   function toggleDts(){
+    if(sectionOn) toggleSection();
     if(!kozijnGroup) return;
     dtsOpen=!dtsOpen;
     inspectDts(kozijnGroup,dtsOpen);
@@ -115,7 +116,7 @@
     }
   }
   import { inspectTimberJoints } from "./tenonMesh.js";
-  import { sectionCapsAt } from "./systemSection.js";
+  import { sectionCapsAt, sectionPlane } from "./systemSection.js";
   import ViewCube from "./ViewCube.svelte";
   import { VIEW_FOV, HOME_DIRECTION, anglesForDirection, orbitOrientation, dragOrbit, snapOrbit, fitDistance, applyViewerCamera } from "./viewerCamera.js";
   import { _ } from "svelte-i18n";
@@ -130,29 +131,46 @@
   let inspecting = $state(false);
   let sectionOn = $state(false);
   let sectionCaps;
-  const systemFrame = $derived(["pvc","aluminum"].includes($currentKozijn?.frame.material));
   let hasJoints = $derived($currentGeometry?.archJoints?.some(joint => joint.tenon)
     || $currentGeometry?.curvedDividerTimber?.some(p => p.start?.tenon || p.end?.tenon));
 
   function toggleJoinery() {
+    if(sectionOn) toggleSection();
     inspecting = !inspecting;
     if (kozijnGroup) inspectTimberJoints(kozijnGroup, inspecting, $currentKozijn?.frame?.frameDepth || 114);
     requestRender();
   }
 
-  function showSection(active, height) {
-    renderer.clippingPlanes = [];
-    if (sectionCaps) sectionCaps.visible = active;
-    if (!active || !kozijnGroup) return;
-    const cut = height/2 + 0.07;
-    sectionCaps ??= sectionCapsAt(THREE,kozijnGroup,cut);
-    if (!sectionCaps.parent) kozijnGroup.add(sectionCaps);
-    renderer.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0,-1,0),kozijnGroup.position.y-cut+0.01)];
-  }
-  function toggleSection() {
-    sectionOn = !sectionOn;
-    showSection(sectionOn,$currentKozijn.frame.outerHeight);
+  let axis=$state("y"), cutMM=$state(0), reverse=$state(false);
+  const extent=$derived($currentKozijn?.frame[{x:"outerWidth",y:"outerHeight",z:"frameDepth"}[axis]] || 1);
+  function showSection(){
+    renderer.clippingPlanes=[];
+    if(gridHelper)gridHelper.visible=!sectionOn;
+    if(sectionCaps){
+      sectionCaps.removeFromParent();
+      for(const fill of sectionCaps.userData.fills) fill.dispose();
+      for(const mesh of sectionCaps.children)mesh.geometry.dispose();
+      sectionCaps=null;
+    }
+    if(sectionOn && kozijnGroup){
+      cutMM=Math.max(.1,Math.min(extent-.1,cutMM));
+      const position=axis==="y"?extent-cutMM:axis==="x"?cutMM:cutMM-extent/2;
+      sectionCaps=sectionCapsAt(THREE,kozijnGroup,position,axis,true);
+      kozijnGroup.add(sectionCaps);
+      renderer.clippingPlanes=[sectionPlane(THREE,kozijnGroup,axis,axis==="y"?-position:position,axis==="y"?!reverse:reverse)];
+    }
     requestRender();
+  }
+  function toggleSection(){
+    sectionOn=!sectionOn;
+    if(sectionOn){cutMM=extent/2;reverse=false;}
+    showSection();
+  }
+  function faceSection(){
+    if(!orthographic)toggleProjection();
+    const d=reverse?-1:1;
+    // Plan cuts match the drawing: outside at the top and project left on the left.
+    selectView(axis==="z"?[0,0,-d]:axis==="x"?[-d,0,0]:[0,-d,-d*1e-12]);
   }
 
   // Three.js objects
@@ -167,6 +185,7 @@
   let activeSnap, pointer;
   let distance = 2500, aspect = 1, boundRadius = 1000;
   let target = [0, 0, 0];
+  let homeTarget=[0,0,0];
   let framedId, autoFit = true;
 
   async function loadThreeJS() {
@@ -249,6 +268,7 @@
     gridHelper = new THREE.GridHelper(4000, 40, color("--border-color"), color("--editor-grid"));
     gridHelper.material.toneMapped = false;
     gridHelper.position.y = -0.5;
+    gridHelper.visible=!sectionOn&&!inspection&&!dtsOpen;
     scene.add(gridHelper);
     requestRender();
   }
@@ -292,10 +312,14 @@
   }
 
   function homeView() {
+    if(sectionOn) toggleSection();
+    if(inspecting)toggleJoinery();
     if(inspection)showCut('');
     if(dtsOpen) toggleDts();
     autoFit = true;
     distance = fitDistance(boundRadius, aspect);
+    updateCamera();
+    target = [...homeTarget];
     updateCamera();
     selectView(HOME_DIRECTION);
   }
@@ -323,16 +347,21 @@
   }
 
   function onPointerDown(e) {
-    if (e.button !== 0 || pointer) return;
+    if ((e.button !== 0 && e.button !== 1) || pointer) return;
     activeSnap = null;
-    pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    pointer = { pan:e.shiftKey||e.button===1, id: e.pointerId, x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
     e.preventDefault();
   }
 
   function onPointerMove(e) {
     if (e.pointerId !== pointer?.id) return;
-    orbitBy(e.clientX - pointer.x, e.clientY - pointer.y);
+    const dx=e.clientX-pointer.x, dy=e.clientY-pointer.y;
+    if(pointer.pan){
+      const scale=2*distance*Math.tan(VIEW_FOV*Math.PI/360)/canvas.clientHeight;
+      movePivot(-dx*scale,dy*scale);
+      updateCamera();
+    }else orbitBy(dx,dy);
     pointer.x = e.clientX;
     pointer.y = e.clientY;
   }
@@ -341,12 +370,23 @@
     if (e.pointerId === pointer?.id) pointer = null;
   }
 
+  function movePivot(x,y){
+    const shift=new THREE.Vector3(x,y,0).applyQuaternion(camera.quaternion);
+    target=[target[0]+shift.x,target[1]+shift.y,target[2]+shift.z];
+  }
+
   function onWheel(e) {
     e.preventDefault();
     if (!e.deltaY) return;
     autoFit = false;
+    const before=distance;
     const fitted = fitDistance(boundRadius, aspect);
     distance = Math.max(fitted / 100, Math.min(fitted * 15, distance * 1.1 ** Math.sign(e.deltaY)));
+    if(sectionOn && orthographic){
+      const rect=canvas.getBoundingClientRect();
+      const scale=2*(before-distance)*Math.tan(VIEW_FOV*Math.PI/360)/rect.height;
+      movePivot((e.clientX-rect.left-rect.width/2)*scale,(rect.top+rect.height/2-e.clientY)*scale);
+    }
     updateCamera();
   }
 
@@ -388,8 +428,8 @@
     }
     kozijnGroup = buildFrameGroup(THREE, kozijn, geometry, profiles);
 
-    // HS orders define X from the left as seen from outside (-Z).
-    if(geometry.dts?.track || geometry.hsStudy?.installed) kozijnGroup.scale.x=-1;
+    // All orders define X from the left as seen from outside (-Z).
+    kozijnGroup.scale.x=-1;
     // Center the model
     const bbox = new THREE.Box3().setFromObject(kozijnGroup);
     const center = bbox.getCenter(new THREE.Vector3());
@@ -400,16 +440,21 @@
     kozijnGroup.position.y += size.y / 2;
 
     scene.add(kozijnGroup);
-    if (untrack(()=>sectionOn) && ["aluminum","pvc"].includes(kozijn.frame.material)) showSection(true,kozijn.frame.outerHeight);
+
     if (untrack(() => inspecting)) inspectTimberJoints(kozijnGroup, true, kozijn?.frame?.frameDepth || 114);
 
     if (kozijn.id !== framedId) {
+      activeSnap=null;
+      setAngles(anglesForDirection(HOME_DIRECTION),false);
+      sectionOn=false;
       framedId = kozijn.id;
       autoFit = true;
     }
+    untrack(showSection);
     boundRadius = Math.max(1, size.length() / 2);
     if (autoFit) distance = fitDistance(boundRadius, aspect);
-    target = [0, size.y / 2, 0];
+    homeTarget = [0, size.y / 2, 0];
+    target = [...homeTarget];
     updateCamera();
   }
 
@@ -437,7 +482,7 @@
           ...(child.userData.systemSeal ? { systemSeal: child.userData.systemSeal } : {}),
           ...(child.userData.hardware ? { hardware: child.userData.hardware } : {}),
           bbox: {
-            x: r1(box.min.x - gp.x),
+            x: r1(gp.x - box.max.x),
             y: r1(box.min.y - gp.y),
             z: r1(box.min.z - gp.z),
             w: r1(box.max.x - box.min.x),
@@ -538,7 +583,7 @@
     <canvas bind:this={canvas} onpointerdown={onPointerDown} onpointermove={onPointerMove}
       onpointerup={onPointerEnd} onlostpointercapture={onPointerEnd} onpointercancel={onPointerEnd} onwheel={onWheel}></canvas>
     {#if !loading && !loadError && $currentKozijn}
-      <ViewCube {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
+      <ViewCube interior={!!$currentKozijn?.interior} {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
     {/if}
     {#if $currentGeometry?.hsStudy?.installed && !dtsOpen && !loading && !loadError}
       <div class="hs-detail cuts">
@@ -583,15 +628,33 @@
       <button class="joint-view" aria-pressed={inspecting} onmousedown={(e) => e.stopPropagation()} onclick={toggleJoinery}>
         {$_("viewer3d.inspectTenons")}
       </button>
-    {:else if systemFrame && !inspection && !loading && !loadError}
-      <button class="joint-view" aria-pressed={sectionOn} onmousedown={(e) => e.stopPropagation()} onclick={toggleSection}>
-        {$_("viewer3d.section")}
-      </button>
+    {/if}
+    {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
+      <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
+        <button onclick={homeView}>{$currentKozijn.interior?"Zijde A":"Buitenaanzicht"}</button>
+        <button aria-pressed={sectionOn} onclick={toggleSection}>{sectionOn?"Snede sluiten":"Doorsnede"}</button>
+        {#if sectionOn}
+          <select aria-label="Snijrichting" value={axis} onchange={e=>{axis=e.currentTarget.value;cutMM=extent/2;showSection()}}>
+            <option value="y">Horizontaal · vanaf onder</option>
+            <option value="x">Verticaal · vanaf links</option>
+            <option value="z">Diepte · vanaf {$currentKozijn.interior?"A":"buiten"}</option>
+          </select>
+          <input type="range" min="0.1" max={extent-.1} step="0.1" aria-label="Snijvlak" value={cutMM} oninput={e=>{cutMM=e.currentTarget.valueAsNumber;showSection()}}/>
+          <input type="number" min="0.1" max={extent-.1} step="0.1" aria-label="Snijmaat" value={cutMM} onchange={e=>{cutMM=e.currentTarget.valueAsNumber||extent/2;showSection()}}/> mm
+          <button aria-pressed={reverse} onclick={()=>{reverse=!reverse;showSection()}}>Omkeren</button>
+          <button onclick={faceSection}>Haaks kijken</button>
+          <small>Shift + slepen om te verschuiven</small>
+        {/if}
+      </div>
     {/if}
   </div>
 {/if}
 
 <style>
+  .section-tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;pointer-events:none}
+  .section-tools>*{pointer-events:auto;background:var(--bg-panel,white);color:var(--text-primary,#234);padding:5px;border:1px solid var(--border-color);border-radius:4px}
+  .section-tools input[type=number]{width:75px}
+  .section-tools button[aria-pressed=true]{background:var(--amber);color:#142235}
   .hs-detail{position:absolute;left:12px;top:52px;display:flex;flex-wrap:wrap;gap:4px;max-width:75%}
   .hs-detail.cuts{top:auto;bottom:56px}
   .hs-detail button{background:white;color:#243347;padding:6px 10px;border:1px solid #aeb8c4;border-radius:4px;cursor:pointer}

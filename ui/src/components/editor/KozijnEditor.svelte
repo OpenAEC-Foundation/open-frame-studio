@@ -242,6 +242,7 @@
 >
   {#if $currentKozijn && $currentGeometry}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <span class="reference-side">{$currentKozijn.interior?"Binnenkozijn · zijde A":"Buitenaanzicht"}</span>
     <svg class="canvas" xmlns="http://www.w3.org/2000/svg" ondblclick={handleCanvasDblClick} onclick={handleCanvasClick}>
       <g transform="translate({$editorPan.x}, {$editorPan.y}) scale({$zoom})">
         <KozijnCanvas geometry={$currentGeometry} kozijn={$currentKozijn} zoom={$zoom} oncellcontextmenu={handleCellContextMenu} dividerClipId={dayClipId + "-dividers"} />
@@ -313,6 +314,7 @@
 </div>
 
 <style>
+  .reference-side{position:absolute;z-index:1;left:10px;bottom:8px;pointer-events:none;color:var(--text-secondary);font-size:11px}
   .editor {
     flex: 1 1 0;
     min-width: 0;

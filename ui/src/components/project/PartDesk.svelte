@@ -1,7 +1,7 @@
 <script>
   import OrderReview from "./OrderReview.svelte";
   import {dossier,matchOrder,operations,fileDigest} from "../../lib/partPlan.js";
-  import {sheet,description} from "../../lib/partSheet.js";
+  import {sheet,description,lockOverlay} from "../../lib/partSheet.js";
   import {updateEdgeConfig} from "../../stores/kozijn.js";
   import {onDestroy,untrack} from "svelte";
   import {zipSync,strToU8} from "fflate";
@@ -37,6 +37,7 @@
   function pack(){
     const files={"Controle.json":strToU8(asJSON())};
     plan.cuts.forEach((c,i)=>files[(i+1)+"-"+name(c.pieceId)+".svg"]=strToU8(sheet(plan,c,revision)));
+    for(const c of plan.cuts)if(c.supplier?.lock)files[name(c.pieceId)+"-maatcontrole.svg"]=strToU8(lockOverlay(c,revision));
     exportFile(name(plan.mark)+"-bladen.zip",zipSync(files),"application/zip");
   }
   async function apply(){
@@ -78,6 +79,9 @@
       </select>
     </label>
     <label>Exemplaren<input type="number" min="1" max="10000" bind:value={qty}/></label>
+    {#if cut?.supplier?.lock}
+      <button disabled={!valid} onclick={()=>exportFile(name(cut.pieceId)+"-maatcontrole.svg",lockOverlay(cut,revision),"image/svg+xml")}>Maatcontrole 1:1 ↓</button>
+    {/if}
     <button disabled={!valid||!cut} onclick={()=>exportFile(name(cut.pieceId)+".svg",sheet(plan,cut,revision),"image/svg+xml")}>A3-blad ↓</button>
     <button disabled={!valid||!cut} onclick={pack}>Alle bladen ↓</button>
     <button disabled={!valid} onclick={()=>exportFile(name(plan.mark)+"-controle.json",asJSON(),"application/json")}>Bewerkingen JSON ↓</button>
@@ -88,7 +92,11 @@
   {#if error}<p role="alert">{error}</p>{/if}
   {#if !valid}<p>Vul 1 tot 10.000 exemplaren in.</p>{/if}
   {#key row.k}
-    <OrderReview {plan} {row} {revision} {exportFile}/>
+    {#if row.k.interior}
+      <p>Binnenkozijn · referentiezijde A. Geveltoetsing is hier niet van toepassing. Beoordeel de eisen aan de binnenwand en deur afzonderlijk.</p>
+    {:else}
+      <OrderReview {plan} {row} {revision} {exportFile}/>
+    {/if}
   {/key}
   <div class="layout">
     <div>

@@ -49,6 +49,42 @@ export async function createFromTemplate(template, width, height, sjabloonId) {
   return k;
 }
 
+let identityQueue = Promise.resolve();
+export function setFrameIdentity(changes) {
+  const id = get(currentKozijn)?.id;
+  const epoch = projectSaveToken().epoch;
+  const edit = identityQueue.then(() => {
+    if (get(currentKozijn)?.id === id && epoch === projectSaveToken().epoch) return applyIdentity(changes);
+  });
+  identityQueue = edit.catch(() => {});
+  return edit;
+}
+
+async function applyIdentity(changes) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const {name,mark,interior} = {...k,...changes};
+  const updated = await invoke("set_frame_identity",{id:k.id,name,mark,interior:!!interior});
+  if (get(currentKozijn)?.id === k.id) {
+    pushSnapshot();
+    currentKozijn.set(updated);
+  }
+  markDirty();
+  await refreshProject();
+}
+
+export async function setHingeRouting(job) {
+  const k=get(currentKozijn);
+  if(!k)return;
+  const updated=await invoke("set_hinge_routing",{id:k.id,jobJson:JSON.stringify(job)});
+  if(get(currentKozijn)?.id===k.id){
+    pushSnapshot();
+    currentKozijn.set(updated);
+  }
+  markDirty();
+  await refreshProject();
+}
+
 export async function selectKozijn(id) {
   clearHistory();
   const k = await invoke("get_kozijn", { id });

@@ -1,4 +1,11 @@
 <script>
+  async function editIdentity(event,key) {
+    const field=event.currentTarget;
+    const value=key==="interior"?field.value==="inside":field.value.trim();
+    try { await setFrameIdentity({[key]:value}); }
+    catch (e) { toast.error(String(e)); }
+    if ($currentKozijn) field.value=key==="interior"?($currentKozijn.interior?"inside":"outside"):$currentKozijn[key];
+  }
   import PhotoTrace from "./PhotoTrace.svelte";
   import { historicalForms, historicalContour, curveForms } from "../../lib/historicalContours.js";
   import { historicalHead } from "../../lib/ornamentDesign.js";
@@ -12,6 +19,7 @@
     selectedTimberJoints,
     selectedLayoutLeafId,
     setKozijnLayout,
+    setFrameIdentity,
     updateDimensions,
     updateCellType,
     updateCellEscape,
@@ -48,6 +56,7 @@
   import OrnamentLibraryPanel from "./OrnamentLibraryPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
   import RoedenPanel from "./RoedenPanel.svelte";
+  import SupplierRouting from "./SupplierRouting.svelte";
   import ProfileSelector from "./ProfileSelector.svelte";
   import PerimeterStopPanel from "./PerimeterStopPanel.svelte";
   import ProfileCrossSection from "./ProfileCrossSection.svelte";
@@ -289,11 +298,18 @@
       <h3>{$_('props.kozijn')}</h3>
       <div class="field">
         <label>{$_('props.name')}</label>
-        <input type="text" value={$currentKozijn.name} disabled />
+        <input type="text" aria-label={$_("props.name")} value={$currentKozijn.name} onchange={(e)=>editIdentity(e,"name")} onkeydown={(e)=>{if(e.key==="Enter")e.currentTarget.blur()}} />
       </div>
       <div class="field">
         <label>{$_('props.mark')}</label>
-        <input type="text" value={$currentKozijn.mark} disabled />
+        <input type="text" aria-label={$_("props.mark")} value={$currentKozijn.mark} onchange={(e)=>editIdentity(e,"mark")} onkeydown={(e)=>{if(e.key==="Enter")e.currentTarget.blur()}} />
+      </div>
+      <div class="field">
+        <label for="frame-use">Kozijntype</label>
+        <select id="frame-use" value={$currentKozijn.interior?"inside":"outside"} onchange={(e)=>editIdentity(e,"interior")}>
+          <option value="outside">Buitenkozijn</option><option value="inside">Binnenkozijn</option>
+        </select>
+        <small>{$currentKozijn.interior?"Aanzicht vanaf zijde A · controleer wanddikte en aanslag.":"Aanzicht vanaf de buitenzijde van het gebouw."}</small>
       </div>
       <div class="field-row">
         {#if $currentKozijn.frame.shape?.shapeType === "round"}
@@ -389,19 +405,33 @@
 
     <div class="section">
       <h3>{$_('props.profiles')}</h3>
+      {#if woodBased}
+        <small>{$currentKozijn.interior?"Berkvens Berdu RZ 200 · kies eerst één deurvak. De set heeft een open onderzijde.":"Provix bu · kies één vast glasvak of één deurvak. De set vervangt de stijlen en bepaalt de bovendorpel."}</small>
+      {/if}
+      {#if woodBased && !/^(berdu-|provix-)/.test($currentKozijn.frame.profile.id)}
+        <small>{$currentKozijn.interior?"Binnenkozijn stomp 56×90 · wand 70 · aanslag 42×12 indicatief.":"Stijl vast glas 67×114 · principe 14.01 met waterhol en afschot voor 24 mm glas en 15 mm glaslat."} Deze profielset vervangt de vier randprofielen. Controleer de werkelijke freesmal.</small>
+        {#if $currentKozijn.interior && $currentKozijn.frame.sillProfile}
+          <p>Controleer de onderdorpel. De profielkeuze blijft behouden bij een typewijziging.</p>
+        {/if}
+      {/if}
       <ProfileSelector
+        interior={!!$currentKozijn.interior}
         label={$_('props.frameProfile')}
         filter="frame"
         value={$currentKozijn.frame.profile}
-        onchange={(p) => updateFrameProfile(p.id, p.name, p.width, p.depth, p.snapshot, p.material, p.materialSubtype)}
+        onchange={(p) => updateFrameProfile(p.id, p.name, p.width, p.depth, p.snapshot, p.material, p.materialSubtype).catch(e=>toast.error(String(e)))}
       />
+      {#key JSON.stringify([$currentKozijn.id,$currentKozijn.frame.profile.id,$currentKozijn.hingeRouting])}
+        <SupplierRouting k={$currentKozijn}/>
+      {/key}
       {#if $currentKozijn.frame.shape?.shapeType === "round"}
         <ProfileSelector label={$_('member.lowerArc')} filter="frame"
           value={$currentKozijn.frame.bottomProfile || $currentKozijn.frame.profile}
           onchange={(p) => updateMemberProfile("frame_bottom", null, p.id, p.name, p.width, p.depth)} />
-      {:else}
+      {:else if !$currentKozijn.frame.profile.id.startsWith("berdu-rz200-")}
         <ProfileSelector
           label={$_('props.sillProfile')}
+          interior={!!$currentKozijn.interior}
           filter="sill"
           systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
           value={$currentKozijn.frame.sillProfile}

@@ -15,6 +15,9 @@ pub fn export_cnc_gcode(
     if kozijn.recovered_from_ifc {
         return Err("CNC-export is geblokkeerd voor een IFC-basisproject: systeemprofielen, verbindingen en bewerkingen moeten eerst worden gevalideerd".into());
     }
+    if kozijn.hinge_routing.is_some() {
+        return Err("CNC-export niet vrijgegeven voor gekoppeld deurbeslag. Controleer de ordermal en machineconfiguratie.".into());
+    }
     Err("CNC-export is nog niet vrijgegeven: er is geen gevalideerde producentconfiguratie met profielen, verbindingen, gereedschappen en machineassen".into())
 }
 

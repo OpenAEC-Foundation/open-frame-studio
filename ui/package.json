@@ -1,7 +1,7 @@
 {
   "name": "open-frame-studio-ui",
   "private": true,
-  "version": "2026.51.6",
+  "version": "2026.51.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,11 +22,13 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "dxf-parser": "1.1.2",
     "fflate": "0.8.2",
+    "jsbarcode": "^3.12.3",
     "qrcode-generator": "1.4.4",
     "replicad-opencascadejs": "1.2.1",
     "svelte-i18n": "^4.0.1",
     "three": "^0.183.2",
     "three-bvh-csg": "^0.0.18",
+    "three-csg-ts": "^3.2.0",
     "three-mesh-bvh": "0.9.8"
   },
   "devDependencies": {

@@ -1524,6 +1524,10 @@ fn rectangular_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Vec<CutListIte
             let own_profile = own_profile.as_ref().or(sill);
             let profile_name = if frame.material.is_profile_system() {
                 system_stock_name(frame, mat, own_profile)
+            } else if let Some(p) = own_profile.filter(|p| !p.name.is_empty()) {
+                p.name.clone()
+            } else if frame.profile.id.starts_with("berdu-") || frame.profile.id.starts_with("provix-") {
+                frame.profile.name.clone()
             } else if !frame.material.is_profile_system()
                 && member_type == MemberType::FrameBottom
                 && frame.sill_profile.is_some()
@@ -1637,6 +1641,20 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     } else {
         rectangular_frame_cuts(kozijn, &profile_name)
     };
+    if kozijn.berdu_open_base() {
+        cut_list.retain(|c| c.member_type != MemberType::FrameBottom);
+        // A three-sided frame has only a head joint on each jamb. Use the same
+        // physical spans as the viewer, with the shop's usual blank allowance.
+        for c in &mut cut_list {
+            let i=match c.member_type {
+                MemberType::FrameLeft=>2, MemberType::FrameRight=>3,
+                MemberType::FrameTop=>0, _=>continue,
+            };
+            let bar=&geometry.frame_rects[i];
+            c.net_length_mm=if i==0 {bar.width} else {bar.height};
+            c.gross_length_mm=c.net_length_mm+SAW_KERF_MM+if i==0 {0.} else {WOOD_PEN_ALLOWANCE_MM};
+        }
+    }
     if let Some(stop) = &geometry.perimeter_stop {
         cut_list.extend(stop.cuts(mark, &mat_name, SAW_KERF_MM));
     }
@@ -2078,7 +2096,15 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // Read the same per-leaf fit as the drawing, including both halves of a stolp.
 
     let default_glazing = crate::kozijn::Glazing::default();
+    if let Some((width_mm,height_mm,thickness,gap))=kozijn.berdu_leaf(){
+        panel_list.push(PanelListItem {
+            piece_id:format!("{mark}-V1"),cell_index:0,width_mm,height_mm,quantity:1,
+            panel_type:format!("Berdu RZ 200 · stomp {thickness} mm · onderruimte {gap} mm")
+        });
+    }
     for cr in &geometry.cell_rects {
+        // The supplier door is ordered as one leaf. Never cut a glazed sash for it.
+        if kozijn.berdu_open_base() || kozijn.provix_door_study(){continue;}
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
         if is_system && !mounted.is_some_and(|m|m.cell==cr.cell_index) {
             system::hardware(cr, cell, mark, &mut hardware_list);
@@ -2241,8 +2267,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         }
     }
 
-    // Frame seal gasket (around the full inner perimeter)
-    if !is_system {
+    // The RZ seal is optional and its order length is not the four-sided perimeter.
+    if !is_system && !kozijn.berdu_open_base() && !kozijn.provix_door_study() {
         let frame_perimeter = geometry
             .curved_frame
             .as_ref()

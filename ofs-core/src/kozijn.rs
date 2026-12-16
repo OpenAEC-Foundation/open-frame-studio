@@ -16,6 +16,333 @@ pub struct StockMinimum {
     pub gross_length_mm: f64,
 }
 
+/// Order inputs for one hinge jamb. Centres are measured from the frame head.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HingeRouting {
+    pub profile_id: String,
+    pub side: String,
+    pub jig: String,
+    pub centres: Vec<f64>,
+    pub width: f64,
+    pub depth: f64,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub leaf_pocket: Option<LeafPocket>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub ivana: Option<PilotBore>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub nemef: Option<LockPocket>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PilotBore {
+    #[serde(default, rename="receiverDepth", skip_serializing_if="Option::is_none")]
+    pub receiver_depth: Option<f64>,
+    pub diameter: f64,
+    pub depth: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all="camelCase")]
+pub struct LockPocket {
+    pub model: String,
+    pub case_top: f64,
+    pub plate_top: f64,
+    pub axis: f64,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub spindle: Option<Spindle>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub screws: Option<FaceScrews>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub strike: Option<Strike>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub template: Option<String>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub revision: Option<String>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub bolts: Option<[BoltCheck; 2]>,
+    #[serde(default, skip_serializing_if="Vec::is_empty")]
+    pub cad: Vec<LockCadRecord>,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub order: Option<LockOrder>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LockOrder {
+    pub ean: String,
+    pub lot: String,
+    pub revision: String,
+}
+
+/// Measurement trace only. File identity is not a supplier approval.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LockCadRecord {
+    pub kind: String,
+    pub source: String,
+    pub sha256: String,
+    pub article: String,
+    pub revision: String,
+    pub variant: String,
+    pub values: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all="camelCase")]
+pub struct BoltCheck {
+    pub centre: f64, pub height: f64, pub width: f64, pub throw_mm: f64,
+    pub window: f64, pub clear_height: f64, pub clear_width: f64,
+    pub clear_depth: f64, pub lateral: f64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Spindle { pub y:f64, pub tail:f64 }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FaceScrews { pub upper:f64, pub lower:f64, pub diameter:f64, pub depth:f64 }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Strike {
+    pub start:f64, pub lip:f64, pub offset:f64, pub width:f64, pub length:f64,
+    // Legacy orders have one trial pocket. Never infer the undimensioned Y/Z boundary.
+    #[serde(default, rename="zEnd", skip_serializing_if="Option::is_none")]
+    pub z_end: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LeafPocket {
+    pub width: f64,
+    pub depth: f64,
+}
+
+impl Kozijn {
+    /// Detail 6 specifies the jamb only. Do not derive a glazed sash order.
+    pub fn provix_door_study(&self) -> bool {
+        !self.interior && self.frame.profile.id == "provix-bu-6"
+            && self.frame.frame_width == 67. && self.frame.frame_depth == 114.
+            && self.layout.is_none() && self.cells.len() == 1
+            && self.cells[0].panel_type == PanelType::Door
+            && matches!(self.frame.shape.shape_type, ShapeType::Rectangular)
+    }
+
+    pub fn berdu_open_base(&self) -> bool {
+        self.interior && self.frame.profile.id.starts_with("berdu-rz200-")
+            && self.frame.sill.is_none() && self.frame.sill_profile.is_none()
+            && self.frame.bottom_profile.is_none() && self.layout.is_none()
+            && self.cells.len()==1 && self.cells[0].panel_type==PanelType::Door
+            && matches!(self.frame.shape.shape_type, ShapeType::Rectangular)
+            && !self.frame.joints_configured
+            && crate::joint::effective_corner_joints(&self.frame.corner_joints,false).is_none()
+    }
+
+    /// Berdu RZ 200, single door, nominal tables on sheets 1–4.
+    pub fn berdu_leaf(&self) -> Option<(f64, f64, f64, f64)> {
+        if !self.berdu_open_base() { return None; }
+        let (w,h) = (self.frame.outer_width,self.frame.outer_height);
+        if !(0..=8).any(|i| w==732.+50.*i as f64) {return None;}
+        let gap = [35.,22.,10.].into_iter().find(|g| [2015.,2115.,2315.].contains(&(h-53.-g)))?;
+        let thickness=match self.frame.profile.id.as_str() {
+            "berdu-rz200-45"|"berdu-rz200-50"=>40.,
+            "berdu-rz200-59"|"berdu-rz200-64"=>54.,
+            _=>return None,
+        };
+        Some((w-106.,h-53.-gap,thickness,gap))
+    }
+
+    pub fn set_hinge_routing(&mut self, json: &str) -> Result<(), String> {
+        let job: Option<HingeRouting> = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if let Some(j) = &job {
+            let f = &self.frame;
+            let reference = match j.side.as_str() {
+                "left" => &f.left_profile,
+                "right" => &f.right_profile,
+                _ => return Err("Selecteer een stijl.".into()),
+            }.as_ref().unwrap_or(&f.profile);
+            let length = match j.jig.as_str() {
+                "5146000" => 89.,
+                "5141010" => 76.,
+                _ => return Err("Onbekende mal.".into()),
+            };
+            let rebate = match reference.id.as_str() {
+                "berdu-rz200-45" => 45., "berdu-rz200-50" => 50.,
+                "berdu-rz200-59" => 59., "berdu-rz200-64" => 64.,
+                "provix-bu-6" => 67.,
+                _ => return Err("Kies eerst een leveranciersstijl voor een deur.".into()),
+            };
+            let inside=reference.id.starts_with("berdu-");
+            if self.interior!=inside || self.layout.is_some() || f.sill.is_some() || f.joints_configured
+                || !matches!(f.shape.shape_type, ShapeType::Rectangular) || !matches!(f.material, Material::Wood(_))
+                || f.frame_width!=67. || f.frame_depth!=if inside {102.} else {114.}
+                || self.cells.len()!=1 || self.cells[0].panel_type!=PanelType::Door
+                || self.berdu_leaf().map_or(f.outer_height-100., |(_,h,_,_)| h)>2600.
+                || reference.id != j.profile_id || j.centres.is_empty() || j.centres.len()>4
+                || j.centres.iter().any(|&v| v < f.frame_width+length/2. || v > f.outer_height-f.frame_width-length/2.)
+                || j.centres.windows(2).any(|w| w[1]-w[0] <= length)
+                || j.width < 10. || j.width > rebate-1. || j.depth<=0. || j.depth>=17. {
+                return Err("Controleer profiel, freesmaat, volgorde en vrije ruimte bij de verbindingen.".into());
+            }
+            if j.leaf_pocket.is_some() || j.ivana.is_some() || j.nemef.is_some() {
+                let (top,height,thickness) = if self.provix_door_study() {
+                    (70.,f.outer_height-140.,64.)
+                } else if let Some((_,h,t,_))=self.berdu_leaf() {
+                    (53.,h,t)
+                } else { return Err("Controleer het deurtype en de dorpel.".into()); };
+                if f.outer_width <= 306. || reference.id != f.profile.id || height<=0. {
+                    return Err("Controleer de bladmaat en het profiel.".into());
+                }
+                if let Some(pocket) = &j.leaf_pocket {
+                if pocket.width < 10.
+                    || pocket.width > thickness-1. || pocket.depth <= 0. || pocket.depth >= 17.
+                    || j.centres.iter().any(|&v| v-top-length/2. <= 0. || v-top+length/2. >= height) {
+                    return Err("Controleer de bladfrezing en de vrije ruimte op de deur.".into());
+                }
+                }
+                if let Some(b)=&j.ivana {
+                    if b.receiver_depth.is_some_and(|depth|depth<=11.7 || depth>=42. ||
+                        (j.width-j.leaf_pocket.as_ref().map_or(0.,|p|p.width)+0.95).abs()>=4.)
+                        || j.jig!="5146000" || j.width<25. || j.depth!=3.
+                        || !j.leaf_pocket.as_ref().is_some_and(|p|p.width>=25. && p.depth==3.)
+                        || b.diameter<=0. || b.diameter>=4.5 || b.depth<=0. || b.depth>=42. {
+                        return Err("Controleer de Ivana-mal en voorboormaten.".into());
+                    }
+                }
+                if let Some(l)=&j.nemef {
+                    let (a,d)=match l.model.as_str() {
+                        "4139"=>(150.,238.), "4119"=>(116.5,174.), "4109"=>(122.,174.),
+                        "4219"=>(170.,260.), _=>return Err("Onbekend Nemef-slot.".into()),
+                    };
+                    let set_a=l.revision.as_deref()==Some("9413917531_A");
+                    let kit=set_a || l.revision.as_deref()==Some("4139-17-12");
+                    if l.revision.is_some() && (!kit || l.model!="4139") {
+                        return Err("Montageblad hoort niet bij dit slot.".into());
+                    }
+                    if let Some(order)=&l.order {
+                        let article=match order.ean.as_str() {
+                            "8713515021102"=>"9411917501",
+                            "8713515021119"=>"9411917502",
+                            "8713515021126"=>"9411917531",
+                            "8713515136981"=>"9413917501",
+                            "8713515136998"=>"9413917502",
+                            "8713515123400"=>"9413917531",
+                            _=>return Err("Onbekende Nemef EAN voor deze uitvoering.".into()),
+                        };
+                        if &article[1..5]!=l.model || (set_a && article!="9413917531")
+                            || l.cad.iter().any(|c|c.article!=article)
+                            || [&order.lot,&order.revision].iter().any(|v|v.trim().is_empty() || v.chars().count()>32 || v.chars().any(char::is_control)) {
+                            return Err("Controleer lot, productierevisie, EAN en CAD-artikelen.".into());
+                        }
+                    }
+                    if l.cad.len()>6 { return Err("Te veel CAD-meetregels.".into()); }
+                    for (i,c) in l.cad.iter().enumerate() {
+                        let actual = match c.kind.as_str() {
+                            "case"=>match c.values.as_slice() {
+                                [x,h,w,z] if *x>0. && *h>0. && x+h<d && *w>0. && *w<25. && *z>4. && *z<200. =>Some(c.values.clone()),
+                                _=>None,
+                            },
+                            "outline"=>l.bolts.as_ref().and_then(|pair|{
+                                // Two convex front projections in plate coordinates.
+                                let mut rest=c.values.as_slice();
+                                for b in pair {
+                                    let n=*rest.first()? as usize;
+                                    if !(3..=64).contains(&n) || rest[0]!=n as f64 || rest.len()<1+2*n {return None;}
+                                    let pts=&rest[1..1+2*n];
+                                    rest=&rest[1+2*n..];
+                                    let mut bounds=[f64::INFINITY,f64::NEG_INFINITY,f64::INFINITY,f64::NEG_INFINITY];
+                                    let mut sign=0.;
+                                    for i in 0..n {
+                                        let (x,y)=(pts[2*i],pts[2*i+1]);
+                                        bounds=[bounds[0].min(x),bounds[1].max(x),bounds[2].min(y),bounds[3].max(y)];
+                                        let j=2*((i+1)%n);
+                                        for k in 0..n {
+                                            if k==i || 2*k==j {continue;}
+                                            let cross=(pts[j]-x)*(pts[2*k+1]-y)-(pts[j+1]-y)*(pts[2*k]-x);
+                                            if !cross.is_finite() || cross.abs()<1e-7 || sign*cross<0. {return None;}
+                                            sign=cross.signum();
+                                        }
+                                    }
+                                    let expected=[b.centre-b.height/2.,b.centre+b.height/2.,-b.width/2.,b.width/2.];
+                                    if bounds.iter().zip(expected).any(|(x,y)|(x-y).abs()>=0.00001){return None;}
+                                }
+                                rest.is_empty().then(||c.values.clone())
+                            }),
+                            "plate"=>l.screws.as_ref().map(|b|vec![b.upper,b.lower]),
+                            "pilot"=>l.screws.as_ref().map(|b|vec![b.upper,b.lower,b.diameter,b.depth]),
+                            "pc"=>l.spindle.as_ref().map(|s|vec![s.y-l.plate_top,s.tail]),
+                            "bolts"=>l.bolts.as_ref().map(|pair|pair.iter().flat_map(|b|[b.centre,b.height,b.width,b.throw_mm]).collect()),
+                            _=>None,
+                        };
+                        if c.sha256.len()!=64 || !c.sha256.bytes().all(|v|v.is_ascii_hexdigit())
+                            || [&c.source,&c.article,&c.revision].iter().any(|t|t.trim().is_empty() || t.len()>256 || t.chars().any(char::is_control))
+                            || c.variant!=format!("{}/{}",l.model,l.revision.as_deref().unwrap_or("matrix"))
+                            || !["01","02","31"].iter().any(|end| c.article==format!("9{}175{}",l.model,end))
+                            || (set_a && c.article!="9413917531")
+                            || l.cad[..i].iter().any(|a|a.kind==c.kind || a.article!=c.article)
+                            || !actual.is_some_and(|a|a.len()==c.values.len() && a.iter().zip(&c.values).all(|(x,y)|(x-y).abs()<0.00001)) {
+                            return Err("CAD-bron en beslagmaten komen niet overeen.".into());
+                        }
+                    }
+                    if l.plate_top<=0. || l.plate_top+d>=height || l.case_top<=l.plate_top
+                        || l.case_top+a>=l.plate_top+d || l.axis<=12.5 || l.axis>=thickness-12.5 {
+                        return Err("Controleer de slotkast, voorplaat en asmaat.".into());
+                    }
+                    if l.template.as_ref().is_some_and(|s|s.trim().is_empty() || s.chars().count()>40 || s.chars().any(char::is_control)) {
+                        return Err("Controleer het ordermalnummer.".into());
+                    }
+                    if let Some(s)=&l.spindle {
+                        let pc=match l.model.as_str() {
+                            "4119"=>55., "4139"=>72., _=>return Err("Geen geverifieerde PC-mal.".into())
+                        };
+                        if s.y-9.<=l.case_top || s.tail<9. || s.y+pc+s.tail+(if set_a {9.} else {6.})>=l.case_top+a {
+                            return Err("Kruk of cilinder buiten de slotkast.".into());
+                        }
+                    }
+                    if let Some(s)=&l.screws {
+                        let r=s.diameter/2.;
+                        if r<=0. || r>=2. || s.depth<=0. || s.depth>46. || s.upper<=r
+                            || s.lower>=d-r || l.plate_top+s.upper+r>=l.case_top
+                            || l.plate_top+s.lower-r<=l.case_top+a {
+                            return Err("Controleer de voorplaatboringen.".into());
+                        }
+                    }
+                    if let Some(s)=&l.strike {
+                        if kit {
+                            if s.z_end!=Some(19.5) || s.width!=22. || s.lip!=1.5 || s.length<=61. {
+                                return Err("4139/17 vereist zone C 19,5 en twee gemeten schroefharten.".into());
+                            }
+                        } else if s.z_end.is_some_and(|z|s.offset!=21. || s.width!=22. || s.length!=150.
+                            || s.lip>=10. || z<11. || z>=64.) {
+                            return Err("VS4000-II D000088056/4 vereist Ø22, lengte 150, start 21 en geldige boorzones.".into());
+                        }
+                        let opposite=if j.side=="left" {&f.right_profile} else {&f.left_profile};
+                        if !matches!(l.model.as_str(),"4119"|"4139")
+                            || opposite.as_ref().unwrap_or(&f.profile).id!=reference.id
+                            || l.axis+12.5>=rebate || s.start<=0. || s.start+192.>=height
+                            || (!kit && (s.start>=l.case_top || s.start+192.<=l.case_top+a))
+                            || s.lip<=0. || s.lip>=24. || s.width<=0. || s.width>=25.
+                            || s.offset<12.5 || s.length<=s.width || s.offset+s.length>179.5 {
+                            return Err("Controleer de kom en de sluitstijl.".into());
+                        }
+                    }
+                    if let Some(pair)=&l.bolts {
+                        if l.strike.is_none() {return Err("Schootmeting vereist een sluitkom.".into());}
+                        for b in pair {
+                            if b.height<=0. || b.width<=0. || b.width>=25. || b.throw_mm<=0. || b.throw_mm>60.
+                                || b.centre<=b.height/2. || b.centre+b.height/2.>=d || b.clear_width<=0.
+                                || b.clear_width>25. || b.clear_height<=0. || b.clear_depth<=0. || b.clear_depth>26.
+                                || b.window<=b.clear_height/2. || b.window+b.clear_height/2.>=192.
+                                || b.lateral.abs()+b.clear_width/2.>12.5 {
+                                return Err("Controleer de schoot- en kommetingen.".into());
+                            }
+                        }
+                        if pair[1].centre-pair[0].centre<=(pair[0].height+pair[1].height)/2.
+                            || pair[1].window-pair[0].window<=(pair[0].clear_height+pair[1].clear_height)/2. {
+                            return Err("Dag- en nachtschoot of komopeningen overlappen.".into());
+                        }
+                    }
+                }
+            }
+        }
+        self.hinge_routing=job;
+        Ok(())
+    }
+}
+
 /// Complete kozijn (window frame) definition
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +350,11 @@ pub struct Kozijn {
     pub id: Uuid,
     pub name: String,
     pub mark: String,
+    /// Existing designs are exterior frames unless explicitly designated interior.
+    #[serde(default)]
+    pub interior: bool,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub hinge_routing: Option<HingeRouting>,
     pub frame: Frame,
     pub grid: Grid,
     pub cells: Vec<Cell>,
@@ -291,6 +623,8 @@ impl Kozijn {
             trim_parts: vec![],
             carvings: vec![],
             layout: None,
+            interior: false,
+            hinge_routing: None,
             stock_minima: Default::default(),
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -367,6 +701,8 @@ impl Kozijn {
             trim_parts: vec![],
             carvings: vec![],
             layout: None,
+            interior: false,
+            hinge_routing: None,
             stock_minima: Default::default(),
             part_ids: PartIds::new(1, 1),
             recovered_from_ifc: false,
@@ -434,6 +770,56 @@ impl Kozijn {
             .map_err(|e| format!("Ongeldig profielmateriaal: {e}"))?
             .flatten();
 
+        let set = profile.id.as_str();
+        let berdu = set.starts_with("berdu-rz200-");
+        let provix = matches!(set, "provix-bu-4" | "provix-bu-6");
+        if berdu || provix {
+            if self.interior != berdu || self.layout.is_some() || self.frame.sill.is_some()
+                || !matches!(self.frame.shape.shape_type, ShapeType::Rectangular)
+                || self.frame.joints_configured || self.cells.len()!=1
+                || self.cells[0].panel_type != (if set=="provix-bu-4" {PanelType::FixedGlass} else {PanelType::Door})
+                || width!=Some(67.) || depth!=Some(if berdu {102.} else {114.}) {
+                return Err("Kies het juiste kozijntype en één rechthoekig vak met deur of vast glas, standaardhoeken en zonder systeemdorpel.".into());
+            }
+            if self.frame.member_profiles.contains_key(set) {
+                return Err("Een eigen profiel gebruikt dit artikelnummer.".into());
+            }
+            self.frame.top_profile=match set {
+                "provix-bu-4" => Some(ProfileRef{id:"provix-bu-1".into(), name:"Provix bu · bovendorpel · 67×114".into()}),
+                "provix-bu-6" => Some(ProfileRef::default_frame()),
+                _ => None,
+            };
+            self.frame.left_profile=None;
+            self.frame.right_profile=None;
+            self.frame.bottom_profile=None;
+            if berdu { self.frame.sill_profile=None; }
+            self.hinge_routing=None;
+        } else if matches!(set, "ofs-vast-stijl" | "ofs-binnen-56") {
+            if self.interior != (set == "ofs-binnen-56") {
+                return Err("Kies eerst het bijpassende kozijntype.".into());
+            }
+            if self.frame.sill.is_some() || !matches!(self.frame.shape.shape_type, ShapeType::Rectangular) {
+                return Err("Deze set is voor rechte kozijnen zonder leveranciersdorpel.".into());
+            }
+            let reference = |id: &str, name: &str| ProfileRef { id: id.into(), name: name.into() };
+            self.frame.top_profile = (!self.interior).then(|| reference("ofs-vast-kop", "Bovendorpel met waterhol · vast glas 67×114 (principe 14.01)"));
+            self.frame.sill_profile = if self.interior { None } else {
+                Some(reference("ofs-vast-voet", "Onderregel met afschot · vast glas 67×114 (principe 14.01)"))
+            };
+            self.frame.left_profile = None;
+            self.frame.right_profile = None;
+            self.frame.bottom_profile = None;
+        } else if matches!(self.frame.profile.id.as_str(), "ofs-vast-stijl" | "ofs-binnen-56") {
+            if self.frame.top_profile.as_ref().is_some_and(|p| p.id == "ofs-vast-kop") {
+                self.frame.top_profile = None;
+            }
+            if self.frame.sill_profile.as_ref().is_some_and(|p| p.id == "ofs-vast-voet") {
+                self.frame.sill_profile = Some(ProfileRef::default_sill());
+            }
+        }
+        if !berdu && !provix && self.frame.top_profile.as_ref().is_some_and(|p| p.id=="provix-bu-1") {
+            self.frame.top_profile=None;
+        }
         let previous = std::mem::replace(&mut self.frame.profile, profile);
         let previous_material = self.frame.material;
         if let Some(value) = material {
@@ -1945,6 +2331,25 @@ impl Project {
         }
     }
 
+    pub fn set_frame_identity(&mut self, id: Uuid, name: &str, mark: &str, interior: bool) -> Result<Kozijn, String> {
+        let name = name.trim();
+        let mark = mark.trim();
+        if mark.is_empty() || name.chars().chain(mark.chars()).any(char::is_control) {
+            return Err("Vul een merk in en vermijd stuurtekens in naam en merk.".into());
+        }
+        if mark.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) || mark.ends_with('.') {
+            return Err("Gebruik een merk dat ook als bestandsnaam kan dienen.".into());
+        }
+        if self.kozijnen.iter().any(|k| k.id != id && k.mark.trim().to_lowercase() == mark.to_lowercase()) {
+            return Err(format!("Merk {mark} bestaat al in dit project."));
+        }
+        let k = self.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+        k.mark = mark.into();
+        k.name = name.into();
+        k.interior = interior;
+        Ok(k.clone())
+    }
+
     pub fn new(name: &str, number: &str) -> Self {
         Self {
             id: Uuid::new_v4(),
@@ -2555,6 +2960,83 @@ mod new_kozijn_marks {
 mod ornament_tests {
     use super::*;
     use crate::panel_filling::{PanelComposition, PanelFilling, PanelOrnament, PanelRelief};
+
+    #[test]
+    fn berdu_order_has_three_bars_one_leaf_and_checked_pockets() {
+        let mut k=Kozijn::new("Hal","BI",1032.,2190.);
+        k.interior=true;
+        k.cells[0].panel_type=PanelType::Door;
+        k.apply_frame_profile(ProfileRef{id:"berdu-rz200-50".into(),name:"RZ 200".into()},
+            Some(67.),Some(102.),None,None).unwrap();
+        assert_eq!(k.berdu_leaf(),Some((926.,2115.,40.,22.)));
+        let job=r#"{"side":"right","jig":"5146000","profileId":"berdu-rz200-50","centres":[220,1910],"width":41,"depth":3}"#;
+        let paired = job.replace("{", r#"{"leafPocket":{"width":32,"depth":3},"#);
+        let full = paired.replacen("{",r#"{"ivana":{"diameter":2.5,"depth":30},"nemef":{"model":"4139","caseTop":960,"plateTop":920,"axis":20},"#,1);
+        let complete=full.replace(r#""diameter":2.5"#,r#""diameter":2.5,"receiverDepth":16"#)
+            .replace(r#""axis":20"#,r#""axis":20,"spindle":{"y":995,"tail":19},"screws":{"upper":12,"lower":226,"diameter":2,"depth":30},"strike":{"start":940,"lip":3,"offset":20,"length":152,"width":18}"#);
+        assert!(k.set_hinge_routing(&complete).is_err()); // 41/32 misaligned
+        k.set_hinge_routing(&complete.replace(r#""width":41"#,r#""width":32"#)).unwrap();
+        let stepped=complete.replace(r#""width":41"#,r#""width":32"#)
+            .replace(r#""offset":20,"length":152,"width":18"#,r#""offset":21,"length":150,"width":22,"zEnd":22"#);
+        let rev=stepped.replace(r#""model":"4139""#,r#""model":"4139","revision":"9413917531_A""#);
+        assert!(k.set_hinge_routing(&rev).is_err());
+        k.set_hinge_routing(&rev.replace("zEnd\":22","zEnd\":19.5").replace("lip\":3","lip\":1.5")).unwrap();
+        k.set_hinge_routing(&stepped).unwrap();
+        assert_eq!(k.hinge_routing.as_ref().unwrap().nemef.as_ref().unwrap().strike.as_ref().unwrap().z_end,Some(22.));
+        assert!(k.set_hinge_routing(&stepped.replace("150","152")).is_err());
+        assert!(k.set_hinge_routing(&stepped.replace("zEnd\":22","zEnd\":65")).is_err());
+        let traced=stepped.replace(r#""model":"4139""#,r#""model":"4139","cad":[{"kind":"plate","source":"test.dxf","article":"9413917531","revision":"R1","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","variant":"4139/matrix","values":[12,226]}]"#);
+        k.set_hinge_routing(&traced).unwrap();
+        let ordered=traced.replace(r#""cad":"#,r#""order":{"ean":"8713515123400","lot":"TEST","revision":"R1"},"cad":"#);
+        k.set_hinge_routing(&ordered).unwrap();
+        assert!(k.set_hinge_routing(&ordered.replace("8713515123400","8713515136998")).is_err());
+        assert!(k.set_hinge_routing(&ordered.replace("8713515123400","8713515021102")).is_err());
+        let other=rev.replace("9413917531_A","4139-17-12").replace(r#"zEnd":22"#,r#"zEnd":19.5"#).replace(r#"lip":3"#,r#"lip":1.5"#);
+        k.set_hinge_routing(&other).unwrap();
+        let body=traced.replace("plate\"","case\"").replace("[12,226]","[40,150,17,81]");
+        k.set_hinge_routing(&body).unwrap();
+        assert!(k.set_hinge_routing(&body.replace("17,81","17,4")).is_err());
+        assert!(k.set_hinge_routing(&traced.replace("[12,226]","[10,226]")).is_err());
+        k.set_hinge_routing(&full).unwrap();
+        assert!(k.set_hinge_routing(&full.replace("2.5","4.5")).is_err());
+        assert!(k.set_hinge_routing(&full.replace("960","910")).is_err());
+        k.set_hinge_routing(&paired).unwrap();
+        assert_eq!(k.hinge_routing.as_ref().unwrap().leaf_pocket.as_ref().unwrap().width,32.);
+        assert!(k.set_hinge_routing(&paired.replace("32","40")).is_err());
+        k.set_hinge_routing(job).unwrap();
+        assert!(k.hinge_routing.as_ref().unwrap().leaf_pocket.is_none());
+        assert!(k.set_hinge_routing(&job.replace("1910","250")).is_err());
+        assert_eq!(k.hinge_routing.as_ref().unwrap().centres[1],1910.);
+        assert!(k.frame.member_outline(0).0.contains(&[55.5,46.]));
+        let p=crate::production::compute_production_data(&k);
+        assert_eq!(p.cut_list.len(),3);
+        assert_eq!(p.cut_list[0].net_length_mm,2123.);
+        assert_eq!(p.cut_list[0].gross_length_mm,2147.);
+        assert!(p.glass_list.is_empty()&&p.glaslat_list.is_empty());
+        assert_eq!(p.panel_list[0].height_mm,2115.);
+        assert_eq!(crate::geometry::compute_2d_geometry(&k).frame_rects[1].height,0.);
+        k.frame.outer_width=1060.;
+        assert!(k.berdu_leaf().is_none());
+        assert!(crate::production::compute_production_data(&k).panel_list.is_empty());
+    }
+
+    #[test]
+    fn identity_and_section_set_roundtrip() {
+        let mut project = Project::new("Test", "001");
+        let k = project.add_new_kozijn(Kozijn::new("Test", "A", 900., 2100.));
+        project.add_kozijn(Kozijn::new("Test", "B", 900., 2100.));
+        assert!(project.set_frame_identity(k.id,"Test"," b ",false).is_err());
+        let mut k = project.set_frame_identity(k.id,"Hal"," 001 ",true).unwrap();
+        assert_eq!(k.mark, "001");
+        let mut data = serde_json::to_value(&k).unwrap();
+        assert!(serde_json::from_value::<Kozijn>(data.clone()).unwrap().interior);
+        data.as_object_mut().unwrap().remove("interior");
+        k = serde_json::from_value(data).unwrap();
+        assert!(!k.interior);
+        k.apply_frame_profile(ProfileRef {id:"ofs-vast-stijl".into(), name:"Vast".into()},Some(67.),Some(114.),None,None).unwrap();
+        assert!(k.frame.member_outline(2).0.contains(&[62.,16.]));
+        assert!(k.frame.member_outline(3).0.contains(&[50.,106.]));
+    }
 
     /// Ornaments (#17) are kept with the kozijn under the names the app uses.
     #[test]

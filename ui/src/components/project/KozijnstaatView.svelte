@@ -1,4 +1,6 @@
 <script>
+  import BarcodePrint from "./BarcodePrint.svelte";
+  let labelsOpen=false;
   import { _, locale } from "svelte-i18n";
   import { kozijnen, project } from "../../stores/project.js";
   import Workshop from "./Workshop.svelte";
@@ -55,7 +57,7 @@
     } finally { opening = false; }
   }
   function download() {
-    const blob = new Blob([scheduleCsv(columns, visible.map(row => values(row, decimal)))], {type:"text/csv;charset=utf-8"});
+    const blob = new Blob([scheduleCsv([...columns,"Toepassing"], visible.map(row => [...values(row, decimal),row.k.interior?"Binnenkozijn":"Buitenkozijn"]))], {type:"text/csv;charset=utf-8"});
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "Open-Frame-Studio-kozijnstaat.csv";
@@ -87,6 +89,8 @@
       {#if data && rows.some(r => !r.production)}
         <button onclick={() => load($kozijnen)}>{$_("schedule.retry")}</button>
       {/if}
+      <button disabled={!visible.length} onclick={()=>labelsOpen=true}>Barcodes</button>
+      {#if labelsOpen}<BarcodePrint rows={visible} close={()=>labelsOpen=false}/>{/if}
       <button class="export" disabled={!data || !visible.length} onclick={download}>{$_("schedule.export")} · {visible.length}</button>
     </div>
     <div class="note">{$_("schedule.note")}</div>
@@ -101,7 +105,7 @@
             {@const open = expanded === k.id}
             <tr class:active={open} class:alt={i % 2 === 1}>
               <td><button class="mark" aria-expanded={open} onclick={() => expanded = open ? null : k.id}>{open ? "▾" : "▸"} {k.mark || "—"}</button></td>
-              <td>{k.name} <button disabled={opening} onclick={() => edit(k.id)}>{$_("tabs.editor")} ↗</button></td>
+              <td>{k.name} <small>{k.interior?"Binnenkozijn":"Buitenkozijn"}</small> <button disabled={opening} onclick={() => edit(k.id)}>{$_("tabs.editor")} ↗</button></td>
               <td class="issues">{#each row.issues as issue}<div>{issue}</div>{:else}—{/each}</td>
               {#each values(row, decimal).slice(3) as value, j}
                 <td class:num={j >= 1 && j <= 7}>{value === "" ? "—" : value ?? "—"}</td>

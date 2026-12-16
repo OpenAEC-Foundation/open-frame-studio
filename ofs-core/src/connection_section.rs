@@ -1077,6 +1077,37 @@ impl crate::kozijn::Kozijn {
     /// The section of one side of the frame with its texts in `lang`: the
     /// connection to the wall and, beside a jamb, the stile of the window.
     pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        if (self.berdu_open_base() && side<4) || (self.provix_door_study() && side<2) {
+            let mut shapes=Vec::new();
+            let mut legend=Vec::new();
+            let mut push=|kind,pts:Vec<[f64;2]>,text|{
+                let n=legend.len()+1;
+                shapes.push(SectionShape {kind,n:Some(n),line:false,dash:None,
+                    points:pts.into_iter().map(|p|turn(side,p)).collect()});
+                legend.push(SectionLegend{n,text,delivery:None,delivery_code:None});
+            };
+            if side!=3 {
+                let (outline,name)=self.frame.member_outline(side);
+                push(ShapeKind::Frame,outline,name.unwrap_or_default());
+            } else {
+                push(ShapeKind::InnerLeaf,rect(-8.,0.,0.,102.),"Vloerpeil".into());
+            }
+            if self.provix_door_study() {
+                push(ShapeKind::Sash,vec![[53.,0.],[118.,0.],[118.,79.],[75.,79.],[75.,64.],[53.,64.]],
+                    "Referentieblad · proefmaten".into());
+            } else if let Some((_,_,t,gap))=self.berdu_leaf(){
+                push(ShapeKind::Sash,rect(if side==3 {gap} else {53.},102.-t,118.,102.),
+                    format!("Berdu RZ 200 · {t} mm"));
+            }
+            let mut bounds=[f64::INFINITY,f64::INFINITY,f64::NEG_INFINITY,f64::NEG_INFINITY];
+            for q in shapes.iter().flat_map(|s|&s.points) {
+                for i in 0..2 {
+                    bounds[i]=bounds[i].min(q[i]-12.);
+                    bounds[i+2]=bounds[i+2].max(q[i]+12.);
+                }
+            }
+            return ConnectionSection{side,shapes,legend,notes:vec![],bounds};
+        }
         let sash = if self.frame.aansluiting.raam.show { self.sash_beside(side) } else { None };
         self.frame.connection_section_with(side, lang, sash.as_ref())
     }

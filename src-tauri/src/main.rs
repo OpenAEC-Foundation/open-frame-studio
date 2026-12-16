@@ -39,6 +39,8 @@ fn main() {
             commands::kozijn::create_kozijn_from_template,
             commands::kozijn::get_kozijn,
             commands::kozijn::get_all_kozijnen,
+            commands::kozijn::set_frame_identity,
+            commands::kozijn::set_hinge_routing,
             commands::kozijn::update_kozijn_dimensions,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,

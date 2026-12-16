@@ -1,0 +1,264 @@
+[
+  {
+    "id": "berdu-rz200-45",
+    "name": "Berdu RZ 200 · stomp 40 · 67×102",
+    "manufacturer": "Berkvens",
+    "material": "wood",
+    "width": 67,
+    "depth": 102,
+    "sightline": 50,
+    "glazingRebate": 0,
+    "crossSection": [[0, 0], [64.0, 0.0], [64.585, 0.058], [65.148, 0.228], [65.667, 0.506], [66.121, 0.879], [66.494, 1.333], [66.772, 1.852], [66.942, 2.415], [67.0, 3.0], [67.0, 54.0], [66.942, 54.585], [66.772, 55.148], [66.494, 55.667], [66.121, 56.121], [65.667, 56.494], [65.148, 56.772], [64.585, 56.942], [64.0, 57.0], [50, 57], [50.0, 99.0], [49.942, 99.585], [49.772, 100.148], [49.494, 100.667], [49.121, 101.121], [48.667, 101.494], [48.148, 101.772], [47.585, 101.942], [47.0, 102.0], [0, 102], [0, 91], [5, 91], [5, 11], [0, 11]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 45,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://berkvens.nl/uploads/berkvens-nl/downloads/berdu-rz-stomp-technische-tekening-1738679885.pdf"
+    ],
+    "supplierSection": {
+      "detail": "RZ 200 · detail C · blad 1",
+      "usage": "door",
+      "slot": "frame",
+      "grooves": [
+        "Wandgroef 80 × 5 · v 11–91"
+      ],
+      "sha256": "61d53cae1137febc334fd3826d253cd9860b42c5054a2f254b57200db5fc79df"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "berdu-rz200-50",
+    "name": "Berdu RZ 200 · stomp 40 met snoer · 67×102",
+    "manufacturer": "Berkvens",
+    "material": "wood",
+    "width": 67,
+    "depth": 102,
+    "sightline": 50,
+    "glazingRebate": 0,
+    "crossSection": [[0, 0], [64.0, 0.0], [64.585, 0.058], [65.148, 0.228], [65.667, 0.506], [66.121, 0.879], [66.494, 1.333], [66.772, 1.852], [66.942, 2.415], [67.0, 3.0], [67.0, 49.0], [66.942, 49.585], [66.772, 50.148], [66.494, 50.667], [66.121, 51.121], [65.667, 51.494], [65.148, 51.772], [64.585, 51.942], [64.0, 52.0], [59.5, 52], [59.5, 46], [55.5, 46], [55.5, 52], [50, 52], [50.0, 99.0], [49.942, 99.585], [49.772, 100.148], [49.494, 100.667], [49.121, 101.121], [48.667, 101.494], [48.148, 101.772], [47.585, 101.942], [47.0, 102.0], [0, 102], [0, 91], [5, 91], [5, 11], [0, 11]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 50,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://berkvens.nl/uploads/berkvens-nl/downloads/berdu-rz-stomp-technische-tekening-1738679885.pdf"
+    ],
+    "supplierSection": {
+      "detail": "RZ 200 · detail C · blad 2",
+      "usage": "door",
+      "slot": "frame",
+      "grooves": [
+        "Wandgroef 80 × 5 · v 11–91",
+        "Snoergroef 4 × 6 · u 55,5–59,5"
+      ],
+      "sha256": "61d53cae1137febc334fd3826d253cd9860b42c5054a2f254b57200db5fc79df"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "berdu-rz200-59",
+    "name": "Berdu RZ 200 · stomp 54 · 67×102",
+    "manufacturer": "Berkvens",
+    "material": "wood",
+    "width": 67,
+    "depth": 102,
+    "sightline": 50,
+    "glazingRebate": 0,
+    "crossSection": [[0, 0], [64.0, 0.0], [64.585, 0.058], [65.148, 0.228], [65.667, 0.506], [66.121, 0.879], [66.494, 1.333], [66.772, 1.852], [66.942, 2.415], [67.0, 3.0], [67.0, 40.0], [66.942, 40.585], [66.772, 41.148], [66.494, 41.667], [66.121, 42.121], [65.667, 42.494], [65.148, 42.772], [64.585, 42.942], [64.0, 43.0], [50, 43], [50.0, 99.0], [49.942, 99.585], [49.772, 100.148], [49.494, 100.667], [49.121, 101.121], [48.667, 101.494], [48.148, 101.772], [47.585, 101.942], [47.0, 102.0], [0, 102], [0, 91], [5, 91], [5, 11], [0, 11]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 59,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://berkvens.nl/uploads/berkvens-nl/downloads/berdu-rz-stomp-technische-tekening-1738679885.pdf"
+    ],
+    "supplierSection": {
+      "detail": "RZ 200 · detail C · blad 3",
+      "usage": "door",
+      "slot": "frame",
+      "grooves": [
+        "Wandgroef 80 × 5 · v 11–91"
+      ],
+      "sha256": "61d53cae1137febc334fd3826d253cd9860b42c5054a2f254b57200db5fc79df"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "berdu-rz200-64",
+    "name": "Berdu RZ 200 · stomp 54 met snoer · 67×102",
+    "manufacturer": "Berkvens",
+    "material": "wood",
+    "width": 67,
+    "depth": 102,
+    "sightline": 50,
+    "glazingRebate": 0,
+    "crossSection": [[0, 0], [64.0, 0.0], [64.585, 0.058], [65.148, 0.228], [65.667, 0.506], [66.121, 0.879], [66.494, 1.333], [66.772, 1.852], [66.942, 2.415], [67.0, 3.0], [67.0, 35.0], [66.942, 35.585], [66.772, 36.148], [66.494, 36.667], [66.121, 37.121], [65.667, 37.494], [65.148, 37.772], [64.585, 37.942], [64.0, 38.0], [59.5, 38], [59.5, 32], [55.5, 32], [55.5, 38], [50, 38], [50.0, 99.0], [49.942, 99.585], [49.772, 100.148], [49.494, 100.667], [49.121, 101.121], [48.667, 101.494], [48.148, 101.772], [47.585, 101.942], [47.0, 102.0], [0, 102], [0, 91], [5, 91], [5, 11], [0, 11]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 64,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://berkvens.nl/uploads/berkvens-nl/downloads/berdu-rz-stomp-technische-tekening-1738679885.pdf"
+    ],
+    "supplierSection": {
+      "detail": "RZ 200 · detail C · blad 4",
+      "usage": "door",
+      "slot": "frame",
+      "grooves": [
+        "Wandgroef 80 × 5 · v 11–91",
+        "Snoergroef 4 × 6 · u 55,5–59,5"
+      ],
+      "sha256": "61d53cae1137febc334fd3826d253cd9860b42c5054a2f254b57200db5fc79df"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "provix-bu-1",
+    "name": "Provix bu · bovendorpel · 67×114",
+    "manufacturer": "Provix",
+    "material": "wood",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 57,
+    "crossSection": [[0.0, 3.0], [0.058, 2.415], [0.228, 1.852], [0.506, 1.333], [0.879, 0.879], [1.333, 0.506], [1.852, 0.228], [2.415, 0.058], [3.0, 0.0], [63.0, 0.0], [63.78, 0.077], [64.531, 0.304], [65.222, 0.674], [65.828, 1.172], [66.326, 1.778], [66.696, 2.469], [66.923, 3.22], [67.0, 4.0], [67, 4.7], [61, 8.3], [61, 13.5], [67, 16.9], [67.0, 56.0], [66.981, 56.195], [66.924, 56.383], [66.831, 56.556], [66.707, 56.707], [66.556, 56.831], [66.383, 56.924], [66.195, 56.981], [66.0, 57.0], [50, 57], [50.0, 111.0], [49.942, 111.585], [49.772, 112.148], [49.494, 112.667], [49.121, 113.121], [48.667, 113.494], [48.148, 113.772], [47.585, 113.942], [47.0, 114.0], [3.0, 114.0], [2.415, 113.942], [1.852, 113.772], [1.333, 113.494], [0.879, 113.121], [0.506, 112.667], [0.228, 112.148], [0.058, 111.585], [0.0, 111.0], [0, 80], [5, 80], [5, 34], [0, 34]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 57,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "bovendorpel"
+    ],
+    "sources": [
+      "https://a.storyblok.com/f/290060/x/f91f73d591/provix-detaillering-buitendeur-met-zijlicht-mahonie-meranti.pdf"
+    ],
+    "supplierSection": {
+      "detail": "Deur bu · detail 1",
+      "usage": "glass",
+      "slot": "top",
+      "grooves": [
+        "Wandgroef 46 × 5 · v 34–80",
+        "Waterhol ca. 12,2 × 6 · v 4,7–16,9"
+      ],
+      "sha256": "bbaf67fe4b95592202399c4066d38211005892c4356b40f3b015b7c20e79a0e5"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "provix-bu-4",
+    "name": "Provix bu · glasstijl · 67×114",
+    "manufacturer": "Provix",
+    "material": "wood",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 57,
+    "crossSection": [[0.0, 3.0], [0.058, 2.415], [0.228, 1.852], [0.506, 1.333], [0.879, 0.879], [1.333, 0.506], [1.852, 0.228], [2.415, 0.058], [3.0, 0.0], [64.0, 0.0], [64.585, 0.058], [65.148, 0.228], [65.667, 0.506], [66.121, 0.879], [66.494, 1.333], [66.772, 1.852], [66.942, 2.415], [67.0, 3.0], [67.0, 56.0], [66.981, 56.195], [66.924, 56.383], [66.831, 56.556], [66.707, 56.707], [66.556, 56.831], [66.383, 56.924], [66.195, 56.981], [66.0, 57.0], [50, 57], [50.0, 111.0], [49.942, 111.585], [49.772, 112.148], [49.494, 112.667], [49.121, 113.121], [48.667, 113.494], [48.148, 113.772], [47.585, 113.942], [47.0, 114.0], [3.0, 114.0], [2.415, 113.942], [1.852, 113.772], [1.333, 113.494], [0.879, 113.121], [0.506, 112.667], [0.228, 112.148], [0.058, 111.585], [0.0, 111.0], [0, 80], [5, 80], [5, 34], [0, 34]],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 57,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://a.storyblok.com/f/290060/x/f91f73d591/provix-detaillering-buitendeur-met-zijlicht-mahonie-meranti.pdf"
+    ],
+    "supplierSection": {
+      "detail": "Deur bu · detail 4",
+      "usage": "glass",
+      "slot": "jamb",
+      "grooves": [
+        "Wandgroef 46 × 5 · v 34–80"
+      ],
+      "sha256": "bbaf67fe4b95592202399c4066d38211005892c4356b40f3b015b7c20e79a0e5"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  },
+  {
+    "id": "provix-bu-6",
+    "name": "Provix bu · deurstijl · 67×114",
+    "manufacturer": "Provix",
+    "material": "wood",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 0,
+    "crossSection": [[0, 80], [5, 80], [5, 34], [0, 34], [0.0, 3.0], [0.058, 2.415], [0.228, 1.852], [0.506, 1.333], [0.879, 0.879], [1.333, 0.506], [1.852, 0.228], [2.415, 0.058], [3.0, 0.0], [47.0, 0.0], [47.585, 0.058], [48.148, 0.228], [48.667, 0.506], [49.121, 0.879], [49.494, 1.333], [49.772, 1.852], [49.942, 2.415], [50.0, 3.0], [50, 67], [66.0, 67.0], [66.195, 67.019], [66.383, 67.076], [66.556, 67.169], [66.707, 67.293], [66.831, 67.444], [66.924, 67.617], [66.981, 67.805], [67.0, 68.0], [67.0, 111.0], [66.942, 111.585], [66.772, 112.148], [66.494, 112.667], [66.121, 113.121], [65.667, 113.494], [65.148, 113.772], [64.585, 113.942], [64.0, 114.0], [3.0, 114.0], [2.415, 113.942], [1.852, 113.772], [1.333, 113.494], [0.879, 113.121], [0.506, 112.667], [0.228, 112.148], [0.058, 111.585], [0.0, 111.0]],
+    "sponning": {
+      "type": "buitensponning",
+      "width": 67,
+      "depth": 17
+    },
+    "ufValue": 0,
+    "applicableAs": [
+      "frame"
+    ],
+    "sources": [
+      "https://a.storyblok.com/f/290060/x/f91f73d591/provix-detaillering-buitendeur-met-zijlicht-mahonie-meranti.pdf"
+    ],
+    "supplierSection": {
+      "detail": "Deur bu · detail 6",
+      "usage": "door",
+      "slot": "jamb",
+      "grooves": [
+        "Wandgroef 46 × 5 · v 34–80"
+      ],
+      "sha256": "bbaf67fe4b95592202399c4066d38211005892c4356b40f3b015b7c20e79a0e5"
+    },
+    "unverifiedFields": [
+      "ufValue",
+      "materialSubtype",
+      "toolRadius"
+    ]
+  }
+]

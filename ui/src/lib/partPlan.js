@@ -1,3 +1,5 @@
+import {glassCheck} from "./sectionAudit.js";
+import {assignSections} from "./supplierSections.js";
 import {frameSection} from "./trialGeometry.js";
 import {hsBlanks} from "./hsBlanks.js";
 import {cutRows} from "./dividerJoinery.js";
@@ -164,6 +166,9 @@ export function dossier(row,lib,count=1,thermal=null){
   const cuts=cutRows(p),parts=movingParts(h);
   const warnings=[...row.issues,...libraryIssues(row,lib),...processErrors(s),
     ...(h?.holds??[]),...(h?.tooling?.hold??[]),...(h?.issue?[h.issue]:[])];
+  assignSections(row.k,cuts,warnings);
+  const sectionChecks=glassCheck(row.k);
+  for(const cut of cuts)if(cut.supplier)cut.supplier.checks=sectionChecks.filter(c=>c.side===cut.supplier.side);
   const metrics=performance(row,thermal);
   for(const [key,value,title,upper] of [["maxUw",metrics.uw,"Uw",true],["minDay",metrics.day,"Dagmaat",false],["minVent",metrics.vent,"Ventilatie",false]]){
     if(s?.[key]>0){
@@ -199,7 +204,7 @@ export function dossier(row,lib,count=1,thermal=null){
     if(!cut||Math.abs(cut.netLengthMm-part.net)>.01)
       warnings.push(part.id+" · afwijkende zaaglengte");
   }
-  return {frame:row.k.id,section:frameSection(row.k.frame),mark:row.k.mark,count,cuts,parts,stock,mass,metrics,library:lib??null,
+  return {frame:row.k.id,sectionChecks,section:frameSection(row.k.frame),mark:row.k.mark,count,cuts,parts,stock,mass,metrics,library:lib??null,
     shape:row.k.frame.shape, outer:[row.k.frame.outerWidth,row.k.frame.outerHeight],
     warnings:[...new Set(warnings)],release:false,units:"mm",
     datum:"Per deel vanaf links onder buitenzijde, X rechts, Y omhoog, Z naar binnen. Doorlopende groeven afkappen op deelgrenzen."};
