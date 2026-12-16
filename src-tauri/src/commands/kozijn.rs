@@ -28,6 +28,7 @@ pub fn create_kozijn_from_template(
     width: f64,
     height: f64,
     sjabloon_id: Option<String>,
+    use_profile_set: Option<bool>,
 ) -> Result<Kozijn, String> {
     let sj = {
         let project = state.project.lock().map_err(|e| e.to_string())?;
@@ -47,6 +48,11 @@ pub fn create_kozijn_from_template(
         "stolp" => grid::template_stolp_sj(width, height, &sj),
         _ => Kozijn::new_with_sjabloon("Kozijn", "K01", width, height, &sj),
     };
+    let mut kozijn = kozijn;
+    // With profile sets switched on, the kozijn keeps its set (#26).
+    if use_profile_set == Some(true) {
+        kozijn.frame.profile_set = Some(sj);
+    }
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
     Ok(project.add_new_kozijn(kozijn))
 }

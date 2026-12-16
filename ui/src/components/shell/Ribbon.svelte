@@ -1,5 +1,5 @@
 <script>
-  import { activeRibbonTab, activeWorkspaceView, zoom, setTheme, theme, THEMES } from "../../stores/ui.js";
+  import { activeRibbonTab, activeWorkspaceView, zoom, setTheme, theme, THEMES, profileSetsEnabled } from "../../stores/ui.js";
   import { undo, redo, canUndo, canRedo } from "../../stores/history.js";
   import {
     createKozijn,
@@ -214,9 +214,11 @@
           {/each}
         </select>
         <div class="template-actions">
-          <button class="ribbon-btn-sm" onclick={applySjabloon} disabled={!$currentKozijn} title={$_('ribbon.applyProfileSetHint')}>
-            <BlueprintIcon name="profile.new" /> {$_('ribbon.applyProfileSet')}
-          </button>
+          {#if $profileSetsEnabled}
+            <button class="ribbon-btn-sm" onclick={applySjabloon} disabled={!$currentKozijn} title={$_('ribbon.applyProfileSetHint')}>
+              <BlueprintIcon name="profile.new" /> {$_('ribbon.applyProfileSet')}
+            </button>
+          {/if}
           <button class="ribbon-btn-sm" onclick={saveAsTemplate} disabled={!$currentKozijn}>
             <BlueprintIcon name="file.save" /> {$_('ribbon.saveTemplate')}
           </button>

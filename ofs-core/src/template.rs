@@ -397,6 +397,17 @@ mod profile_set_tests {
     }
 
     #[test]
+    fn a_sjabloon_alone_does_not_bind_the_kozijn_to_a_set() {
+        // Profile sets are opt-in: a kozijn built from a sjabloon keeps no
+        // set, so new dividers and sashes behave as before.
+        let mut k = Kozijn::new_with_sjabloon("K", "K01", 1600.0, 1400.0, &set_with_rails());
+        assert!(k.frame.profile_set.is_none());
+        k.add_column(800.0);
+        assert_eq!(k.grid.columns[1].divider_profile.as_ref().unwrap().id, ProfileRef::default_divider().id);
+        assert!(validate(&k).iter().all(|e| !matches!(e, ValidationError::ProfileNotInSet { .. })));
+    }
+
+    #[test]
     fn applying_a_set_gives_every_role_its_profile() {
         let mut k = two_lights();
         let set = set_with_rails();

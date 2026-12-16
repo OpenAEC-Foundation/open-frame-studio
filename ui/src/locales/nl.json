@@ -997,6 +997,8 @@
   "props.sashBottomProfile": "Onderregel vleugel",
   "props.doorBottomProfile": "Onderregel deur",
   "props.sameAsSash": "Gelijk aan raamhoutprofiel",
+  "settings.profileSets": "Profielsets gebruiken",
+  "settings.profileSetsHint": "Aan: een kozijn onthoudt de profielset waarmee het is gemaakt, nieuwe tussenprofielen en vleugels volgen de set, \"Set toepassen\" past een set toe op een bestaand kozijn en afwijkingen worden gemeld. Uit: een sjabloon vult alleen de profielen van een nieuw kozijn in.",
   "props.extensions": "Uitbreidingen",
   "props.extensionsEmpty": "Geen uitbreidingen",
   "props.extensionType": "Type",

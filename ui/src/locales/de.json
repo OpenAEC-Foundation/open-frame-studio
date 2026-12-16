@@ -880,6 +880,8 @@
   "props.sashBottomProfile": "Flügel unteres Holz",
   "props.doorBottomProfile": "Tür unteres Holz",
   "props.sameAsSash": "Wie Flügelprofil",
+  "settings.profileSets": "Profilsätze verwenden",
+  "settings.profileSetsHint": "An: ein Rahmen behält den Profilsatz, mit dem er erstellt wurde, neue Pfosten und Flügel folgen ihm, \"Satz anwenden\" wendet einen Satz auf einen bestehenden Rahmen an und Abweichungen werden gemeldet. Aus: eine Vorlage füllt nur die Profile eines neuen Rahmens aus.",
   "props.extensions": "Erweiterungen",
   "props.extensionsEmpty": "Keine Erweiterungen",
   "props.extensionType": "Typ",

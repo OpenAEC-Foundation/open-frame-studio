@@ -78,6 +78,7 @@ pub fn create_kozijn_from_template(
     height: f64,
     sjabloon_id: Option<String>,
     sjabloon_json: Option<String>,
+    use_profile_set: Option<bool>,
 ) -> Result<String, String> {
     // A custom set lives in the browser's storage; the page sends it along.
     let custom = sjabloon_json
@@ -102,6 +103,11 @@ pub fn create_kozijn_from_template(
             "stolp" => ofs_core::grid::template_stolp_sj(width, height, &sj),
             _ => Kozijn::new_with_sjabloon("Kozijn", "K01", width, height, &sj),
         };
+        let mut k = k;
+        // With profile sets switched on, the kozijn keeps its set.
+        if use_profile_set == Some(true) {
+            k.frame.profile_set = Some(sj);
+        }
         serde_json::to_string(&p.add_new_kozijn(k)).unwrap()
     })
 }

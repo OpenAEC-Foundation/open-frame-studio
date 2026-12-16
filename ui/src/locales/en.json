@@ -880,6 +880,8 @@
   "props.sashBottomProfile": "Sash bottom rail",
   "props.doorBottomProfile": "Door bottom rail",
   "props.sameAsSash": "Same as sash profile",
+  "settings.profileSets": "Use profile sets",
+  "settings.profileSetsHint": "On: a frame keeps the profile set it was made with, new mullions and sashes follow it, \"Apply set\" applies a set to an existing frame and deviations are pointed out. Off: a template only fills in the profiles of a new frame.",
   "props.extensions": "Extensions",
   "props.extensionsEmpty": "No extensions",
   "props.extensionType": "Type",

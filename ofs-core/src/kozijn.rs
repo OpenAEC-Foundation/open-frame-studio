@@ -317,7 +317,9 @@ impl Kozijn {
                 bottom_profile: Some(sj.onderdorpel_profile.clone()),
                 left_profile: Some(sj.stijl_profile.clone()),
                 right_profile: Some(sj.stijl_profile.clone()),
-                profile_set: Some(sj.clone()),
+                // A kozijn keeps its set only where profile sets are switched
+                // on (the caller sets it); the sjabloon alone stays a one-off.
+                profile_set: None,
                 top_material: None,
                 bottom_material: None,
                 left_material: None,

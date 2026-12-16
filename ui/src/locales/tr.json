@@ -837,6 +837,8 @@
   "props.sashBottomProfile": "Kanat alt kayıt",
   "props.doorBottomProfile": "Kapı alt kayıt",
   "props.sameAsSash": "Kanat profiliyle aynı",
+  "settings.profileSets": "Profil setlerini kullan",
+  "settings.profileSetsHint": "Açık: kasa oluşturulduğu profil setini hatırlar, yeni kayıtlar ve kanatlar sete uyar, \"Seti uygula\" mevcut bir kasaya set uygular ve sapmalar bildirilir. Kapalı: şablon yalnızca yeni kasanın profillerini doldurur.",
   "props.extensions": "Ek parçalar",
   "props.extensionsEmpty": "Ek parça yok",
   "props.extensionType": "Tip",

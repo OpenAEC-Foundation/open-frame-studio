@@ -3,6 +3,7 @@ import { invoke } from "../lib/tauri.js";
 import { refreshProject, markDirty } from "./project.js";
 import { pushSnapshot, clearHistory } from "./history.js";
 import { selectedJoints } from "../lib/dividerJoinery.js";
+import { profileSetsEnabled } from "./ui.js";
 
 export const currentKozijn = writable(null);
 export const selectedCellIndex = writable(null);
@@ -40,6 +41,7 @@ export async function createFromTemplate(template, width, height, sjabloonId) {
     width,
     height,
     sjabloonId: sjabloonId || null,
+    useProfileSet: get(profileSetsEnabled),
   });
   await refreshProject();
   currentKozijn.set(k);

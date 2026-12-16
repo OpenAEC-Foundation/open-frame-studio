@@ -28,6 +28,7 @@
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
   import VakVullingPanel from "./VakVullingPanel.svelte";
   import SashRailProfiles from "./SashRailProfiles.svelte";
+  import { profileSetsEnabled } from "../../stores/ui.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
   import { PANEL_TYPE_KEYS, panelLabel, memberLabel, timberMemberType } from "../../lib/labels.js";
@@ -219,7 +220,7 @@
 
   // The profile the kozijn's profile set gives this member, or null.
   function getSetProfile(member, kozijn) {
-    const set = kozijn?.frame?.profileSet;
+    const set = $profileSetsEnabled ? kozijn?.frame?.profileSet : null;
     if (!member || !set) return null;
     return {
       frame_top: set.bovendorpelProfile,
@@ -401,7 +402,7 @@
 
     <div class="section">
       <h3>{$_('props.profiles')}</h3>
-      {#if $currentKozijn.frame.profileSet}
+      {#if $profileSetsEnabled && $currentKozijn.frame.profileSet}
         <p class="hint-text">{$_('props.profileSet')}: {$currentKozijn.frame.profileSet.name}</p>
       {/if}
       <ProfileSelector
@@ -731,7 +732,7 @@
           {#if selectedCell.sashProfile}
             <SashRailProfiles cell={selectedCell} cellIndex={$selectedCellIndex}
               material={systemMaterial} systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
-              profileSet={$currentKozijn.frame.profileSet} />
+              profileSet={$profileSetsEnabled ? $currentKozijn.frame.profileSet : null} />
             <div class="field-row">
               <div class="field">
                 <label>{$_('props.sashWidth')}</label>
@@ -766,7 +767,7 @@
           {#if selectedCell.sashProfile}
             <SashRailProfiles cell={selectedCell} cellIndex={$selectedCellIndex} door={true}
               material={systemMaterial} systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
-              profileSet={$currentKozijn.frame.profileSet} />
+              profileSet={$profileSetsEnabled ? $currentKozijn.frame.profileSet : null} />
           {/if}
         {/if}
       </div>
