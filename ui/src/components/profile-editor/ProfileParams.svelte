@@ -1,6 +1,6 @@
 <script>
   import { _ } from "svelte-i18n";
-  import { profileEditor, editorProfile, editorBounds, editorIsDirty, editorDimensions, editorParametric, editorJointPlanes } from "../../stores/profileEditor.js";
+  import { profileEditor, editorProfile, editorBounds, editorIsDirty, editorDimensions, editorParametric, editorJointPlanes, editorVertices, stepsOffPlanes } from "../../stores/profileEditor.js";
   import FigurePanel from "./FigurePanel.svelte";
   import { invoke } from "../../lib/tauri.js";
   import { refreshCustomProfiles } from "../../stores/profiles.js";
@@ -190,7 +190,15 @@
         <button class="plane-remove" title="×" onclick={() => profileEditor.removeJointPlane(index)}>×</button>
       </div>
     {/each}
-    <button class="plane-add" onclick={() => profileEditor.addJointPlane()}>+ {$_("profileEditor.addJointPlane")}</button>
+    {#if $editorJointPlanes.length && stepsOffPlanes($editorVertices, $editorJointPlanes).length}
+      <span class="meta plane-warning" data-testid="joint-plane-warning">
+        {$_("profileEditor.jointPlaneOffStep", { values: { steps: stepsOffPlanes($editorVertices, $editorJointPlanes).join(", ") } })}
+      </span>
+    {/if}
+    <div class="plane-actions">
+      <button class="plane-add" onclick={() => profileEditor.addJointPlane()}>+ {$_("profileEditor.addJointPlane")}</button>
+      <button class="plane-add" data-testid="joint-plane-suggest" onclick={() => profileEditor.suggestJointPlanes()}>{$_("profileEditor.suggestJointPlanes")}</button>
+    </div>
   </div>
 
   <div class="section">
@@ -393,4 +401,6 @@
     font-family: "JetBrains Mono", monospace;
     font-size: 10px;
   }
+  .plane-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .plane-warning { color: var(--warning, #b45309); }
 </style>

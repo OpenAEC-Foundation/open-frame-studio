@@ -1390,5 +1390,7 @@
   "profileEditor.jointPlanes": "Birleşim düzlemleri",
   "profileEditor.addJointPlane": "Düzlem ekle",
   "profileEditor.jointPlanesHint": "Derinlik boyunca parmak geçme katmanları; oda tarafındaki katman geçen parçaya aittir.",
-  "production.tenoningLength": "Zıvana ölçüsü"
+  "production.tenoningLength": "Zıvana ölçüsü",
+  "profileEditor.jointPlaneOffStep": "Katman içindeki profil basamakları: {steps} mm. Karşı profil birleşimleri her basamakta bir düzlemle en iyi kapanır.",
+  "profileEditor.suggestJointPlanes": "Profil basamaklarına düzlem"
 }

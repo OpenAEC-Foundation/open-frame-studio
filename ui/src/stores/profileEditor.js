@@ -31,6 +31,35 @@ const withPlanes = (profile, planes) => {
   return sorted.length ? { ...rest, jointPlanes: sorted } : rest;
 };
 
+/** Depths where the outline changes width (profile steps), inside the profile. */
+export function profileSteps(vertices) {
+  const ys = (vertices || []).map(v => roundMm(v.y)).filter(Number.isFinite);
+  if (!ys.length) return [];
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  return [...new Set(ys)].filter(y => y > lo && y < hi).sort((a, b) => a - b);
+}
+
+/** Joint planes for counter-cutter fingers: one at every profile step, so
+ * each finger is a plain rectangle, and layers thicker than `maxLayer` split
+ * evenly. Values are rounded to 0.5 mm. */
+export function suggestJointPlanes(vertices, maxLayer = 40) {
+  const ys = (vertices || []).map(v => v.y).filter(Number.isFinite);
+  if (!ys.length) return [];
+  const levels = [Math.min(...ys), ...profileSteps(vertices), Math.max(...ys)];
+  const planes = [];
+  for (let i = 1; i < levels.length; i++) {
+    const a = levels[i - 1], gap = levels[i] - a, n = Math.max(1, Math.ceil(gap / maxLayer - 1e-9));
+    for (let k = 1; k < n; k++) planes.push(Math.round((a + gap * k / n) * 2) / 2);
+    if (i < levels.length - 1) planes.push(levels[i]);
+  }
+  return planes;
+}
+
+/** Profile steps that fall inside a finger layer instead of on a plane. */
+export function stepsOffPlanes(vertices, planes, tolerance = 0.25) {
+  return profileSteps(vertices).filter(y => !(planes || []).some(p => Math.abs(p - y) <= tolerance));
+}
+
 function snapshot(s) {
   return JSON.stringify({ vertices: s.vertices, innerWalls: s.innerWalls, sponning: s.sponning, profile: s.profile });
 }
@@ -257,6 +286,16 @@ function createProfileEditorStore() {
       if (!(depth > minY && depth < maxY)) return false;
       pushUndo();
       update((s) => ({ ...s, profile: withPlanes(s.profile, [...planesOf(s.profile), depth]), isDirty: true }));
+      return true;
+    },
+
+    /** Replace the planes with ones at the profile steps (counter-cutter rule). */
+    suggestJointPlanes(maxLayer) {
+      const s = get({ subscribe });
+      const planes = suggestJointPlanes(s.vertices, maxLayer);
+      if (!planes.length) return false;
+      pushUndo();
+      update((s) => ({ ...s, profile: withPlanes(s.profile, planes), isDirty: true }));
       return true;
     },
 

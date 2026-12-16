@@ -579,12 +579,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       sashInner, sashParts, lip, lipContact, seatStop, clearance, seats: [], systemFit, hardwareLeaves:cr.hardwareLeaves };
   });
 
-  function rebateAtMember(section, job, side, fixedOrientation = false) {
+  // `probe` reads the machined section without recording glazing seats.
+  function rebateAtMember(section, job, side, fixedOrientation = false, probe = false) {
     if (!job || !job.fits.length) return [section];
     const fit = job.fits[0];
     if (!job.sash) {
       const stock = fixedOrientation ? section : orientPocket(section, job.outside);
-      job.seats.push({ section: stock, side });
+      if (!probe) job.seats.push({ section: stock, side });
       return [stock];
     }
     const last = job.fits.at(-1);
@@ -963,6 +964,18 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   // members reach the outer corner; per depth layer one of them stops on the
   // other's profile. Corners [TL, TR, BL, BR]; a member's start is its left
   // (rails) or top (stiles) end.
+  // A frame member's section at one of its ends, after the rebate
+  // machining of the opening it borders; its outlines are all the pieces.
+  function machinedEnd(side, rect, atStart) {
+    const vertical = memberDefaults[side].orientation === "v";
+    const runs = memberRuns(rect, side, cells);
+    const run = atStart ? runs[0] : runs.at(-1);
+    const stock = fitSection(getSection(memberRefs[side]), vertical ? rect.width : rect.height,
+      undefined, !run?.cell?.sash && run?.cell?.fits[0]);
+    const parts = rebateAtMember(stock, run?.cell, side, false, true);
+    return { ...stock, outlines: parts.flatMap(part => part.outlines || [part.pts]) };
+  }
+
   function frameFingerEnds(boxes) {
     const settings = geometry.cornerSettings;
     if (!Array.isArray(settings) || !settings.some(j => j?.jointType === "finger")) return null;
@@ -996,8 +1009,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
         const planes = jointPlaneDepths(getSection(memberRefs[owner])?.def, ownerStock.d);
         const depth = Math.max(stock[side].d, stock[other].d);
         const bands = fingerBands(planes, depth);
-        const otherStock = stock[other];
-        res[k === 0 ? "start" : "end"] = fingerEndTrims(bands, through, otherStock, otherStock.minV + otherStock.d);
+        // Cope to the other member as it is really machined at this corner
+        // (sash stop included), so the joint closes without gaps.
+        const otherEnd = machinedEnd(other, boxes[other], ends[other].indexOf(side) === 0);
+        res[k === 0 ? "start" : "end"] = fingerEndTrims(bands, through, otherEnd, otherEnd.minV + otherEnd.d);
         // Run the member out to the outer corner; the trims set it back.
         if (vertical) {
           if (k === 0) { rect.height += rect.y - outer.y0; rect.y = outer.y0; }

@@ -129,3 +129,51 @@ test("a finger-jointed sash alternates its layers at the corner and both members
   assert.equal(firstHit(plain, 70, 70).member, "stile");
   assert.equal(firstHit(plain, 70, 70, false).member, "stile");
 });
+
+test("suggested joint planes sit on the profile steps so every finger is a plain rectangle", async () => {
+  const { suggestJointPlanes, stepsOffPlanes } = await import("../stores/profileEditor.js");
+  const vertices = profile("p").crossSection.map(([x, y]) => ({ x, y }));
+  // 67 × 114 with the rebate step at 63: 63 and 51 mm split in two.
+  assert.deepEqual(suggestJointPlanes(vertices), [31.5, 63, 88.5]);
+  assert.deepEqual(stepsOffPlanes(vertices, [38, 76]), [63]);
+  assert.deepEqual(stepsOffPlanes(vertices, [31.5, 63, 88.5]), []);
+});
+
+const gapSection = [[0,0],[67,0],[67,63],[50,63],[50,114],[0,114]];
+function inPoly(pts, u, v) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > v) !== (yj > v) && u < (xj - xi) * (v - yi) / (yj - yi) + xi) c = !c; } return c; }
+function gapModel(planes, through) {
+  const p = { id: "jamb", width: 67, depth: 114, material: "wood", applicableAs: ["frame"], sponning: { depth: 17, width: 51, position: "binnen" }, crossSection: gapSection, jointPlanes: planes };
+  const joint = { jointType: "finger", throughMember: through, angle: 90, penLength: 0 };
+  const kozijn = { frame: { profile: p, material: { wood: "meranti" }, frameWidth: 67, frameDepth: 114, outerWidth: 800, outerHeight: 1000, cornerJoints: [joint, joint, joint, joint], jointsConfigured: true }, cells: [{ panelType: "fixed_glass", glazing: { thicknessMm: 24 } }] };
+  const R = (x, y, width, height) => ({ x, y, width, height });
+  const geometry = { outerRect: R(0,0,800,1000), frameRects: through === "dorpel" ? [R(0,0,800,67), R(0,933,800,67), R(0,67,67,866), R(733,67,67,866)] : [R(67,0,666,67), R(67,933,666,67), R(0,0,67,1000), R(733,0,67,1000)], cornerSettings: [joint, joint, joint, joint], cellRects: [{ cellIndex: 0, rect: R(67,67,666,866) }] };
+  const g = buildFrameGroup(THREE, kozijn, geometry, [p]); g.updateMatrixWorld();
+  const ms = g.children.filter(m => m.userData.role === "frame-member");
+  ms.forEach(m => { m.material = m.material.clone(); m.material.side = THREE.DoubleSide; });
+  return ms;
+}
+function count(ms, x, y, z) {
+  // ray along +X from far left, count crossings before x per mesh
+  const r = new THREE.Raycaster(new THREE.Vector3(-500, -y, z), new THREE.Vector3(1, 0, 0));
+  let n = 0;
+  for (const m of ms) { const hits = r.intersectObject(m).filter(h => h.point.x < x); const uniq = new Set(hits.map(h => h.point.x.toFixed(4))); if (uniq.size % 2) n++; }
+  return n;
+}
+
+// Counter-cutter rule: at the corner every point of either profile is wood of
+// exactly one member, so no air gaps and no overlaps.
+for (const [planes, through] of [[[38,76],"dorpel"],[[38,76],"stijl"],[[30,63,89],"dorpel"],[[30,63,89],"stijl"]]) test(`finger corner closes without gaps: planes ${planes}, ${through} through`, () => {
+  const ms = gapModel(planes, through);
+  const box = new THREE.Box3(); ms.forEach(m => box.expandByObject(m));
+  const zmin = box.min.z, zmax = box.max.z;
+  const bad = [];
+  for (let x = 0.7; x < 67; x += 3) for (let y = 0.9; y < 67; y += 3) for (let v = 0.55; v < 114; v += 3) {
+    // which z is v? outside face is -Z
+    const z = zmin + v;
+    const want = (inPoly(gapSection, x, v) || inPoly(gapSection, y, v)) ? 1 : 0;
+    const got = count(ms, x, y, z);
+    if (got !== want) bad.push([+x.toFixed(1), +y.toFixed(1), +v.toFixed(1), want, got]);
+  }
+  assert.ok(Math.abs(zmax - zmin - 114) < 1e-6);
+  assert.deepEqual(bad.slice(0, 5), []);
+});
