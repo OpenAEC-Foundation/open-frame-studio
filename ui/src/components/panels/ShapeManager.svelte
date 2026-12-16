@@ -492,7 +492,7 @@
           <!-- Library browser -->
           <div class="psection">
             <button class="library-btn" onclick={() => showLibrary = !showLibrary}>
-              📚 {showLibrary ? "Verberg bibliotheek" : "Laden uit bibliotheek"}
+              📚 {showLibrary ? $_("shapeManager.hideLibrary") : $_("shapeManager.loadFromLibrary")}
             </button>
             {#if showLibrary}
               <div class="library-list">

@@ -23,7 +23,7 @@
       dop = await invoke("generate_dop_for_kozijn", { id: k.id });
     } catch (e) {
       console.error("DoP genereren mislukt:", e);
-      toast.error?.("Prestatieverklaring genereren mislukt");
+      toast.error?.($_("cert.dopFailed"));
     }
     dopLoading = false;
   }

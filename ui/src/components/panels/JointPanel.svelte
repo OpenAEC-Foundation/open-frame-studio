@@ -95,7 +95,7 @@
 
 {#if visible && $currentKozijn && !(system && round)}
   <div class="joint-panel">
-    <h3>{round ? $_("ringJoint.title") : "Hoekverbindingen"}</h3>
+    <h3>{round ? $_("ringJoint.title") : $_("joint.title")}</h3>
     {#if round}
       <p class="joint-note">{$_("member.radialJoints")}</p>
     {:else}

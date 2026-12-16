@@ -8,16 +8,16 @@
   // shows real figures in every mode (no backend/wasm round-trip needed).
 
   function materialLabel(m) {
-    if (!m) return "Onbekend";
+    if (!m) return $_("dashboard.unknown");
     if (typeof m === "string") {
-      return { aluminum: "Aluminium", pvc: "Kunststof", wood_aluminum: "Hout-aluminium" }[m] || m;
+      return { aluminum: $_("material.aluminum"), pvc: $_("frameMaterial.pvcShort"), wood_aluminum: $_("dashboard.woodAlu") }[m] || m;
     }
     if (m.wood) {
-      return { meranti: "Meranti", accoya: "Accoya", vuren: "Vuren", eiken: "Eiken" }[m.wood] || m.wood;
+      return { meranti: "Meranti", accoya: "Accoya", vuren: $_("dashboard.spruce"), eiken: $_("dashboard.oak") }[m.wood] || m.wood;
     }
     const key = Object.keys(m)[0];
     if (key === "wood") return materialLabel({ wood: m[key] });
-    return { aluminum: "Aluminium", pvc: "Kunststof", woodAluminum: "Hout-aluminium" }[key] || key;
+    return { aluminum: $_("material.aluminum"), pvc: $_("frameMaterial.pvcShort"), woodAluminum: $_("dashboard.woodAlu") }[key] || key;
   }
 
   const round1 = (v) => Math.round((v || 0) * 10) / 10;

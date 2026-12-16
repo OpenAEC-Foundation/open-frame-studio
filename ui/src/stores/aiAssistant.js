@@ -19,6 +19,7 @@ import {
   currentKozijn,
 } from "./kozijn.js";
 import { toast } from "./toast.js";
+import { tr } from "../lib/tr.js";
 
 export const aiMessages = writable([]);
 export const aiLoading = writable(false);
@@ -96,14 +97,14 @@ export async function sendMessage(text) {
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`API fout ${response.status}: ${errText}`);
+      throw new Error(tr("ai.err.api", `API fout ${response.status}: ${errText}`, { status: response.status, text: errText }));
     }
 
     const data = await response.json();
     const choice = data.choices?.[0];
 
     if (!choice) {
-      throw new Error("Geen antwoord van de AI.");
+      throw new Error(tr("ai.err.noAnswer", "Geen antwoord van de AI."));
     }
 
     const message = choice.message;
@@ -177,7 +178,7 @@ export async function sendMessage(text) {
   } catch (e) {
     console.error("AI fout:", e);
     const endpoint = get(aiEndpoint);
-    let errorMsg = `Fout: ${e.message}`;
+    let errorMsg = tr("ai.err.generic", `Fout: ${e.message}`, { message: e.message });
     if (e.message.includes("Failed to fetch") || e.message.includes("NetworkError") || e.message.includes("fetch")) {
       errorMsg = `Kan geen verbinding maken met ${endpoint}.\n\n` +
         `Mogelijke oplossingen:\n` +
