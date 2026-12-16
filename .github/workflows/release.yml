@@ -37,9 +37,6 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
         run: node scripts/check-version.mjs "$RELEASE_TAG"
-      - name: Test UI and 3D viewer
-        working-directory: ui
-        run: node --test
       - name: Test core
         run: cargo test -p ofs-core --lib --locked
       - name: Check IFC panes with Open BIM Suite
@@ -49,6 +46,10 @@ jobs:
       - name: Build browser against current core
         working-directory: ui
         run: npm run build:web
+
+      - name: Test UI and 3D viewer
+        working-directory: ui
+        run: node --test
 
   create-release:
     needs: verify
@@ -123,8 +124,8 @@ jobs:
               '- IFC, JSON en CSV voor producentenoverdracht bevatten indicatieve gegevens; import in producentensoftware en machinebewerkingen zijn niet gevalideerd.',
               '- Generieke G-code-export is geblokkeerd. CE, Bbl en SKH/KOMO zijn indicatieve voorcontroles.',
               '- Alleen een visuele Revit-linkproef is uitgevoerd; Tekla, SketchUp en hsbDesign moeten nog worden geaccepteerd.',
-              '- Een installatietest op een schone machine is nog niet uitgevoerd.',
-              '- De desktopapp heeft nog geen automatische updater; nieuwe versies vereisen een handmatige installer.',
+              '- Werkplaatsdetails, CAD-import, beslagstudies en Bbl-controles zijn bedoeld voor toetsing. Machinevrijgave vereist afzonderlijk bewijs.',
+              '- Windows x64 controleert bij het starten op ondertekende updates. Installeer bij de eerste overstap handmatig dezelfde Windows-variant.',
               '',
               '### Licentievermelding',
               'De repository bevat een bestaand verschil tussen de CC BY-SA 4.0-tekst in LICENSE en AGPL-3.0 in Cargo/UI-metadata. Deze bèta wijzigt geen licentie; de rechthebbenden moeten dit verschil nog vastleggen.',
@@ -222,6 +223,7 @@ jobs:
             $mode = "currentUser"
           }
           $conf['bundle']['windows'] = @{ 'nsis' = @{ 'installMode' = $mode } }
+          $conf['plugins']['updater']['endpoints'] = @("https://github.com/${{ github.repository }}/releases/latest/download/${{ matrix.target }}.json")
           $conf | ConvertTo-Json -Depth 10 | Set-Content src-tauri/tauri.conf.json -Encoding utf8
 
       - name: Clear beforeBuildCommand (frontend already built)
@@ -346,6 +348,15 @@ jobs:
           gh release upload $VERSION "$NEW_PATH" --clobber --repo "${{ github.repository }}"
           Write-Host "Uploaded user installer: $NEW_NAME"
 
+      - name: Sign the published installer bytes and upload the Windows update manifest
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.OFS_UPDATER_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.OFS_UPDATER_PASSWORD }}
+        run: ./scripts/sign-windows-update.ps1 -Channel '${{ matrix.target }}' -Tag '${{ needs.create-release.outputs.version }}'
+
       - name: Test and upload the native SDK
         if: matrix.target == 'linux' || matrix.target == 'windows-system'
         shell: bash
@@ -431,6 +442,8 @@ jobs:
               per_page: 100,
             });
             const expected = [
+              ['Windows user updater', /^windows-user\.json$/],
+              ['Windows system updater', /^windows-system\.json$/],
               ['Windows system NSIS', /_x64-setup\.exe$/],
               ['Windows user NSIS', /_x64_user-setup\.exe$/],
               ['macOS universal DMG', /_universal\.dmg$/],

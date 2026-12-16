@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
+  import WindowsUpdate from "./WindowsUpdate.svelte";
   import BlueprintIcon from "./BlueprintIcon.svelte";
   import { showSettings, showFeedback } from "../../stores/ui.js";
   import { undo, redo, canUndo, canRedo } from "../../stores/history.js";
@@ -11,7 +12,7 @@
 
   let appWindow;
   let maximized = false;
-  let platform = "windows";
+  let platform = "";
   $: documentName = $projectPath?.split(/[\\/]/).pop() || $project?.projectInfo?.name;
 
   onMount(() => {
@@ -57,6 +58,7 @@
   </div>
 
   <div class="utilities">
+    {#if isTauri && platform === "windows"}<WindowsUpdate />{/if}
     {#if !isPlatformBuild}
       <button class="action feedback" title={$_('feedback.title')} onclick={() => showFeedback.set(true)}>
         <BlueprintIcon name="feedback.github-issue" /><span>{$_('shell.feedback')}</span>

@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.5
+# Open Frame Studio v2026.51.6
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.6 (2026-12-16)
+
+- Windows x64 controleert na het starten automatisch op een nieuwe versie. Via **Updates** in de titelbalk kun je ook handmatig controleren. Sla eerst je werk op. De app installeert na bevestiging een ondertekende update voor je eigen installatievariant.
+- Gebruik voor de eerste overstap vanaf 2026.51.5 of ouder de [Windows-installer](https://github.com/OpenAEC-Foundation/open-frame-studio/releases/latest) voor dezelfde gebruiker of het hele systeem.
+- Nieuwe werkplaatsdetails, historische contouren, dorpelprofielen, CAD-import en controles op verbindingen en brandveiligheid. De [orderproeven](docs/Orderproeven/Leeswijzer.md) vereisen aanvullende project- en machinevalidatie.
 
 ## Changelog v2026.51.5 (2026-12-16)
 
