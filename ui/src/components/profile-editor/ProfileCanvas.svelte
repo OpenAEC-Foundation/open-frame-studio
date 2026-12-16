@@ -1,4 +1,5 @@
 <script>
+  import { _ } from "svelte-i18n";
   import { roundedOutline } from "../../lib/sponningFiguur.js";
   import { profileEditor, editorProfile, editorVertices, editorInnerWalls, editorBounds, editorSelectedVertex, editorSnap } from "../../stores/profileEditor.js";
   import { systemProfileSolids } from "../../lib/systemProfileSolids.js";
@@ -311,7 +312,7 @@
 
   <!-- Zoom indicator -->
   <div class="zoom-indicator">
-    <button class="zoom-btn" onclick={zoomToFit} title="Zoom passend">
+    <button class="zoom-btn" onclick={zoomToFit} title={$_("profileEditor.zoomFit")}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
       </svg>

@@ -87,7 +87,7 @@
             <span class="profile-name">{p.name}</span>
             <span class="profile-meta">{p.width}×{p.depth}mm · {p.manufacturer || p.material}</span>
           </div>
-          <button class="copy-btn" onclick={(e) => copyProfile(p, e)} title="Kopieer">
+          <button class="copy-btn" onclick={(e) => copyProfile(p, e)} title={$_("profileEditor.copy")}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="9" y="9" width="13" height="13" rx="2"/>
               <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
@@ -125,7 +125,7 @@
                   <span class="profile-name">{p.name}</span>
                   <span class="profile-meta">{p.width}×{p.depth}mm</span>
                 </div>
-                <button class="copy-btn" onclick={(e) => copyProfile(p, e)} title="Kopieer">
+                <button class="copy-btn" onclick={(e) => copyProfile(p, e)} title={$_("profileEditor.copy")}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="9" y="9" width="13" height="13" rx="2"/>
                     <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
