@@ -555,8 +555,8 @@
   .ribbon-btn:focus-visible, .ribbon-btn-sm:focus-visible { outline-offset: -2px; }
   button:disabled { color: var(--oa-text-disabled, var(--text-muted)); }
   button:disabled :global(svg) { --oa-accent-text: currentColor; opacity: .55; }
-  .template-tools { display: grid; gap: 2px; width: 174px; }
-  .template-actions { display: flex; align-items: center; justify-content: space-between; }
+  .template-tools { display: grid; gap: 2px; min-width: 174px; }
+  .template-actions { display: flex; align-items: center; justify-content: space-between; white-space: nowrap; }
   .ribbon-btn-sm { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 400; }
   .sjabloon-select { min-width: 0; max-width: 176px; height: 26px; padding: 0 4px; border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); background: var(--bg-surface); font-size: 12px; }
 </style>
