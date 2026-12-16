@@ -28,23 +28,23 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>IDS Validatie (Information Delivery Specification)</h2>
+    <h2>{$_("ids.title")}</h2>
     <div class="toolbar-actions">
-      <button class="action-btn primary" onclick={validate}>Valideren</button>
+      <button class="action-btn primary" onclick={validate}>{$_("ids.validate")}</button>
     </div>
   </div>
 
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Geslaagd</span>
+      <span class="summary-label">{$_("ids.passed")}</span>
       <span class="summary-value pass-val">{passCount}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Niet geslaagd</span>
+      <span class="summary-label">{$_("ids.failed")}</span>
       <span class="summary-value fail-val">{failCount}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Totaal checks</span>
+      <span class="summary-label">{$_("ids.total")}</span>
       <span class="summary-value">{checks.length}</span>
     </div>
   </div>
@@ -52,17 +52,17 @@
   {#if loading}
     <p class="hint">Valideren...</p>
   {:else if checks.length === 0}
-    <p class="hint">Geen validatieresultaten. Voeg kozijnen toe aan het project en voer de validatie opnieuw uit.</p>
+    <p class="hint">{$_("ids.empty")}</p>
   {:else}
     <div class="table-container">
       <table>
         <thead>
           <tr>
-            <th>Eis</th>
-            <th>Merk</th>
-            <th class="num-head">Waarde</th>
-            <th>Melding</th>
-            <th>Status</th>
+            <th>{$_("ids.requirement")}</th>
+            <th>{$_("props.mark")}</th>
+            <th class="num-head">{$_("ids.value")}</th>
+            <th>{$_("ids.message")}</th>
+            <th>{$_("quotation.col.status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -76,7 +76,7 @@
                 {#if check.passed}
                   <span class="badge pass">OK</span>
                 {:else}
-                  <span class="badge fail">Niet-conform</span>
+                  <span class="badge fail">{$_("common.nonCompliant")}</span>
                 {/if}
               </td>
             </tr>

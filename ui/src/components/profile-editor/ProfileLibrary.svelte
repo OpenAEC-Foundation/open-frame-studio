@@ -106,7 +106,7 @@
               style="transform: rotate({expandedCategories[cat.id] ? '90deg' : '0deg'}); transition: transform 0.15s">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
-            <span>{cat.label}</span>
+            <span>{$_(`profileCategory.${cat.id}`, { default: cat.label })}</span>
             <span class="count">{cat.profiles.length}</span>
           </button>
 

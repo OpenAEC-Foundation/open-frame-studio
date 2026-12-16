@@ -125,82 +125,82 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Vrije indeling (proto) — vakvullingen &amp; splitsboom</h2>
+    <h2>{$_("layout.title")}</h2>
     <span class="hint-inline">{vakken} vak(ken)</span>
   </div>
 
   <div class="body">
     <div class="controls">
       <div class="group">
-        <span class="g-label">Kozijn</span>
+        <span class="g-label">{$_("props.kozijn")}</span>
         {#if $currentKozijn}
-          <button onclick={applyToKozijn}>Toepassen op {$currentKozijn.mark}</button>
-          <button onclick={loadFromKozijn}>Laad van kozijn (matrix→boom)</button>
+          <button onclick={applyToKozijn}>{$_("layout.applyTo")} {$currentKozijn.mark}</button>
+          <button onclick={loadFromKozijn}>{$_("layout.loadFromFrame")}</button>
         {:else}
-          <span class="hint">Selecteer een kozijn om de indeling toe te passen.</span>
+          <span class="hint">{$_("layout.selectFrame")}</span>
         {/if}
       </div>
 
       <div class="group">
-        <span class="g-label">Sjablonen</span>
-        <button onclick={() => setTemplate(melkmeisje1)}>Melkmeisje (1-zijdig)</button>
-        <button onclick={() => setTemplate(melkmeisje2)}>Melkmeisje (2-zijdig)</button>
-        <button onclick={() => setTemplate(deurMetBovenlicht)}>Deur + bovenlicht</button>
-        <button onclick={() => setTemplate(() => freeGrid(9, 4))}>Vrij raster 9×4</button>
-        <button onclick={() => setTemplate(() => freeGrid(3, 2))}>Raster 3×2</button>
+        <span class="g-label">{$_("layout.templates")}</span>
+        <button onclick={() => setTemplate(melkmeisje1)}>{$_("layout.milkmaid1")}</button>
+        <button onclick={() => setTemplate(melkmeisje2)}>{$_("layout.milkmaid2")}</button>
+        <button onclick={() => setTemplate(deurMetBovenlicht)}>{$_("layout.doorTransom")}</button>
+        <button onclick={() => setTemplate(() => freeGrid(9, 4))}>{$_("layout.freeGrid")}</button>
+        <button onclick={() => setTemplate(() => freeGrid(3, 2))}>{$_("layout.grid32")}</button>
       </div>
 
       <div class="group">
-        <span class="g-label">Geselecteerd vak</span>
+        <span class="g-label">{$_("layout.selectedCell")}</span>
         {#if selectedLeaf}
-          <button onclick={() => doSplit("row")}>Splits ⟷ (tussenstijl)</button>
-          <button onclick={() => doSplit("column")}>Splits ↕ (tussendorpel)</button>
-          <button onclick={mergeSelected}>Samenvoegen (splitsing opheffen)</button>
+          <button onclick={() => doSplit("row")}>{$_("layout.splitMullion")}</button>
+          <button onclick={() => doSplit("column")}>{$_("layout.splitTransom")}</button>
+          <button onclick={mergeSelected}>{$_("layout.merge")}</button>
           <label class="vsel">
-            <span>Vulling</span>
+            <span>{$_("filling.fill")}</span>
             <select onchange={changeVulling} value={selectedLeaf.vulling.type === "raam" ? `raam:${selectedLeaf.vulling.openType}` : selectedLeaf.vulling.type === "deur" ? `deur:${selectedLeaf.vulling.doorKind}` : selectedLeaf.vulling.type}>
-              <option value="glas">Vast glas</option>
-              <optgroup label="Raam">
+              <option value="glas">{$_("panel.fixedGlass")}</option>
+              <optgroup label={$_("filling.window")}>
                 {#each Object.entries(RAAM_OPENTYPES) as [k, lbl]}
-                  <option value={`raam:${k}`}>{lbl}</option>
+                  <option value={`raam:${k}`}>{$_(`layout.raam.${k}`, { default: lbl })}</option>
                 {/each}
               </optgroup>
-              <optgroup label="Deur">
+              <optgroup label={$_("panel.door")}>
                 {#each Object.entries(DEUR_SOORTEN) as [k, lbl]}
-                  <option value={`deur:${k}`}>{lbl}</option>
+                  <option value={`deur:${k}`}>{$_(`layout.deur.${k}`, { default: lbl })}</option>
                 {/each}
               </optgroup>
-              <option value="paneel">Paneel</option>
-              <option value="rooster">Ventilatie</option>
-              <option value="buiten">Buiten kozijn (trapt)</option>
+              <option value="paneel">{$_("panel.panel")}</option>
+              <option value="rooster">{$_("panel.ventilation")}</option>
+              <option value="buiten">{$_("filling.outsideFrame")}</option>
             </select>
           </label>
           {#if isGlazed(selectedLeaf.vulling)}
-            <label class="vsel"><span>Glaslat</span>
+            <label class="vsel"><span>{$_("shapeManager.validation.glazingBead")}</span>
               <select value={selectedLeaf.vulling.glaslat || "geen"} onchange={(e) => patch({ glaslat: e.target.value === "geen" ? null : e.target.value })}>
                 <option value="geen">{$_("glazing.profileDefault")}</option>
-                <option value="binnen">Binnen</option>
-                <option value="buiten">Buiten</option>
+                <option value="binnen">{$_("profileEditor.inside")}</option>
+                <option value="buiten">{$_("profileEditor.outside")}</option>
               </select>
             </label>
           {/if}
           {#if isOperable(selectedLeaf.vulling)}
-            <label class="vsel"><span>Scharnierzijde</span>
+            <label class="vsel"><span>{$_("filling.hingeSide")}</span>
               <select value={selectedLeaf.vulling.hingeSide || "links"} onchange={(e) => patch({ hingeSide: e.target.value })}>
-                <option value="links">Links</option>
-                <option value="rechts">Rechts</option>
+                <option value="links">{$_("props.left")}</option>
+                <option value="rechts">{$_("props.right")}</option>
               </select>
             </label>
-            <label class="vsel"><span>Draairichting</span>
+            <label class="vsel"><span>{$_("filling.openingDirection")}</span>
               <select value={selectedLeaf.vulling.opensOutward ? "buiten" : "binnen"} onchange={(e) => patch({ opensOutward: e.target.value === "buiten" })}>
-                <option value="binnen">Binnendraaiend</option>
-                <option value="buiten">Buitendraaiend</option>
+                <option value="binnen">{$_("filling.inwardOpening")}</option>
+                <option value="buiten">{$_("filling.outwardOpening")}</option>
               </select>
             </label>
-            <label class="vcheck"><input type="checkbox" checked={selectedLeaf.vulling.hardware ?? ["pvc", "aluminum"].includes($currentKozijn?.frame.material)} onchange={(e) => patch({ hardware: e.target.checked })} /> Hang- en sluitwerk</label>
+            <label class="vcheck"><input type="checkbox" checked={selectedLeaf.vulling.hardware ?? ["pvc", "aluminum"].includes($currentKozijn?.frame.material)} onchange={(e) => patch({ hardware: e.target.checked })} /> {$_("filling.hardware")}</label>
           {/if}
         {:else}
-          <span class="hint">Klik een vak in de tekening om te splitsen of een vulling te kiezen.</span>
+          <span class="hint">{$_("layout.clickHint")}</span>
         {/if}
       </div>
     </div>
@@ -238,7 +238,7 @@
               <rect x={l.rect.x} y={l.rect.y} width={l.rect.width} height={l.rect.height}
                     fill="url(#proto-brick)" stroke="#3a3a52" stroke-width="3" />
               <text x={cx(l.rect)} y={cy(l.rect)} text-anchor="middle" dominant-baseline="middle"
-                    font-size="54" fill="#f5efe3" font-weight="700">Borstwering</text>
+                    font-size="54" fill="#f5efe3" font-weight="700">{$_("editor.parapet")}</text>
             {:else}
               <rect x={l.rect.x} y={l.rect.y} width={l.rect.width} height={l.rect.height}
                     fill={FILL[l.node.vulling.type] || "#888"} stroke="#3a3a52" stroke-width="3" />
@@ -265,7 +265,7 @@
         {#each geom.dividers as d, i (i)}
           <rect x={d.rect.x} y={d.rect.y} width={d.rect.width} height={d.rect.height}
                 class="divider-handle {d.direction}" fill="transparent"
-                onpointerdown={(e) => startDrag(d, e)} role="separator" aria-label="versleep deellijn" tabindex="-1" />
+                onpointerdown={(e) => startDrag(d, e)} role="separator" aria-label={$_("layout.dragDivider")} tabindex="-1" />
         {/each}
       </svg>
     </div>

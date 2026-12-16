@@ -1,4 +1,5 @@
 <script>
+  import { _ } from "svelte-i18n";
   import { onMount } from "svelte";
   import { invoke } from "../../lib/tauri.js";
 
@@ -34,51 +35,51 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Circulariteit &amp; materiaalpaspoort</h2>
+    <h2>{$_("circ.title")}</h2>
     <div class="toolbar-actions">
-      <span class="hint-inline">Indicatieve generieke factoren (NMD/EPD-stijl)</span>
-      <button class="action-btn primary" onclick={loadCircularity}>Herberekenen</button>
+      <span class="hint-inline">{$_("circ.factorsNote")}</span>
+      <button class="action-btn primary" onclick={loadCircularity}>{$_("common.recalculate")}</button>
     </div>
   </div>
 
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Circulariteitsscore</span>
+      <span class="summary-label">{$_("circ.score")}</span>
       <span class="summary-value score {scoreClass(score)}">{fmt(score)}%</span>
-      <span class="summary-sub">herbruikbaar / recyclebaar</span>
+      <span class="summary-sub">{$_("circ.reusable")}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Totale massa</span>
+      <span class="summary-label">{$_("circ.totalMass")}</span>
       <span class="summary-value">{fmt(totalMass, 1)} kg</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Ingebedde CO&#8322; (A1&#8211;A3)</span>
+      <span class="summary-label">{$_("circ.embodiedCo2")}</span>
       <span class="summary-value">{fmt(totalCo2, 1)} kg</span>
-      <span class="summary-sub">CO&#8322;-eq, indicatief</span>
+      <span class="summary-sub">{$_("circ.co2Note")}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Hernieuwbaar (biobased)</span>
+      <span class="summary-label">{$_("circ.renewableBio")}</span>
       <span class="summary-value">{fmt(renewablePct)}%</span>
-      <span class="summary-sub">van totale massa</span>
+      <span class="summary-sub">{$_("circ.ofTotalMass")}</span>
     </div>
   </div>
 
   {#if loading}
-    <p class="hint">Laden...</p>
+    <p class="hint">{$_("cnc.loading")}</p>
   {:else if categories.length === 0}
-    <p class="hint">Voeg kozijnen toe aan het project om het materiaalpaspoort te berekenen.</p>
+    <p class="hint">{$_("circ.empty")}</p>
   {:else}
     <div class="table-container">
-      <h3 class="section-title">Materiaalpaspoort (projectbreed)</h3>
+      <h3 class="section-title">{$_("circ.passport")}</h3>
       <table>
         <thead>
           <tr>
-            <th>Materiaalcategorie</th>
-            <th class="num-head">Massa (kg)</th>
-            <th class="num-head">Recyclebaar (kg)</th>
-            <th class="num-head">Recyclebaarheid</th>
+            <th>{$_("circ.category")}</th>
+            <th class="num-head">{$_("circ.massKg")}</th>
+            <th class="num-head">{$_("circ.recyclableKg")}</th>
+            <th class="num-head">{$_("circ.recyclability")}</th>
             <th class="num-head">CO&#8322; (kg)</th>
-            <th>Hernieuwbaar</th>
+            <th>{$_("circ.renewable")}</th>
           </tr>
         </thead>
         <tbody>
@@ -96,9 +97,9 @@
               <td class="num">{fmt(cat.co2Kg, 1)}</td>
               <td>
                 {#if cat.renewable}
-                  <span class="badge pass">Ja</span>
+                  <span class="badge pass">{$_("common.yes")}</span>
                 {:else}
-                  <span class="badge neutral">Nee</span>
+                  <span class="badge neutral">{$_("common.no")}</span>
                 {/if}
               </td>
             </tr>
@@ -106,7 +107,7 @@
         </tbody>
         <tfoot>
           <tr>
-            <td class="mark">Totaal</td>
+            <td class="mark">{$_("calculation.total")}</td>
             <td class="num">{fmt(totalMass, 1)}</td>
             <td class="num">{fmt(data?.totalRecyclableKg, 1)}</td>
             <td class="num">{fmt(score)}%</td>
@@ -117,16 +118,16 @@
       </table>
 
       {#if passports.length > 1}
-        <h3 class="section-title">Per kozijn</h3>
+        <h3 class="section-title">{$_("circ.perFrame")}</h3>
         <table>
           <thead>
             <tr>
-              <th>Merk</th>
-              <th>Naam</th>
-              <th class="num-head">Massa (kg)</th>
-              <th class="num-head">Score</th>
+              <th>{$_("props.mark")}</th>
+              <th>{$_("props.name")}</th>
+              <th class="num-head">{$_("circ.massKg")}</th>
+              <th class="num-head">{$_("circ.scoreShort")}</th>
               <th class="num-head">CO&#8322; (kg)</th>
-              <th class="num-head">Biobased</th>
+              <th class="num-head">{$_("circ.biobased")}</th>
             </tr>
           </thead>
           <tbody>

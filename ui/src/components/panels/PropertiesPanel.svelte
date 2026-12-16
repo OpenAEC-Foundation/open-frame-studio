@@ -363,7 +363,7 @@
             onchange={(e) => updateFrameColors(e.target.value, $currentKozijn.frame.colorOutside)}
           >
             {#each RAL_COLORS as ral}
-              <option value={ral.code}>{ral.code} — {ral.name}</option>
+              <option value={ral.code}>{ral.code} — {$_(`ral.${ral.code}`, { default: ral.name })}</option>
             {/each}
           </select>
         </div>
@@ -377,7 +377,7 @@
             onchange={(e) => updateFrameColors($currentKozijn.frame.colorInside, e.target.value)}
           >
             {#each RAL_COLORS as ral}
-              <option value={ral.code}>{ral.code} — {ral.name}</option>
+              <option value={ral.code}>{ral.code} — {$_(`ral.${ral.code}`, { default: ral.name })}</option>
             {/each}
           </select>
         </div>
@@ -494,24 +494,19 @@
       <div class="section">
         <h3>{$_('props.gridSizes')}</h3>
         <button class="convert-btn" onclick={() => { selectedLayoutLeafId.set(null); setKozijnLayout(null); }}>
-          ← Terug naar raster
+          {$_("props.backToGrid")}
         </button>
-        <p class="hint-text">Verwijdert de vrije indeling (vakken, vullingen en getrapte vorm
-          gaan verloren; ongedaan maken kan met Ctrl+Z). Nodig om dit kozijn naar IFC te exporteren.</p>
-        <p class="hint-text">Vrije indeling actief — vakken bewerk je in de tekening:
-          klik een vak om te splitsen/vullen, versleep de deellijnen, Ctrl+klik
-          plaatst een tussenstijl op de klikpositie (Ctrl+Alt = tussendorpel).</p>
+        <p class="hint-text">{$_("props.backToGridHint")}</p>
+        <p class="hint-text">{$_("props.freeLayoutActiveHint")}</p>
       </div>
     {:else}
     <div class="section">
       <h3>{$_('props.gridSizes')}</h3>
       <div class="field">
         <button class="convert-btn" onclick={() => setKozijnLayout(gridToLayout($currentKozijn, $currentGeometry))}>
-          → Vrije indeling activeren
+          {$_("props.enableFreeLayout")}
         </button>
-        <p class="hint-text">Zet het raster om naar de vrije indeling: per vak
-          splitsen, samenvoegen en vullingen kiezen, met getrapte vormen
-          (melkmeisje). De vakken hieronder blijven anders rasterbreed.</p>
+        <p class="hint-text">{$_("props.enableFreeLayoutHint")}</p>
       </div>
       <div class="field">
         <label>{$_('props.columns')}</label>

@@ -29,61 +29,61 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Energieprestatie (BENG / Bouwbesluit)</h2>
+    <h2>{$_("energy.title")}</h2>
     <div class="toolbar-actions">
       <label class="param">
         <span>Max Uw</span>
         <input type="number" bind:value={maxUw} min="0.5" max="5.0" step="0.05" />
         <span>W/m&sup2;K</span>
       </label>
-      <button class="action-btn primary" onclick={loadEnergy}>Herberekenen</button>
+      <button class="action-btn primary" onclick={loadEnergy}>{$_("common.recalculate")}</button>
     </div>
   </div>
 
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Gem. Uw-waarde</span>
+      <span class="summary-label">{$_("energy.avgUw")}</span>
       <span class="summary-value" class:uw-good={compliant} class:uw-poor={!compliant && avgUw > 0}>
         {avgUw > 0 ? avgUw.toFixed(2) : "\u2014"} W/m&sup2;K
       </span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Totaal glasoppervlak</span>
+      <span class="summary-label">{$_("energy.glassArea")}</span>
       <span class="summary-value">{totalArea.toFixed(2)} m&sup2;</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Transmissieverlies</span>
+      <span class="summary-label">{$_("energy.loss")}</span>
       <span class="summary-value">{totalLoss.toFixed(1)} W/K</span>
     </div>
     <div class="summary-card">
       <span class="summary-label">Bouwbesluit</span>
       <span class="summary-value">
         {#if avgUw === 0}
-          <span class="badge neutral">Geen data</span>
+          <span class="badge neutral">{$_("common.noData")}</span>
         {:else if compliant}
-          <span class="badge pass">Voldoet</span>
+          <span class="badge pass">{$_("energy.complies")}</span>
         {:else}
-          <span class="badge fail">Niet-conform</span>
+          <span class="badge fail">{$_("common.nonCompliant")}</span>
         {/if}
       </span>
     </div>
   </div>
 
   {#if loading}
-    <p class="hint">Laden...</p>
+    <p class="hint">{$_("cnc.loading")}</p>
   {:else if items.length === 0}
-    <p class="hint">Voeg kozijnen toe aan het project om de energieprestatie te berekenen.</p>
+    <p class="hint">{$_("energy.empty")}</p>
   {:else}
     <div class="table-container">
       <table>
         <thead>
           <tr>
-            <th>Merk</th>
+            <th>{$_("props.mark")}</th>
             <th class="num-head">Uw (W/m&sup2;K)</th>
-            <th class="num-head">g-waarde</th>
+            <th class="num-head">{$_("energy.gValue")}</th>
             <th class="num-head">Oppervlak (m&sup2;)</th>
-            <th class="num-head">Transmissieverlies (W/K)</th>
-            <th>Status</th>
+            <th class="num-head">{$_("energy.lossWk")}</th>
+            <th>{$_("quotation.col.status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -102,7 +102,7 @@
                 {#if item.uwValue <= maxUw}
                   <span class="badge pass">OK</span>
                 {:else}
-                  <span class="badge fail">Te hoog</span>
+                  <span class="badge fail">{$_("energy.tooHigh")}</span>
                 {/if}
               </td>
             </tr>

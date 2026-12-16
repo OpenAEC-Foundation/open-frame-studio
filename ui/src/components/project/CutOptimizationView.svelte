@@ -39,31 +39,31 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Zaagoptimalisatie</h2>
+    <h2>{$_("cutOpt.title")}</h2>
     <div class="toolbar-actions">
       <label class="param">
-        <span>Staaflengte</span>
+        <span>{$_("cutOpt.barLength")}</span>
         <input type="number" bind:value={stockLength} min="1000" max="12000" step="100" />
         <span>mm</span>
       </label>
-      <button class="action-btn primary" onclick={optimize} disabled={loading}>Optimaliseren</button>
+      <button class="action-btn primary" onclick={optimize} disabled={loading}>{$_("cutOpt.optimise")}</button>
     </div>
   </div>
 
   {#if result}
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Aantal staven</span>
+      <span class="summary-label">{$_("cutOpt.barCount")}</span>
       <span class="summary-value">{totalBars}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Restpercentage</span>
+      <span class="summary-label">{$_("cutOpt.wastePercent")}</span>
       <span class="summary-value" class:waste-good={wastePercent < 10} class:waste-ok={wastePercent >= 10 && wastePercent < 20} class:waste-poor={wastePercent >= 20}>
         {wastePercent.toFixed(1)}%
       </span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Totaal afval</span>
+      <span class="summary-label">{$_("cutOpt.totalWaste")}</span>
       <span class="summary-value">{totalWasteMm.toFixed(0)} mm</span>
     </div>
   </div>
@@ -76,14 +76,14 @@
     <p class="curved-pieces"><strong>{$_("archJoint.unresolvedPieces")}</strong> · {unresolvedPieceIds.join(", ")}</p>
   {/if}
   {#if oversizePieceIds.length}
-    <p class="oversize-pieces"><strong>Te lang voor één handelsstaaf</strong> · {oversizePieceIds.join(", ")}</p>
+    <p class="oversize-pieces"><strong>{$_("cutOpt.tooLong")}</strong> · {oversizePieceIds.join(", ")}</p>
   {/if}
   {#if loading}
-    <p class="hint">Optimaliseren...</p>
+    <p class="hint">{$_("cutOpt.optimising")}</p>
   {:else if failed}
-    <p class="hint" role="alert">De zaagoptimalisatie is niet beschikbaar. Probeer het opnieuw.</p>
+    <p class="hint" role="alert">{$_("cutOpt.failed")}</p>
   {:else if bars.length === 0 && curvedPieceIds.length === 0 && unresolvedPieceIds.length === 0 && oversizePieceIds.length === 0}
-    <p class="hint">Geen zaaggegevens beschikbaar. Voeg kozijnen toe aan het project.</p>
+    <p class="hint">{$_("cutOpt.empty")}</p>
   {:else}
     <div class="bars-container">
       {#each bars as bar, barIndex}
@@ -91,7 +91,7 @@
         {@const waste = bar.remainingMm ?? bar.waste ?? 0}
         <div class="bar-row">
           <span class="bar-label">
-            Staaf {barIndex + 1}<small>{bar.profileName || 'Profiel'} · {bar.material || 'materiaal'}</small>
+            {$_("cutOpt.bar", { values: { n: barIndex + 1 } })}<small>{bar.profileName || $_("cutOpt.profile")} · {bar.material || $_("cutOpt.material")}</small>
             {#if bar.colors}
               <small class="stock-colors">{$_("props.inside")} {bar.colors.inside || "—"} · {$_("props.outside")} {bar.colors.outside || "—"}</small>
             {/if}

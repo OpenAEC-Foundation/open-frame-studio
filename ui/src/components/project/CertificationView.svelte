@@ -49,33 +49,33 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Indicatieve normvoorcontrole (CE / SKH / KOMO)</h2>
+    <h2>{$_("cert.title")}</h2>
     <div class="toolbar-actions">
-      <button class="action-btn" onclick={runChecks}>Controleren</button>
+      <button class="action-btn" onclick={runChecks}>{$_("cert.check")}</button>
       <button class="action-btn primary" onclick={generateDop} disabled={!$currentKozijn}>
-        {dopLoading ? "Genereren..." : "Genereer concept-DoP"}
+        {dopLoading ? $_("cert.generating") : $_("cert.generateDop")}
       </button>
     </div>
   </div>
 
-  <p class="scope-note">Deze controles gebruiken de beschikbare modelgegevens. Een geslaagde controle is geen CE- of KOMO-certificering en geen productievrijgave.</p>
+  <p class="scope-note">{$_("cert.scopeNote")}</p>
 
   {#if !$currentKozijn}
-    <p class="hint">Selecteer een kozijn om de indicatieve controles uit te voeren.</p>
+    <p class="hint">{$_("cert.selectFrame")}</p>
   {:else if loading}
-    <p class="hint">Controleren...</p>
+    <p class="hint">{$_("cert.checking")}</p>
   {:else}
     <div class="cert-section">
       <div class="section-header">
         <h3>CE EN 14351-1</h3>
         {#if ceChecks.length > 0}
           <span class="badge" class:pass={allCePassed} class:fail={!allCePassed}>
-            {allCePassed ? "Checks geslaagd" : "Aandachtspunten"}
+            {allCePassed ? $_("cert.passed") : $_("cert.attention")}
           </span>
         {/if}
       </div>
       {#if ceChecks.length === 0}
-        <p class="hint">Geen CE-controleresultaten beschikbaar.</p>
+        <p class="hint">{$_("cert.noCe")}</p>
       {:else}
         <div class="checks-grid">
           {#each ceChecks as check}
@@ -83,7 +83,7 @@
               <div class="check-icon">{check.passed ? "\u2713" : "\u2717"}</div>
               <div class="check-content">
                 <span class="check-req">{check.requirement || "\u2014"}</span>
-                <span class="check-detail">Waarde: {check.value ?? "\u2014"} | Vereist: {check.expected ?? "\u2014"}</span>
+                <span class="check-detail">{$_("cert.valueLabel")} {check.value ?? "\u2014"} | {$_("cert.requiredLabel")} {check.expected ?? "\u2014"}</span>
               </div>
             </div>
           {/each}
@@ -96,12 +96,12 @@
         <h3>SKH / KOMO</h3>
         {#if skhChecks.length > 0}
           <span class="badge" class:pass={allSkhPassed} class:fail={!allSkhPassed}>
-            {allSkhPassed ? "Checks geslaagd" : "Aandachtspunten"}
+            {allSkhPassed ? $_("cert.passed") : $_("cert.attention")}
           </span>
         {/if}
       </div>
       {#if skhChecks.length === 0}
-        <p class="hint">Geen SKH/KOMO-controleresultaten beschikbaar.</p>
+        <p class="hint">{$_("cert.noSkh")}</p>
       {:else}
         <div class="checks-grid">
           {#each skhChecks as check}
@@ -109,7 +109,7 @@
               <div class="check-icon">{check.passed ? "\u2713" : "\u2717"}</div>
               <div class="check-content">
                 <span class="check-req">{check.requirement || "\u2014"}</span>
-                <span class="check-detail">Waarde: {check.value ?? "\u2014"} | Vereist: {check.expected ?? "\u2014"}</span>
+                <span class="check-detail">{$_("cert.valueLabel")} {check.value ?? "\u2014"} | {$_("cert.requiredLabel")} {check.expected ?? "\u2014"}</span>
               </div>
             </div>
           {/each}
@@ -120,15 +120,15 @@
     {#if perfClass}
       <div class="cert-section">
         <div class="section-header">
-          <h3>Indicatieve prestatieklassen (EN 14351-1)</h3>
+          <h3>{$_("cert.perfTitle")}</h3>
         </div>
         <div class="perf-grid">
-          <div class="perf-card"><span class="perf-lbl">Luchtdoorlatendheid</span><span class="perf-val">{perfClass.airPermeability || "—"}</span><span class="perf-std">EN 12207</span></div>
-          <div class="perf-card"><span class="perf-lbl">Waterdichtheid</span><span class="perf-val">{perfClass.waterTightness || "—"}</span><span class="perf-std">EN 12208</span></div>
-          <div class="perf-card"><span class="perf-lbl">Windweerstand</span><span class="perf-val">{perfClass.windResistance || "—"}</span><span class="perf-std">EN 12210</span></div>
-          <div class="perf-card"><span class="perf-lbl">Warmtegeleiding</span><span class="perf-val">{perfClass.thermalTransmittance || "—"}</span><span class="perf-std">EN ISO 10077</span></div>
-          <div class="perf-card"><span class="perf-lbl">Geluidsisolatie</span><span class="perf-val">{perfClass.soundInsulation || "—"}</span><span class="perf-std">EN ISO 717-1</span></div>
-          <div class="perf-card"><span class="perf-lbl">Inbraakwerendheid</span><span class="perf-val">{perfClass.burglarResistance || "—"}</span><span class="perf-std">EN 1627</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.air")}</span><span class="perf-val">{perfClass.airPermeability || "—"}</span><span class="perf-std">EN 12207</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.water")}</span><span class="perf-val">{perfClass.waterTightness || "—"}</span><span class="perf-std">EN 12208</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.wind")}</span><span class="perf-val">{perfClass.windResistance || "—"}</span><span class="perf-std">EN 12210</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.thermal")}</span><span class="perf-val">{perfClass.thermalTransmittance || "—"}</span><span class="perf-std">EN ISO 10077</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.sound")}</span><span class="perf-val">{perfClass.soundInsulation || "—"}</span><span class="perf-std">EN ISO 717-1</span></div>
+          <div class="perf-card"><span class="perf-lbl">{$_("cert.burglar")}</span><span class="perf-val">{perfClass.burglarResistance || "—"}</span><span class="perf-std">EN 1627</span></div>
         </div>
       </div>
     {/if}
@@ -136,8 +136,8 @@
     {#if dop && dop.dopNumber}
       <div class="cert-section dop-section">
         <div class="section-header">
-          <h3>Concept prestatieverklaring (DoP) — EN 14351-1</h3>
-          <span class="badge neutral">Concept</span>
+          <h3>{$_("cert.dopTitle")}</h3>
+          <span class="badge neutral">{$_("quotation.status.draft")}</span>
         </div>
         <div class="dop-doc">
           <div class="dop-head">
@@ -145,20 +145,20 @@
             <div class="dop-product">{dop.productType}</div>
           </div>
           <div class="dop-meta">
-            <div><span class="lbl">Kozijn</span><span>{dop.kozijnMark} — {dop.kozijnName}</span></div>
-            <div><span class="lbl">Beoogd gebruik</span><span>{dop.intendedUse}</span></div>
-            <div><span class="lbl">Geharmoniseerde norm</span><span>{dop.harmonisedStandard}</span></div>
-            <div><span class="lbl">AVCP-systeem</span><span>{dop.avcpSystem}</span></div>
-            <div><span class="lbl">Materiaal</span><span>{dop.material}</span></div>
-            <div><span class="lbl">Afmeting (b×h)</span><span>{Math.round(dop.widthMm)} × {Math.round(dop.heightMm)} mm</span></div>
-            <div><span class="lbl">Uw (berekend, te verifiëren)</span><span>{dop.declaredUw.toFixed(2)} W/m²K</span></div>
-            <div><span class="lbl">Aangemelde instantie</span><span class="placeholder">{dop.notifiedBody}</span></div>
-            <div><span class="lbl">Fabrikant</span><span class="placeholder">{dop.manufacturer}</span></div>
+            <div><span class="lbl">{$_("props.kozijn")}</span><span>{dop.kozijnMark} — {dop.kozijnName}</span></div>
+            <div><span class="lbl">{$_("cert.intendedUse")}</span><span>{dop.intendedUse}</span></div>
+            <div><span class="lbl">{$_("cert.harmonisedStandard")}</span><span>{dop.harmonisedStandard}</span></div>
+            <div><span class="lbl">{$_("cert.avcp")}</span><span>{dop.avcpSystem}</span></div>
+            <div><span class="lbl">{$_("props.material")}</span><span>{dop.material}</span></div>
+            <div><span class="lbl">{$_("cert.size")}</span><span>{Math.round(dop.widthMm)} × {Math.round(dop.heightMm)} mm</span></div>
+            <div><span class="lbl">{$_("cert.uw")}</span><span>{dop.declaredUw.toFixed(2)} W/m²K</span></div>
+            <div><span class="lbl">{$_("cert.notifiedBody")}</span><span class="placeholder">{dop.notifiedBody}</span></div>
+            <div><span class="lbl">{$_("cert.manufacturer")}</span><span class="placeholder">{dop.manufacturer}</span></div>
           </div>
 
           <table class="dop-table">
             <thead><tr>
-              <th>Essentiële eigenschap</th><th>Prestatie</th><th>Norm</th>
+              <th>{$_("cert.characteristic")}</th><th>{$_("cert.performance")}</th><th>{$_("cert.standard")}</th>
             </tr></thead>
             <tbody>
               {#each dop.characteristics as ch}

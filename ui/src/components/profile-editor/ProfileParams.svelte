@@ -123,7 +123,7 @@
       </label>
       <label class="field">
         <span class="label">{$_("profileEditor.series") || "Serie"}</span>
-        <input type="text" value={profile.series || ""} oninput={updateSeries} placeholder="bijv. 67mm" />
+        <input type="text" value={profile.series || ""} oninput={updateSeries} placeholder={$_("profileEditor.seriesPlaceholder")} />
       </label>
     </div>
   </div>

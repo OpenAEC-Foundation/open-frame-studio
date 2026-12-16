@@ -8,18 +8,31 @@
  * actually run into so the app can explain them or pick a workable LOD.
  */
 
+import { get } from "svelte/store";
+import { _ } from "svelte-i18n";
+
+// Translated message; the Dutch text is the fallback when no locale is loaded
+// (e.g. in the node tests).
+function tr(key, fallback, values) {
+  try {
+    return get(_)(key, { default: fallback, values }) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /** Structural reason a kozijn can never be exported to IFC (any LOD), or null. */
 export function ifcStructuralBlocker(k) {
   if (!k) return null;
   const shape = k.frame?.shape?.shapeType;
   if (shape && shape !== "rectangular") {
-    return "alleen rechthoekige kozijnen worden naar IFC geëxporteerd (dit kozijn heeft een andere vorm)";
+    return tr("ifc.onlyRectangular", "alleen rechthoekige kozijnen worden naar IFC geëxporteerd (dit kozijn heeft een andere vorm)");
   }
   if (k.layout) {
-    return "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren";
+    return tr("ifc.freeLayout", "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren");
   }
   if (Array.isArray(k.extensions) && k.extensions.length) {
-    return "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd";
+    return tr("ifc.extensions", "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd");
   }
   return null;
 }
@@ -47,7 +60,7 @@ export function ifcPreflight(kozijnen, lod, opts = {}) {
       ok: false,
       lod: String(lod),
       downgraded: false,
-      message: `IFC-export niet mogelijk — ${lines.join("; ")}.`,
+      message: tr("ifc.blocked", `IFC-export niet mogelijk — ${lines.join("; ")}.`, { lines: lines.join("; ") }),
     };
   }
   let effective = String(lod);
@@ -63,7 +76,7 @@ export function ifcPreflight(kozijnen, lod, opts = {}) {
           ok: false,
           lod: effective,
           downgraded: false,
-          message: `LOD 300 ondersteunt alleen vaste beglazing (${marks.join(", ")} heeft draaiende delen of deuren) — kies LOD 200.`,
+          message: tr("ifc.lod300Only", `LOD 300 ondersteunt alleen vaste beglazing (${marks.join(", ")} heeft draaiende delen of deuren) — kies LOD 200.`, { marks: marks.join(", ") }),
         };
       }
     }
@@ -73,7 +86,7 @@ export function ifcPreflight(kozijnen, lod, opts = {}) {
     lod: effective,
     downgraded,
     message: downgraded
-      ? "LOD 300 ondersteunt alleen vaste beglazing — dit project is op LOD 200 geëxporteerd."
+      ? tr("ifc.downgraded", "LOD 300 ondersteunt alleen vaste beglazing — dit project is op LOD 200 geëxporteerd.")
       : null,
   };
 }

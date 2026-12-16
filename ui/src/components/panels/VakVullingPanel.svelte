@@ -49,56 +49,56 @@
 
 {#if v}
   <div class="section">
-    <h3>Vakvulling</h3>
+    <h3>{$_("filling.cellFill")}</h3>
     <div class="field">
-      <label for="vv-type">Vulling</label>
+      <label for="vv-type">{$_("filling.fill")}</label>
       <select id="vv-type" value={typeValue} onchange={changeType}>
-        <option value="glas">Vast glas</option>
-        <optgroup label="Raam">
+        <option value="glas">{$_("panel.fixedGlass")}</option>
+        <optgroup label={$_("filling.window")}>
           {#each Object.entries(RAAM_OPENTYPES) as [k, lbl]}
-            <option value={`raam:${k}`}>{lbl}</option>
+            <option value={`raam:${k}`}>{$_(`layout.raam.${k}`, { default: lbl })}</option>
           {/each}
         </optgroup>
-        <optgroup label="Deur">
+        <optgroup label={$_("panel.door")}>
           {#each Object.entries(DEUR_SOORTEN) as [k, lbl]}
-            <option value={`deur:${k}`}>{lbl}</option>
+            <option value={`deur:${k}`}>{$_(`layout.deur.${k}`, { default: lbl })}</option>
           {/each}
         </optgroup>
-        <option value="paneel">Paneel</option>
-        <option value="rooster">Ventilatie</option>
-        <option value="buiten">Buiten kozijn (trapt)</option>
+        <option value="paneel">{$_("panel.panel")}</option>
+        <option value="rooster">{$_("panel.ventilation")}</option>
+        <option value="buiten">{$_("filling.outsideFrame")}</option>
       </select>
     </div>
     {#if isGlazed(v.type)}
       <div class="field">
-        <label for="vv-glaslat">Glaslat</label>
+        <label for="vv-glaslat">{$_("shapeManager.validation.glazingBead")}</label>
         <select id="vv-glaslat" value={v.glaslat || "geen"}
                 onchange={(e) => patch({ glaslat: e.target.value === "geen" ? null : e.target.value })}>
           <option value="geen">{$_("glazing.profileDefault")}</option>
-          <option value="binnen">Binnen</option>
-          <option value="buiten">Buiten</option>
+          <option value="binnen">{$_("profileEditor.inside")}</option>
+          <option value="buiten">{$_("profileEditor.outside")}</option>
         </select>
       </div>
     {/if}
     {#if isOperable(v.type)}
       <div class="field">
-        <label for="vv-hinge">Scharnierzijde</label>
+        <label for="vv-hinge">{$_("filling.hingeSide")}</label>
         <select id="vv-hinge" value={v.hingeSide || "links"} onchange={(e) => patch({ hingeSide: e.target.value })}>
-          <option value="links">Links</option>
-          <option value="rechts">Rechts</option>
+          <option value="links">{$_("props.left")}</option>
+          <option value="rechts">{$_("props.right")}</option>
         </select>
       </div>
       <div class="field">
-        <label for="vv-dir">Draairichting</label>
+        <label for="vv-dir">{$_("filling.openingDirection")}</label>
         <select id="vv-dir" value={(v.opensOutward ?? (v.type === "raam" && v.openType === "uitzet")) ? "buiten" : "binnen"}
                 onchange={(e) => patch({ opensOutward: e.target.value === "buiten" })}>
-          <option value="binnen">Binnendraaiend</option>
-          <option value="buiten">Buitendraaiend</option>
+          <option value="binnen">{$_("filling.inwardOpening")}</option>
+          <option value="buiten">{$_("filling.outwardOpening")}</option>
         </select>
       </div>
       <label class="check">
         <input type="checkbox" checked={v.hardware ?? ["pvc", "aluminum"].includes($currentKozijn?.frame.material)} onchange={(e) => patch({ hardware: e.target.checked })} />
-        Hang- en sluitwerk
+        {$_("filling.hardware")}
       </label>
     {/if}
   </div>

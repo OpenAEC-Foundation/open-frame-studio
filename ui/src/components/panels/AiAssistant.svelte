@@ -120,14 +120,14 @@
         </svg>
         <p>{$_("ai.emptyHint") || "Stel een vraag of geef een opdracht."}</p>
         <div class="suggestions">
-          <button class="suggestion" onclick={() => { inputText = "Maak een draaikiep kozijn 900x1400"; handleSend(); }}>
-            Maak een draaikiep 900×1400
+          <button class="suggestion" onclick={() => { inputText = $_("ai.example1"); handleSend(); }}>
+            {$_("ai.example1")}
           </button>
-          <button class="suggestion" onclick={() => { inputText = "Maak een schuifpui 3000x2400"; handleSend(); }}>
-            Maak een schuifpui 3000×2400
+          <button class="suggestion" onclick={() => { inputText = $_("ai.example2"); handleSend(); }}>
+            {$_("ai.example2")}
           </button>
-          <button class="suggestion" onclick={() => { inputText = "Maak een voordeur 1000x2400 RAL 7016"; handleSend(); }}>
-            Voordeur RAL 7016
+          <button class="suggestion" onclick={() => { inputText = $_("ai.example3"); handleSend(); }}>
+            {$_("ai.example3")}
           </button>
         </div>
       </div>

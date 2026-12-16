@@ -1025,7 +1025,7 @@
         <!-- transparent hit layer for selecting the vak -->
         <path d={hitPath} fill="transparent" class="vak-hit"
               onclick={(e) => selectLeaf(l.node.id, e)} role="button" tabindex="0"
-              aria-label="Selecteer vak" onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
+              aria-label={$_("editor.selectCell")} onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
         {#if l.node.id === selectedLeafId}
           <path d={shape ? hitPath : openingPath(null, insetOpening(r, 2))}
                 fill="none" stroke="var(--editor-selected, #D97706)" stroke-width={3 / zoom} pointer-events="none" />
@@ -1038,12 +1038,12 @@
         <rect x={r.x} y={r.y} width={r.width} height={r.height}
               fill="url(#{brickPatternId})" stroke="var(--editor-frame)" stroke-width={1} pointer-events="none" />
         <text x={r.x + r.width / 2} y={r.y + r.height / 2} text-anchor="middle" dominant-baseline="central"
-              fill="#F5EFE3" font-size={11 / zoom} font-weight="700" opacity="0.85" pointer-events="none">Borstwering</text>
+              fill="#F5EFE3" font-size={11 / zoom} font-weight="700" opacity="0.85" pointer-events="none">{$_("editor.parapet")}</text>
         <!-- Ook een borstwering blijft selecteerbaar, anders is de keuze
              'buiten' onomkeerbaar (vullingpaneel onbereikbaar). -->
         <rect x={r.x} y={r.y} width={r.width} height={r.height} fill="transparent" class="vak-hit"
               onclick={(e) => selectLeaf(l.node.id, e)} role="button" tabindex="0"
-              aria-label="Selecteer borstwering" onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
+              aria-label={$_("editor.selectParapet")} onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
         {#if l.node.id === selectedLeafId}
           <rect x={r.x + 2} y={r.y + 2} width={Math.max(1, r.width - 4)} height={Math.max(1, r.height - 4)}
                 fill="none" stroke="var(--editor-selected, #D97706)" stroke-width={3 / zoom} pointer-events="none" />
@@ -1072,7 +1072,7 @@
             stroke={geometry.curvedFrame && layoutDrag?.moved && d.splitId === layoutDrag.splitId && d.childIndex === layoutDrag.childIndex ? "var(--editor-selected)" : "none"}
             fill="transparent" class="layout-divider {d.direction}"
             onmousedown={(e) => startLayoutDrag(d, e)}
-            role="separator" aria-label="Versleep deellijn" tabindex="-1" />
+            role="separator" aria-label={$_("editor.dragDivider")} tabindex="-1" />
     {/each}
     {/if}
     </g>
@@ -1084,7 +1084,7 @@
       {@const tw = bs * 4 + gp * 3}
       {@const bx = selectedLeafRect.x + selectedLeafRect.width / 2 - tw / 2}
       {@const by = geometry.curvedFrame ? selectedLeafRect.y + selectedLeafRect.height / 2 - bs / 2 : selectedLeafRect.y + 7 / zoom}
-      {#each [{ k: "row", t: "⟷", title: "Splits met tussenstijl" }, { k: "column", t: "↕", title: "Splits met tussendorpel" }, { k: "merge", t: "⤬", title: "Samenvoegen" }, { k: "swap", t: "⇄", title: "Verwissel met ander vak" }] as b, bi}
+      {#each [{ k: "row", t: "⟷", title: $_("editor.splitMullion") }, { k: "column", t: "↕", title: $_("editor.splitTransom") }, { k: "merge", t: "⤬", title: $_("editor.merge") }, { k: "swap", t: "⇄", title: $_("editor.swapCell") }] as b, bi}
         {@const x0 = bx + bi * (bs + gp)}
         {@const armed = b.k === "swap" && swapSourceId === selectedLeafId}
         <g class="lay-btn" role="button" tabindex="0" aria-label={b.title}
@@ -1099,7 +1099,7 @@
       {#if swapSourceId === selectedLeafId}
         <text x={selectedLeafRect.x + selectedLeafRect.width / 2} y={by + bs + 14 / zoom}
               text-anchor="middle" dominant-baseline="central" fill="var(--amber, #D97706)"
-              font-size={11 / zoom} font-weight="600" pointer-events="none">→ klik het vak om mee te wisselen</text>
+              font-size={11 / zoom} font-weight="600" pointer-events="none">{$_("editor.swapHint")}</text>
       {/if}
     {/if}
   {/if}
@@ -1511,10 +1511,10 @@
     {@const labelW = entry.labelW}
     {@const labelH = entry.labelH}
     {@const dimTitle = entry.editable
-      ? "Klik om de maat te bewerken"
+      ? $_("editor.dimEditable")
       : entry.kind === "stijl" || entry.kind === "tussenstijl"
-        ? "Profielmaat — volgt de profielkeuze"
-        : "Niet direct bewerkbaar — versleep de deellijn in de tekening"}
+        ? $_("editor.dimProfile")
+        : $_("editor.dimLocked")}
 
     <!-- Dimension line -->
     <line x1={entry.x1} y1={entry.y1} x2={entry.x2} y2={entry.y2}

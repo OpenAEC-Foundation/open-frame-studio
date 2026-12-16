@@ -127,7 +127,7 @@
     hostStartupHandled = true;
     if (host.initialFileId) {
       if (get(isDirty)) {
-        toast.error("Docs-project kon niet automatisch openen: sla eerst de huidige wijzigingen op");
+        toast.error(get(_)("docs.autoOpenDirty"));
         return;
       }
       await openHostFileById(host.initialFileId);

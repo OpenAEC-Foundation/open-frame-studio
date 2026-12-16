@@ -39,48 +39,48 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Productieplan</h2>
+    <h2>{$_("planning.title")}</h2>
     <div class="toolbar-actions">
       <label class="param">
-        <span>Uren/dag</span>
+        <span>{$_("planning.hoursPerDay")}</span>
         <input type="number" bind:value={hoursPerDay} min="1" max="24" />
       </label>
       <label class="param">
-        <span>Medewerkers</span>
+        <span>{$_("planning.workers")}</span>
         <input type="number" bind:value={workers} min="1" max="20" />
       </label>
-      <button class="action-btn primary" onclick={loadPlan}>Herberekenen</button>
+      <button class="action-btn primary" onclick={loadPlan}>{$_("common.recalculate")}</button>
     </div>
   </div>
 
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Totaal uren</span>
+      <span class="summary-label">{$_("planning.totalHours")}</span>
       <span class="summary-value">{totalHours.toFixed(1)} u</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Geschatte werkdagen</span>
+      <span class="summary-label">{$_("planning.workdays")}</span>
       <span class="summary-value">{estimatedDays} dagen</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Leveringsdatum</span>
+      <span class="summary-label">{$_("planning.deliveryDate")}</span>
       <span class="summary-value">{deliveryDate || "\u2014"}</span>
     </div>
   </div>
 
   {#if loading}
-    <p class="hint">Laden...</p>
+    <p class="hint">{$_("cnc.loading")}</p>
   {:else if jobs.length === 0}
-    <p class="hint">Nog geen kozijnen in het project. Maak kozijnen aan om een productieplanning te genereren.</p>
+    <p class="hint">{$_("planning.empty")}</p>
   {:else}
     <div class="table-container">
       <table>
         <thead>
           <tr>
-            <th>Merk</th>
-            <th>Naam</th>
-            <th>Fasen</th>
-            <th class="num-head">Uren</th>
+            <th>{$_("props.mark")}</th>
+            <th>{$_("props.name")}</th>
+            <th>{$_("planning.phases")}</th>
+            <th class="num-head">{$_("calculation.hours")}</th>
           </tr>
         </thead>
         <tbody>
@@ -99,7 +99,7 @@
                     {/each}
                   </div>
                 {:else}
-                  <span class="hint-inline">Niet gepland</span>
+                  <span class="hint-inline">{$_("planning.notPlanned")}</span>
                 {/if}
               </td>
               <td class="num">{(job.totalHours || 0).toFixed(1)}</td>
