@@ -1053,9 +1053,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
           fingerStart: fingers?.[side]?.start, fingerEnd: fingers?.[side]?.end });
     });
   } else {
-    (geometry.frameRects || []).forEach((rect, i) => {
-      const side = ["top", "bottom", "left", "right"][i];
-      if (side) addMember(rect, side, getSection(memberRefs[side]));
+    const rects = geometry.frameRects || [];
+    const sides = ["top", "bottom", "left", "right"];
+    const fingers = timber && rects.length === 4
+      ? frameFingerEnds(Object.fromEntries(sides.map((side, i) => [side, rects[i]])))
+      : null;
+    rects.forEach((rect, i) => {
+      const side = sides[i];
+      if (side) addMember(fingers?.[side]?.rect ?? rect, side, getSection(memberRefs[side]),
+        fingers ? { fingerStart: fingers[side]?.start, fingerEnd: fingers[side]?.end } : undefined);
     });
   }
 

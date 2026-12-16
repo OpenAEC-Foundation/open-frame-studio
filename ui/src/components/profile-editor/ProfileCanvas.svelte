@@ -319,9 +319,11 @@
         {@const b = $editorBounds}
         {@const invZ = 1 / zoom}
         <g class="joint-planes" data-testid="joint-planes">
+          <clipPath id="joint-layer-clip"><path d={profilePathD} /></clipPath>
           {#each fingerLayers as layer}
             <rect x={b.minX} y={layer.y0} width={b.width} height={layer.y1 - layer.y0}
-              fill={layer.through ? "#a855f7" : "#22c55e"} fill-opacity="0.12" pointer-events="none" />
+              fill={layer.through ? "#a855f7" : "#22c55e"} fill-opacity="0.16" pointer-events="none"
+              clip-path="url(#joint-layer-clip)" />
           {/each}
           {#each $editorJointPlanes as y, index}
             {@const shown = planeDrag?.index === index ? planeDrag.y : y}

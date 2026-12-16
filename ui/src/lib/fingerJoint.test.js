@@ -34,7 +34,7 @@ test("the member that does not own a layer ends on the owner's profile", () => {
   assert.deepEqual(fingerEndTrims(fingerBands([74], 114), true, stock, 114).map(t => t.trim), [0, 67]);
 });
 
-function frameModel(planes, through = "dorpel") {
+function frameModel(planes, through = "dorpel", asRects = false) {
   const p = profile("jamb", planes);
   const joint = { jointType: "finger", throughMember: through, angle: 90, penLength: 0 };
   const kozijn = { frame: { profile: p, material: { wood: "meranti" }, frameWidth: 67, frameDepth: 114,
@@ -47,6 +47,11 @@ function frameModel(planes, through = "dorpel") {
       : [rect(67, 0, 666, 67), rect(67, 933, 666, 67), rect(0, 0, 67, 1000), rect(733, 0, 67, 1000)],
     cornerSettings: [joint, joint, joint, joint],
     cellRects: [{ cellIndex: 0, rect: { x: 67, y: 67, width: 666, height: 866 } }] };
+  if (asRects) {
+    // The app's rectangular frames come as plain rects, not polygons.
+    geometry.frameRects = geometry.framePolygons.map(([[x0, y0], , [x1, y1]]) => ({ x: x0, y: y0, width: x1 - x0, height: y1 - y0 }));
+    delete geometry.framePolygons;
+  }
   const group = buildFrameGroup(THREE, kozijn, geometry, [p]);
   group.updateMatrixWorld();
   return group.children.filter(m => m.userData.role === "frame-member");
@@ -73,6 +78,10 @@ test("finger layers alternate across the depth at the corner square", () => {
   assert.equal(firstHit(one, 20, 20, false).member, "stile");
   // Stiles through: the room-side layer is the stile's.
   assert.equal(firstHit(frameModel([60], "stijl"), 20, 20).member, "stile");
+  // Same corner when the geometry gives plain member rects.
+  const rects = frameModel([60], "dorpel", true);
+  assert.equal(firstHit(rects, 20, 20).member, "rail");
+  assert.equal(firstHit(rects, 20, 20, false).member, "stile");
 });
 
 test("the stile's room-side layer runs up into the head's rebate", () => {

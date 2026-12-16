@@ -108,6 +108,7 @@
   }
 
   function typeLabel(type, archFoot) {
+    if (type.value === "finger") return $_("joint.finger.name");
     if (type.value === "pen_slis" && (round || archFoot)) return $_("archJoint.penAndMortise");
     if (round && type.value === "stomp") return $_("ringJoint.butt");
     if (arched && type.value === "verstek") return $_("member.miter");
