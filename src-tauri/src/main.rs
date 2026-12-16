@@ -66,6 +66,8 @@ fn main() {
             commands::kozijn::duplicate_kozijn,
             commands::kozijn::calculate_thermal,
             commands::kozijn::get_sjablonen,
+            commands::kozijn::apply_profile_set,
+            commands::kozijn::update_cell_sash_rail_profile,
             commands::kozijn::save_custom_sjabloon,
             commands::kozijn::delete_custom_sjabloon,
             commands::kozijn::update_cell_sash_profile,

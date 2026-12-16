@@ -31,6 +31,13 @@ pub enum ValidationError {
     GlassTooThin(usize, f64, f64),
     #[error("Cel {0}: glasdikte {1:.1} mm overschrijdt het systeemmaximum {2:.1} mm")]
     GlassTooThick(usize, f64, f64),
+    #[error("{member}: profiel '{used}' wijkt af van profielset '{set}' ('{wanted}')")]
+    ProfileNotInSet {
+        member: String,
+        used: String,
+        wanted: String,
+        set: String,
+    },
     #[error("Cel {0}: vleugelprofiel '{1}' hoort niet bij kozijnsysteem '{2}'")]
     IncompatibleSashSystem(usize, String, String),
     #[error("De opgegeven boogpijl van {0:.1} mm valt buiten de maakbare booghoogte (groter dan 0 en maximaal {1:.1} mm).")]
@@ -181,6 +188,12 @@ pub fn validate(kozijn: &Kozijn) -> Vec<ValidationError> {
     }
     if h > MAX_HEIGHT {
         errors.push(ValidationError::HeightTooLarge(h, MAX_HEIGHT));
+    }
+
+    if let Some(set) = kozijn.frame.active_profile_set() {
+        for (member, used, wanted) in kozijn.profile_set_deviations() {
+            errors.push(ValidationError::ProfileNotInSet { member, used, wanted, set: set.name.clone() });
+        }
     }
 
     let timber = matches!(

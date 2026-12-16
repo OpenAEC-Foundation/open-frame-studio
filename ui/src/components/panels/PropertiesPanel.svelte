@@ -27,6 +27,7 @@
   } from "../../stores/kozijn.js";
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
   import VakVullingPanel from "./VakVullingPanel.svelte";
+  import SashRailProfiles from "./SashRailProfiles.svelte";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
   import { PANEL_TYPE_KEYS, panelLabel, memberLabel, timberMemberType } from "../../lib/labels.js";
@@ -216,6 +217,20 @@
     return frame.profile;
   }
 
+  // The profile the kozijn's profile set gives this member, or null.
+  function getSetProfile(member, kozijn) {
+    const set = kozijn?.frame?.profileSet;
+    if (!member || !set) return null;
+    return {
+      frame_top: set.bovendorpelProfile,
+      frame_bottom: set.onderdorpelProfile,
+      frame_left: set.stijlProfile,
+      frame_right: set.stijlProfile,
+      divider_v: set.tussenstijlProfile,
+      divider_h: set.tussendorpelProfile,
+    }[member.type] || null;
+  }
+
   function getMemberProfileFilter(member) {
     if (!member) return "frame";
     if (member.type === "frame_bottom" && $currentKozijn?.frame.shape?.shapeType !== "round") return "sill";
@@ -386,6 +401,9 @@
 
     <div class="section">
       <h3>{$_('props.profiles')}</h3>
+      {#if $currentKozijn.frame.profileSet}
+        <p class="hint-text">{$_('props.profileSet')}: {$currentKozijn.frame.profileSet.name}</p>
+      {/if}
       <ProfileSelector
         label={$_('props.frameProfile')}
         filter="frame"
@@ -616,6 +634,12 @@
           onchange={(detail) => handleMemberProfileChange(detail)}
         />
         {/if}
+        {#if getSetProfile($selectedMember, $currentKozijn) && !$currentKozijn.layout
+          && getSetProfile($selectedMember, $currentKozijn).id !== getMemberProfile($selectedMember)?.id}
+          <p class="hint-text">{$_('props.notInProfileSet', { values: {
+            set: $currentKozijn.frame.profileSet.name,
+            profile: getSetProfile($selectedMember, $currentKozijn).name } })}</p>
+        {/if}
         <div class="field">
           <label>{$_('props.memberOverride')}</label>
           {#if memberOverride}
@@ -705,6 +729,9 @@
             onchange={(detail) => updateCellSashProfile($selectedCellIndex, detail.id, detail.name, detail.width, detail.depth, detail.snapshot)}
           />
           {#if selectedCell.sashProfile}
+            <SashRailProfiles cell={selectedCell} cellIndex={$selectedCellIndex}
+              material={systemMaterial} systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
+              profileSet={$currentKozijn.frame.profileSet} />
             <div class="field-row">
               <div class="field">
                 <label>{$_('props.sashWidth')}</label>
@@ -736,6 +763,11 @@
             value={selectedCell.sashProfile}
             onchange={(detail) => updateCellSashProfile($selectedCellIndex, detail.id, detail.name, detail.width, detail.depth, detail.snapshot)}
           />
+          {#if selectedCell.sashProfile}
+            <SashRailProfiles cell={selectedCell} cellIndex={$selectedCellIndex} door={true}
+              material={systemMaterial} systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
+              profileSet={$currentKozijn.frame.profileSet} />
+          {/if}
         {/if}
       </div>
       <GlazingPanel />

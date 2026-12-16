@@ -29,9 +29,12 @@ pub fn create_kozijn_from_template(
     height: f64,
     sjabloon_id: Option<String>,
 ) -> Result<Kozijn, String> {
-    let sj = sjabloon_id
-        .map(|id| template::get_sjabloon(&id))
-        .unwrap_or_else(template::default_sjabloon);
+    let sj = {
+        let project = state.project.lock().map_err(|e| e.to_string())?;
+        sjabloon_id
+            .map(|id| resolve_sjabloon(&project, &id, None).unwrap_or_else(|_| template::get_sjabloon(&id)))
+            .unwrap_or_else(template::default_sjabloon)
+    };
 
     let kozijn = match template.as_str() {
         "single_turn_tilt" => grid::template_single_turn_tilt_sj(width, height, &sj),
@@ -46,6 +49,68 @@ pub fn create_kozijn_from_template(
     };
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
     Ok(project.add_new_kozijn(kozijn))
+}
+
+/// A sjabloon (profile set) by id: the project's own first, then the
+/// built-in ones. `json` carries a set the caller holds itself.
+fn resolve_sjabloon(
+    project: &ofs_core::kozijn::Project,
+    id: &str,
+    json: Option<&str>,
+) -> Result<KozijnSjabloon, String> {
+    if let Some(json) = json.filter(|j| !j.trim().is_empty()) {
+        return serde_json::from_str(json).map_err(|e| format!("Ongeldig sjabloon JSON: {e}"));
+    }
+    project
+        .custom_sjablonen
+        .iter()
+        .find(|s| s.id == id)
+        .cloned()
+        .or_else(|| template::find_builtin_sjabloon(id))
+        .ok_or_else(|| format!("Profielset '{id}' niet gevonden"))
+}
+
+/// Give every member of a kozijn its profile from a profile set.
+#[tauri::command]
+pub fn apply_profile_set(
+    state: State<'_, AppState>,
+    id: String,
+    sjabloon_id: String,
+    sjabloon_json: Option<String>,
+) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let set = resolve_sjabloon(&project, &sjabloon_id, sjabloon_json.as_deref())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter_mut()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    kozijn.apply_profile_set(&set)?;
+    Ok(kozijn.clone())
+}
+
+/// Choose the head (`top`) or bottom rail profile of a cell's sash; no
+/// profile id makes the rail use the sash profile again.
+#[tauri::command]
+pub fn update_cell_sash_rail_profile(
+    state: State<'_, AppState>,
+    id: String,
+    cell_index: usize,
+    rail: String,
+    profile_id: Option<String>,
+    profile_name: Option<String>,
+) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter_mut()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    let profile = profile_id.map(|id| ProfileRef { id, name: profile_name.unwrap_or_default() });
+    kozijn.update_cell_sash_rail_profile(cell_index, &rail, profile)?;
+    Ok(kozijn.clone())
 }
 
 #[tauri::command]

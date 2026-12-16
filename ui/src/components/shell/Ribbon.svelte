@@ -11,6 +11,7 @@
     updateCellType,
     duplicateKozijn,
     removeKozijn,
+    applyProfileSet,
   } from "../../stores/kozijn.js";
   import { createVgFromTemplate, createVliesgevel } from "../../stores/vliesgevel.js";
   import { onMount } from "svelte";
@@ -66,15 +67,36 @@
     if (!k) return;
     const name = prompt("Sjabloonnaam:", `Sjabloon ${k.mark || "custom"}`);
     if (!name) return;
+    // The set takes every role's profile from this kozijn.
+    const f = k.frame || {};
+    const frameProfile = f.profile || { id: "", name: "" };
+    const firstDivider = (list) => list?.slice(1).find((d) => d.dividerProfile)?.dividerProfile;
+    const sash = k.cells?.find((c) => c.sashProfile && c.panelType !== "door");
+    const door = k.cells?.find((c) => c.sashProfile && c.panelType === "door");
+    const set = f.profileSet;
+    const sashProfile = sash?.sashProfile || set?.raamhoutProfile || frameProfile;
     const sjabloon = {
       id: `custom-${Date.now()}`,
       name,
+      description: "",
+      stijlProfile: f.leftProfile || frameProfile,
+      bovendorpelProfile: f.topProfile || frameProfile,
+      onderdorpelProfile: f.bottomProfile || f.sillProfile || frameProfile,
+      tussenstijlProfile: firstDivider(k.grid?.columns) || set?.tussenstijlProfile || frameProfile,
+      tussendorpelProfile: firstDivider(k.grid?.rows) || set?.tussendorpelProfile || frameProfile,
+      raamhoutProfile: sashProfile,
+      raamhoutTopProfile: sash ? (sash.sashTopProfile || undefined) : set?.raamhoutTopProfile,
+      raamhoutBottomProfile: sash ? (sash.sashBottomProfile || undefined) : set?.raamhoutBottomProfile,
+      deurhoutProfile: door?.sashProfile || set?.deurhoutProfile || sashProfile,
+      deurhoutBottomProfile: door ? (door.sashBottomProfile || undefined) : set?.deurhoutBottomProfile,
+      glaslatProfile: set?.glaslatProfile || { id: "", name: "" },
+      spouwlatProfile: set?.spouwlatProfile || { id: "", name: "" },
       material: k.frame?.material || "wood",
       profileSeries: `${k.frame?.frameWidth || 67}`,
       frameWidth: k.frame?.frameWidth || 67,
       frameDepth: k.frame?.frameDepth || 114,
-      sashWidth: k.cells?.[0]?.sashWidth || 67,
-      sashDepth: k.cells?.[0]?.sashDepth || 80,
+      sashWidth: sash?.sashWidth || k.cells?.[0]?.sashWidth || 67,
+      sashDepth: sash?.sashDepth || k.cells?.[0]?.sashDepth || 80,
       defaultGlazing: { glassType: "HR++", thicknessMm: 24, ugValue: 1.0, spacerType: "warm_edge" },
       colorInside: k.frame?.colorInside || "RAL9010",
       colorOutside: k.frame?.colorOutside || "RAL9010",
@@ -85,6 +107,17 @@
       toast.success(`Sjabloon "${name}" opgeslagen`);
     } catch (e) {
       toast.error(`Fout bij opslaan: ${e}`);
+    }
+  }
+
+  async function applySjabloon() {
+    if (!get(currentKozijn)) return;
+    const sj = allSjablonen.find((s) => s.id === activeSjabloonId);
+    try {
+      await applyProfileSet(activeSjabloonId);
+      toast.success(get(_)('alert.profileSetApplied', { values: { name: sj?.name || activeSjabloonId } }));
+    } catch (e) {
+      toast.error(`${e}`);
     }
   }
 
@@ -181,6 +214,9 @@
           {/each}
         </select>
         <div class="template-actions">
+          <button class="ribbon-btn-sm" onclick={applySjabloon} disabled={!$currentKozijn} title={$_('ribbon.applyProfileSetHint')}>
+            <BlueprintIcon name="profile.new" /> {$_('ribbon.applyProfileSet')}
+          </button>
           <button class="ribbon-btn-sm" onclick={saveAsTemplate} disabled={!$currentKozijn}>
             <BlueprintIcon name="file.save" /> {$_('ribbon.saveTemplate')}
           </button>
