@@ -346,3 +346,19 @@ test("Nemef /17 catalogue checks stay separate from the hinge jig",()=>{
     assert.match(routingCheck(k).route.nemef.audit.errors[0],/DM60/);
   }
 });
+
+test("Nauta TEK uses plate-face datums independently of the general matrix",()=>{
+  for(const [model,top,axis,kruk,pitch,height,depth] of [["4119",28.7,50,72.2,154,122,83.3],["4139",44,51,94.5,213,150,82]]){
+    const k=order();
+    k.hingeRouting.nemef={model,drawing:true,...(model==="4139"?{revision:"9413917531_A"}:{}),
+      plateTop:900,caseTop:900+top,axis:20,spindle:{y:900+kruk,tail:17},
+      screws:{upper:11,lower:11+pitch,diameter:2.5,depth:30}};
+    const l=routingCheck(k).route.nemef;
+    assert.deepEqual([l.height,l.depth,l.spindle.dm],[height,depth,axis]);
+    assert.deepEqual(l.audit.errors,[]);
+    const svg=lockOverlay({supplier:{lock:l},pieceId:"test"});
+    assert.ok(svg.includes("cy="+String.fromCharCode(34)+(98+axis))&&svg.includes("h.o.h. "+pitch));
+    k.hingeRouting.nemef.screws.lower++;
+    assert.match(routingCheck(k).route.nemef.audit.errors[0],/Schroefafstand/);
+  }
+});

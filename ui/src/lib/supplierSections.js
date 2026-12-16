@@ -73,7 +73,9 @@ export function routingCheck(k,job=k.hingeRouting){
   if(job.nemef!=null){
     const {model,caseTop,plateTop,axis}=job.nemef;
     if(typeof model!=="string"||!Object.hasOwn(lockCases,model))return fail("Onbekend slot.");
-    const [height,b,c,length]=lockCases[model];
+    const drawing=job.nemef.drawing??false;
+    if(typeof drawing!=="boolean"||drawing&&!["4119","4139"].includes(model))return fail("Onbekende artikeltekening.");
+    const [height,b,c,length]=drawing&&model==="4119"?[122,81.3,16,174]:lockCases[model];
     if(![caseTop,plateTop,axis].every(Number.isFinite)||plateTop<=0||plateTop+length>=leaf.height||
        caseTop<=plateTop||caseTop+height>=plateTop+length||axis<=12.5||axis>=leaf.thickness-12.5)
       return fail("Controleer bovenkanten van slotkast en voorplaat en de asmaat.");
@@ -110,7 +112,7 @@ export function routingCheck(k,job=k.hingeRouting){
         lip<=0||lip>=24||width<=0||width>=25||offset<12.5||len<=width||offset+len>179.5)
         return fail("Controleer de VS4000-II, komcontour en positie op de sluitstijl.");
     }
-    route.nemef={revision,setA,kit,bolts,template,spindle:spindle?{...spindle,lower,pc,dm:50,jig:pc===55?"5664001":"5664011"}:null,screws,strike,model,axis,thickness:leaf.thickness,top:leaf.top,caseTop,plateTop,height,length,width:kit?18:c+2,depth:kit?82:b+2};
+    route.nemef={revision,setA,kit,drawing,bolts,template,spindle:spindle?{...spindle,lower,pc,dm:drawing&&model==="4139"?51:50,jig:drawing&&model==="4139"?null:pc===55?"5664001":"5664011"}:null,screws,strike,model,axis,thickness:leaf.thickness,top:leaf.top,caseTop,plateTop,height,length,width:kit?18:c+2,depth:kit?82:b+2};
     const records=job.nemef.cad??[];
     if(!Array.isArray(records)||records.length>6||new Set(records.map(c=>c?.kind)).size!==records.length||
       records.some(c=>!c||c.article!==records[0].article||!lockCadCurrent(job.nemef,c)||

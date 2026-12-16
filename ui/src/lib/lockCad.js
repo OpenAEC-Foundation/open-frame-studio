@@ -103,9 +103,9 @@ export function lockCadValues(doc,{kind,model,setA=false,origin=0,reverse=false,
   }
   const sorted=holes.sort((a,b)=>a.x-b.x);
   if(kind==="pc"){
-    const rows=sorted.filter(h=>close(h.y,50)&&(close(h.d,18)||close(h.d,lower)));
+    const rows=sorted.filter(h=>close(h.y,pocket?.drawing&&model==="4139"?51:50)&&(close(h.d,18)||close(h.d,lower)));
     requireMatch(rows.length===3&&close(rows[0].d,18)&&close(rows[1].d,18)&&close(rows[2].d,lower)&&
-      close(rows[1].x-rows[0].x,pc)&&rows[2].x-rows[1].x>=9,"Verwacht drie boorcirkels op Y=50 met de juiste PC en diameters.");
+      close(rows[1].x-rows[0].x,pc)&&rows[2].x-rows[1].x>=9,"Verwacht drie boorcirkels op de gekozen doornmaat met de juiste PC en diameters.");
     return [rows[0].x,mm(rows[2].x-rows[1].x)];
   }
   const pilot=kind==="pilot";
@@ -142,7 +142,7 @@ export function lockCadCurrent(l,record){
     fields.outline=record.values;
   }
   const v=fields[record.kind];
-  return record.variant===l.model+"/"+(l.revision||"matrix")&&articles(l.model,l.revision==="9413917531_A").includes(record.article)&&
+  return record.variant===l.model+"/"+(l.revision||"matrix")+(l.drawing?"/TEK":"")&&articles(l.model,l.revision==="9413917531_A").includes(record.article)&&
     /^[a-f0-9]{64}$/.test(record.sha256)&&v?.length===record.values?.length&&Array.isArray(v)&&
     v.every((x,i)=>Number.isFinite(record.values[i])&&Math.abs(x-record.values[i])<.00001);
 }

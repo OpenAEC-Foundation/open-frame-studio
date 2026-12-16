@@ -1,4 +1,5 @@
 <script>
+  import {drawings} from "../../lib/nemefAudit.js";
   import LockCad from "./LockCad.svelte";
   import {kinds,lockCadCurrent,orderArticle} from "../../lib/lockCad.js";
   import {boltFields,measuredOrder} from "../../lib/boltFit.js";
@@ -37,6 +38,18 @@
   let ean=old?.order?.ean??"",lot=old?.order?.lot??"",productionRev=old?.order?.revision??"";
   $: order=ean.trim()||lot.trim()||productionRev.trim()?{ean:ean.trim(),lot:lot.trim(),revision:productionRev.trim()}:null;
   $: articleCode=orderArticle(order,model,setA);
+  let useDrawing=old?.drawing??false;
+  $: drawing=verified&&useDrawing;
+  $: tek=drawings[model];
+  function takeDrawing(){
+    caseTop=+(plateTop+tek.top).toFixed(4);
+    if(pc)y=+(plateTop+tek.spindle).toFixed(4);
+    if(face&&Number.isFinite(upper))lower=+(upper+tek.pitch).toFixed(4);
+    if(cup&&fit)bolts=bolts.map((b,i)=>{
+      const [centre,height,width,throwMm]=tek.bolts[i];
+      return {...b,centre,height,width,throwMm};
+    });
+  }
   let records=old?.cad??[];
   let mismatch="";
   function applyCad(record){
@@ -66,7 +79,7 @@
     records=[...records.filter(c=>c.kind!==record.kind),record];
   }
   $: draft={...(lock&&leaf?{nemef:{model,caseTop,plateTop,axis,
-    ...(order?{order}:{}),...(revisionId?{revision:revisionId}:{}),...(cup&&verified&&fit?{bolts}:{}),...(template.trim()?{template:template.trim()}:{}),
+    ...(drawing?{drawing:true}:{}),...(order?{order}:{}),...(revisionId?{revision:revisionId}:{}),...(cup&&verified&&fit?{bolts}:{}),...(template.trim()?{template:template.trim()}:{}),
     ...(pc&&verified?{spindle:{y,tail}}:{}),...(face?{screws:{upper,lower,diameter:bore,depth:drillDepth}}:{}),
     ...(cup&&verified?{strike:revisionId?{start,lip:1.5,width:22,zEnd:19.5,offset:+(firstCup-9.5).toFixed(3),length:+(lastCup-firstCup+19).toFixed(3)}:stepped?{start,lip,offset:21,width:22,length:150,zEnd:zEnd??0}:{start,lip,offset,width:cupWidth,length:cupLength}}:{})}}:{}),
     ...(paired&&leaf&&drill?{ivana:{diameter,depth:pilot,...(pin?{receiverDepth:receiverDepth??0}:{})}}:{}),...(paired&&leaf?{leafPocket:{width:leafWidth,depth:leafDepth}}:{}),profileId:k.frame.profile.id,jig,side,width,depth,centres:centres.trim().split(/[;\s]+/).map(x=>Number(x.replace(",",".")))};
@@ -166,8 +179,16 @@
                 <label>Productierevisie leverancier<input maxlength="32" bind:value={productionRev}/></label>
                 <small>Gebruik de revisie van de geleverde partij. EAN en montageblad bepalen die niet. Laat alle velden leeg als de gegevens ontbreken.</small>
               </details>
-              {#key model+revisionId}
-                <LockCad pocket={check.route?.nemef} {model} {setA} {revisionId} apply={applyCad}/>
+              <label><input type="checkbox" bind:checked={useDrawing}/> Artikeltekening Nauta (TEK) · proef</label>
+              {#if drawing}
+                <a href={tek.url} target="_blank" rel="noreferrer">Maattekening {model}/17 ↗</a>
+                <p>Kast {tek.height} × {tek.depth} × {tek.width} mm. Kruk {tek.spindle} en cilinder {+(tek.spindle+tek.pc).toFixed(2)} vanaf kop. Plaatgaten Ø5,5 op {tek.pitch} mm h.o.h.</p>
+                <p>{model==="4139"?"As 51 op tekening, nominaal 50. Kies alleen het montageblad van de levering.":"Proefdiepte 83,3 volgens B + 2. Controleer uitsteek 20,5."}</p>
+                <p>Neemt kastpositie en ingeschakelde kruk, schoten en tweede schroef over. Meet het eerste hart, de voorboordiepte en het onderhart apart. Controleer de kom opnieuw. Andere CAD-variant vervalt bij opslaan.</p>
+                <button type="button" onclick={takeDrawing}>TEK-maten overnemen</button>
+              {/if}
+              {#key model+revisionId+String(drawing)}
+                <LockCad pocket={check.route?.nemef} {model} {setA} {revisionId} {drawing} apply={applyCad}/>
               {/key}
               {#if mismatch}<p role="alert">{mismatch}</p>{/if}
               {#each records as c}
@@ -187,9 +208,9 @@
               <small>Zet de betreffende boring aan. Controleer het resultaat en kies Frezingen toepassen.</small>
             </details>
             {#if verified}
-              <label><input type="checkbox" bind:checked={pc}/> Kruk en cilinder · PC{model==="4119"?55:72} · doorn 50</label>
+              <label><input type="checkbox" bind:checked={pc}/> Kruk en cilinder · PC{model==="4119"?55:72} · as {drawing?tek.dm:50}</label>
               {#if pc}
-                <a href="https://www.urlings.nl/wp-content/uploads/2022/08/5664000-voorpl-PC-mal.pdf" target="_blank" rel="noreferrer">Urlings PC-mal ↗</a>
+                {#if !drawing||model!=="4139"}<a href="https://www.urlings.nl/wp-content/uploads/2022/08/5664000-voorpl-PC-mal.pdf" target="_blank" rel="noreferrer">Urlings PC-mal ↗</a>{/if}
                 <label>Kruk vanaf bladkop<input type="number" step=".1" bind:value={y}/></label>
                 <label>Hartafstand onderste tot bovenste cilinderboring<input type="number" step=".1" bind:value={tail}/></label>
               {/if}

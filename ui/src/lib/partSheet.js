@@ -113,6 +113,7 @@ export function lockOverlay(cut,revision=""){
       label(298,35,a.nightText,3.55,l.bolts?.[1].throwMm===20?ink:red)+
       label(298,42,"Kastgat "+l.height+" × "+l.width+" × "+l.depth+" vanaf deurkant",3.55)+
       label(x,177,a.depthText,3.5,red);
+    if(l.drawing)out+=label(x,82,"TEK · plaat Ø5,5 · h.o.h. "+(l.model==="4119"?154:213)+" mm · eerste hart op mal meten · as "+(l.model==="4119"?50:51)+" mm",3.4,red);
     if(l.bolts)out+=label(x,254,l.outlines?"CAD-vooraanzicht · constante doorsnede · passing getoetst op omhulling":"Rechthoekige omhulling · werkelijke schootcontour niet ingelezen",3.3,red);
     if(a.errors.length)out+=label(155,42,"AFWIJKING   /   "+a.errors[0],3.4,red);
   }
@@ -122,11 +123,11 @@ export function lockOverlay(cut,revision=""){
     label(298,74,"Vanaf deurkant "+f(b.depth+4)+" · hart vanaf voet "+f(l.length-b.lower))+
     label(298,82,"Orderinvoer · controle op fysieke mal vereist",3.3,red);
   if(s){
-    const u=x+s.y-l.plateTop;
+    const u=x+s.y-l.plateTop,v=98+s.dm;
     out+=label(x,91,"02    DEURVLAK   /   plaatkop links, sluitkant boven",4.4,teal)+
-      box(x,98,l.length,72)+line(x,98+s.dm,l.length,0)+centre(u,148,9)+centre(u+s.pc,148,9)+
-      centre(u+s.pc+s.tail,148,s.lower/2)+line(u+s.pc,148-s.lower/2,s.tail,0)+line(u+s.pc,148+s.lower/2,s.tail,0)+
-      label(298,105,"Urlings "+s.jig+"    /    PC"+s.pc,4,teal)+label(298,115,"Doorn "+s.dm+"   ·   kruk Ø18")+
+      box(x,98,l.length,72)+line(x,98+s.dm,l.length,0)+centre(u,v,9)+centre(u+s.pc,v,9)+
+      centre(u+s.pc+s.tail,v,s.lower/2)+line(u+s.pc,v-s.lower/2,s.tail,0)+line(u+s.pc,v+s.lower/2,s.tail,0)+
+      label(298,105,(s.jig?"Urlings "+s.jig:"TEK · as controleren")+"    /    PC"+s.pc,4,teal)+label(298,115,"Doorn "+s.dm+"   ·   kruk Ø18")+
       label(298,124,"Cilinder Ø18 en Ø"+s.lower+"   ·   h.o.h. "+s.tail)+label(298,133,"Vanaf plaatkop   "+f(u-x)+" / "+f(u-x+s.pc)+" / "+f(u-x+s.pc+s.tail))+
       label(298,143,"Vanaf bladkop   "+s.y+" / "+f(s.y+s.pc)+" / "+f(s.y+s.pc+s.tail))+
       label(298,152,"Hoogte opening "+f(s.tail+9+s.lower/2)+" · onderhart controleren",3.45,red);

@@ -5,6 +5,7 @@
   export let pocket;
   export let setA;
   export let revisionId;
+  export let drawing;
   export let apply;
   let kind="plate",article="",revision="",origin=0,reverse=false,layer="",doc=null;
   let error="",busy=false,worker,timer,seq=0,source="",sha256="";
@@ -36,6 +37,7 @@
   }
   function extract(d,options){
     try{
+      if(options.kind==="pc"&&options.drawing&&!options.pocket)throw Error("Controleer eerst de slotkastpositie.");
       if(options.kind==="case"){
         if(!options.pocket)throw Error("Vul eerst de slotkastpositie en overige freesmaten correct in.");
         const m=compareCase(d,options.pocket,options);
@@ -46,16 +48,16 @@
       return {values:lockCadValues(d,options)}
     }catch(e){return {error:e.message}}
   }
-  $: result=doc?extract(doc,{model,setA,kind,origin,reverse,layer,pocket}):null;
+  $: result=doc?extract(doc,{model,setA,kind,origin,reverse,layer,pocket,drawing}):null;
   $: allowed=articles(model,setA);
   $: layers=doc&&!doc.bodies?[...new Set(doc.rows.filter(r=>r.kind==="CIRCLE"||r.kind==="POLYGON").map(r=>r.layer))]:[];
   function take(){
-    apply({source,sha256,article,revision:revision.trim(),variant:model+"/"+(revisionId||"matrix"),kind,values:result.values});
+    apply({source,sha256,article,revision:revision.trim(),variant:model+"/"+(revisionId||"matrix")+(drawing?"/TEK":""),kind,values:result.values});
   }
 </script>
 <details>
   <summary>Beslagmaten uit CAD</summary>
-  <p>Gebruik een apart detail op ware grootte. X loopt vanaf de plaatkop naar beneden. Y=0 op de plaatas, Y=50 op de boormal. Z loopt het hout in vanaf de onbewerkte kant.</p>
+  <p>Gebruik een apart detail op ware grootte. X loopt vanaf de plaatkop naar beneden. Y=0 op de plaatas, Y={drawing&&model==="4139"?51:50} op de boormal. Z loopt het hout in vanaf de onbewerkte kant.</p>
   <input aria-label="CAD-bestand deurslot" type="file" accept=".dxf,.dwg,.stp,.step" onchange={e=>load(e.currentTarget.files?.[0])}/>
   {#if busy}Geometrie lezen…{/if}
   {#if error}<p>{error}</p>{/if}

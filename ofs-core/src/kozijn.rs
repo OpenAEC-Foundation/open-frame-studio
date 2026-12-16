@@ -65,6 +65,8 @@ pub struct LockPocket {
     pub cad: Vec<LockCadRecord>,
     #[serde(default, skip_serializing_if="Option::is_none")]
     pub order: Option<LockOrder>,
+    #[serde(default, skip_serializing_if="std::ops::Not::not")]
+    pub drawing: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -204,9 +206,12 @@ impl Kozijn {
                 }
                 if let Some(l)=&j.nemef {
                     let (a,d)=match l.model.as_str() {
-                        "4139"=>(150.,238.), "4119"=>(116.5,174.), "4109"=>(122.,174.),
+                        "4139"=>(150.,238.), "4119"=>(if l.drawing {122.} else {116.5},174.), "4109"=>(122.,174.),
                         "4219"=>(170.,260.), _=>return Err("Onbekend Nemef-slot.".into()),
                     };
+                    if l.drawing && !matches!(l.model.as_str(),"4119"|"4139"){
+                        return Err("Geen artikeltekening voor dit model.".into());
+                    }
                     let set_a=l.revision.as_deref()==Some("9413917531_A");
                     let kit=set_a || l.revision.as_deref()==Some("4139-17-12");
                     if l.revision.is_some() && (!kit || l.model!="4139") {
@@ -269,7 +274,7 @@ impl Kozijn {
                         };
                         if c.sha256.len()!=64 || !c.sha256.bytes().all(|v|v.is_ascii_hexdigit())
                             || [&c.source,&c.article,&c.revision].iter().any(|t|t.trim().is_empty() || t.len()>256 || t.chars().any(char::is_control))
-                            || c.variant!=format!("{}/{}",l.model,l.revision.as_deref().unwrap_or("matrix"))
+                            || c.variant!=format!("{}/{}{}",l.model,l.revision.as_deref().unwrap_or("matrix"),if l.drawing {"/TEK"} else {""})
                             || !["01","02","31"].iter().any(|end| c.article==format!("9{}175{}",l.model,end))
                             || (set_a && c.article!="9413917531")
                             || l.cad[..i].iter().any(|a|a.kind==c.kind || a.article!=c.article)

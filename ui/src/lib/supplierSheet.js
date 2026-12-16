@@ -45,11 +45,11 @@ export function supplierDrawing(cut,helpers){
     const {spindle:s,screws:b,strike:c}=lock;
     const circle=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="white" stroke="'+green+'" stroke-width=".28"/>';
     if(s){
-      const ky=y+(s.y-lock.plateTop)/2,pc=ky+s.pc/2;
+      const boreX=124+s.dm/2,ky=y+(s.y-lock.plateTop)/2,pc=ky+s.pc/2;
       out+=label(125,99,"Deurvlak 1:2",3.4)+rect(124,y,42,lock.length/2,"#f1efe9",ink)+
-        path("M149 "+y+"v"+lock.length/2)+circle(149,ky,4.5)+circle(149,pc,4.5)+
-        circle(149,pc+s.tail/2,s.lower/4)+rect(149-s.lower/4,pc,s.lower/2,s.tail/2,"white")+
-        path("M"+(149-s.lower/4)+" "+(pc+(s.lower===18?0:Math.sqrt(11.25)))+"V"+(pc+s.tail/2)+"M"+(149+s.lower/4)+" "+(pc+(s.lower===18?0:Math.sqrt(11.25)))+"V"+(pc+s.tail/2),green);
+        path("M"+boreX+" "+y+"v"+lock.length/2)+circle(boreX,ky,4.5)+circle(boreX,pc,4.5)+
+        circle(boreX,pc+s.tail/2,s.lower/4)+rect(boreX-s.lower/4,pc,s.lower/2,s.tail/2,"white")+
+        path("M"+(boreX-s.lower/4)+" "+(pc+(s.lower===18?0:Math.sqrt(11.25)))+"V"+(pc+s.tail/2)+"M"+(boreX+s.lower/4)+" "+(pc+(s.lower===18?0:Math.sqrt(11.25)))+"V"+(pc+s.tail/2),green);
     }
     if(b)for(const dy of [b.upper,b.lower])out+=circle(190,y+dy/2,b.diameter/4);
     if(c){
@@ -72,7 +72,7 @@ export function supplierDrawing(cut,helpers){
      "Kastgat "+lock.height+" × "+lock.width+" × "+lock.depth+" · vanaf bladkop "+lock.caseTop,
      "Voorplaat "+lock.length+" × 25 × 4 · vanaf bladkop "+lock.plateTop,
      "As "+lock.axis+" vanaf "+(interior?"zijde B":"buiten")+" · dieptes vanaf sluitkant",
-     s?"Urlings "+s.jig+" · doorn 50 · PC"+s.pc+" · kruk Ø18 op "+s.y+" vanaf bladkop":"Geen PC-boringen",
+     s?(s.jig?"Urlings "+s.jig:"TEK")+" · as "+s.dm+" · PC"+s.pc+" · kruk Ø18 op "+s.y+" vanaf bladkop":"Geen PC-boringen",
      s?"Cilinder Ø18 / Ø"+s.lower+" op "+(s.y+s.pc)+" / "+(s.y+s.pc+s.tail)+" vanaf bladkop · door en door":"",
      b?"Plaat Ø"+b.diameter+" × "+b.depth+" vanaf bodem · harten "+b.upper+" / "+b.lower+" vanaf plaatkop":"Geen plaatboringen",
      c?(lock.kit?"Kom 4139/17 · vanaf bladkop ":"VS4000-II · 192 × 25 × 24 · vanaf bladkop ")+c.start+" · randdiepte "+c.lip:"Geen sluitkom",

@@ -45,6 +45,21 @@ Gebruik bij de slotinstellingen **Levering en productierevisie**. Vul de EAN van
 
 De [4119 bij Nauta](https://www.nauta.com/nl/260937-nemef-veiligheidsinsteekslot-4119-skg) is opgegeven als 122 × 81 × 16 mm. Een kast van 122 mm past niet in de matrixhoogte van 116,5 mm. Meet de geleverde kast. Voor [4139 bij Nauta](https://www.nauta.com/nl/260939-nemef-veiligheidsinsteekslot-4139-skg) staat 150 × 81 × 17 mm vermeld. De handelsgegevens bepalen niet automatisch de montage-instructie of de aanmaakrevisie.
 
+## Aanvullende artikeltekeningen van Nauta
+
+Activeer **Artikeltekening Nauta (TEK)** voor de afwijkende geometrie. Gebruik **TEK-maten overnemen** om de actieve velden bij te werken. Controleer het eerste schroefhart vanaf de plaatkop voordat je het tweede afleidt. Oude CAD-koppelingen van een andere variant vervallen bij toepassen. De uitsparing, de kruk- en cilinderas en de schootvolumes volgen de gekozen variant. Bij 4139 met de algemene matrix is 79 mm te ondiep voor deze kast.
+
+| Maat in mm | [4119/17](https://www.nauta.com/media/catalog/product/9/4/9411917501TEK.jpg?fit=bounds&height=650&optimize=low&width=890) | [4139/17](https://www.nauta.com/media/catalog/product/9/4/9413917501TEK_2_2.jpg?fit=bounds&height=650&optimize=low&width=890) |
+|---|---|---|
+| Kast H × diepte vanaf voorzijde × dikte | 122 × 81,3 × 16 | 150 × 81 × 17 |
+| Kastkop vanaf plaatkop | 28,7 | 44 |
+| Kruk en bovenste cilinderhart vanaf plaatkop | 72,2 en 127,2 | 94,5 en 166,5 |
+| Plaatboringen en hartafstand | Ø5,5 en 154 | Ø5,5 en 213 |
+| Dagschoot hart vanaf plaatkop, hoogte × breedte × uitsteek | 52,55 en 23,7 × 12,6 × 11,5 | 75 en 24 × 12 × 11 |
+| Nachtschoot hart vanaf plaatkop, hoogte × breedte × uitsteek | 108,9 en 24,2 × 10 × 20,5 | 153 en 34 × 10 × 20 |
+
+De tekening van de 4139 vermeldt 51 mm vanaf de buitenkant van de voorplaat tot de as. De catalogus vermeldt 50 mm. In TEK is de maatlijn 51 leidend. Gebruik de PC-mal voor 50 mm daarbij niet zonder controle. Bij de 4119 is 83,3 mm een rekenproef met de matrixregel B + 2. Bevestig het werkelijke freesvoorschrift per levering. De lichaamsmaten van de schoten zijn omhullingen. De plaatgaten hebben geen afzonderlijk bemate afstand tot de kop. De tekeningen zijn ongedateerde rasterafbeeldingen zonder vrijgegeven orderrevisie.
+
 ## Openstaande vrijgave
 
 Voor beide sloten ontbreken nog vrijgegeven schroefharten, boorvoorschriften per houtsoort en schroef, onderste cilinderhartafstand en werkelijke schootvormen met toleranties. Vereist zijn het juiste orderblad, controle aan een echt slot en de bijbehorende kom, en een proefbewerking in de werkplaats. Laat de leverancier ook bevestigen voor welk artikel en welke revisie de 77 en 81 mm gelden. De app kan deze bevestiging niet uit een bestandsnaam of maat afleiden.
