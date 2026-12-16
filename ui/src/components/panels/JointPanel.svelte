@@ -18,8 +18,11 @@
     { value: "verstek", label: "Verstek (45°)" },
     { value: "contramal", label: "Contramal" },
     { value: "stomp", label: "Stomp" },
-    { value: "finger", label: "Vingerlas" },
+    { value: "finger", label: "Vingerlas", labelKey: "joint.finger.name" },
   ];
+
+  // Options may carry a translation key (labelKey) or a plain label.
+  const optionLabel = (option) => option.labelKey ? $_(option.labelKey) : option.label;
 
   const FINGER_FIELDS = [
     { key: "tenonShoulderMm", label: "joint.finger.tenonShoulder" },
@@ -232,13 +235,13 @@
             onchange={(e) => setSashType(e.target.value)}>
             <option value="default">{$_("joint.sash.default")}</option>
             {#each JOINT_TYPES.filter(t => t.value !== "contramal") as jt}
-              <option value={jt.value}>{jt.value === "finger" ? $_("joint.finger.name") : jt.label}</option>
+              <option value={jt.value}>{optionLabel(jt)}</option>
             {/each}
           </select>
           {#if sashJoint && sashJoint.jointType !== "verstek"}
             <select aria-label={$_("archJoint.through")} value={sashJoint.throughMember}
               onchange={(e) => setSashField("throughMember", e.target.value)}>
-              {#each THROUGH_TYPES as tt}<option value={tt.value}>{tt.label}</option>{/each}
+              {#each THROUGH_TYPES as tt}<option value={tt.value}>{optionLabel(tt)}</option>{/each}
             </select>
           {/if}
           {#if sashJoint?.jointType === "pen_slis"}
