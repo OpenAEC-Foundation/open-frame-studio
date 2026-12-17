@@ -90,7 +90,7 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             tussendorpel_profile: ProfileRef { id: "wood-meranti-67x114".into(), name: "Meranti 67x114mm".into() },
             // Raamhout: KVT-draaikiep 69x90 (zichtdeel 55). "54x67" bestaat niet — kleinste KVT is 54x78.
             raamhout_profile: ProfileRef { id: "raamhout-69x90".into(), name: "Raamhout 69x90mm (draaikiep)".into() },
-            deurhout_profile: ProfileRef { id: "deur-meranti-67x114".into(), name: "Deurhout 67x114mm".into() },
+            deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x17".into(), name: "Glaslat 17x17mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x100".into(), name: "Spouwlat 22x100mm".into() },
             default_glazing: GlazingPreset::default(),
@@ -113,7 +113,7 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             tussenstijl_profile: ProfileRef { id: "wood-accoya-67x114".into(), name: "Accoya 67x114mm".into() },
             tussendorpel_profile: ProfileRef { id: "wood-accoya-67x114".into(), name: "Accoya 67x114mm".into() },
             raamhout_profile: ProfileRef { id: "raamhout-69x90".into(), name: "Raamhout 69x90mm (draaikiep)".into() },
-            deurhout_profile: ProfileRef { id: "deur-meranti-67x114".into(), name: "Deurhout 67x114mm".into() },
+            deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x17".into(), name: "Glaslat 17x17mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x100".into(), name: "Spouwlat 22x100mm".into() },
             default_glazing: GlazingPreset::default(),
@@ -136,7 +136,7 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             tussenstijl_profile: ProfileRef { id: "wood-meranti-90x114-tussenstijl".into(), name: "Meranti 90x114mm (tussenstijl)".into() },
             tussendorpel_profile: ProfileRef { id: "wood-meranti-67x114".into(), name: "Meranti 78x114mm".into() },
             raamhout_profile: ProfileRef { id: "raamhout-78x90".into(), name: "Raamhout 78x90mm (triple)".into() },
-            deurhout_profile: ProfileRef { id: "deur-meranti-67x114".into(), name: "Deurhout 67x114mm".into() },
+            deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x28".into(), name: "Glaslat 17x28mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x120".into(), name: "Spouwlat 22x120mm".into() },
             default_glazing: GlazingPreset {
@@ -164,7 +164,7 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             tussenstijl_profile: ProfileRef { id: "wood-meranti-90x114-tussenstijl".into(), name: "Meranti 90x114mm (tussenstijl)".into() },
             tussendorpel_profile: ProfileRef { id: "wood-meranti-67x114".into(), name: "Meranti 90x114mm".into() },
             raamhout_profile: ProfileRef { id: "raamhout-78x90".into(), name: "Raamhout 78x90mm (triple)".into() },
-            deurhout_profile: ProfileRef { id: "deur-meranti-67x114".into(), name: "Deurhout 67x114mm".into() },
+            deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-20x34-5".into(), name: "Glaslat 20x34,5mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x140".into(), name: "Spouwlat 22x140mm".into() },
             default_glazing: GlazingPreset {

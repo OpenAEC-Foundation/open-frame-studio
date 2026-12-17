@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.10
+# Open Frame Studio v2026.51.11
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.11 (2026-12-17)
+
+- De 3D-sectionbox heeft zes sleepgrepen, een middengreep en maatvelden. Shift met een greep verplaatst de box langs één as. Raam- en deurhout kun je tijdelijk uitlichten.
+- In de profieleditor stel je de afstanden tot beide spouwbladen en de isolatie per zijde in. De isolatie volgt de dragers. Voeg aftimmerlatten, dagkantbekleding en vensterbanken toe in [Wand en voegen en Aftimmering](docs/Profielset-wandaansluiting.md).
+- Afzonderlijke deurhoutmaten en [raamhoutstudies voor draaikiep en buitendraaiend](docs/Raamhout-en-sectionbox.md). Bij een bovenlicht kiest de doorsnede eerst het bewegende vak.
 
 ## Changelog v2026.51.10 (2026-12-17)
 

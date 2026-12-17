@@ -413,6 +413,7 @@
   svg { width: 100%; max-height: 240px; background: var(--bg-surface-alt); border: var(--border-default); border-radius: var(--radius-sm); }
   .part { stroke: var(--text-primary); stroke-width: 0.5; vector-effect: non-scaling-stroke; fill: none; }
   .part.frame { fill: #d9b98a; }
+  .part.finish { fill:#81b8a7; }
   .part.doorLeaf { fill:#d89c57; }
   .part.sash { fill:#e9b879; }
   .part.leafPanel { fill:#bd895c; }

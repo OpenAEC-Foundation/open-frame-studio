@@ -1,3 +1,4 @@
+import {renovationStock,sideContour,stockJoint} from "./renovationSash.js";
 import {checkSeat,beadContour,beadModel} from "./woodGlazing.js";
 // Local x runs towards the daylight opening. y runs from outside to inside.
 // Principles from KVT 12.05, 13.02, 14.02. No machining paths or product ratings.
@@ -49,6 +50,25 @@ export function ventPlan(length, method) {
   return {count, inset, pitch:mm(span/(count-1)), area:mm(area*count), required:mm(length*0.3)};
 }
 
+// Preserve the catalogue contour (including grooves) on the glazing side.
+// Only remove the square corner needed for an inward closing rebate.
+function fittedContour(profile,width,depth,glassHeight,pocket,outside,outward,cutX,cutY){
+  const pts=profile?.crossSection;
+  if(!pts?.length||profile.width!==width||profile.depth!==depth||
+      profile.sponning?.width!==pocket||profile.sponning?.depth!==glassHeight)return null;
+  const external=profile.sponning.position==="buiten"||profile.sponning.type==="buitensponning";
+  const path=pts.map(([x,z])=>[x,external===outside?z:depth-z]);
+  if(outward)return path;
+  const i=path.findIndex(([x,z])=>x===0&&z===0);
+  if(i<0)return null;
+  const a=path[(i+path.length-1)%path.length], b=path[(i+1)%path.length];
+  const corner=[[0,cutY],[cutX,cutY],[cutX,0]];
+  if(a[0]===0&&a[1]>=cutY&&b[1]===0&&b[0]>=cutX)path.splice(i,1,...corner);
+  else if(b[0]===0&&b[1]>=cutY&&a[1]===0&&a[0]>=cutX)path.splice(i,1,...corner.reverse());
+  else return null;
+  return path;
+}
+
 export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push,number,notes}) {
   const f=k.frame;
   const model=beadModel(k,side);
@@ -82,12 +102,13 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
   }
   if((field.secondFit || v?.doorKind==="dubbel") && joint.kind!=="hardwareGap") add("meeting","4 ± 1 mm");
   if(door && joint.kind==="lockGap") add("bevel",(fit.sashOuter.width<600?"4,5":"3")+"° ± 0,5°");
-  const profile=profiles.find(p=>p.id===cell?.sashProfile?.id);
+  const stockId=cell?.sashProfile?.id || (door?"deurhout-studie-114x67":"raamhout-69x90");
+  const profile=profiles.find(p=>p.id===stockId);
   const sash=fit.sashOuter, r=field.rect;
   const overlap=mm(fit.contours?.sashOverlap ?? [r.x-sash.x,sash.x+sash.width-r.x-r.width,
     r.y-sash.y,sash.y+sash.height-r.y-r.height][side]);
   const width=mm(fit.contours?.sashWidth ?? (sash.width-fit.day.width)/2);
-  const depth=cell?.sashDepth || profile?.depth || (door ? 114 : 90);
+  const depth=cell?.sashDepth || profile?.depth || (door ? (width===114?67:114) : 90);
   const face=mm(W-overlap), end=mm(face+width);
   const clearance=fit.contours?.sashClearance ?? f.profileSnapshot?.sashClearance ??
     profiles.find(p=>p.id===f.profile?.id)?.aanslagSponning?.clearance ?? 4;
@@ -101,7 +122,9 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
   // Measure z towards the opening side. Mirror the stop only, never the glazing.
   const y=z=>mm(outward ? D-z : z);
   const project=points=>points.map(([x,z])=>[mm(x),y(z)]);
-  const start=D+8-depth;
+  const stock=renovationStock(profile,outward,outsideGlass,width,depth);
+  const study=!low&&stockJoint(stock,W,D,overlap,side);
+  const start=study&&!outward?study.z:D+8-depth;
   const lip=profile?.sponning?.opdekWidth ?? profile?.sponning?.opdek_width;
   const points=profile?.crossSection;
   const step=points?.find(([x,z])=>x===0 && z>0 && z<depth)?.[1];
@@ -127,7 +150,7 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
   if (!edge?.timberDetail || !cell?.sashDepth && !profile || (lip && !opdek)) notes.push("principle");
   if (fit.contours?.day?.segments?.some(s=>s.kind==="arc")) notes.push("curved");
   const wet=[];
-  if (bottom && !outward && opt.channel!=="none") {
+  if (!study && bottom && !outward && opt.channel!=="none") {
     const wide=opt.channel==="large", size=wide?15:10;
     if (first>=size+2 && W-size>0) {
       const near=first-size-1;
@@ -153,8 +176,13 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
     : [[W-drop,0],...wet,[W,first],[split,first],[split,second-3],[face,second-3],[land,second-3],[foot,second-3],[foot,D]];
   const outline=project(stop);
   if (outward) outline.reverse();
-  member.points=[[0,0],...outline,[0,D],...back];
-  if (outward) {
+  member.points=[[0,0],...(study?study.stop:outline),[0,D],...back];
+  if(study){
+    const [x,z,u,v]=study.seal;
+    const lip=Math.min(u-x,4);
+    solid("gasket",[[x,z],[u,z],[u,v],[x+lip,v],[x+lip,z+2],[x,z+1]]);
+    add("sash",study.joint+" · referentiedetail");
+  }else if (outward) {
     solid("gasket",project(rect(face+1,first,split,start)));
   } else {
     solid("gasket",project(rect(face,second-3,split-1,second)));
@@ -164,18 +192,20 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
     add("stops",distance+" mm · "+opt.gap+" mm");
   }
   const left=outward ? [[face,start],[face,D+8]] : [[face,D+8],[face,second],[split+1,second],[split+1,start]];
-  const minY=outward ? -8 : start, maxY=outward ? D-start : D+8;
+  const minY=study?study.z:outward?-8:start, maxY=minY+depth;
   const usable=pocket>0 && pocket<depth && glassHeight>0 && end-glassHeight>split+1;
   const right=!usable ? [[end,minY],[end,maxY]] : outsideGlass
     ? [[end-glassHeight,minY],[end-glassHeight,minY+pocket],[end,minY+pocket],[end,maxY]]
     : [[end,minY],[end,maxY-pocket],[end-glassHeight,maxY-pocket],[end-glassHeight,maxY]];
   // Trace the inner edge from inside to outside, then return along the pocket.
-  solid(door?"doorLeaf":"sash",opdek ? points.map(([x,z])=>[face+x,start+z]) : [...project(left),...right],
-    "V"+(field.cellIndex+1)+" · "+width+" × "+depth+" mm · "+(outward?"↗":"↙")+(opdek?" · "+profile.name:""));
+  const hinge=k.studio?.cells?.[field.cellIndex]?.hinge??v?.hingeSide??cell?.hardwareSet?.hinges?.side??cell?.openingDirection;
+  const contour=study?sideContour(profile,stock,side,hinge):opdek?points:!lip&&fittedContour(profile,width,depth,glassHeight,pocket,outsideGlass,outward,split+1-face,second-start);
+  solid(door?"doorLeaf":"sash",contour?contour.map(([x,z])=>[mm(face+x),mm(minY+z)]):[...project(left),...right],
+    "V"+(field.cellIndex+1)+" · "+width+" × "+depth+" mm · "+(outward?"naar buiten":"naar binnen")+(contour?" · "+profile.name:" · principe"));
   add(outward?"outward":"inward","KVT "+(outward?"13.02":"14.02"));
   add("overlap",overlap+" mm · "+clearance+" mm");
   dims.push([[face,maxY],[end,maxY]],[[end,minY],[end,maxY]]);
-  if (bottom) {
+  if (bottom&&!study) {
     add("slope",opt.slope+"°");
     if(!low && opt.slope<9) notes.push("slope");
     if(!outward && opt.channel==="none") notes.push("drainage");

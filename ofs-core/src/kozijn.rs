@@ -1946,7 +1946,11 @@ impl Cell {
 
     fn template_sash_dimensions(&self, sj: &crate::template::KozijnSjabloon) -> (f64, f64) {
         if self.panel_type == PanelType::Door && !sj.material.is_profile_system() {
-            return (sj.frame_width, sj.frame_depth);
+            let stock = crate::glazing_fit::catalog_snapshot(&sj.deurhout_profile.id, &sj.material);
+            return (
+                stock.and_then(|s| s.sash_face_width).unwrap_or(sj.frame_width),
+                stock.and_then(|s| s.sash_build_depth).unwrap_or(sj.frame_depth),
+            );
         }
         if crate::glazing_fit::inward_window_frame(&sj.raamhout_profile.id).is_some() {
             let selected = self.template_sash(sj);
@@ -2772,8 +2776,9 @@ mod tests {
         cell.change_panel_type(PanelType::Door, &k.frame);
         assert_eq!(
             cell.sash_profile.as_ref().unwrap().id,
-            "deur-meranti-67x114"
+            "deurhout-studie-114x67"
         );
+        assert_eq!((cell.sash_width,cell.sash_depth),(Some(114.),Some(67.)));
         cell.change_panel_type(PanelType::FixedGlass, &k.frame);
         assert!(cell.sash_profile.is_none() && cell.sash_width.is_none());
     }

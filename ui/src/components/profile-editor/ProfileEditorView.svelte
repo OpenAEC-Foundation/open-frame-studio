@@ -52,8 +52,9 @@
     <div class="connections">
       <strong>Samenstelling en aansluiting</strong>
       <button onclick={()=>showAssembly("rand")}>Spouwlat, stelkozijn en folie</button>
-      <button onclick={()=>showAssembly("glas")}>Raamhout en glaslatten</button>
-      <button onclick={()=>showAssembly("wand")}>Wand en negge</button>
+      <button onclick={()=>showAssembly("glas")}>Raam-, deurhout en glaslatten</button>
+      <button onclick={()=>showAssembly("wand")}>Wand en voegen</button>
+      <button onclick={()=>showAssembly("finish")}>Aftimmering en vensterbank</button>
       <button onclick={()=>showAssembly("profiel",true)}>Losse profielset ontwerpen</button>
       {#if problem}<p>{problem}</p>{/if}
     </div>

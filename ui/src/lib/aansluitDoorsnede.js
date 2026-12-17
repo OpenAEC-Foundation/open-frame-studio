@@ -1,3 +1,4 @@
+import {finishNames,finishRects,gapOf,wallBands,bandContour} from "./wallReturn.js";
 import {checkSeat,beadContour,beadModel} from "./woodGlazing.js";
 // The section of a connection, generated from the model: the member of the
 // frame, its carrier and other timber, the water layer, the foils, the seal
@@ -179,14 +180,28 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   const negge = num(wall.neggeMm);
   if (insulation > cavity) notes.push("insulation");
   if (c && (num(c.offsetMm) >= D || num(c.offsetMm) + num(c.width) <= 0)) notes.push("noSeat");
-  const reach = 70;
+  const detail=kozijn.studio?.details?.[side];
+  const finishes=finishRects(detail,side);
+  const blocks=[...finishes,...(c?[{x:seat-t,z:num(c.offsetMm),t,d:num(c.width)}]:[]),
+    ...loose.map(l=>({x:seat-t-num(l.height),z:num(l.offsetMm),t:num(l.height),d:num(l.width)}))];
+  const gaps=Object.fromEntries(["outerLeaf","insulation","innerLeaf"].map(k=>[k,gapOf(detail,k,-reveal)]));
+  const bands={},collisions=[];
+  for(const [name,z,d,g] of [["buitenblad",-negge,outer,gaps.outerLeaf],["binnenblad",outer+cavity-negge,inner,gaps.innerLeaf]]){
+    if(d>0&&blocks.some(b=>b.x<-g&&b.z<z+d&&b.z+b.d>z))collisions.push(name);
+  }
+  const far=70+Math.max(...Object.values(gaps),...blocks.map(b=>-b.x));
   if (outer || cavity || inner) {
-    if (outer) push({ kind: "outerLeaf", n: number({ kind: "outerLeaf", detail: `${outer} mm` }), points: rect(reveal - reach, -negge, reveal, -negge + outer) });
-    const innerAt = -negge + outer + cavity;
-    if (insulation && cavity) {
-      push({ kind: "insulation", n: number({ kind: "insulation", detail: `${insulation} mm` }), points: rect(reveal - reach, innerAt - Math.min(insulation, cavity), reveal, innerAt) });
-    }
-    if (inner) push({ kind: "innerLeaf", n: number({ kind: "innerLeaf", detail: `${inner} mm` }), points: rect(reveal - reach, innerAt, reveal, innerAt + inner) });
+    const innerAt=outer+cavity-negge;
+    const layer=(kind,z,d)=>{
+      if(!(d>0))return;
+      const gap=gaps[kind];
+      const slices=bands[kind]=wallBands(z,d,gap,kind==="insulation"?blocks:[]);
+      push({kind,n:number({kind,detail:d+" mm · voeg "+mm(gap)+" mm"}),points:bandContour(slices,far)});
+    };
+    layer("outerLeaf",-negge,outer);
+    const wool=Math.min(insulation,cavity);
+    layer("insulation",innerAt-wool,wool);
+    layer("innerLeaf",innerAt,inner);
     if (wall.neggeMm==null && outer) notes.push("negge");
   } else {
     notes.push("noWall");
@@ -279,6 +294,11 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   });
   const base = seat - t - loose.reduce((most, lat) => Math.max(most, num(lat.height)), 0);
 
+  for(const b of finishes){
+    push({kind:"finish",finishIndex:b.index,points:rect(b.x,b.z,b.x+b.t,b.z+b.d),
+      n:number({kind:"lat.aftimmerlat",detail:finishNames[b.kind]+" · "+b.t+" × "+b.d+" mm"})});
+  }
+
   // ── the seal in each plane of the joint ──
   const seals = edge?.seals || {};
   const planes = { buiten: [0, Math.min(12, D / 4)], midden: [D / 2 - 6, D / 2 + 6], binnen: [Math.max(0, D - Math.min(12, D / 4)), D] };
@@ -307,7 +327,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
     if (!type || type === "geen") continue;
     const option=kozijn.studio?.details?.[side]?.[key];
     const start=y+(option?.offset||0);
-    const x=reveal-(place==="buiten"?2:5);
+    const x=place==="buiten"?-gaps.outerLeaf-2:-gaps.innerLeaf-5;
     const target=option?.length>0?start+option.length*(option.reverse?-1:1):
         cavity>0?outer-negge+cavity*(place==="buiten"?.25:.75):start+(place==="buiten"?50:-50);
     push({
@@ -354,7 +374,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   if (outer || cavity || inner) {
     let start=-negge;
     for (const length of [outer,cavity,inner]) {
-      if (length>0) dim([reveal-reach,start],[reveal-reach,start+length],1,true);
+      if (length>0) dim([-far,start],[-far,start+length],1,true);
       start+=length;
     }
     if (side<2) box.x0-=16;
@@ -378,7 +398,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   box.x1 += 38;
   box.y1 += 38;
   return {
-    side, name: SIDE_NAMES[side], shapes: placed, legend, notes, dimensions, rebate, seat,
+    side, name: SIDE_NAMES[side], shapes: placed, legend, notes, dimensions, rebate, seat, gaps,bands,collisions,
     glazingRebate: glass, width: W, depth: D, moving:!!moving,opdek:moving?.opdek,joint:moving?.joint,
     orientation: side < 2 ? "plan" : "vertical",
     box: { ...box, width: box.x1 - box.x0, height: box.y1 - box.y0 },
@@ -386,10 +406,10 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 }
 
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-export const FILL = { frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
+export const FILL = { finish:"#81b8a7", frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
 const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };
 Object.assign(FILL, {pane:"#b6e4f5",bead:"#efcd91",gasket:"#253846"});
-Object.assign(FILL,{doorLeaf:"#d89c57",sash:"#e9b879",leafPanel:"#bd895c",heel:"#00816f",threshold:"#8c9daa"});
+Object.assign(FILL,{doorLeaf:"#d78045",sash:"#de954a",leafPanel:"#bd895c",heel:"#00816f",threshold:"#8c9daa"});
 Object.assign(FILL,{cavity:"#f2faff",spacer:"#82919b",tray:"#677987",panelBead:"#efcd91"});
 Object.assign(LINE,{drain:["#0073b1",1.3],deflector:["#425463",2],level:["#00816f",1.1]});
 

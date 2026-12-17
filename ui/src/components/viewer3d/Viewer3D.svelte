@@ -130,6 +130,7 @@
   let loadError = $state(false);
   let inspecting = $state(false);
   let sectionOn = $state(false);
+  let highlightStock = $state(false);
   let sectionCaps;
   let hasJoints = $derived($currentGeometry?.archJoints?.some(joint => joint.tenon)
     || $currentGeometry?.curvedDividerTimber?.some(p => p.start?.tenon || p.end?.tenon));
@@ -144,7 +145,65 @@
   let axis=$state("y"), cutMM=$state(0), reverse=$state(false);
   const extent=$derived($currentKozijn?.frame[{x:"outerWidth",y:"outerHeight",z:"frameDepth"}[axis]] || 1);
   import {sliceModel,printBook} from "../../lib/detailBook.js";
-  let boxOn=$state(false),insets=$state([0,0,0,0,0,0]),hide=$state([]),pages=$state([]),title=$state(""),angle=$state(0),originY=$state(0),failure=$state("");
+  import {faces,edges,boxPlanes,projectBox,moveFace,faceOffset,frameBounds,spans} from "./sectionBox.js";
+  let bounds=$state.raw(null), overlay=$state.raw(null), grips=$state(true),dragBox=$state.raw(null);
+  let reference=$derived($currentKozijn?frameBounds($currentKozijn.frame):null);
+  function resetBox(all=false){
+    if(all){
+      const b=new THREE.Box3();
+      kozijnGroup.updateWorldMatrix(true,true);
+      const inv=kozijnGroup.matrixWorld.clone().invert();
+      kozijnGroup.traverseVisible(o=>{
+        if(!o.isMesh||o.parent===sectionCaps)return;
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+        b.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));
+      });
+      if(!b.isEmpty())bounds=["x","y","z"].flatMap(k=>[Math.floor(b.min[k])-2,Math.ceil(b.max[k])+2]);
+    }else bounds=[...reference];
+    grips=true;
+    clipBox();
+  }
+  function clipBox(){
+    if(!renderer||!kozijnGroup)return;
+    const planes=renderer.clippingPlanes.slice(0,sectionOn?1:0);
+    renderer.clippingPlanes=boxOn&&bounds?[...planes,...boxPlanes(THREE,kozijnGroup,bounds)]:planes;
+    requestRender();
+  }
+  function toggleBox(){
+    boxOn=!boxOn;grips=true;dragBox=null;
+    if(boxOn&&!bounds)resetBox(true);
+    else clipBox();
+  }
+  function startGrip(e,i){
+    if(dragBox||pointer||e.button!==0)return;
+    activeSnap=null;
+    dragBox={i,id:e.pointerId,x:e.clientX,y:e.clientY,view:overlay,initial:bounds,whole:e.shiftKey};
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  function moveGrip(e){
+    const g=dragBox;
+    if(!g||e.pointerId!==g.id)return;
+    const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    const unit=e.ctrlKey?10:1;
+    const round=n=>Math.round(n/unit)*unit;
+    if(g.i===6){
+      const shift=g.view.free(dx,dy).map(round);
+      bounds=g.initial.map((v,i)=>v+shift[i>>1]);
+    }else bounds=moveFace(g.initial,g.i,round(g.view.handles[g.i].delta(dx,dy)),g.whole);
+    clipBox();
+  }
+  function endGrip(e){
+    if(e.pointerId!==dragBox?.id)return;
+    if(e.type==="pointercancel")bounds=dragBox.initial;
+    dragBox=null;clipBox();
+  }
+  function setOffset(i,value){
+    if(!Number.isFinite(value))return;
+    bounds=moveFace(bounds,i,(value-faceOffset(bounds,reference,i))*(i%2?-1:1));
+    clipBox();
+  }
+  let boxOn=$state(false),hide=$state([]),pages=$state([]),title=$state(""),angle=$state(0),originY=$state(0),failure=$state("");
   const suppressed=new WeakSet();
   function addSheet(){
     try{
@@ -176,15 +235,7 @@
       kozijnGroup.add(sectionCaps);
       renderer.clippingPlanes=[sectionPlane(THREE,kozijnGroup,axis,axis==="y"?-position:position,axis==="y"?!reverse:reverse)];
     }
-    if(boxOn){
-      const f=$currentKozijn.frame;
-      [f.outerWidth,f.outerHeight,f.frameDepth].forEach((size,i)=>{
-        const lo=Math.max(0,Math.min(size-1,insets[2*i]||0)),hi=Math.max(0,Math.min(size-lo-1,insets[2*i+1]||0));
-        const start=[0,-size,-size/2][i];
-        renderer.clippingPlanes.push(sectionPlane(THREE,kozijnGroup,"xyz"[i],start+lo,i!==2),sectionPlane(THREE,kozijnGroup,"xyz"[i],start+size-hi,i===2));
-      });
-    }
-    requestRender();
+    clipBox();
   }
   function toggleSection(){
     sectionOn=!sectionOn;
@@ -310,6 +361,7 @@
       if (progress >= 1) activeSnap = null;
     }
     renderer.render(scene, camera);
+    overlay=boxOn&&bounds&&grips&&kozijnGroup?projectBox(THREE,kozijnGroup,camera,bounds,canvas.clientWidth,canvas.clientHeight):null;
     if (activeSnap) requestRender();
   }
 
@@ -372,7 +424,7 @@
   }
 
   function onPointerDown(e) {
-    if ((e.button !== 0 && e.button !== 1) || pointer) return;
+    if ((e.button !== 0 && e.button !== 1) || pointer || dragBox) return;
     activeSnap = null;
     pointer = { pan:e.shiftKey||e.button===1, id: e.pointerId, x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId);
@@ -402,7 +454,7 @@
 
   function onWheel(e) {
     e.preventDefault();
-    if (!e.deltaY) return;
+    if (!e.deltaY||dragBox) return;
     autoFit = false;
     const before=distance;
     const fitted = fitDistance(boundRadius, aspect);
@@ -436,7 +488,7 @@
     renderer.clippingPlanes = [];
   }
 
-  function build3DKozijn(scene, kozijn, geometry, profiles) {
+  function build3DKozijn(scene, kozijn, geometry, profiles, contrast=highlightStock) {
     clearFrame();
     if (!kozijn || !geometry) {
       framedId = null;
@@ -451,7 +503,7 @@
       autoFit=true;
       if(gridHelper) gridHelper.visible=true;
     }
-    kozijnGroup = buildFrameGroup(THREE, kozijn, geometry, profiles);
+    kozijnGroup = buildFrameGroup(THREE, kozijn, geometry, profiles, contrast);
 
     // All orders define X from the left as seen from outside (-Z).
     kozijnGroup.scale.x=-1;
@@ -472,6 +524,7 @@
       activeSnap=null;
       setAngles(anglesForDirection(HOME_DIRECTION),false);
       sectionOn=false;
+      bounds=null;boxOn=false;dragBox=null;
       framedId = kozijn.id;
       autoFit = true;
     }
@@ -526,7 +579,9 @@
   // without adding vertices or changing its id.
   $effect(() => {
     const k = $currentKozijn, g = $currentGeometry, profiles = $allProfiles;
-    if (renderer) untrack(() => build3DKozijn(scene, k, g, profiles || []));
+    // Also rebuild the inspection colours without writing them to the project.
+    const contrast = highlightStock;
+    if (renderer) untrack(() => build3DKozijn(scene, k, g, profiles || [], contrast));
   });
 
   $effect(() => {
@@ -608,6 +663,31 @@
     <canvas bind:this={canvas} onpointerdown={onPointerDown} onpointermove={onPointerMove}
       onpointerup={onPointerEnd} onlostpointercapture={onPointerEnd} onpointercancel={onPointerEnd} onwheel={onWheel}></canvas>
     {#if !loading && !loadError && $currentKozijn}
+      {#if boxOn&&overlay&&grips&&!inspection&&!inspecting&&!dtsOpen}
+        <div class="section-cage">
+          <svg width="100%" height="100%" aria-hidden="true">
+            {#each edges as [a,b]}
+              <line x1={overlay.corners[a][0]} y1={overlay.corners[a][1]} x2={overlay.corners[b][0]} y2={overlay.corners[b][1]}/>
+            {/each}
+            {#each overlay.handles as h}
+              <line stroke-dasharray="3 2" x1={h.anchor[0]} y1={h.anchor[1]} x2={h.at[0]} y2={h.at[1]}/>
+            {/each}
+          </svg>
+          {#each [...overlay.handles,{at:overlay.grip,label:"Hele box",angle:0}] as h,i}
+            <button class="grip" class:center={i===6} class:active={dragBox?.i===i}
+              style:left={h.at[0]+"px"} style:top={h.at[1]+"px"}
+              title={h.label+" · slepen"} aria-label={"Sectionbox "+h.label}
+              onpointerdown={e=>startGrip(e,i)} onpointermove={moveGrip} onwheel={onWheel}
+              onpointercancel={endGrip} onpointerup={endGrip} onlostpointercapture={endGrip}
+              onkeydown={e=>{if(i<6&&["ArrowRight","ArrowUp","ArrowLeft","ArrowDown"].includes(e.key)){e.preventDefault();bounds=moveFace(bounds,i,(["ArrowUp","ArrowRight"].includes(e.key)?1:-1)*(e.ctrlKey?10:1),e.shiftKey);clipBox()}}}>
+              <span style:transform={"rotate("+h.angle+"deg)"}>{i===6?"✥":"➜"}</span>
+            </button>
+          {/each}
+          <div class="measure">{spans(bounds).map(v=>+v.toFixed(1)).join(" × ")} mm
+          {#if dragBox} · {dragBox.i===6||dragBox.whole?"Hele box":faces[dragBox.i]+" "+(+faceOffset(bounds,reference,dragBox.i).toFixed(1))+" mm"}
+          {:else}<br/>Pijl · vlak &nbsp; ✥ · verplaatsen &nbsp; Shift + pijl · hele box langs as{/if}</div>
+        </div>
+      {/if}
       <ViewCube interior={!!$currentKozijn?.interior} {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
     {/if}
     {#if $currentGeometry?.hsStudy?.installed && !dtsOpen && !loading && !loadError}
@@ -656,14 +736,23 @@
     {/if}
     {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
       <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
+        <button aria-pressed={highlightStock} onclick={()=>highlightStock=!highlightStock}>{highlightStock?"Projectkleuren":"Raam- en deurhout uitlichten"}</button>
+        <button aria-pressed={boxOn} onclick={toggleBox}>Sectionbox</button>
+        {#if boxOn&&bounds}
+          <button onclick={()=>{grips=!grips;requestRender()}}>{grips?"Kader verbergen":"Kader tonen"}</button>
+          <button onclick={()=>resetBox()}>Om kozijn</button>
+          <button onclick={()=>resetBox(true)}>Om model</button>
+        {/if}
         <details><summary>Weergave · sectionbox</summary>
-          {#each [["wall","Muur"],["carrier","Latten"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
+          {#each [["wall","Muur"],["carrier","Latten"],["finish","Aftimmering"],["sash","Raam- en deurhout"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
             <label><input type="checkbox" checked={!hide.includes(pair[0])} onchange={e=>{hide=e.target.checked?hide.filter(r=>r!==pair[0]):[...hide,pair[0]];showSection()}}/>{pair[1]}</label>
           {/each}
-          <label><input type="checkbox" checked={boxOn} onchange={()=>{boxOn=!boxOn;showSection()}}/>Sectionbox · mm naar binnen</label>
-          {#if boxOn}{#each ["Links","Rechts","Onder","Boven","Buiten","Binnen"] as s,i}
-            <label>{s}<input type="number" min="0" value={insets[i]} onchange={e=>{insets[i]=Math.max(0,+e.target.value);showSection()}}/></label>
-          {/each}{/if}
+          {#if boxOn&&bounds}
+          <div>Afstand vanaf kozijn in mm · negatief naar buiten</div>
+          {#each faces as s,i}
+            <label>{s}<input type="number" step="any" value={+faceOffset(bounds,reference,i).toFixed(2)} onchange={e=>{setOffset(i,e.target.valueAsNumber);e.target.value=+faceOffset(bounds,reference,i).toFixed(2)}}/></label>
+          {/each}
+          {/if}
         </details>
         <details><summary>Detailboek A4 ({pages.length})</summary>
           {#if sectionOn}
@@ -699,6 +788,12 @@
   .section-tools details[open]{padding:10px;box-shadow:0 3px 14px #0002}
   .section-tools details input,.section-tools details button{background:var(--bg-panel);color:inherit;border:1px solid var(--border-color);border-radius:4px;padding:4px;margin:3px}
   .section-tools details button:hover{border-color:var(--amber)}
+  .section-cage{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .section-cage line{stroke:#2087e7;stroke-width:1.6;filter:drop-shadow(0 0 1px #fff)}
+  .section-cage .grip{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;width:26px;height:26px;padding:0;display:grid;place-items:center;background:#1262af;color:white;border:2px solid white;border-radius:50%;box-shadow:0 1px 5px #071e3f88;cursor:grab;font:17px "Segoe UI Symbol",sans-serif}
+  .section-cage .center{background:#163652;font-size:19px;border-radius:6px;cursor:move}
+  .section-cage .grip:hover,.section-cage .grip.active{background:#ffb725;color:#18324b;cursor:grabbing}
+  .measure{position:absolute;top:10px;left:10px;max-width:65%;background:#102c49ed;color:white;border-radius:6px;font-size:12px;padding:6px 10px;line-height:1.55}
   .section-tools details{max-width:320px;max-height:42vh;overflow:auto} .section-tools label{display:inline-flex;align-items:center;margin:3px} .section-tools summary{cursor:pointer}
   .section-tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;pointer-events:none}
   .section-tools>*{pointer-events:auto;background:var(--bg-panel,white);color:var(--text-primary,#234);padding:5px;border:1px solid var(--border-color);border-radius:4px}

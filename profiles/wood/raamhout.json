@@ -331,7 +331,7 @@
   },
   {
     "id": "raamhout-studie-57x80",
-    "name": "Buitendraaiend · aanzicht 80, diepte 57 mm (studie)",
+    "name": "Buitendraaiend · kader 40 mm · BI02 · 57 × 80",
     "manufacturer": "Generiek",
     "series": "Renovatie · maatstudie",
     "material": "wood",
@@ -344,10 +344,18 @@
     "crossSection": [
       [
         0,
+        3
+      ],
+      [
+        0.88,
+        0.88
+      ],
+      [
+        3,
         0
       ],
       [
-        80,
+        66,
         0
       ],
       [
@@ -360,11 +368,51 @@
       ],
       [
         63,
+        54
+      ],
+      [
+        62.12,
+        56.12
+      ],
+      [
+        60,
         57
+      ],
+      [
+        21,
+        57
+      ],
+      [
+        18.88,
+        56.12
+      ],
+      [
+        18,
+        54
+      ],
+      [
+        18,
+        45
+      ],
+      [
+        26,
+        45
+      ],
+      [
+        26,
+        40
+      ],
+      [
+        1.5,
+        40
+      ],
+      [
+        0.44,
+        39.56
       ],
       [
         0,
-        57
+        38.5
       ]
     ],
     "applicableAs": [
@@ -388,18 +436,22 @@
     "glaslatHeight": 17,
     "achterhout": 14,
     "sources": [
-      "https://www.renoraam.nl/nl/buitendraaiend-raam-57-mm/g-3"
+      "https://www.renoraam.nl/nl/buitendraaiend-raam-57-mm/g-3",
+      "https://www.renoraam.nl/data/mediablocks/omfrezingen%20en%20glaszijde%20+%20kozijn.pdf"
     ],
     "unverifiedFields": [
-      "Contour, draairichting glaslat, aanslag, sluitnaden, dichtingen en beslaggroef controleren. Geen productietekening."
+      "Niet bemate contourpunten, afdichtingen, beslag en aansluiting op ander kozijnhout zijn indicatief."
     ],
     "dataNotes": [
-      "sponningbreedte 51: kozijnmaatketen (KVT 14.01) aangehouden; raamhout-specifieke sponningbreedte niet fabrieksgeverifieerd"
-    ]
+      "Afgeleid uit vectorlijnen van de Renoraam-doorsneden. Geen vrijgegeven freesprofiel.",
+      "Omfrezing kader 40 mm, 5 mm groef, BI02 glaszijde met 45° afschuining."
+    ],
+    "sightlineVent": 80,
+    "ventDepth": 57
   },
   {
     "id": "raamhout-studie-67x80",
-    "name": "Draaikiep · aanzicht 80, diepte 67 mm (studie)",
+    "name": "Draaikiep · overslag en beslaggroef 67 × 80",
     "manufacturer": "Generiek",
     "series": "Renovatie · maatstudie",
     "material": "wood",
@@ -412,10 +464,90 @@
     "crossSection": [
       [
         0,
+        52
+      ],
+      [
+        18,
+        52
+      ],
+      [
+        18,
+        51
+      ],
+      [
+        20.5,
+        51
+      ],
+      [
+        20.5,
+        49
+      ],
+      [
+        29.8,
+        49
+      ],
+      [
+        29.8,
+        36.7
+      ],
+      [
+        20.5,
+        36.7
+      ],
+      [
+        20.5,
+        34.7
+      ],
+      [
+        18,
+        34.7
+      ],
+      [
+        18,
+        27
+      ],
+      [
+        38,
+        27
+      ],
+      [
+        38,
+        22
+      ],
+      [
+        30,
+        22
+      ],
+      [
+        30,
+        16
+      ],
+      [
+        33,
+        15
+      ],
+      [
+        33,
+        12
+      ],
+      [
+        30,
+        11
+      ],
+      [
+        30,
+        1.5
+      ],
+      [
+        30.45,
+        0.45
+      ],
+      [
+        31.5,
         0
       ],
       [
-        80,
+        75,
         0
       ],
       [
@@ -428,11 +560,27 @@
       ],
       [
         63,
+        64
+      ],
+      [
+        62.12,
+        66.12
+      ],
+      [
+        60,
         67
+      ],
+      [
+        3,
+        67
+      ],
+      [
+        0.88,
+        66.12
       ],
       [
         0,
-        67
+        64
       ]
     ],
     "applicableAs": [
@@ -456,13 +604,171 @@
     "glaslatHeight": 17,
     "achterhout": 14,
     "sources": [
-      "https://www.renoraam.nl/index.php/nl/draaikiep-raam/g-5"
+      "https://www.renoraam.nl/index.php/nl/draaikiep-raam/g-5",
+      "https://www.renoraam.nl/data/mediablocks/draaival%20raam%20deatils%20bu.pdf"
     ],
     "unverifiedFields": [
-      "Contour, draairichting glaslat, aanslag, sluitnaden, dichtingen en beslaggroef controleren. Geen productietekening."
+      "Niet bemate contourpunten, afdichtingen, beslag en aansluiting op ander kozijnhout zijn indicatief."
     ],
     "dataNotes": [
-      "sponningbreedte 51: kozijnmaatketen (KVT 14.01) aangehouden; raamhout-specifieke sponningbreedte niet fabrieksgeverifieerd"
-    ]
+      "Afgeleid uit vectorlijnen van de Renoraam-doorsneden. Geen vrijgegeven freesprofiel.",
+      "Overslag 15 mm. Onderregel met afwateringsdetail."
+    ],
+    "sightlineVent": 80,
+    "ventDepth": 67
+  },
+  {
+    "id": "deurhout-studie-114x67",
+    "name": "Deurhout · stijl 114 mm · bladdikte 67 mm (studie)",
+    "manufacturer": "Generiek",
+    "series": "Deurhout",
+    "material": "wood",
+    "materialSubtype": null,
+    "width": 114,
+    "depth": 67,
+    "sightline": 97,
+    "glazingRebate": 51,
+    "maxGlassWeight": null,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        114,
+        0
+      ],
+      [
+        114,
+        16
+      ],
+      [
+        97,
+        16
+      ],
+      [
+        97,
+        67
+      ],
+      [
+        0,
+        67
+      ]
+    ],
+    "ufValue": 2,
+    "applicableAs": [
+      "door_panel",
+      "deur_stijl",
+      "deur_dorpel"
+    ],
+    "finishes": [
+      "onbehandeld",
+      "gegrond",
+      "dekkend gelakt"
+    ],
+    "colors": [
+      "RAL9010",
+      "RAL9001"
+    ],
+    "sponning": {
+      "width": 51,
+      "depth": 17,
+      "type": "binnensponning",
+      "position": "binnen"
+    },
+    "glaslatWidth": 17,
+    "glaslatHeight": 17,
+    "achterhout": 16,
+    "sources": [
+      "https://kegro.nl/wp-content/uploads/Verwerkingsvoorschriften-BW30-deuren-versie-260302.pdf p.21 (referentie maatbereik)"
+    ],
+    "unverifiedFields": [
+      "crossSection",
+      "sponning",
+      "ufValue",
+      "glaslatWidth"
+    ],
+    "dataNotes": [
+      "Generieke ontwerpdoorsnede. Geen leveranciersartikel of brandwerendheidsclassificatie."
+    ],
+    "sightlineVent": 114,
+    "ventDepth": 67
+  },
+  {
+    "id": "deurhout-studie-118x54",
+    "name": "Deurhout · stijl 118 mm · bladdikte 54 mm (studie)",
+    "manufacturer": "Generiek",
+    "series": "Deurhout",
+    "material": "wood",
+    "materialSubtype": null,
+    "width": 118,
+    "depth": 54,
+    "sightline": 101,
+    "glazingRebate": 41,
+    "maxGlassWeight": null,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        118,
+        0
+      ],
+      [
+        118,
+        13
+      ],
+      [
+        101,
+        13
+      ],
+      [
+        101,
+        54
+      ],
+      [
+        0,
+        54
+      ]
+    ],
+    "ufValue": 2,
+    "applicableAs": [
+      "door_panel",
+      "deur_stijl",
+      "deur_dorpel"
+    ],
+    "finishes": [
+      "onbehandeld",
+      "gegrond",
+      "dekkend gelakt"
+    ],
+    "colors": [
+      "RAL9010",
+      "RAL9001"
+    ],
+    "sponning": {
+      "width": 41,
+      "depth": 17,
+      "type": "binnensponning",
+      "position": "binnen"
+    },
+    "glaslatWidth": 13,
+    "glaslatHeight": 17,
+    "achterhout": 13,
+    "sources": [
+      "https://kegro.nl/wp-content/uploads/Verwerkingsvoorschriften-BW30-deuren-versie-260302.pdf p.21 (referentie maatbereik)"
+    ],
+    "unverifiedFields": [
+      "crossSection",
+      "sponning",
+      "ufValue",
+      "glaslatWidth"
+    ],
+    "dataNotes": [
+      "Generieke ontwerpdoorsnede. Geen leveranciersartikel of brandwerendheidsclassificatie."
+    ],
+    "sightlineVent": 118,
+    "ventDepth": 54
   }
 ]

@@ -125,3 +125,64 @@ test("renovatieprofielen hebben een afzonderlijke diepte en sponning",()=>{
  assert.equal(p.glaslatWidth,15);
  }
 });
+
+test("door stile is wider than its depth and a catalogue groove survives the stop",()=>{
+ const {cell,fit,draw}=model();
+ const p=profiles.find(p=>p.id==="deurhout-studie-114x67");
+ Object.assign(cell,{panelType:"door",sashDepth:p.depth,sashProfile:{id:p.id}});
+ fit.day.width=fit.sashOuter.width-2*p.width;
+ fit.rebate.width=fit.day.width+34;
+ fit.glass.width=fit.day.width+24;
+ for(const direction of ["inward","outward"]){
+   cell.openingDirection=direction;
+   for(let i=0;i<4;i++){
+     const section=draw({},i);
+     const points=section.shapes.find(s=>s.kind==="doorLeaf").points;
+     const span=axis=>Math.max(...points.map(p=>p[axis]))-Math.min(...points.map(p=>p[axis]));
+     assert.equal(span(i<2?0:1),114);
+     assert.equal(span(i<2?1:0),67);
+     assert.ok(has(section,"pane")&&has(section,"bead"));
+   }
+ }
+ const extra={...p,id:"custom-groove",crossSection:[[0,0],[20,0],[20,4],[25,4],[25,0],...p.crossSection.slice(1)]};
+ profiles.push(extra);
+ try{
+   cell.sashProfile.id=extra.id;
+   cell.openingDirection="inward";
+   assert.ok(draw({},0).shapes.find(s=>s.kind==="doorLeaf").points.some(([x,z])=>x===73&&z===59));
+ }finally{profiles.pop()}
+});
+
+test("door studies retain backing and bead bearing with 24 mm glass and 2 mm seals",()=>{
+ for(const id of ["deurhout-studie-114x67","deurhout-studie-118x54"]){
+   const p=profiles.find(v=>v.id===id);
+   const {draw,cell,fit}=model();
+   Object.assign(cell,{panelType:"door",sashDepth:p.depth,sashProfile:{id}});
+   fit.day.width=fit.sashOuter.width-2*p.width;
+   fit.rebate.width=fit.day.width+34;
+   fit.glass.width=fit.day.width+24;
+   fit.rebateDepth=p.sponning.width;
+   fit.beadWidth=p.glaslatWidth;
+   const section=draw({},0);
+   assert.ok(has(section,"doorLeaf")&&has(section,"bead"));
+   assert.ok(!section.notes.includes("glazingSize"));
+   assert.equal(p.depth-p.sponning.width,p.achterhout);
+ }
+});
+
+test("Renoraam 40 mm seal seat, tilt-turn groove and bottom rails survive the assembled section",()=>{
+  for(const depth of [57,67]){
+    const {draw,cell,fit}=model();
+    const p=profiles.find(v=>v.id==="raamhout-studie-"+depth+"x80");
+    Object.assign(cell,{sashProfile:{id:p.id},sashDepth:depth,openingDirection:depth===57?"outward":"inward"});
+    fit.day.width=fit.sashOuter.width-160;
+    fit.rebate.width=fit.day.width+34;
+    fit.glass.width=fit.day.width+24;
+    fit.rebateDepth=depth-14;fit.beadWidth=15;
+    const points=side=>draw({},side).shapes.find(s=>s.kind==="sash").points;
+    const pts=points(0);
+    assert.ok(pts.some(([x,z])=>depth===57?x===79&&z===32:x===82.8&&z===111));
+    assert.ok(points(3).length>pts.length);
+    assert.ok(draw({},0).legend.some(v=>v.detail?.includes("referentiedetail")));
+  }
+});
