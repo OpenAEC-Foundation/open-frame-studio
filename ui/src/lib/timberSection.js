@@ -1,4 +1,4 @@
-import {checkSeat,beadContour} from "./woodGlazing.js";
+import {checkSeat,beadContour,beadModel} from "./woodGlazing.js";
 // Local x runs towards the daylight opening. y runs from outside to inside.
 // Principles from KVT 12.05, 13.02, 14.02. No machining paths or product ratings.
 export const detailDefaults = {
@@ -51,7 +51,8 @@ export function ventPlan(length, method) {
 
 export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push,number,notes}) {
   const f=k.frame;
-  const fit=field?.fit;
+  const model=beadModel(k,side);
+  const fit=model&&field?.fit?{...field.fit,beadHeight:model.height,beadWidth:model.width}:field?.fit;
   const moving=!!fit?.sashOuter;
   const bottom=side===3;
   const opt={...detailDefaults,...edge?.timberDetail};
@@ -192,12 +193,12 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
   }
   const cover=mm((fit.glass.width-fit.day.width)/2);
   if(!usable || !(thickness>0 && fit.beadWidth>0 && fit.beadHeight>0 && cover>0 && cover<=glassHeight)
-     || thickness+2*seal+fit.beadWidth>pocket+0.001) {
+     || !model&&thickness+2*seal+fit.beadWidth>pocket+0.001) {
     notes.push(panel?"panelConflict":"glassConflict");
     return {dims,low,joint,opdek};
   }
   const z=v=>outsideGlass ? minY+pocket-v : maxY-pocket+v;
-  const beadEnd=end-glassHeight+fit.beadHeight;
+  const beadEnd=end-glassHeight+fit.beadHeight+(model?.rise||0);
   const fillEnd=seal+thickness;
   solid(panel?"leafPanel":"pane",rect(end-cover,z(seal),end+32,z(fillEnd)),
     (panel?.material || cell?.glazing?.glassType || "")+" · "+thickness+" mm");
@@ -210,9 +211,10 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
     }
   }
   const seat=checkSeat({depth,pocket,height:glassHeight,glass:thickness,seal,bead:fit.beadWidth,outside:outsideGlass,clearance:glassHeight-cover,bottom});
+  if(!panel&&model?.rise)solid("carrier",rect(end-glassHeight,z(fillEnd+seal),end-glassHeight+model.rise,z(fillEnd+seal+seat.bearing)),"Neuslatblokje · 5 mm");
   solid(panel?"panelBead":"bead",panel?rect(end-glassHeight,z(fillEnd+seal),beadEnd,z(fillEnd+seal+fit.beadWidth)):
-    beadContour(end-glassHeight,beadEnd,fit.beadHeight,fit.beadWidth,v=>z(fillEnd+seal+v)),
-    fit.beadWidth+" × "+fit.beadHeight+" mm"+(panel||k.interior?"":" · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"));
+    beadContour(end-glassHeight,beadEnd,fit.beadHeight,fit.beadWidth,v=>z(fillEnd+seal+v),model),
+    (model?model.label+" · ":"")+fit.beadWidth+" × "+fit.beadHeight+" mm"+(panel||k.interior?"":" · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"));
   solid("gasket",rect(end-cover,z(0),end,z(seal)));
   solid("gasket",rect(end-cover,z(fillEnd),beadEnd,z(fillEnd+seal)));
   if(!panel) {

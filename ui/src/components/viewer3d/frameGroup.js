@@ -1,3 +1,4 @@
+import {beadModel} from "../../lib/woodGlazing.js";
 import {aansluitDoorsnede} from "../../lib/aansluitDoorsnede.js";
 import {paintMeshes} from "./paintMeshes.js";
 import {routingCheck,berduLeaf,provixDoorStudy} from "../../lib/supplierSections.js";
@@ -524,7 +525,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const selected = getSection(cell?.sashProfile);
     if (selected) return selected;
     const preferred = isDoor ? ["deur-meranti-67x114", "deurhout-54x118"]
-      : ["raam-meranti-69x90", "raamhout-69x90", "raamhout-54x78"];
+      : ["raamhout-69x90", "raamhout-rsx-54x78"];
     for (const id of timber ? preferred : []) {
       const section = getSection({ id });
       if (section) return section;
@@ -546,7 +547,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const fits = cellFits(cr, cell, f, geometry);
     const fit = fits[0];
     const source = operable ? findSashSection(cell, door) : defaultSection;
-    const snap = operable ? cell?.sashProfileSnapshot || f.profileSnapshot : f.profileSnapshot;
+    const snap = operable ? cell?.sashProfileSnapshot || (timber ? null : f.profileSnapshot) : f.profileSnapshot;
     const side = v?.glaslat || cell?.glaslat?.position || snap?.beadPosition;
     const sourceChannel = source && preferredChannel(source, 4, false);
     const outside = side ? side === "buiten" : sourceChannel
@@ -1146,6 +1147,24 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     return sectionFromPoints(["ring", w, d, b, outside].join("|"), pts);
   }
 
+  function addTimberBeads(r,base,foot,contact,outside){
+    const models=[0,1,2,3].map(i=>beadModel(kozijn,i));
+    const gap=outside&&models[3]?.label.startsWith("Neuslat")?4:0;
+    const top=models[2]?.height??base.w, bottom=models[3]?models[3].height+(models[3].rise||0):base.w;
+    for(const [i,side] of ["left","right","top","bottom"].entries()){
+      const model=models[i];
+      const section=model?sectionFromPoints(["lat",model.label,outside].join("|"),
+        model.points.map(([u,v])=>[u,outside?-v:v])):base;
+      const start=model?Math.min(...model.points.map(p=>p[0])):0;
+      const length=r.height-top-bottom-gap;
+      const rect=i<2?{x:i===0?r.x+start:r.x+r.width-section.w-start,y:r.y+top,width:section.w,height:length}
+        :{x:r.x,y:i===2?r.y+start:r.y+r.height-section.w-start,width:r.width,height:section.w};
+      const {orientation,mirrored}=memberDefaults[side];
+      const zInner=contact+(outside?0:model?section.d:foot);
+      addExtrudedMember(rect,section,beadMat,orientation,mirrored,{side,zInner},"bead");
+    }
+  }
+
   function addGlazing(job, fit) {
     const { day, glass, rebate } = fit;
     if (!(glass?.width > 0 && glass.height > 0 && day?.width > 0 && day.height > 0)) return;
@@ -1191,6 +1210,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       const clipped = !paths && !outside && systemBeadSection(seats, hostInner, beadFace + sealDepth,
         (rebate.width - day.width) / 2, beadHeight, foot, sealHeight, (rebate.width - glass.width) / 2);
       if (paths) addSweep(contourPoints(paths.rebate), contourPoints(paths.beadInner), [bead], z, beadMat, "bead");
+      else if (!filling&&[0,1,2,3].some(i=>beadModel(kozijn,i))) addTimberBeads(rebate,bead,foot,beadFace+dir*sealDepth,outside);
       else if (clipped) addRing(insetRectBy(rebate, clipped.section.minU), clipped.section,
         clipped.zInner, beadMat, "bead", fit.beadMitered ?? true);
       else addRing(rebate, bead, z, beadMat, "bead", fit.beadMitered ?? true);

@@ -300,6 +300,17 @@ pub fn generate_workshop_pdf_in(
                 workshop_contour(&mut ops, visible_glass, origin, sc, WHITE_C);
             }
         }
+    } else if frame.shape.shape_type!=crate::kozijn::ShapeType::Rectangular {
+        ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+        ops.push(Op::SetOutlineThickness { pt: Pt(0.55) });
+        for part in super::outline::parts(kozijn)? {
+            if matches!(part.role,"Ornament"|"GlazingBar"){continue}
+            for path in [part.path,part.hole]{
+                if path.len()<3{continue}
+                let points=path.iter().map(|&[x,y]|LinePoint{p:Point{x:Mm(sx(x as f32)).into(),y:Mm(sy(oh-y as f32)).into()},bezier:false}).collect();
+                ops.push(Op::DrawLine{line:Line{points,is_closed:true}});
+            }
+        }
     } else {
         // The editor uses y-down elevation coordinates, including unequal dividers and free subdivisions.
         ops.push(Op::SetFillColor { col: col(LIGHT_GRAY) });
@@ -323,6 +334,13 @@ pub fn generate_workshop_pdf_in(
             let bottom = r.y + r.height;
             draw_member(&[[r.x, r.y], [right, r.y], [right, bottom], [r.x, bottom]]);
         }
+    }
+    for stroke in super::outline::motifs(kozijn){
+        if stroke.points.len()<2{continue}
+        ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
+        ops.push(Op::SetOutlineThickness { pt: Pt((stroke.width as f32*sc*2.8346).max(0.35)) });
+        let points=stroke.points.iter().map(|&[x,y]|LinePoint{p:Point{x:Mm(sx(x as f32)).into(),y:Mm(sy(oh-y as f32)).into()},bezier:false}).collect();
+        ops.push(Op::DrawLine{line:Line{points,is_closed:false}});
     }
     // Roeden (#17): each bar as a line of its own width along its centre line.
     for cr in &geometry.cell_rects {

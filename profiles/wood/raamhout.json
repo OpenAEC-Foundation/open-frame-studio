@@ -328,5 +328,141 @@
     "dataNotes": [
       "profielmaat 54x118 deze onderzoeksronde niet geverifieerd"
     ]
+  },
+  {
+    "id": "raamhout-studie-57x80",
+    "name": "Buitendraaiend · aanzicht 80, diepte 57 mm (studie)",
+    "manufacturer": "Generiek",
+    "series": "Renovatie · maatstudie",
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "width": 80,
+    "depth": 57,
+    "sightline": 63,
+    "glazingRebate": 43,
+    "profileType": "Raamhout",
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        0
+      ],
+      [
+        80,
+        14
+      ],
+      [
+        63,
+        14
+      ],
+      [
+        63,
+        57
+      ],
+      [
+        0,
+        57
+      ]
+    ],
+    "applicableAs": [
+      "sash"
+    ],
+    "finishes": [
+      "onbehandeld",
+      "gegrond",
+      "dekkend gelakt"
+    ],
+    "colors": [
+      "RAL9010",
+      "RAL9001"
+    ],
+    "sponning": {
+      "width": 43,
+      "depth": 17,
+      "type": "binnensponning"
+    },
+    "glaslatWidth": 15,
+    "glaslatHeight": 17,
+    "achterhout": 14,
+    "sources": [
+      "https://www.renoraam.nl/nl/buitendraaiend-raam-57-mm/g-3"
+    ],
+    "unverifiedFields": [
+      "Contour, draairichting glaslat, aanslag, sluitnaden, dichtingen en beslaggroef controleren. Geen productietekening."
+    ],
+    "dataNotes": [
+      "sponningbreedte 51: kozijnmaatketen (KVT 14.01) aangehouden; raamhout-specifieke sponningbreedte niet fabrieksgeverifieerd"
+    ]
+  },
+  {
+    "id": "raamhout-studie-67x80",
+    "name": "Draaikiep · aanzicht 80, diepte 67 mm (studie)",
+    "manufacturer": "Generiek",
+    "series": "Renovatie · maatstudie",
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "width": 80,
+    "depth": 67,
+    "sightline": 63,
+    "glazingRebate": 53,
+    "profileType": "Raamhout",
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        80,
+        0
+      ],
+      [
+        80,
+        14
+      ],
+      [
+        63,
+        14
+      ],
+      [
+        63,
+        67
+      ],
+      [
+        0,
+        67
+      ]
+    ],
+    "applicableAs": [
+      "sash"
+    ],
+    "finishes": [
+      "onbehandeld",
+      "gegrond",
+      "dekkend gelakt"
+    ],
+    "colors": [
+      "RAL9010",
+      "RAL9001"
+    ],
+    "sponning": {
+      "width": 53,
+      "depth": 17,
+      "type": "binnensponning"
+    },
+    "glaslatWidth": 15,
+    "glaslatHeight": 17,
+    "achterhout": 14,
+    "sources": [
+      "https://www.renoraam.nl/index.php/nl/draaikiep-raam/g-5"
+    ],
+    "unverifiedFields": [
+      "Contour, draairichting glaslat, aanslag, sluitnaden, dichtingen en beslaggroef controleren. Geen productietekening."
+    ],
+    "dataNotes": [
+      "sponningbreedte 51: kozijnmaatketen (KVT 14.01) aangehouden; raamhout-specifieke sponningbreedte niet fabrieksgeverifieerd"
+    ]
   }
 ]

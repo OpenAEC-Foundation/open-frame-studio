@@ -78,7 +78,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "glyph-names",
- "itertools",
+ "itertools 0.10.5",
  "lazy_static",
  "libc",
  "log",
@@ -1096,6 +1096,16 @@ name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
+name = "earcutr"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79127ed59a85d7687c409e9978547cffb7dc79675355ed22da6b66fd5f6ead01"
+dependencies = [
+ "itertools 0.11.0",
+ "num-traits",
+]
 
 [[package]]
 name = "ecb"
@@ -2158,6 +2168,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "itertools"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1c173a5686ce8bfa551b3563d0c2170bf24ca44da99c7ca4bfdab5418c3fe57"
+dependencies = [
+ "either",
+]
+
+[[package]]
 name = "itoa"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2901,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "ofs-cloud"
-version = "2026.51.9"
+version = "2026.51.10"
 dependencies = [
  "axum",
  "chrono",
@@ -2916,10 +2935,11 @@ dependencies = [
 
 [[package]]
 name = "ofs-core"
-version = "2026.51.9"
+version = "2026.51.10"
 dependencies = [
  "calamine",
  "chrono",
+ "earcutr",
  "lopdf",
  "printpdf",
  "rust_xlsxwriter",
@@ -2931,14 +2951,14 @@ dependencies = [
 
 [[package]]
 name = "ofs-sdk"
-version = "2026.51.9"
+version = "2026.51.10"
 dependencies = [
  "ofs-core",
 ]
 
 [[package]]
 name = "ofs-wasm"
-version = "2026.51.9"
+version = "2026.51.10"
 dependencies = [
  "getrandom 0.2.17",
  "ofs-core",
@@ -2968,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "open-frame-studio"
-version = "2026.51.9"
+version = "2026.51.10"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5086,7 +5106,7 @@ dependencies = [
  "serde_with",
  "swift-rs",
  "thiserror 2.0.18",
- "toml 0.9.12+spec-1.1.0",
+ "toml 1.2.3+spec-1.1.0",
  "url",
  "urlpattern",
  "uuid",

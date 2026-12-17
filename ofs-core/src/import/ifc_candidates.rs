@@ -2,6 +2,10 @@
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IfcCandidate {
+    #[serde(default)]
+    pub operation: String,
+    #[serde(default)]
+    pub interior: bool,
     pub guid: String,
     pub name: String,
     pub tag: String,
@@ -135,6 +139,8 @@ impl Relations {
             }
         }
         IfcCandidate {
+            operation: e.attrs.get(11).filter(|s|s.starts_with('.')).or_else(||typ.and_then(|id|map.get(id)).and_then(|ty|ty.attrs.get(10))).map(|s|s.trim_matches('.').to_string()).unwrap_or_default(),
+            interior:false,
             guid: attr_string(e, 0).unwrap_or_default(),
             name: attr_string(e, 2).unwrap_or_default(),
             tag: attr_string(e, 7).unwrap_or_default(),
@@ -194,7 +200,12 @@ impl IfcCandidate {
             .placement
             .clone()
             .ok_or("Geen rechtopstaande IFC-plaatsing")?;
+        k.interior=self.interior;
+        k.studio=serde_json::json!({"ifcLevel":self.level,"ifcOperation":self.operation});
         if self.kind == "Deur" {
+            if let Some(side)=match self.operation.as_str(){"SINGLE_SWING_LEFT"=>Some("left"),"SINGLE_SWING_RIGHT"=>Some("right"),_=>None}{
+                k.studio["cells"]=serde_json::json!({"0":{"hinge":side}});
+            }
             k.cells[0].change_panel_type(crate::kozijn::PanelType::Door, &k.frame);
         }
         if wall_order != 0 && self.layers.len() >= 3 {

@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.9
+# Open Frame Studio v2026.51.10
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,12 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.10 (2026-12-17)
+
+- Via **IFC-selectie → Naar export → Terugplaatsen in gebouwkopie** kun je gewijzigde kozijnen in een kopie van het hele IFC-model bewaren. Unieke Revit-typen met ondersteunde Brep-geometrie behouden hun IFC-koppeling. Zie de [retourproef en beperkingen](docs/IFC-retourproef-3032.md).
+- IFC4X3_ADD2, verbeterde import van binnenkozijnen en export van bijzondere kozijnvormen.
+- Uitgebreide raamhout- en glaslatvarianten en bediening voor spouwlatten en folies in de profieleditor.
 
 ## Changelog v2026.51.9 (2026-12-17)
 

@@ -104,3 +104,24 @@ test("measured hanging gaps are independent from rebate clearance",()=>{
   assert.equal(draw().joint.kind,"hardwareGap");
   assert.ok(!draw({measuredGaps}).notes.includes("hangingGap"));
 });
+
+test("glaslatdetails en folie worden per zijde uit de set gelezen",()=>{
+ const {frame,cell,field}=model();
+ const k={frame,cells:[cell],studio:{details:[{bead:"cover",folieBuiten:{length:170,offset:8}}, {},{},{}]}};
+ const draw=i=>aansluitDoorsnede(k,i,{field,profiles,edge:{folieBuiten:"dampopen"}});
+ const section=draw(0);
+ assert.ok(section.legend.some(x=>x.detail?.includes("Opdeklat 9-4")));
+ assert.ok(!draw(1).legend.some(x=>x.detail?.includes("Opdeklat")));
+ const points=section.shapes.find(x=>x.kind==="folie").points;
+ assert.equal(points[2][1]-points[1][1],170);
+ assert.equal(points[0][1],6);
+});
+test("renovatieprofielen hebben een afzonderlijke diepte en sponning",()=>{
+ for(const depth of [57,67]){
+ const p=sashes.find(v=>v.id==="raamhout-studie-"+depth+"x80");
+ assert.equal(p.width,80);assert.equal(p.depth,depth);
+ assert.equal(p.sponning.width,depth-14);
+ assert.equal(p.sponning.depth,17);
+ assert.equal(p.glaslatWidth,15);
+ }
+});

@@ -1,23 +1,45 @@
 <script>
  import {onMount} from "svelte";
  import {_} from "svelte-i18n";
- import {currentKozijn} from "../../stores/kozijn.js";
+ import {beadModels} from "../../lib/woodGlazing.js";
  import {allProfiles} from "../../stores/profiles.js";
  import {profileEditor} from "../../stores/profileEditor.js";
  import {invoke} from "../../lib/tauri.js";
  import {clone,commit,readLibrary,saveLibrary,applySet,changeType,FALLBACK_PRESETS} from "../../lib/editFrames.js";
  import {aansluitDoorsnede,edgeFields,FILL} from "../../lib/aansluitDoorsnede.js";
  import {defaultCarrier,FOLIE_TYPES,carrierOf,overigOf,defaultLat} from "../../lib/edgeLatten.js";
- export let close;
+ export let close,base,tab,standalone;
  const labels=["Linkerstijl","Rechterstijl","Bovendorpel","Onderdorpel","Raamhout","Deurhout"];
  const keys=["left","right","top","bottom","sash","door"];
- const base=$currentKozijn;
+
+ const tabs={profiel:"Profielen",rand:"Latten en folie",glas:"Beglazing",wand:"Wand"};
+ let svg,drag=null,projection="";
+ function chooseNose(){
+   scheme.details=scheme.details.map((v,i)=>({...v,bead:i===3?"nose":"slope"}));
+   side=3;
+ }
+ function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).y}
+ function grab(e,sh){
+   const key=sh.kind==="folie"?section.legend.find(x=>x.n===sh.n)?.detail?.startsWith("binnen")?"folieBinnen":"folieBuiten":null;
+   const obj=sh.kind==="carrier"?edge.carrier:sh.kind==="lat"?edge.overig[section.shapes.filter(x=>x.kind==="lat").indexOf(sh)]:null;
+   if(!obj&&!key)return;
+   tab="rand";
+   drag={key,obj,at:point(e),value:key?scheme.details[side][key].offset:obj.offsetMm||0};
+   svg.setPointerCapture(e.pointerId);
+ }
+ function move(e){
+   if(!drag)return;
+   const v=Math.round(drag.value+drag.at-point(e));
+   if(drag.key)scheme.details[side][drag.key].offset=v;
+   else {drag.obj.offsetMm=v;scheme=scheme}
+ }
  const draft={...profileEditor.getExportData(),id:"@draft",name:"Bewerkt profiel (voorbeeld)"};
  const material=base?.frame.material?.wood?"wood":base?.frame.material;
  const library=[draft,...($allProfiles||[])].filter(p=>p.material===material);
  const f=base?.frame;
- const ids=Object.fromEntries(keys.map((key,i)=>[key,i<4?(f?.[key+"Profile"]||f?.profile)?.id:base?.cells.find(c=>(key==="door")===(c.panelType==="door"))?.sashProfile?.id||""]));
- let scheme={name:"",ids,material,interior:!!base?.interior,edges:Array.from({length:4},(_,i)=>{
+ const ids=Object.fromEntries(keys.map((key,i)=>[key,i<4?(f?.[key+"Profile"]||f?.profile)?.id:base?.cells.find(c=>key==="door"?c.panelType==="door":!["fixed_glass","panel","door","ventilation"].includes(c.panelType))?.sashProfile?.id||""]));
+ const defaults=()=>Array.from({length:4},(_,i)=>({bead:"",folieBinnen:{length:0,offset:0,reverse:true},folieBuiten:{length:0,offset:0,reverse:false},...clone(base.studio?.details?.[i]||{})}));
+ let scheme={details:defaults(),name:"",ids,material,interior:!!base?.interior,edges:Array.from({length:4},(_,i)=>{
  const e=f?.edges?.[i];return clone({carrier:carrierOf(e)||null,overig:overigOf(e),folieBinnen:e?.folieBinnen||"geen",folieBuiten:e?.folieBuiten||"geen"})
  }),wall:clone(f?.aansluiting?.wall||{})};
  let sets=readLibrary("profileSets"),dialog,side=0,sample="",glass="",message="",issue="",section=null,viewBox="",revision=0,fieldIndex=0,fieldCount=0;
@@ -26,7 +48,7 @@
  $: edge=scheme.edges[side];
  $: wall=scheme.wall;
  $: dirty=Object.values(scheme.ids).includes("@draft");
- function load(s){scheme=clone(s);air=Math.max(0,(s.wall.cavityMm||0)-(s.wall.insulationMm||0));message=""}
+ function load(s){scheme={details:defaults(),...clone(s)};air=Math.max(0,(s.wall.cavityMm||0)-(s.wall.insulationMm||0));message=""}
  function build(s,gap){
    const n=clone(base),model=clone(s);
    model.wall.cavityMm=(model.wall.insulationMm||0)+gap;
@@ -40,7 +62,10 @@
    if(!base)return;
    try{
     const n=build(s,gap);
-    if(mode&&!n.layout)n.cells.forEach(c=>changeType(c,mode));
+    if(mode&&!n.layout)n.cells.forEach(c=>{
+      changeType(c,mode);
+      if(mode==="turn"||mode==="turn_tilt")c.openingDirection=mode==="turn"?"outward":"inward";
+    });
     if(preset!==""){const p=FALLBACK_PRESETS[preset];n.cells.forEach(c=>c.glazing={glassType:p.type,thicknessMm:p.thickness,ugValue:p.ug,panes:p.panes,spacerType:p.spacer})}
     if(mode)applySet(n,{...s,edges:null,wall:null},library);
     const geo=await invoke("preview_frame",{data:JSON.stringify(n)});
@@ -48,6 +73,20 @@
     const fields=edgeFields(n.frame,geo.cellRects,i,geo.dts);
     fieldCount=fields.length;
     const e=n.frame.edges[i];
+    const bottom=scheme.details[3].bead;
+    projection="";
+    const fits=geo.cellRects.map(c=>c.fit).filter(Boolean);
+    const nose=beadModels[bottom]?.rise;
+    if((nose||bottom==="vent")&&(!fits.length||fits.some(f=>f.beadPosition!=="buiten"))){
+      throw Error("Neuslat en ventilatielat vragen buitenbeglazing. Kies bij Profielen een buitensponning of wijzig de onderste glaslat.")
+    }
+    if(nose){
+      const need=Math.max(...fits.map(f=>f.rebateDepth-f.glassThickness-2*f.sealThickness))+5;
+      if(!(beadModels[bottom].width>=need)){
+        const suggestion=Object.values(beadModels).find(v=>v.rise&&v.width>=need);
+        projection="Neus te kort voor 5 mm vrije ruimte aan de voorkant. "+(suggestion?"Kies minimaal "+suggestion.label+".":"Controleer de dorpelmaat.");
+      }
+    }
     const d=aansluitDoorsnede(n,i,{profiles:library,field:fields[index]||fields[0],dts:geo.dts,carrier:carrierOf(e),overig:overigOf(e)});
     const shapes=d.shapes.map(sh=>({...sh,points:sh.points.map(p=>local(p,i))}));
     const pts=shapes.flatMap(sh=>sh.points),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
@@ -70,24 +109,44 @@
  {:else}
  <main><div class="controls">
  <select aria-label="Opgeslagen profielset" onchange={e=>load(sets[e.target.value])}><option disabled selected>Kies een profielset</option>{#each sets as t,i}<option value={i}>{t.name}</option>{/each}</select>
- <input placeholder="Naam profielset" value={scheme.name} oninput={e=>scheme.name=e.target.value}/><button onclick={save} disabled={!scheme.name.trim()||dirty||!!issue}>Bewaar set</button>
+ <input placeholder="Naam profielset" value={scheme.name} oninput={e=>scheme.name=e.target.value}/><button onclick={save} disabled={!scheme.name.trim()||dirty||!!issue||!!projection}>Bewaar set</button>
  <p>{message}</p>
- {#each keys as key,i}
- <label>{labels[i]}<select value={scheme.ids[key]} onchange={e=>scheme.ids[key]=e.target.value}><option value="">Ongewijzigd</option>
+ <nav>{#each Object.entries(tabs) as [key,title]}<button class:on={tab===key} onclick={()=>tab=key}>{title}</button>{/each}</nav>
+ {#if tab==="profiel"||tab==="glas"}
+ {#each keys as key,i}{#if tab==="profiel"||key==="sash"}
+ <label>{labels[i]}<select aria-label={labels[i]} value={scheme.ids[key]} onchange={e=>{scheme.ids[key]=e.target.value;if(key==="sash"&&!base.layout&&!base.cells.some(c=>["turn","turn_tilt","tilt"].includes(c.panelType)))sample=e.target.value==="raamhout-studie-57x80"?"turn":"turn_tilt"}}><option value="">Ongewijzigd</option>
  {#each library.filter(p=>p.id==="@draft"||p.id===scheme.ids[key]||p.applicableAs?.some(a=>(i<4?["frame","kozijn_stijl",...(i===3?["sill","onderdorpel"]:i===2?["bovendorpel"]:[])]:["sash","sliding_sash","deur_stijl","raam_stijl"]).includes(a))) as p}
  <option value={p.id}>{p.name} · {p.width}×{p.depth}</option>{/each}</select></label>
+ {/if}{/each}
+ {/if}
+ {#if tab==="glas"}
+ <h3>Glaslatten per zijde</h3>
+ {#if material==="wood"}
+ {#each labels.slice(0,4) as label,i}
+ <label>{label}<select aria-label={label} value={scheme.details[i].bead} onchange={e=>{side=i;scheme.details[i].bead=e.target.value}}>
+ <option value="">Volgens profiel</option>
+ {#each Object.entries(beadModels) as [key,p]}
+ {#if i===3||(!p.rise&&key!=="vent")}<option value={key}>{p.label} · {p.width} × {p.height}</option>{/if}
+ {/each}</select></label>
  {/each}
+ <button onclick={chooseNose}>Buiten · drie glaslatten en neuslat</button>
+ <button onclick={()=>{scheme.details.forEach(v=>v.bead="straight");scheme=scheme}}>Recht rondom</button>
+ <small>Ontwerpmaat in mm. Controleer de beglazingszijde, oplegging, afdichting en vrije ruimte. Neuslat op blokjes bij buitenbeglazing. Ventilatielat en opdeklat alleen na systeemcontrole. Geen vrijgegeven freesprofielen.</small>
+ {:else}Glaslatten volgen het profielsysteem.{/if}
+ {:else if tab==="wand"}
  <h3>Wand · mm</h3>
  {#each [["innerLeafMm","Binnenblad"],["insulationMm","Isolatie"],["outerLeafMm","Buitenblad"],["neggeMm","Negge"]] as [key,title]}
  <label>{title}<input type="number" min={key==="neggeMm"?-2000:0} max="2000" value={scheme.wall[key]} onchange={e=>scheme.wall[key]=e.target.valueAsNumber}/></label>
  {/each}
  <label>Luchtspouw<input type="number" min="0" bind:value={air}/></label>
  <p>Totaal {(wall.innerLeafMm||0)+(wall.insulationMm||0)+air+(wall.outerLeafMm||0)} mm</p>
+ {:else if tab==="rand"}
  <h3>{labels[side]} · aansluiting</h3>
  <button onclick={()=>scheme.edges[side].carrier=edge.carrier?null:defaultCarrier()}>{edge.carrier?"Drager verwijderen":"+ Spouwlat"}</button>
  {#if edge.carrier}
+ <label>Drager<select value={scheme.edges[side].carrier.kind} onchange={e=>scheme.edges[side].carrier.kind=e.target.value}><option value="spouwlat">Spouwlat</option><option value="stelkozijn">Stelkozijn</option><option value="rekje">Rekje</option><option value="strook">Strook</option></select></label>
  {#each [["width","Breedte"],["height","Dikte"],["offsetMm","Dieptepositie"]] as [key,label]}
- <label>{label}<input type="number" value={scheme.edges[side].carrier[key]} onchange={e=>scheme.edges[side].carrier[key]=e.target.value}/></label>{/each}
+ <label>{label}<input type="number" value={scheme.edges[side].carrier[key]} onchange={e=>scheme.edges[side].carrier[key]=e.target.valueAsNumber}/></label>{/each}
  <button onclick={()=>scheme.edges[side].carrier.width=Math.max(1,(wall.outerLeafMm||0)+air+(wall.insulationMm||0)-(wall.neggeMm||0)-(edge.carrier.offsetMm||0))}>Tot binnenblad</button>
  {/if}
  {#each edge.overig as lat,j}
@@ -96,31 +155,44 @@
  <button onclick={()=>scheme.edges[side].overig=edge.overig.filter((_,idx)=>idx!==j)}>Wis lat</button>
  {/each}
  <button onclick={()=>scheme.edges[side].overig=[...edge.overig,defaultLat()]}>+ Extra lat</button>
- {#each ["folieBinnen","folieBuiten"] as key}<label>{$_("edge."+key)}<select value={scheme.edges[side][key]} onchange={e=>scheme.edges[side][key]=e.target.value}>{#each FOLIE_TYPES as type}<option value={type}>{$_("edge.folie."+type)}</option>{/each}</select></label>{/each}
+ <h3>Folies · mm</h3>
+ {#each ["folieBinnen","folieBuiten"] as key}<label>{key==="folieBinnen"?"Binnen":"Buiten"}<select aria-label={key} value={scheme.edges[side][key]} onchange={e=>scheme.edges[side][key]=e.target.value}>{#each FOLIE_TYPES as type}<option value={type}>{type}</option>{/each}</select></label>
+ {#if edge[key]!=="geen"}
+ <label>Lengte spouw in · 0 = automatisch<input type="number" min="0" value={scheme.details[side][key].length} onchange={e=>scheme.details[side][key].length=Math.max(0,e.target.valueAsNumber||0)}/></label>
+ <label>Verschuiving<input type="number" value={scheme.details[side][key].offset} onchange={e=>scheme.details[side][key].offset=e.target.valueAsNumber||0}/></label>
+ <label>Richting omkeren<input type="checkbox" disabled={!scheme.details[side][key].length} checked={scheme.details[side][key].reverse} onchange={e=>scheme.details[side][key].reverse=e.target.checked}/></label>
+ {/if}{/each}
+ <button onclick={()=>{scheme.edges=scheme.edges.map(()=>clone(edge));scheme.details=scheme.details.map(d=>({...clone(scheme.details[side]),bead:d.bead}))}}>Aansluiting op alle zijden</button>
+ <small>Sleep lat of folie in de doorsnede om de diepte te wijzigen.</small>
+ {/if}
  </div>
  <div class="preview">
  <div>{#each labels.slice(0,4) as label,i}<button class:on={side===i} onclick={()=>{side=i;fieldIndex=0}}>{label}</button>{/each}</div>
- <div>Proefvak <select aria-label="Proefvak" disabled={!!base.layout} bind:value={sample}><option value="">Project</option><option value="fixed_glass">Vast glas</option><option value="turn_tilt">Draaikiep</option><option value="door">Deur</option></select>
+ <div>Proefvak <select aria-label="Proefvak" disabled={!!base.layout} bind:value={sample}><option value="">Project</option><option value="fixed_glass">Vast glas</option><option value="turn_tilt">Draaikiep</option><option value="turn">Buitendraaiend</option><option value="door">Deur</option></select>
  <select aria-label="Proefglas" bind:value={glass}><option value="">Projectglas</option>{#each FALLBACK_PRESETS as p,i}<option value={i}>{p.type} {p.thickness}</option>{/each}</select>
  {#if fieldCount>1}<select bind:value={fieldIndex}>{#each Array(fieldCount) as _,i}<option value={i}>Vak {i+1}</option>{/each}</select>{/if}</div>
  {#if section}
  <strong>Binnen</strong>
- <svg {viewBox} aria-label="Samengestelde profieldoorsnede">
+ <svg bind:this={svg} role="img" onpointermove={move} onpointerup={()=>drag=null} onpointercancel={()=>drag=null} {viewBox} aria-label="Samengestelde profieldoorsnede">
  {#each section.shapes as sh}
- <path d={"M"+sh.points.map(p=>p.join(",")).join("L")+(sh.line?"":"Z")} stroke={sh.kind==="folie"?"#c0392b":"#283744"} stroke-width={sh.line?1.6:.55} fill={sh.line?"none":FILL[sh.kind]||"#eee"} stroke-dasharray={sh.dash}/>
+ <path role="presentation" class:grab={["lat","carrier","folie"].includes(sh.kind)} onpointerdown={e=>grab(e,sh)} d={"M"+sh.points.map(p=>p.join(",")).join("L")+(sh.line?"":"Z")} stroke={sh.kind==="folie"?"#c0392b":"#283744"} stroke-width={sh.line?1.6:.55} fill={sh.line?"none":FILL[sh.kind]||"#eee"} stroke-dasharray={sh.dash}/>
  {/each}
  </svg>
  <strong>Buiten · {section.width} × {section.depth} mm</strong>
  <div>{section.legend.map(x=>x.detail).filter(Boolean).join(" · ")}</div>
  {#each section.notes as note}<div>{$_("edge.sectionNote."+note)}</div>{/each}
  {/if}
- <p>{issue} {dirty?"Bewaar het bewerkte profiel eerst in de bibliotheek.":""}</p>
- <button disabled={!section||dirty||!!issue} onclick={apply}>Profielen, randen en wand toepassen op {base.mark}</button>
+ <p class:warn={!!issue||!!projection}>{issue} {projection} {dirty?"Bewaar het bewerkte profiel eerst in de bibliotheek.":""}</p>
+ {#if standalone}<strong>Los ontwerp · bewaar de set voor later gebruik</strong>{:else}<button disabled={!section||dirty||!!issue||!!projection} onclick={apply}>Profielen, randen en wand toepassen op {base.mark}</button>{/if}
  <small>Proefvak en proefglas gelden alleen voor het voorbeeld.</small>
  </div></main>
  {/if}
 </dialog>
 <style>
+ .warn{border:1px solid var(--amber);padding:10px;font-weight:bold}
+nav{display:grid;grid-template-columns:1fr 1fr}.grab{cursor:ns-resize}.grab:hover{stroke:#ea8500;stroke-width:2}
+svg{touch-action:none}h3{margin:12px 0 6px}
+@media(max-width:740px){dialog main{display:block}main .controls{max-height:40vh}main .preview{max-height:43vh}main svg{height:26vh}}
 dialog{margin:auto;padding:16px;width:min(1100px,94vw);background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-color);border-radius:10px;font-size:12px}dialog::backdrop{background:#0007}
 header,label{display:flex;align-items:center;justify-content:space-between;gap:8px}main{display:grid;grid-template-columns: minmax(265px,32%) 1fr;gap:12px}.controls,.preview{overflow:auto;max-height:76vh;padding:8px}.preview{text-align:center}.preview div{margin:6px 0}
 svg{display:block;width:100%;height:40vh;background:#f8f6ef;margin:6px 0}button,input,select{padding:5px;color:var(--text-primary);background:var(--oa-docbar);border:1px solid var(--border-color);border-radius:4px;margin:2px;max-width:100%}button{cursor:pointer}button.on,button:hover{border-color:var(--amber)}label select{width:63%}input[type=number]{width:75px}small{display:block;margin:6px}button:disabled{opacity:.55}

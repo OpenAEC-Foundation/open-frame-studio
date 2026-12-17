@@ -260,6 +260,22 @@ export async function exportManufacturerHandoff() {
 
 // ── IFC Import & Compare ───────────────────────────────────
 
+export async function returnIfcModel(ids) {
+  if (!isTauri) throw new Error("Open de desktopapp voor een gebouwretour.");
+  const { open, save } = await desktopDialogs();
+  const filters = [{ name: "IFC", extensions: ["ifc"] }];
+  const sourcePath = await open({ title: "Kies het oorspronkelijke Revit-IFC", filters, multiple: false });
+  if (!sourcePath) return;
+  const outputPath = await save({
+    title: "Bewaar het volledige gebouw onder een nieuwe naam",
+    defaultPath: sourcePath.replace(/\.ifc$/i, "-retour.ifc"),
+    filters,
+  });
+  if (!outputPath) return;
+  const count = await api("return_ifc_model", { ids, sourcePath, outputPath });
+  toast.success(`Gebouwkopie met ${count} gewijzigde kozijnen en behouden IFC-typekoppelingen opgeslagen in ${outputPath}`);
+}
+
 export async function importIfcFile() {
   const { open } = await getOpenDialog();
   const path = await open({

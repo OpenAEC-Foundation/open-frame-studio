@@ -42,6 +42,7 @@ fn main() {
             commands::kozijn::set_frame_identity,
             commands::kozijn::set_hinge_routing,
             commands::kozijn::update_kozijn_dimensions,
+            commands::kozijn::profile_example,
             commands::kozijn::preview_frame,
             commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
@@ -86,6 +87,7 @@ fn main() {
             // Export commands
             commands::export_ifc::export_ifc,
             commands::export_ifc::export_ifc_project,
+            commands::export_ifc::return_ifc_model,
             commands::export_ifc::export_ifc_library,
             commands::export_ifc::export_ifc_parts_project,
             commands::export_ifc::export_manufacturer_handoff,

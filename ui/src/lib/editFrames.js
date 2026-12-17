@@ -88,6 +88,7 @@ export function applySet(k,set,profiles,only){
    for(const role of ["left","right","top","bottom"])if(parts[role])f[role+"Profile"]=ref(parts[role]);
    if(parts.bottom)f.sillProfile=ref(parts.bottom);
    if(parts.left)Object.assign(f,{profile:ref(parts.left),frameWidth:parts.left.width,frameDepth:parts.left.depth,profileSnapshot:resolveProfileSnapshot(parts.left)});
+   if(set.details)k.studio={...k.studio,details:clone(set.details)};
    if(set.edges)f.edges=set.edges.map((e,i)=>({...f.edges?.[i],...clone(e),latten:undefined,spouwlat:undefined}));
    if(set.wall)f.aansluiting={...f.aansluiting,wall:clone(set.wall)};
  }

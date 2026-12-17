@@ -1208,6 +1208,15 @@ impl Kozijn {
         }
     }
 
+    /// Quick edits carry no stock until resolved against the actual frame template.
+    pub fn resolve_missing_sashes(&mut self) {
+        for c in &mut self.cells {
+            if c.panel_type.is_operable() && c.sash_profile.is_none() && c.sash_profile_snapshot.is_none() && c.sash_width.is_none() && c.sash_depth.is_none(){
+                c.change_panel_type(c.panel_type,&self.frame);
+            }
+        }
+    }
+
     /// Re-fit the grid to the current frame (outer size + frame width) while
     /// keeping the invariant Σ(vakken) + (n−1)·frame_width = binnenmaat — the
     /// same one `add_column`/`add_row` establish. Callers change
@@ -3218,6 +3227,7 @@ impl Project {
             }
             if k.frame.frame_width<=0. || k.frame.frame_depth<=0. ||
                k.inner_width()<=0. || k.inner_height()<=0. {return Err("Kozijn te klein voor deze profielset".into())}
+            k.resolve_missing_sashes();
             k.frame.aansluiting.check()?;
             for (side,edge) in k.frame.edges.clone().iter().enumerate(){
                 k.frame.set_edge_config(side,&serde_json::to_string(edge).map_err(|e|e.to_string())?)?;

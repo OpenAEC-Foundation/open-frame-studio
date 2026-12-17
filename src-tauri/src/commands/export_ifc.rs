@@ -93,3 +93,21 @@ fn parse_lod(lod: Option<&str>) -> ofs_core::export::ifc::LodLevel {
         _ => ofs_core::export::ifc::LodLevel::Lod300,
     }
 }
+
+#[tauri::command]
+pub async fn return_ifc_model(
+    state: State<'_, AppState>,
+    ids: Vec<String>,
+    source_path: String,
+    output_path: String,
+) -> Result<usize, String> {
+    let frames: Vec<_> = state.project.lock().map_err(|e| e.to_string())?
+        .kozijnen.iter().filter(|k| ids.contains(&k.id.to_string())).cloned().collect();
+    if frames.is_empty() || frames.len() != ids.len() {
+        return Err("IFC-selectie is gewijzigd".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        ofs_core::import::ifc_import::return_ifc_model(&source_path, &output_path, &frames)?;
+        Ok(frames.len())
+    }).await.map_err(|e| e.to_string())?
+}

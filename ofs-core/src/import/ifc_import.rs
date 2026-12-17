@@ -80,15 +80,20 @@ pub fn parse_ifc_file(filepath: &str) -> Result<IfcImportResult, String> {
 }
 
 /// Unknown dimensions are None, never invented fallback values.
-pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
+fn check_header(content:&str)->Result<(),String>{
     let schema = content
         .split("FILE_SCHEMA")
         .nth(1)
         .and_then(|rest| rest.split(';').next())
         .unwrap_or("");
-    if !content.contains("ISO-10303-21;") || !schema.contains("'IFC4'") {
-        return Err("IFC-import ondersteunt momenteel alleen IFC4 STEP-bestanden".into());
+    if !content.contains("ISO-10303-21;") || !["'IFC4'", "'IFC4X3'", "'IFC4X3_ADD2'"].iter().any(|name| schema.contains(name)) {
+        return Err("IFC-import ondersteunt momenteel IFC4 en IFC4X3 STEP-bestanden".into());
     }
+    Ok(())
+}
+
+pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
+    check_header(content)?;
     let entities = parse_entities(content)?;
     let length_to_mm = length_unit_to_mm(&entities)?;
     let properties = collect_properties(&entities);
@@ -124,7 +129,9 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
                 })
             }
             "IFCDOOR" | "IFCDOORSTANDARDCASE" => {
-                result.candidates.push(index.candidate(id,&entities,length_to_mm,true));
+                let mut candidate=index.candidate(id,&entities,length_to_mm,true);
+                candidate.interior=object_props.get("Pset_DoorCommon.IsExternal").is_some_and(|s|s==".F.");
+                result.candidates.push(candidate);
                 result.doors.push(ImportedDoor {
                 guid,
                 name,
@@ -1021,3 +1028,6 @@ mod tests {
 }
 
 include!("ifc_candidates.rs");
+#[path="ifc_return.rs"]
+mod model_return;
+pub use model_return::return_ifc_model;

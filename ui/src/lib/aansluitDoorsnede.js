@@ -1,4 +1,4 @@
-import {checkSeat,beadContour} from "./woodGlazing.js";
+import {checkSeat,beadContour,beadModel} from "./woodGlazing.js";
 // The section of a connection, generated from the model: the member of the
 // frame, its carrier and other timber, the water layer, the foils, the seal
 // in each plane and the wall as far as it is known. Nothing is drawn by hand;
@@ -224,13 +224,15 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   const g = member.rebate;
   if (!door && fit && !fit.sashOuter && g?.width && g.depth) {
     const isOutside = g.position === "buiten" || (g.type ?? g.sponningType) === "buitensponning";
-    const {day, glass, glassThickness:t, beadWidth:b, beadHeight:h, sealThickness:s} = fit;
+    const {day, glass, glassThickness:t, sealThickness:s} = fit;
+    const model=beadModel(kozijn,side);
+    const b=model?.width??fit.beadWidth,h=model?model.height+(model.rise||0):fit.beadHeight;
     const cover = mm([day.x-glass.x,glass.x+glass.width-day.x-day.width,
       day.y-glass.y,glass.y+glass.height-day.y-day.height][side]);
     const clearance = mm(g.depth-cover);
     const spare = mm(g.width-t-b-2*s);
     if (isOutside !== (fit.beadPosition === "buiten") || Math.abs(g.width-fit.rebateDepth)>0.1 ||
-        !(cover>0 && clearance>=0 && t>0 && b>0 && h>0 && s>=0) || spare<0) {
+        !(cover>0 && clearance>=0 && t>0 && b>0 && h>0 && s>=0) || (spare<0&&!model)) {
       notes.push("glassConflict");
     } else {
       // Build from the fixed rebate shoulder towards the removable bead.
@@ -238,11 +240,12 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       const part = (kind,x0,x1,y0,y1,detail) => push({kind,
         n: detail ? number({kind,detail}) : null,points:rect(x0,y(y0),x1,y(y1))});
       part("pane",W-cover,W+45,s,s+t,`V${field.cellIndex+1} · ${t} mm`);
-      const timber=frame.material?.wood && !kozijn.interior;
+      const timber=frame.material?.wood && (!kozijn.interior||model);
       if(timber){
         const seat=checkSeat({depth:D,pocket:g.width,height:g.depth,glass:t,seal:s,bead:b,outside:isOutside,clearance,bottom:side===3});
-        if(!seat.ok) notes.push("glazingSize");
-        push({kind:"bead",n:number({kind:"bead",detail:b+" × "+h+" mm · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"}),points:beadContour(W-g.depth,W-g.depth+h,h,b,v=>y(t+2*s+v))});
+        if(!seat.ok||spare<0&&!model?.rise) notes.push("glazingSize");
+        if(model?.rise)part("carrier",W-g.depth,W-g.depth+model.rise,t+2*s,t+2*s+Math.min(b,seat.bearing),"Neuslatblokje · 5 mm (doorsnede ter plaatse)");
+        push({kind:"bead",n:number({kind:"bead",detail:(model?model.label+" · ":"")+b+" × "+(model?.height??h)+" mm · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"}),points:beadContour(W-g.depth,W-g.depth+h,h,b,v=>y(t+2*s+v),model)});
       }else part("bead",W-g.depth,W-g.depth+h,t+2*s,t+2*s+b,`${b} × ${h} mm`);
       if (s>0) {
         part("gasket",W-cover,W,0,s,null);
@@ -251,7 +254,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       number({kind:"clearance",detail:`${clearance} mm`});
       number({kind:"cover",detail:`${cover} mm`});
       number({kind:"packing",detail:`${s} + ${t} + ${s} + ${b} = ${mm(t+2*s+b)} mm`});
-      number({kind:"spare",detail:`${spare} mm`});
+      number({kind:"spare",detail:model?.rise?`Neus voorbij dorpel · ${-spare} mm`:`${spare} mm`});
     }
   } else if (!door && field && !fit?.sashOuter) notes.push("noFixed");
 
@@ -302,12 +305,16 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   for (const [key, y, place] of folies) {
     const type = edge?.[key];
     if (!type || type === "geen") continue;
+    const option=kozijn.studio?.details?.[side]?.[key];
+    const start=y+(option?.offset||0);
+    const x=reveal-(place==="buiten"?2:5);
+    const target=option?.length>0?start+option.length*(option.reverse?-1:1):
+        cavity>0?outer-negge+cavity*(place==="buiten"?.25:.75):start+(place==="buiten"?50:-50);
     push({
       kind: "folie", line: true,
       dash: type === "dampopen" ? "5 2" : type === "vochtvariabel" ? "1.5 2" : null,
-      n: number({ kind: "folie." + type, detail: place, delivery: who("folie") }),
-      points: [[0,y],[reveal-(place==="buiten"?2:5),y],[reveal-(place==="buiten"?2:5),
-        cavity>0?outer-negge+cavity*(place==="buiten"?.25:.75):y+(place==="buiten"?50:-50)]],
+      n: number({ kind: "folie." + type, detail: place+" · "+mm(Math.abs(target-start))+" mm", delivery: who("folie") }),
+      points: [[0,start],[x,start],[x,target]],
     });
   }
 

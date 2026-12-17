@@ -262,6 +262,7 @@ function wasmCommand(cmd, args) {
       case "update_trim_parts":
         if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
         return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
+      case "profile_example": return J(wasm.profile_example());
       case "preview_frame": return J(wasm.preview_frame(args.data));
       case "edit_frames": return wasm.edit_frames(args.data);
       case "update_kozijn_layout":

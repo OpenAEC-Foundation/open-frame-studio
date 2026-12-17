@@ -894,8 +894,14 @@ pub fn edit_frames(state:tauri::State<'_,crate::state::AppState>, data:String)->
 }
 
 #[tauri::command]
-pub fn preview_frame(data:String)->Result<String,String>{
-    let k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+pub fn profile_example() -> ofs_core::kozijn::Kozijn {
+    ofs_core::kozijn::Kozijn::new("Proefkozijn", "Proef", 1200., 1500.)
+}
+
+#[tauri::command]
+pub fn preview_frame(data: String) -> Result<ofs_core::geometry::KozijnGeometry2D, String> {
+    let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    k.resolve_missing_sashes();
     if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
-    serde_json::to_string(&ofs_core::geometry::compute_2d_geometry(&k)).map_err(|e|e.to_string())
+    Ok(ofs_core::geometry::compute_2d_geometry(&k))
 }

@@ -1,6 +1,7 @@
 //! Export modules — replaces Python sidecar for file generation.
 
 pub mod gltf;
+mod outline;
 pub mod dxf;
 pub mod ifc;
 pub mod csv_production;

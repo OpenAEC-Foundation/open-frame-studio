@@ -1,0 +1,332 @@
+//! Shared elevation solids. Coordinates in mm, origin top left, depth from the face.
+use crate::{
+    geometry::{compute_2d_geometry, Rect2D},
+    kozijn::{Kozijn, PanelType, ShapeType},
+    roeden::polygon_of,
+};
+type Path = Vec<[f64; 2]>;
+pub struct Part {
+    pub path: Path,
+    pub hole: Path,
+    pub role: &'static str,
+    pub depth: f64,
+    pub offset: f64,
+}
+fn rect(r: &Rect2D) -> Path {
+    let (x, y, w, h) = (r.x, r.y, r.width, r.height);
+    vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+}
+fn clip(mut path: Path, r: &Rect2D) -> Path {
+    for (axis, limit, sign) in [
+        (0, r.x, 1.),
+        (1, r.y, 1.),
+        (0, r.x + r.width, -1.),
+        (1, r.y + r.height, -1.),
+    ] {
+        let mut next = vec![];
+        for (&a, &b) in path.iter().zip(path.iter().cycle().skip(1)) {
+            let (u, v) = ((a[axis] - limit) * sign, (b[axis] - limit) * sign);
+            if u >= 0. {
+                next.push(a)
+            }
+            if u * v < 0. {
+                let t = u / (u - v);
+                next.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])])
+            }
+        }
+        path = next;
+    }
+    path
+}
+pub fn special(k: &Kozijn) -> bool {
+    k.frame.shape.shape_type != ShapeType::Rectangular || !k.ornaments.is_empty()
+}
+#[derive(serde::Deserialize, Clone)]
+pub struct Stroke {
+    pub width: f64,
+    pub points: Path,
+}
+/// Local 100-unit paths sampled from ornamentDesign.js. Drawn paths are normalized to 0..1.
+pub fn motifs(k: &Kozijn) -> Vec<Stroke> {
+    use crate::kozijn::FrameOrnamentKind::Drawn;
+    static LIB: std::sync::OnceLock<std::collections::HashMap<String, Vec<Stroke>>> =
+        std::sync::OnceLock::new();
+    let mut out = vec![];
+    for o in &k.ornaments {
+        let lines: Vec<Stroke> = if o.kind == Drawn {
+            o.strokes
+                .iter()
+                .map(|points| Stroke {
+                    width: 1.1,
+                    points: points
+                        .iter()
+                        .map(|[x, y]| [100. * x - 50., 100. * y - 50.])
+                        .collect(),
+                })
+                .collect()
+        } else {
+            let lib = LIB
+                .get_or_init(|| serde_json::from_str(include_str!("ornament_lines.json")).unwrap());
+            lib.get(&format!("{:?}", o.kind).to_lowercase())
+                .cloned()
+                .unwrap_or_default()
+        };
+        let (s, c) = o.rotation.to_radians().sin_cos();
+        let scale = o.size / 100.;
+        for line in lines {
+            out.push(Stroke {
+                width: line.width * scale,
+                points: line
+                    .points
+                    .iter()
+                    .map(|[x, y]| [o.x + scale * (c * x - s * y), o.y + scale * (s * x + c * y)])
+                    .collect(),
+            })
+        }
+    }
+    out
+}
+pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
+    let g = compute_2d_geometry(k);
+    let f = &k.frame;
+    let (w, h, d, t) = (f.outer_width, f.outer_height, f.frame_depth, f.frame_width);
+    let mut result = vec![];
+    let mut add = |role, path: Path, hole: Path, depth: f64, offset: f64| {
+        if path.len() >= 3 && depth > 0. {
+            result.push(Part {
+                role,
+                path,
+                hole,
+                depth,
+                offset,
+            })
+        }
+    };
+    let day = if f.shape.shape_type != ShapeType::Rectangular {
+        let (outer, inner) = if let Some(c) = &g.curved_frame {
+            (polygon_of(&c.outer), polygon_of(&c.day))
+        } else if matches!(f.shape.shape_type, ShapeType::Elliptical | ShapeType::Round) {
+            let rx = f.shape.ellipse_rx.unwrap_or(w / 2.);
+            let ry = f.shape.ellipse_ry.unwrap_or(h / 3.);
+            if rx <= t || ry <= t {
+                return Err("Ellips kleiner dan profiel".into());
+            }
+            let ellipse = |s: f64| -> Path {
+                (0..256)
+                    .map(|i| {
+                        let (sn, cs) = (i as f64 * std::f64::consts::TAU / 256.).sin_cos();
+                        [w / 2. + (rx - s) * cs, h / 2. + (ry - s) * sn]
+                    })
+                    .collect()
+            };
+            (ellipse(0.), ellipse(t))
+        } else {
+            (g.trapezoid_outer.clone(), g.trapezoid_inner.clone())
+        };
+        if outer.len() < 3 || inner.len() < 3 {
+            return Err("Geen geldige buiten- en dagcontour voor export".into());
+        }
+        add("FrameMember", outer, inner.clone(), d, 0.);
+        inner
+    } else {
+        if g.frame_polygons.is_empty() {
+            for r in &g.frame_rects {
+                add("FrameMember", rect(r), vec![], d, 0.)
+            }
+        } else {
+            for p in &g.frame_polygons {
+                add("FrameMember", p.clone(), vec![], d, 0.)
+            }
+        }
+        vec![]
+    };
+    let trim = |r: &Rect2D| {
+        if day.is_empty() {
+            rect(r)
+        } else {
+            clip(day.clone(), r)
+        }
+    };
+    for r in g.v_dividers.iter().chain(&g.h_dividers) {
+        add("Divider", trim(r), vec![], d, 0.)
+    }
+    for c in &g.cell_rects {
+        let cell = k.cells.get(c.cell_index).ok_or("Onbekend vak")?;
+        let mut pane = c
+            .opening_contour
+            .as_ref()
+            .map(polygon_of)
+            .unwrap_or_else(|| {
+                if !day.is_empty() && g.cell_rects.len() == 1 {
+                    day.clone()
+                } else {
+                    trim(&c.rect)
+                }
+            });
+        if pane.len() < 3 {
+            continue;
+        }
+        if !matches!(
+            cell.panel_type,
+            PanelType::FixedGlass | PanelType::Panel | PanelType::Ventilation
+        ) {
+            let depth = cell
+                .sash_depth
+                .unwrap_or(if cell.panel_type == PanelType::Door {
+                    40.
+                } else {
+                    54.
+                })
+                .min(d);
+            let border = cell
+                .sash_width
+                .unwrap_or(67.)
+                .min(c.rect.width.min(c.rect.height) * 0.4);
+            let mut opening = c.rect.clone();
+            opening.x += border;
+            opening.y += border;
+            opening.width -= 2. * border;
+            opening.height -= 2. * border;
+            let inner = if let Some(ct) = c.fit.as_ref().and_then(|fit| fit.contours.as_ref()) {
+                polygon_of(&ct.day)
+            } else if !day.is_empty() {
+                return Err("Beweegbaar vak zonder passende vleugelcontour".into());
+            } else {
+                rect(&opening)
+            };
+            add(
+                if cell.panel_type == PanelType::Door {
+                    "DoorLeaf"
+                } else {
+                    "Sash"
+                },
+                pane,
+                inner.clone(),
+                depth,
+                (d - depth) / 2.,
+            );
+            pane = inner;
+        }
+        let solid = matches!(cell.panel_type, PanelType::Panel | PanelType::Ventilation);
+        let depth = if solid {
+            d.min(40.)
+        } else {
+            cell.glazing.thickness_mm
+        };
+        add(
+            if solid { "Panel" } else { "Glazing" },
+            pane,
+            vec![],
+            depth,
+            (d - depth) / 2.,
+        );
+        let half = cell.roeden.as_ref().map_or(10., |r| r.width_mm / 2.);
+        for bar in &c.roeden {
+            for seg in bar.points.windows(2) {
+                let (a, b) = (seg[0], seg[1]);
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let len = dx.hypot(dy);
+                if len < 0.01 {
+                    continue;
+                }
+                let (x, y) = (-dy * half / len, dx * half / len);
+                add(
+                    "GlazingBar",
+                    vec![
+                        [a[0] + x, a[1] + y],
+                        [b[0] + x, b[1] + y],
+                        [b[0] - x, b[1] - y],
+                        [a[0] - x, a[1] - y],
+                    ],
+                    vec![],
+                    12.,
+                    (d - depth) / 2. - 12.,
+                );
+            }
+        }
+    }
+    for line in motifs(k) {
+        for seg in line.points.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let len = dx.hypot(dy);
+            if len < 0.01 {
+                continue;
+            }
+            let (x, y) = (-dy * line.width / 2. / len, dx * line.width / 2. / len);
+            add(
+                "Ornament",
+                vec![
+                    [a[0] + x, a[1] + y],
+                    [b[0] + x, b[1] + y],
+                    [b[0] - x, b[1] - y],
+                    [a[0] - x, a[1] - y],
+                ],
+                vec![],
+                2.,
+                -2.,
+            );
+        }
+    }
+    if result.len() < 2 {
+        return Err("Onvolledige exportcontour".into());
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn round_and_sloped_exports_have_real_holes() {
+        for shape in [
+            ShapeType::Round,
+            ShapeType::Elliptical,
+            ShapeType::Arched,
+            ShapeType::Triangle,
+            ShapeType::Trapezoid,
+            ShapeType::ArchedTrapezoid,
+        ] {
+            let mut k = Kozijn::new("vorm", "V", 1200., 1200.);
+            k.frame.shape.shape_type = shape;
+            k.frame.shape.arch_height = Some(240.);
+            k.frame.shape.left_angle = Some(80.);
+            let p = parts(&k).unwrap();
+            assert!(p[0].hole.len() >= 3);
+            assert!(p.iter().any(|v| v.role == "Glazing" && v.path.len() >= 3));
+            assert!(p
+                .iter()
+                .flat_map(|v| v.path.iter().flatten())
+                .all(|n| n.is_finite()));
+        }
+    }
+    #[test]
+    fn resolve_wood_sash_only_if_unset() {
+        let mut k = Kozijn::new("raam", "R", 1100., 1400.);
+        k.cells[0].panel_type = PanelType::TurnTilt;
+        k.resolve_missing_sashes();
+        assert_eq!(
+            k.cells[0].sash_profile.as_ref().unwrap().id,
+            "raamhout-69x90"
+        );
+        k.cells[0].sash_width = Some(80.);
+        k.resolve_missing_sashes();
+        assert_eq!(k.cells[0].sash_width, Some(80.));
+    }
+    #[test]
+    fn different_beads_split_the_list_per_edge() {
+        let mut k = Kozijn::new("profiel", "P", 1200., 1500.);
+        k.studio = serde_json::json!({"details":[{"bead":"straight"},{"bead":"straight"},{"bead":"slope"},{"bead":"nose"}]});
+        let p = crate::production::compute_production_data(&k);
+        let b = &p.glaslat_list;
+        assert_eq!(b.len(), 4);
+        assert_eq!(b[3].width_mm, 30.);
+        assert!(b[3].material.contains("NL-30"));
+        assert!(b.iter().all(|i| i.production_issue.is_some()));
+        let g = compute_2d_geometry(&k);
+        assert_eq!(
+            b[0].total_length_mm,
+            g.cell_rects[0].fit.as_ref().unwrap().rebate.height - 17. - 18. - 5. - 4.
+        );
+    }
+}

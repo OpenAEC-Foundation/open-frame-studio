@@ -865,8 +865,14 @@ mod tests {
 }
 
 #[wasm_bindgen]
+pub fn profile_example()->Result<String,String>{
+    serde_json::to_string(&ofs_core::kozijn::Kozijn::new("Proefkozijn","Proef",1200.,1500.)).map_err(|e|e.to_string())
+}
+
+#[wasm_bindgen]
 pub fn preview_frame(data:&str)->Result<String,String>{
-    let k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    k.resolve_missing_sashes();
     if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
     serde_json::to_string(&ofs_core::geometry::compute_2d_geometry(&k)).map_err(|e|e.to_string())
 }

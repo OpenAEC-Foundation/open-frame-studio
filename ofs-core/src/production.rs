@@ -2277,6 +2277,28 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     contour_runs.len() as u32,
                 )
             };
+            let details=&kozijn.studio["details"];
+            let special_beads=details.as_array().is_some_and(|s|s.iter().any(|e|e["bead"].as_str().is_some_and(|b|!b.is_empty())));
+            if special_beads && !kozijn.frame.material.is_profile_system() && contour_runs.is_empty() && !cell.is_some_and(|c|c.panel_filling.is_some()){
+                static MODELS:std::sync::OnceLock<serde_json::Value>=std::sync::OnceLock::new();
+                let models=MODELS.get_or_init(||serde_json::from_str(include_str!("../../ui/src/lib/beadModels.json")).unwrap());
+                let model=|i:usize|&models[details[i]["bead"].as_str().unwrap_or("")];
+                let height=|i|model(i)["height"].as_f64().unwrap_or(fit.bead_height);
+                let gap=if model(3)["rise"].is_number(){4.+model(3)["rise"].as_f64().unwrap_or_default()}else{0.};
+                for (i,side) in ["links","rechts","boven","onder"].iter().enumerate(){
+                    let m=model(i);
+                    let length=if i<2{fit.rebate.height-height(2)-height(3)-gap}else{fit.rebate.width};
+                    glaslat_list.push(GlaslatListItem{
+                        piece_id:format!("{piece_id}-{}",i+1),cell_index:cr.cell_index,
+                        position:format!("{} · {side}",fit.bead_position.label_nl()),
+                        material:format!("{} · {}",fit.bead_material,m["label"].as_str().unwrap_or("volgens profiel")),
+                        width_mm:m["width"].as_f64().unwrap_or(fit.bead_width),height_mm:height(i),
+                        total_length_mm:length.max(0.),mitered:false,quantity:1,
+                        production_issue:Some(production_issue.clone().unwrap_or_else(||"Ontwerpmaat · controleer aansluiting, afkorting en beluchting.".into())),
+                        contour_runs:vec![]
+                    });
+                }
+            }else{
             glaslat_list.push(GlaslatListItem {
                 piece_id,
                 cell_index: cr.cell_index,
@@ -2290,6 +2312,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 production_issue,
                 contour_runs,
             });
+            }
         }
     }
 
