@@ -6,6 +6,16 @@
     catch (e) { toast.error(String(e)); }
     if ($currentKozijn) field.value=key==="interior"?($currentKozijn.interior?"inside":"outside"):$currentKozijn[key];
   }
+  import {readLibrary,applySet,clone as copyDesign,commit as saveDesign} from "../../lib/editFrames.js";
+  async function chooseDesign(set){
+    try{
+      const k=copyDesign($currentKozijn);
+      applySet(k,set,$allProfiles);
+      await saveDesign([k]);
+    }catch(error){toast.error(String(error))}
+  }
+  import InsideDoor from "./InsideDoor.svelte";
+  import FinishPanel from "./FinishPanel.svelte";
   import EdgeSets from "./EdgeSets.svelte";
   let page="Basis";
   $: timberOnly=!!$currentKozijn?.frame.material?.wood;
@@ -313,11 +323,13 @@
       <EdgeSets/>
       <EdgePanel kozijn={$currentKozijn}/>
     {:else if page==="Dorpel"&&timberOnly}
+      {#if $currentKozijn.interior}<div class="section"><InsideDoor/></div>{/if}
+      {#if !$currentKozijn.interior||!["wet","dust","open"].includes($currentKozijn.studio?.base)}
       <div class="section"><h3>Onderdorpel en neuten</h3>
         <ProfileSelector label={$_('props.sillProfile')} interior={!!$currentKozijn.interior} filter="sill" material="wood" value={$currentKozijn.frame.sillProfile} onchange={(detail)=>updateSillProfile(detail.id,detail.name)}/>
         <small>Leveranciersprofielen en bijbehorende neuten staan bij de onderste rand. Een gekozen leveranciersartikel heeft voorrang.</small>
       </div>
-      <EdgePanel kozijn={$currentKozijn} initialSide={3}/>
+      <EdgePanel kozijn={$currentKozijn} initialSide={3}/>{/if}
     {:else if page==="Verbinding"&&timberOnly}
       <JointPanel/>
       <div class="section">Deuvelposities en boordieptes volgen de werkplaatsmal. Geen automatische boorvrijgave.</div>
@@ -400,6 +412,7 @@
     </div>
 
     <div class="section">
+      {#if $currentKozijn.interior&&timberOnly}<InsideDoor/>{/if}
       <h3>{$_('props.colors')}</h3>
       <div class="field">
         <label>{$_('props.inside')}</label>
@@ -429,10 +442,16 @@
           </select>
         </div>
       </div>
+      <FinishPanel/>
     </div>
 
     <div class="section">
       <h3>{$_('props.profiles')}</h3>
+      <details><summary>Profielset toepassen</summary>
+      {#each readLibrary("profileSets") as set}
+      <button onclick={()=>chooseDesign(set)}>{set.name}</button>
+      {:else}Maak een set in Ontwerp → Profiel editor → Samenstelling.{/each}
+      </details>
       {#if woodBased}
         <small>{$currentKozijn.interior?"Berkvens Berdu RZ 200 · kies eerst één deurvak. De set heeft een open onderzijde.":"Provix bu · kies één vast glasvak of één deurvak. De set vervangt de stijlen en bepaalt de bovendorpel."}</small>
       {/if}
@@ -925,7 +944,7 @@
 <style>
   .props-tabs{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:4px;padding:8px;background:var(--bg-surface);border-bottom:1px solid var(--border-color)}
   .props-tabs button{font:inherit;font-size:12px;padding:6px 8px;border-radius:4px;cursor:pointer;background:var(--bg-panel);color:var(--text-secondary)}
-  .props-tabs .chosen{color:white;background:var(--amber,#ffb331);font-weight:600}
+  .props-tabs .chosen{color:var(--text-primary);background:var(--oa-docbar);box-shadow:inset 0 -3px var(--amber);font-weight:600}
   .inset{padding:10px 12px;line-height:1.55}
   .panel :global(input:not([type=checkbox])),.panel :global(select){min-width:0;box-sizing:border-box;max-width:100%;min-height:28px}
   .panel :global(button){white-space:normal;overflow-wrap:anywhere;max-width:100%}

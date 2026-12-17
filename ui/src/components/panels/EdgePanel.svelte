@@ -130,7 +130,7 @@
       </div>
       <div class="field-row">
         <label>{$_("edge.negge")}
-          <input type="number" min="0" value={wall.neggeMm ?? ""} onchange={(e) => saveWhole({ wall: { neggeMm: optional(e) } })} /></label>
+          <input type="number" min="-2000" value={wall.neggeMm ?? ""} onchange={(e) => saveWhole({ wall: { neggeMm: optional(e) } })} /></label>
         <label>{$_("edge.cavity")}
           <input type="number" min="0" value={wall.cavityMm ?? ""} onchange={(e) => saveWhole({ wall: { cavityMm: optional(e) } })} /></label>
         <label>{$_("edge.insulation")}

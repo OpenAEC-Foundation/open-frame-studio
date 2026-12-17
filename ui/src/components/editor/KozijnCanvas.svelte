@@ -26,10 +26,10 @@
   }
 
   // #8: reflect the chosen RAL frame colour in the drawing instead of a fixed
-  // token. The front elevation shows the inside face colour (colorInside); the
+  // token. The front elevation shows the outside face colour (colorOutside); the
   // selection highlight stays a separate stroke overlay (see below) so colour
   // and selection coexist. Falls back to the editor token when no RAL is set.
-  let frameColor = $derived(kozijn?.frame?.colorInside ? ralToHex(kozijn.frame.colorInside) : "var(--editor-frame)");
+  let frameColor = $derived(kozijn?.frame?.colorOutside ? ralToHex(kozijn.frame.colorOutside) : "var(--editor-frame)");
   let seamColor = $derived.by(() => {
     if (!frameColor.startsWith("#")) return "var(--bg-surface)";
     const [r, g, b] = frameColor.slice(1).match(/../g).map(v => parseInt(v, 16));
@@ -42,6 +42,7 @@
   let workingTree = $state(null);
   let layoutDrag = $state(null);
   // Leaf selection lives in the store so the side panels (vulling editor) see it.
+  import {picked,choose,finish} from "../../lib/editFrames.js";
   let selectedLeafId = $derived($selectedLayoutLeafId);
   // #9: "vakken uitwisselen". When a swap is armed (via the ⇄ button) this holds
   // the source vak id; the next vak click swaps the two vakken's contents.
@@ -57,7 +58,7 @@
     return layoutToRects(activeTree, geometry.innerRect, width, undefined, !geometry.curvedDividerTimber);
   });
   let selectedLeafRect = $derived.by(() => {
-    const index = layoutGeom?.leaves.findIndex(l => l.node.id === selectedLeafId) ?? -1;
+    const index = layoutGeom?.leaves.findIndex(l => $picked.includes(l.node.id)) ?? -1;
     if (index < 0) return null;
     return geometry?.curvedFrame ? fittedCells.get(index)?.openingBounds : layoutGeom.leaves[index].rect;
   });
@@ -235,9 +236,9 @@
   }
 
   function selectLeaf(id, e) {
-    // Ctrl(+Alt)+klik = tussenstijl/-dorpel plaatsen: laat de click doorbubbelen
+    // Alt(+Shift)+klik = tussenstijl/-dorpel plaatsen: laat de click doorbubbelen
     // naar de svg-handler van KozijnEditor in plaats van hem hier te vangen.
-    if (e?.ctrlKey) return;
+    if(e?.altKey)return;
     e?.stopPropagation();
     // If a swap is armed and a *different* vak is clicked, complete the swap.
     if (swapSourceId && id !== swapSourceId && activeTree) {
@@ -249,6 +250,7 @@
       return;
     }
     swapSourceId = null; // clicking (the same or any) vak cancels an armed swap
+    choose("cell",id,e);
     selectedLayoutLeafId.set(id);
     selectedCellIndex.set(null);
     selectedMember.set(null);
@@ -657,6 +659,7 @@
     selectedCellIndex.set(null);
     selectedLayoutLeafId.set(null);
     selectedMember.set({ type: memberType, index });
+    choose("member",{type:memberType,index},e);
   }
 
   const PANEL_COLORS = {
@@ -700,7 +703,7 @@
     const cell = kozijn.cells[cellIndex];
     if (!cell || !cell.panelType) return [];
     const type = cell.panelType;
-    const dir = cell.openingDirection || "right";
+    const dir = kozijn.studio?.cells?.[cellIndex]?.hinge||cell.openingDirection||"right";
     const { x, y, width: w, height: h } = rect;
     const cx = x + w / 2;
     const cy = y + h / 2;
@@ -742,7 +745,7 @@
     const cell = kozijn.cells[cellIndex];
     if (!cell || ["pvc","aluminum"].includes(kozijn.frame?.material)) return { hinges: [], handle: null };
     const type = cell.panelType;
-    const dir = cell.openingDirection || "right";
+    const dir = kozijn.studio?.cells?.[cellIndex]?.hinge||cell.openingDirection||"right";
     if (!["turn", "turn_tilt", "tilt", "door"].includes(type)) return { hinges: [], handle: null };
 
     const { x, y, width: w, height: h } = rect;
@@ -770,8 +773,9 @@
   }
 
   function handleCellClick(cellIndex, e) {
-    if (e.ctrlKey) return;
+    if(e.altKey)return;
     e.stopPropagation();
+    choose("cell",cellIndex,e);
     selectedMember.set(null);
     selectedCellIndex.set(cellIndex);
   }
@@ -802,42 +806,44 @@
 {/snippet}
 
 {#snippet glazingFace(fit, glassColor, cellIndex)}
+  {@const leafPaint=ralToHex(finish(kozijn,kozijn.cells[cellIndex]?.panelType==="door"?"door":"sash",cellIndex))}
+  {@const beadPaint=ralToHex(finish(kozijn,"bead",cellIndex))}
   {#if fit.contours}
     {@const c = fit.contours}
-    {@const inside = fit.beadPosition !== "buiten"}
+    {@const visibleBead = fit.beadPosition === "buiten"}
     <g class="glazing-face curved" stroke={seamColor} pointer-events="none"
        clip-path={c.sashOpensOutward && c.sashOuter ? `url(#${clipId}-cell-${cellIndex})` : null}>
       {#if c.sashTimber?.length}
         {#each c.sashTimber as piece}
-          <path class="sash-piece" d={contourPath(piece.outline)} fill={frameColor} />
+          <path class="sash-piece" d={contourPath(piece.outline)} fill={leafPaint} />
         {/each}
       {:else if c.sashOuter}
-        <path d={contourPath(c.sashOuter)} fill={frameColor} class="sash-outline" />
+        <path d={contourPath(c.sashOuter)} fill={leafPaint} class="sash-outline" />
       {/if}
-      <path d={contourPath(inside ? c.rebate : c.day)} fill={frameColor} />
-      {#if inside && fit.beadHeight < c.rebateHeight}
-        <path d={contourPath(c.beadInner)} fill={frameColor} />
+      <path d={contourPath(visibleBead ? c.rebate : c.day)} fill={visibleBead?beadPaint:leafPaint} />
+      {#if visibleBead && fit.beadHeight < c.rebateHeight}
+        <path d={contourPath(c.beadInner)} fill={leafPaint} />
       {/if}
       <path d={contourPath(fit.beadHeight >= c.rebateHeight ? c.beadInner : c.day)} fill={glassColor} />
     </g>
   {:else}
   {@const beadInner = insetOpening(fit.rebate, fit.beadHeight)}
-  {@const inside = fit.beadPosition !== "buiten"}
-  {@const rim = inside ? fit.rebate : fit.day}
+  {@const visibleBead = fit.beadPosition === "buiten"}
+  {@const rim = visibleBead ? fit.rebate : fit.day}
   <g class="glazing-face" stroke={seamColor} pointer-events="none"
     clip-path={fit.systemSeals && fittedCells.get(cellIndex)?.hardwareLeaves?.[0]?.opensOutward ? `url(#${clipId}-cell-${cellIndex})` : null}>
     {#if fit.sashOuter}
-      <rect {...fit.sashOuter} fill={frameColor} class="sash-outline" />
+      <rect {...fit.sashOuter} fill={leafPaint} class="sash-outline" />
     {/if}
-    <!-- Inside elevation. The bead shoulder is visible on its installation
+    <!-- Outside elevation. The bead shoulder is visible on its installation
          side. An exterior bead is visible only where it projects past the stop. -->
-    <rect {...rim} fill={frameColor} />
-    {#if inside || beadInner.width < rim.width}
-      <rect {...beadInner} fill={beadInner.width > fit.day.width ? frameColor : glassColor} />
+    <rect {...rim} fill={visibleBead?beadPaint:leafPaint} />
+    {#if visibleBead || beadInner.width < rim.width}
+      <rect {...beadInner} fill={beadInner.width > fit.day.width ? beadPaint : glassColor} />
       {#if beadInner.width > fit.day.width}
         <rect {...fit.day} fill={glassColor} />
       {/if}
-      {#if inside}
+      {#if visibleBead}
         <path fill="none" d={beadSeams(rim, beadInner, fit.beadMitered)} />
       {/if}
     {:else}
@@ -922,19 +928,19 @@
       d={polygonPointsPath(geometry.trapezoidOuter) + " " + polygonPointsPath(geometry.trapezoidInner)}
       fill-rule="evenodd" fill={frameColor} stroke={seamColor} stroke-width="1" />
   {:else if geometry.framePolygons?.length}
-    {#each geometry.framePolygons as poly}
+    {#each geometry.framePolygons as poly,i}
       <!-- Stroke maakt de naad tussen de leden zichtbaar: de 45°-lasnaad bij
            PVC/alu-verstek, de haakse stuiknaad bij hout — zonder stroke oogt
            het kozijn als één massieve rand ("geen echte verbindingen"). -->
-      <polygon points={poly.map((p) => `${p[0]},${p[1]}`).join(" ")} fill={frameColor}
+      <polygon points={poly.map((p) => `${p[0]},${p[1]}`).join(" ")} fill={ralToHex(finish(kozijn,["top","bottom","left","right"][i]))}
                stroke="var(--editor-frame)" stroke-width="1" />
     {/each}
   {:else}
-    {#each geometry.frameRects as rect}
+    {#each geometry.frameRects as rect,i}
       <rect
         x={rect.x} y={rect.y}
         width={rect.width} height={rect.height}
-        fill={frameColor}
+        fill={ralToHex(finish(kozijn,["top","bottom","left","right"][i]))}
       />
     {/each}
   {/if}
@@ -967,17 +973,17 @@
   {#if geometry.curvedDividerTimber}
     {#each geometry.curvedDividerTimber as piece}
       {@const selected = $selectedMember?.type === (piece.vertical ? "divider_v" : "divider_h") && $selectedMember.index === piece.sourceIndex && $selectedMember.pieceIndex === piece.pieceIndex}
-      <path class="curved-divider" class:selected d={contourPath(piece.outline)} fill={frameColor}
+      <path class="curved-divider" class:selected d={contourPath(piece.outline)} fill={ralToHex(finish(kozijn,"divider"))}
         stroke={selected ? "var(--editor-selected)" : seamColor} stroke-width={selected ? 2 : 0.8}
         vector-effect="non-scaling-stroke" pointer-events="none" />
     {/each}
   {:else if geometry.curvedFrame}
     {#each geometry.curvedDividers as divider}
-      <path class="curved-divider" d={contourPath(divider)} fill={frameColor} pointer-events="none" />
+      <path class="curved-divider" d={contourPath(divider)} fill={ralToHex(finish(kozijn,"divider"))} pointer-events="none" />
     {/each}
   {:else if !kozijn?.layout}
     {#each [...geometry.vDividers, ...geometry.hDividers] as rect}
-      <rect {...rect} fill={frameColor} clip-path={customContour ? `url(#${clipId})` : null} pointer-events="none" />
+      <rect {...rect} fill={ralToHex(finish(kozijn,"divider"))} clip-path={customContour ? `url(#${clipId})` : null} pointer-events="none" />
     {/each}
   {/if}
 
@@ -986,7 +992,7 @@
     <!-- Free-subdivision layout (editable: click a vak, drag the dividers) -->
     {#if !geometry.curvedFrame}
       {#each layoutGeom.dividers as d}
-        <rect {...d.rect} fill={frameColor} pointer-events="none" />
+        <rect {...d.rect} fill={ralToHex(finish(kozijn,"divider"))} pointer-events="none" />
       {/each}
     {/if}
     {#each layoutGeom.leaves as l, leafIndex}
@@ -999,7 +1005,7 @@
         {@const lcy = r.y + r.height / 2}
         {@const fits = layoutFits(l, leafIndex)}
         {@const hitPath = cellHitPath(shape, r, fits)}
-        <path d={openingPath(shape, r)} fill={vullingFill(v.type)} stroke="var(--editor-frame)" stroke-width={1} pointer-events="none" />
+        <path d={openingPath(shape, r)} fill={v.type==="paneel"||v.type==="deur"?ralToHex(finish(kozijn,v.type==="paneel"?"panel":"door",leafIndex)):vullingFill(v.type)} stroke="var(--editor-frame)" stroke-width={1} pointer-events="none" />
         {@render sashSeat(fits[0], shape)}
         {#each fits as fit}
           {@render glazingFace(fit, "var(--editor-glass)", leafIndex)}
@@ -1026,7 +1032,7 @@
         <path d={hitPath} fill="transparent" class="vak-hit"
               onclick={(e) => selectLeaf(l.node.id, e)} role="button" tabindex="0"
               aria-label="Selecteer vak" onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
-        {#if l.node.id === selectedLeafId}
+        {#if $picked.includes(l.node.id)}
           <path d={shape ? hitPath : openingPath(null, insetOpening(r, 2))}
                 fill="none" stroke="var(--editor-selected, #D97706)" stroke-width={3 / zoom} pointer-events="none" />
         {/if}
@@ -1044,7 +1050,7 @@
         <rect x={r.x} y={r.y} width={r.width} height={r.height} fill="transparent" class="vak-hit"
               onclick={(e) => selectLeaf(l.node.id, e)} role="button" tabindex="0"
               aria-label="Selecteer borstwering" onkeydown={(e) => e.key === "Enter" && selectLeaf(l.node.id, e)} />
-        {#if l.node.id === selectedLeafId}
+        {#if $picked.includes(l.node.id)}
           <rect x={r.x + 2} y={r.y + 2} width={Math.max(1, r.width - 4)} height={Math.max(1, r.height - 4)}
                 fill="none" stroke="var(--editor-selected, #D97706)" stroke-width={3 / zoom} pointer-events="none" />
         {/if}
@@ -1109,17 +1115,22 @@
   {#each geometry.cellRects as cellRect}
     {@const r = cellRect.openingBounds ?? cellRect.rect}
     {@const cell = kozijn.cells?.[cellRect.cellIndex]}
-    {@const fits = cellFits(cellRect, cell, kozijn.frame, geometry)}
+    {@const insideDoor=kozijn.interior&&kozijn.cells.length===1&&cell?.panelType==="door"&&kozijn.studio?.doorFit}
+    {@const fits = insideDoor?[]:cellFits(cellRect, cell, kozijn.frame, geometry)}
+    {#if insideDoor}
+      {@const gap=kozijn.studio.gap??(insideDoor==="opdek"?20:22)}
+      <rect x={r.x} y={r.y} width={r.width} height={Math.max(0,r.height-gap)} fill={ralToHex(finish(kozijn,"door",0))} pointer-events="none"/>
+    {/if}
     {@const colors = cellColor(cellRect.cellIndex)}
-    {@const isSelected = $selectedCellIndex === cellRect.cellIndex}
+    {@const isSelected = $picked.includes(cellRect.cellIndex)}
     {@render sashSeat(fits[0], cellRect.openingContour)}
     {#each fits as fit}
-      {@render glazingFace(fit, cell?.panelFilling ? "var(--editor-panel)" : "var(--editor-glass)", cellRect.cellIndex)}
+      {@render glazingFace(fit, cell?.panelFilling ? ralToHex(finish(kozijn,"panel",cellRect.cellIndex)) : "var(--editor-glass)", cellRect.cellIndex)}
       {@render sealElevation(fit, cellRect, r, fit.contours?.sashOpensOutward ?? cellRect.hardwareLeaves?.[0]?.opensOutward ?? cell?.openingDirection === "outward")}
     {/each}
     <path
       d={cellHitPath(cellRect.openingContour, r, fits)}
-      fill={fits.length ? "transparent" : colors.fill}
+      fill={insideDoor||fits.length ? "transparent" : ["panel","door"].includes(cell?.panelType)?ralToHex(finish(kozijn,cell.panelType,cellRect.cellIndex)):colors.fill}
       stroke={isSelected ? "var(--editor-selected)" : fits.length ? "none" : colors.stroke}
       stroke-width={isSelected ? 3 : 1}
       class="cell"
@@ -1231,7 +1242,7 @@
       {@const width = kozijn?.cells?.[cellRect.cellIndex]?.roeden?.widthMm || 22}
       {#each cellRect.roeden as bar}
         <polyline class="roede" points={bar.points.map((p) => p.join(",")).join(" ")} fill="none"
-          stroke={frameColor} stroke-width={width} stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" />
+          stroke={ralToHex(finish(kozijn,"bars",cellRect.cellIndex))} stroke-width={width} stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" />
         <polyline points={bar.points.map((p) => p.join(",")).join(" ")} fill="none"
           stroke="var(--editor-frame-line, #6b5a3a)" stroke-width={1 / zoom} opacity="0.55" pointer-events="none" />
       {/each}
@@ -1287,7 +1298,7 @@
   {/if}
 
   <!-- Transparent member hit areas preserve the visible bead and sash overlap. -->
-  {#if !geometry.curvedTimber?.length && !geometry.framePolygons?.length}
+  {#if !geometry.curvedTimber?.length && (!geometry.framePolygons?.length||!kozijn.layout)}
   {#each geometry.frameRects as rect, i}
     {@const memberType = FRAME_MEMBER_NAMES[i]}
     {@const isSelected = $selectedMember?.type === memberType}
@@ -1320,9 +1331,8 @@
         <circle
           cx={cpx} cy={cpy}
           r={5 / zoom}
-          fill={jc}
-          opacity="0.7"
-          pointer-events="none"
+          fill={jc} opacity="0.85" style="cursor:pointer" role="button" tabindex="0" aria-label={"Hoek "+(ji+1)}
+          onclick={e=>{e.stopPropagation();choose("corner",ji,e)}} onkeydown={e=>e.key==="Enter"&&choose("corner",ji,e)}
         />
         {#if joint.jointType === "verstek"}
           {@const mLen = jfw2 * 0.6}

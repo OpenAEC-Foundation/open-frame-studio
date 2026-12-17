@@ -294,6 +294,11 @@ pub fn update_cell_glaslat(
 }
 
 #[wasm_bindgen]
+pub fn edit_frames(data:&str)->Result<(), String>{
+    with_project(|p|p.edit_frames(data))?
+}
+
+#[wasm_bindgen]
 pub fn update_kozijn_layout(id: &str, layout_json: &str) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
@@ -857,4 +862,11 @@ mod tests {
         assert_ne!(original["partIds"], duplicate["partIds"]);
         assert_eq!(duplicate["mark"], "K02");
     }
+}
+
+#[wasm_bindgen]
+pub fn preview_frame(data:&str)->Result<String,String>{
+    let k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
+    serde_json::to_string(&ofs_core::geometry::compute_2d_geometry(&k)).map_err(|e|e.to_string())
 }

@@ -657,7 +657,7 @@
     {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
       <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
         <details><summary>Weergave · sectionbox</summary>
-          {#each [["wall","Muur"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
+          {#each [["wall","Muur"],["carrier","Latten"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
             <label><input type="checkbox" checked={!hide.includes(pair[0])} onchange={e=>{hide=e.target.checked?hide.filter(r=>r!==pair[0]):[...hide,pair[0]];showSection()}}/>{pair[1]}</label>
           {/each}
           <label><input type="checkbox" checked={boxOn} onchange={()=>{boxOn=!boxOn;showSection()}}/>Sectionbox · mm naar binnen</label>

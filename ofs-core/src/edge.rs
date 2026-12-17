@@ -908,7 +908,8 @@ impl Aansluiting {
 
     pub fn check(&self) -> Result<(), String> {
         let wall = &self.wall;
-        for size in [wall.outer_leaf_mm, wall.negge_mm, wall.cavity_mm, wall.insulation_mm, wall.inner_leaf_mm] {
+        if wall.negge_mm.is_some_and(|v| !(-2000.0..=2000.0).contains(&v)){return Err("Negge buiten bereik".into())}
+        for size in [wall.outer_leaf_mm, wall.cavity_mm, wall.insulation_mm, wall.inner_leaf_mm] {
             if size.is_some_and(|v| !(v.is_finite() && (0.0..=2000.0).contains(&v))) {
                 return Err("Wand: een maat is geen bruikbaar getal".into());
             }

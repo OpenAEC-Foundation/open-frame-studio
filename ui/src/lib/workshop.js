@@ -28,7 +28,7 @@ export function capture(rows, profiles = []) {
       Vorm:stringify(f.shape), Materiaal:stringify(f.material),
       Wand:stringify(f.aansluiting || {}), Hoekverbindingen:stringify(f.cornerJoints || []),
       Vakindeling:stringify(k.layout || k.grid), Ornamenten:stringify(k.ornaments || []),
-      Afwerking:stringify([f.colorInside,f.colorOutside]), Vakgegevens:stringify(k.cells),
+      Afwerking:stringify([f.colorInside,f.colorOutside,...(k.studio?[k.studio]:[])]), Vakgegevens:stringify(k.cells),
     };
     for (const [i,side] of ["left","right","top","bottom"].entries()) {
       const ref = f[side+"Profile"] || (i===3 && f.sillProfile) || f.profile;

@@ -42,6 +42,8 @@ fn main() {
             commands::kozijn::set_frame_identity,
             commands::kozijn::set_hinge_routing,
             commands::kozijn::update_kozijn_dimensions,
+            commands::kozijn::preview_frame,
+            commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,
             commands::kozijn::update_frame_profile,

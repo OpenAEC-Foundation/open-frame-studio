@@ -12,7 +12,7 @@ export function memberRef(f,side){
 }
 export function berduLeaf(k){
   const f=k.frame;
-  if(!k.interior||!sections.has(f.profile?.id)||!f.profile.id.startsWith("berdu-")||
+  if(k.studio?.base||k.studio?.doorFit||!k.interior||!sections.has(f.profile?.id)||!f.profile.id.startsWith("berdu-")||
     f.sill||f.sillProfile||f.bottomProfile||f.jointsConfigured||k.layout||k.cells?.length!==1||
     k.cells[0].panelType!=="door"||f.shape?.shapeType!=="rectangular")return null;
   const h=f.outerHeight,w=f.outerWidth;

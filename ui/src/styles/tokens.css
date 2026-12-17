@@ -114,6 +114,7 @@
 
   --bg-app: var(--oa-frame);
   --bg-surface: var(--oa-panel);
+  --bg-panel: var(--oa-panel);
   --bg-surface-alt: var(--oa-frame);
   --bg-titlebar: var(--oa-frame);
   --bg-ribbon: var(--oa-panel);

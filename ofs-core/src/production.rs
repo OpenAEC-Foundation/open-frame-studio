@@ -1641,7 +1641,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     } else {
         rectangular_frame_cuts(kozijn, &profile_name)
     };
-    if kozijn.berdu_open_base() {
+    if kozijn.berdu_open_base() || kozijn.interior_threshold().is_some() {
         cut_list.retain(|c| c.member_type != MemberType::FrameBottom);
         // A three-sided frame has only a head joint on each jamb. Use the same
         // physical spans as the viewer, with the shop's usual blank allowance.
@@ -1662,6 +1662,17 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let arch_joints = arch_joints(&geometry, &cut_list);
     let mut glass_list = Vec::new();
     let mut hardware_list = Vec::new();
+    if kozijn.studio_door(){
+        let opdek=kozijn.studio["doorFit"]=="opdek";
+        for (i,c) in kozijn.cells.iter().enumerate(){
+            if c.panel_type==PanelType::Door {
+                hardware_list.push(HardwareListItem{cell_index:i,piece_id:None,
+                    component:if opdek{"Paumelle"}else{"Bladscharnier"}.into(),
+                    description:"Ontwerp · controleer draagvermogen, posities en leveranciersmal".into(),
+                    quantity:kozijn.studio["hingeCount"].as_u64().unwrap_or(3).clamp(2,4) as u32});
+            }
+        }
+    }
     let mut gasket_list = Vec::new();
     let mut panel_list = Vec::new();
     let mut glaslat_list = Vec::new();
@@ -2096,6 +2107,21 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // Read the same per-leaf fit as the drawing, including both halves of a stolp.
 
     let default_glazing = crate::kozijn::Glazing::default();
+    if kozijn.studio_door(){
+        let opdek=kozijn.studio["doorFit"]=="opdek";
+        let overlap=if opdek {16.5} else {14.};
+        let gap=kozijn.studio["gap"].as_f64().unwrap_or(if opdek {20.} else {22.});
+        panel_list.clear();
+        let width_mm=geometry.inner_rect.width+2.*overlap;
+        let height_mm=geometry.inner_rect.height+overlap-gap;
+        if height_mm>0.{
+            panel_list.push(PanelListItem {
+                piece_id:format!("{mark}-V1"),cell_index:0,width_mm,height_mm,quantity:1,
+                panel_type:format!("Ontwerp {} 40 mm · onderruimte {gap} mm · controleer bestelmaat",if opdek{"opdek (smalle zijde)"}else{"stomp"})
+            });
+        }
+        cut_list.retain(|c|!matches!(c.member_type,MemberType::SashTop|MemberType::SashBottom|MemberType::SashLeft|MemberType::SashRight));
+    }
     if let Some((width_mm,height_mm,thickness,gap))=kozijn.berdu_leaf(){
         panel_list.push(PanelListItem {
             piece_id:format!("{mark}-V1"),cell_index:0,width_mm,height_mm,quantity:1,
@@ -2104,7 +2130,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     }
     for cr in &geometry.cell_rects {
         // The supplier door is ordered as one leaf. Never cut a glazed sash for it.
-        if kozijn.berdu_open_base() || kozijn.provix_door_study(){continue;}
+        if kozijn.studio_door() || kozijn.berdu_open_base() || kozijn.provix_door_study(){continue;}
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
         if is_system && !mounted.is_some_and(|m|m.cell==cr.cell_index) {
             system::hardware(cr, cell, mark, &mut hardware_list);
@@ -2268,7 +2294,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     }
 
     // The RZ seal is optional and its order length is not the four-sided perimeter.
-    if !is_system && !kozijn.berdu_open_base() && !kozijn.provix_door_study() {
+    if !is_system && !kozijn.studio_door() && !kozijn.berdu_open_base() && !kozijn.provix_door_study() {
         let frame_perimeter = geometry
             .curved_frame
             .as_ref()
@@ -2348,7 +2374,20 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         .collect();
 
     // ── Connection to the wall ─────────────────────────────────
-    let aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+    let mut aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+    if let Some(h)=kozijn.interior_threshold(){
+        let wet=kozijn.studio["base"]=="wet";
+        if h>0. || kozijn.studio["batten"]!=false {
+            aansluiting_list.push(crate::edge::AansluitingItem{
+                piece_id:format!("{}-{}",mark,if h==0.{"STEL"}else{"DOR"}),
+                side:"Onder".into(),category:"Los hout".into(),
+                description:if h==0.{"Tijdelijke stellat · verwijderen na stellen"}else if wet{"Natte-celdorpel"}else{"Stofdorpel"}.into(),
+                material:if h==0.{"Vuren"}else if wet{"Composiet"}else{"Hardhout"}.into(),
+                width_mm:if h==0.{44.}else{kozijn.frame.frame_depth},thickness_mm:if h==0.{18.}else{h},
+                length_mm:geometry.inner_rect.width,quantity:1,delivery:"Af fabriek".into()
+            });
+        }
+    }
 
     if let Some(h)=&hs_installation {
         if let Some(m)=&h.installed {

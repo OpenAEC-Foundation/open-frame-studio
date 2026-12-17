@@ -140,6 +140,17 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
   }
   const supplier=side===3 && dts?.blocks?.length;
   const member = supplier ? {points:dts.section,name:dts.supplier+" "+dts.series+" / "+dts.article} : memberOutline(kozijn, side, profiles);
+  const door=kozijn.interior&&kozijn.studio?.doorFit&&!kozijn.layout&&kozijn.cells?.length===1&&kozijn.cells[0].panelType==="door"&&frame.shape?.shapeType==="rectangular";
+  const opdek=kozijn.studio?.doorFit==="opdek";
+  const out=kozijn.cells?.[0]?.openingDirection==="outward";
+  const height=opdek?19.5:17, seatDepth=opdek?25.5:45;
+  const foot=kozijn.studio?.base==="open"?0:["dust","wet"].includes(kozijn.studio?.base)?kozijn.studio.threshold??22:frame.frameWidth;
+  if(door){
+    const w=frame.frameWidth,d=frame.frameDepth;
+    member.points=side===3?rect(0,0,foot,d):[[0,0],[w,0],[w,d-seatDepth],[w-height,d-seatDepth],[w-height,d],[0,d]].map(([x,y])=>[x,out?d-y:y]);
+    member.rebate=null;
+    member.name=side===3?"Onderzijde "+foot+" mm":kozijn.studio.doorFit+" · "+height+" × "+seatDepth+" mm";
+  }
   const original = member.points;
   const kind = supplier ? "vlak" : edge?.randsponningType;
   member.points = withWallSide(original, kind, edge);
@@ -176,14 +187,21 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       push({ kind: "insulation", n: number({ kind: "insulation", detail: `${insulation} mm` }), points: rect(reveal - reach, innerAt - Math.min(insulation, cavity), reveal, innerAt) });
     }
     if (inner) push({ kind: "innerLeaf", n: number({ kind: "innerLeaf", detail: `${inner} mm` }), points: rect(reveal - reach, innerAt, reveal, innerAt + inner) });
-    if (!wall.neggeMm && outer) notes.push("negge");
+    if (wall.neggeMm==null && outer) notes.push("negge");
   } else {
     notes.push("noWall");
   }
 
   // ── the member ──
   const index=shapes.length;
-  const moving=supplier ? null : timberSection({kozijn,side,field,profiles,edge,member,W,D,push,number,notes});
+  if(door){
+    const edgeX=side===3?foot+(kozijn.studio.gap??(opdek?20:22)):W-height+3;
+    const z=D-seatDepth+2;
+    const outline=opdek&&side!==3?[[edgeX,z],[W+60,z],[W+60,z+40],[edgeX-10,z+40],[edgeX-10,z+23],[edgeX,z+23]]:rect(edgeX,z,Math.max(W,edgeX)+60,z+40);
+    push({kind:"doorLeaf",points:outline.map(([x,v])=>[x,out?D-v:v]),n:number({kind:"doorLeaf",detail:kozijn.studio.doorFit+" · 40 mm"})});
+    notes.push("schematic");
+  }
+  const moving=supplier||door ? null : timberSection({kozijn,side,field,profiles,edge,member,W,D,push,number,notes});
   const frameKind=moving?.low?"threshold":"frame";
   shapes.splice(index,0,{kind:frameKind,n:number({kind:frameKind,detail:moving ? W+" × "+D+" mm" : member.name || `${W}×${D}`}),points:member.points});
   if(supplier){
@@ -204,7 +222,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 
   const fit = field?.fit;
   const g = member.rebate;
-  if (fit && !fit.sashOuter && g?.width && g.depth) {
+  if (!door && fit && !fit.sashOuter && g?.width && g.depth) {
     const isOutside = g.position === "buiten" || (g.type ?? g.sponningType) === "buitensponning";
     const {day, glass, glassThickness:t, beadWidth:b, beadHeight:h, sealThickness:s} = fit;
     const cover = mm([day.x-glass.x,glass.x+glass.width-day.x-day.width,
@@ -235,7 +253,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       number({kind:"packing",detail:`${s} + ${t} + ${s} + ${b} = ${mm(t+2*s+b)} mm`});
       number({kind:"spare",detail:`${spare} mm`});
     }
-  } else if (field && !fit?.sashOuter) notes.push("noFixed");
+  } else if (!door && field && !fit?.sashOuter) notes.push("noFixed");
 
   // ── the carrier and the other timber ──
   if (c) {
@@ -361,7 +379,7 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 }
 
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const FILL = { frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
+export const FILL = { frame: "#d9b98a", carrier: "#b8864b", lat: "#b8864b", outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none" };
 const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4] };
 Object.assign(FILL, {pane:"#b6e4f5",bead:"#efcd91",gasket:"#253846"});
 Object.assign(FILL,{doorLeaf:"#d89c57",sash:"#e9b879",leafPanel:"#bd895c",heel:"#00816f",threshold:"#8c9daa"});

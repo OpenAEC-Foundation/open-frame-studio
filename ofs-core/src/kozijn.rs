@@ -123,8 +123,23 @@ impl Kozijn {
             && matches!(self.frame.shape.shape_type, ShapeType::Rectangular)
     }
 
+    pub fn studio_door(&self)->bool{
+        self.interior && self.frame.shape.shape_type==ShapeType::Rectangular &&
+        self.layout.is_none() && self.cells.len()==1 && self.cells[0].panel_type==PanelType::Door &&
+        matches!(self.studio["doorFit"].as_str(),Some("stomp"|"opdek"))
+    }
+    pub fn interior_threshold(&self)->Option<f64>{
+        if !self.interior || self.cells.len()!=1 || self.cells[0].panel_type!=PanelType::Door ||
+            self.layout.is_some() || self.frame.shape.shape_type!=ShapeType::Rectangular {return None}
+        match self.studio["base"].as_str()? {
+            "open"=>Some(0.),
+            "dust"|"wet"=>Some(self.studio["threshold"].as_f64().unwrap_or(22.).clamp(1.,80.)),
+            _=>None
+        }
+    }
+
     pub fn berdu_open_base(&self) -> bool {
-        self.interior && self.frame.profile.id.starts_with("berdu-rz200-")
+        self.studio["base"].is_null() && self.studio["doorFit"].is_null() && self.interior && self.frame.profile.id.starts_with("berdu-rz200-")
             && self.frame.sill.is_none() && self.frame.sill_profile.is_none()
             && self.frame.bottom_profile.is_none() && self.layout.is_none()
             && self.cells.len()==1 && self.cells[0].panel_type==PanelType::Door
@@ -352,6 +367,9 @@ impl Kozijn {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Kozijn {
+    /// Optional per-component finishes, handing and interior installation choices.
+    #[serde(default,skip_serializing_if="serde_json::Value::is_null")]
+    pub studio: serde_json::Value,
     pub id: Uuid,
     pub name: String,
     pub mark: String,
@@ -621,7 +639,7 @@ impl Kozijn {
                 }],
             },
             cells: vec![Cell::default()],
-            placement: Placement::default(),
+            studio: Default::default(), placement: Placement::default(),
             series_id: None,
             extensions: vec![],
             ornaments: vec![],
@@ -699,7 +717,7 @@ impl Kozijn {
                 }],
             },
             cells: vec![Cell::default_with_glazing(&sj.default_glazing)],
-            placement: Placement::default(),
+            studio: Default::default(), placement: Placement::default(),
             series_id: None,
             extensions: vec![],
             ornaments: vec![],
@@ -3179,5 +3197,98 @@ mod trim_part_tests {
         let numbers: Vec<usize> = k.made_trim_parts().map(|(n, _)| n).collect();
         assert_eq!(numbers, [1, 2]);
         assert!((k.trim_parts[1].volume_dm3() - 1.792).abs() < 1e-9);
+    }
+}
+
+impl Project {
+    /// Commit a single editor transaction, preserving project-owned profile definitions.
+    pub fn edit_frames(&mut self, data:&str)->Result<(),String>{
+        let edits:Vec<Kozijn>=serde_json::from_str(data).map_err(|e|e.to_string())?;
+        let mut staged=Vec::new();
+        for mut k in edits{
+            let i=self.kozijnen.iter().position(|old|old.id==k.id).ok_or("Onbekend kozijn")?;
+            if !k.frame.outer_width.is_normal() || !k.frame.outer_height.is_normal() ||
+                k.frame.outer_width<=0. || k.frame.outer_height<=0. || k.cells.is_empty() ||
+                k.cells.len()>10000 || k.frame.edges.len()>4 ||
+                (k.layout.is_none() && k.cells.len()!=k.grid.columns.len()*k.grid.rows.len()){
+                return Err("Ongeldige vakken of maatvoering".into())
+            }
+            if k.frame.frame_width != self.kozijnen[i].frame.frame_width {
+                k.fit_grid_to_frame();
+            }
+            if k.frame.frame_width<=0. || k.frame.frame_depth<=0. ||
+               k.inner_width()<=0. || k.inner_height()<=0. {return Err("Kozijn te klein voor deze profielset".into())}
+            k.frame.aansluiting.check()?;
+            for (side,edge) in k.frame.edges.clone().iter().enumerate(){
+                k.frame.set_edge_config(side,&serde_json::to_string(edge).map_err(|e|e.to_string())?)?;
+            }
+            k.frame.member_profiles=self.kozijnen[i].frame.member_profiles.clone();
+            let recalc=k.studio.as_object_mut().and_then(|o|o.remove("resolveHardware"));
+            if recalc==Some(serde_json::Value::Bool(true)) && !k.studio_door() {
+                let geom=crate::geometry::compute_2d_geometry(&k);
+                for rect in geom.cell_rects {
+                    let ix=rect.cell_index;
+                    let Some(cell)=k.cells.get(ix) else {continue};
+                    if !cell.panel_type.is_operable() || cell.hardware_set.as_ref().is_some_and(|s|!s.auto_selected) || !cell.hardware.is_empty(){continue}
+                    if k.frame.material.is_profile_system(){
+                        k.select_hardware(ix,None)?;
+                        continue;
+                    }
+                    let direction=match k.studio["cells"][ix.to_string()]["hinge"].as_str(){
+                        Some("right")=>Some(OpeningDirection::Right),
+                        Some("left")=>Some(OpeningDirection::Left),
+                        _=>cell.opening_direction
+                    };
+                    k.cells[ix].hardware_set=crate::hardware::default_hardware_set(
+                        cell.panel_type,direction,rect.rect.width,rect.rect.height,cell.glazing.thickness_mm,
+                        &k.frame.material,cell.hardware_set.as_ref().map(|s|s.security_class).unwrap_or_default()
+                    );
+                }
+            }
+            staged.push((i,k));
+        }
+        for (i,k) in staged{self.kozijnen[i]=k;}
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod studio_tests {
+    use super::*;
+    #[test]
+    fn edit_frame_preserves_handing_and_custom_paint(){
+        let mut p=Project::new("Buiten","02");
+        let mut k=p.add_new_kozijn(Kozijn::new("Raam","K1",1200.,1550.));
+        k.cells[0].change_panel_type(PanelType::TurnTilt,&k.frame);
+        k.studio=serde_json::json!({"resolveHardware":true,"cells":{"0":{"hinge":"right","colors":{"sash":{"outside":"RAL3005"}}}}});
+        p.edit_frames(&serde_json::to_string(&[k]).unwrap()).unwrap();
+        let k=&p.kozijnen[0];
+        assert_eq!(k.studio["cells"]["0"]["colors"]["sash"]["outside"],"RAL3005");
+        assert!(k.studio["resolveHardware"].is_null());
+        assert_eq!(k.cells[0].hardware_set.as_ref().unwrap().hinges.as_ref().unwrap().side,crate::hardware::HingeSide::Right);
+    }
+    #[test]
+    fn interior_threshold_and_batch_undo(){
+        let mut p=Project::new("Binnen","01");
+        let mut k=Kozijn::new("Deur","D1",1000.,2200.);
+        k.interior=true;
+        k.cells[0].change_panel_type(PanelType::Door,&k.frame);
+        let mut k=p.add_new_kozijn(k);
+        let original=serde_json::to_string(&p.kozijnen).unwrap();
+        k.studio=serde_json::json!({"base":"open","doorFit":"opdek","hingeCount":3});
+        p.edit_frames(&serde_json::to_string(&vec![&k]).unwrap()).unwrap();
+        let prod=crate::production::compute_production_data(&p.kozijnen[0]);
+        assert!(prod.aansluiting_list.iter().any(|a|a.piece_id.ends_with("-STEL")));
+        assert!(prod.glass_list.is_empty());
+        assert_eq!(prod.panel_list.len(),1);
+        assert!(prod.hardware_list.iter().any(|a|a.component=="Paumelle"));
+        assert_eq!(crate::geometry::compute_2d_geometry(&k).frame_rects[1].height,0.);
+        k.studio["base"]="dust".into();
+        assert_eq!(crate::geometry::compute_2d_geometry(&k).frame_rects[1].height,22.);
+        let bogus=Kozijn::new("Ander","V2",1200.,1600.);
+        assert!(p.edit_frames(&serde_json::to_string(&vec![&k,&bogus]).unwrap()).is_err());
+        assert_eq!(p.kozijnen[0].interior_threshold(),Some(0.));
+        p.edit_frames(&original).unwrap();
+        assert!(p.kozijnen[0].studio.is_null());
     }
 }

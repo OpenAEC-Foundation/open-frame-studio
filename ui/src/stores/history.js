@@ -93,45 +93,7 @@ export async function redo() {
  */
 async function restoreKozijn(snapshot) {
   try {
-    // Update dimensions (this also triggers cell rebuild in backend)
-    const updated = await invoke("update_kozijn_dimensions", {
-      id: snapshot.id,
-      width: snapshot.frame.outerWidth,
-      height: snapshot.frame.outerHeight,
-    });
-
-    const cornerSettings = JSON.stringify(snapshot.frame.cornerJoints ?? []);
-    if (updated.frame.jointsConfigured !== snapshot.frame.jointsConfigured ||
-        JSON.stringify(updated.frame.cornerJoints ?? []) !== cornerSettings) {
-      await invoke("update_corner_joints", {
-        id: snapshot.id, jointsJson: cornerSettings, configured: snapshot.frame.jointsConfigured ?? false,
-      });
-    }
-
-    // Restore cell types
-    for (let i = 0; i < snapshot.cells.length; i++) {
-      const cell = snapshot.cells[i];
-      await invoke("update_cell_type", {
-        id: snapshot.id,
-        cellIndex: i,
-        panelType: cell.panelType,
-        openingDirection: cell.openingDirection || null,
-      });
-    }
-
-    // Restore the free-subdivision layout tree ("null" clears it, so undoing
-    // the very first split also works)
-    await invoke("update_kozijn_layout", {
-      id: snapshot.id,
-      layoutJson: JSON.stringify(snapshot.layout ?? null),
-    });
-
-    if(JSON.stringify(snapshot.hingeRouting)!==JSON.stringify(updated.hingeRouting)){
-      await invoke("set_hinge_routing",{id:snapshot.id,jobJson:JSON.stringify(snapshot.hingeRouting??null)});
-    }
-    // Re-fetch the current state. Keep the snapshot's own layout tree rather
-    // than the backend echo: older backends strip vulling extras (glaslat/
-    // opensOutward/hardware) on the roundtrip, which would make undo lossy.
+    await invoke("edit_frames",{data:JSON.stringify([snapshot])});
     const final = await invoke("get_kozijn", { id: snapshot.id });
     currentKozijn.set({ ...final, layout: snapshot.layout ?? null });
 

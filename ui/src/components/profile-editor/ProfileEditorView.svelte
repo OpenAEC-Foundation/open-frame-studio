@@ -2,6 +2,8 @@
  import EdgeSets from "../panels/EdgeSets.svelte";
   import { _ } from "svelte-i18n";
   import ProfileLibrary from "./ProfileLibrary.svelte";
+  import Assembly from "./Assembly.svelte";
+  let assembly=false;
   import ProfileCanvas from "./ProfileCanvas.svelte";
   import ProfileParams from "./ProfileParams.svelte";
   import WorkspacePanel from "../shell/WorkspacePanel.svelte";
@@ -31,6 +33,8 @@
 
   <div class="pe-canvas-area">
     <ProfileToolbar />
+    <button class="assemble" onclick={()=>assembly=true}>Samenstelling · profielsets</button>
+    {#if assembly}<Assembly close={()=>assembly=false}/>{/if}
     <ProfileCanvas />
   </div>
 
@@ -42,6 +46,7 @@
 </div>
 
 <style>
+ .assemble{position:absolute;bottom:12px;left:8px;z-index:5;padding:8px;background:var(--bg-surface);border:1px solid var(--amber);border-radius:5px;color:var(--text-primary)}
   .profile-editor-view {
     display: flex;
     flex: 1;

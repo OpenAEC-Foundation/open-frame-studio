@@ -43,6 +43,7 @@ async function boot() {
   }
   const { mount } = await import("svelte");
   const App = (await import("./App.svelte")).default;
+  document.getElementById("app").replaceChildren();
   mount(App, { target: document.getElementById("app") });
 }
 

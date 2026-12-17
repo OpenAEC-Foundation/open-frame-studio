@@ -70,7 +70,7 @@
     const rect = containerEl.getBoundingClientRect();
     return {
       x: (clientX - rect.left - pan.x) / zoom,
-      y: (clientY - rect.top - pan.y) / zoom,
+      y: $editorBounds.minY+$editorBounds.maxY-(clientY - rect.top - pan.y) / zoom,
     };
   }
 
@@ -238,6 +238,7 @@
       <line x1="0" y1="-2000" x2="0" y2="2000"
         stroke="var(--text-muted)" stroke-width={0.8 / zoom} opacity="0.4" stroke-dasharray="{4 / zoom} {3 / zoom}" />
 
+      <g transform={"translate(0 "+($editorBounds.minY+$editorBounds.maxY)+") scale(1 -1)"}>
       <!-- Profile polygon -->
       {#if $editorVertices.length >= 3}
         {#if solids}
@@ -270,6 +271,7 @@
         {/if}
       {/if}
 
+      </g>
       <!-- Dimension labels -->
       {#if $editorVertices.length >= 3}
         <!-- Width -->
@@ -302,11 +304,15 @@
       {/if}
 
       <!-- Edge hit areas (for adding points) -->
+      <g transform={"translate(0 "+($editorBounds.minY+$editorBounds.maxY)+") scale(1 -1)"}>
       <EdgeSegments {zoom} {screenToModel} />
 
       <!-- Vertex handles -->
       <VertexHandles {zoom} {screenToModel} />
+      </g>
     </g>
+    <text x="50%" y="62" text-anchor="middle" fill="var(--text-primary)" font-size="12">BINNEN</text>
+    <text x="50%" y="97%" text-anchor="middle" fill="var(--text-primary)" font-size="12">BUITEN</text>
   </svg>
 
   <!-- Zoom indicator -->

@@ -887,3 +887,15 @@ pub fn calculate_thermal(
     let profiles = &project.custom_profiles;
     Ok(thermal::calculate_uw(kozijn, profiles))
 }
+
+#[tauri::command]
+pub fn edit_frames(state:tauri::State<'_,crate::state::AppState>, data:String)->Result<(),String>{
+    state.project.lock().map_err(|e|e.to_string())?.edit_frames(&data)
+}
+
+#[tauri::command]
+pub fn preview_frame(data:String)->Result<String,String>{
+    let k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
+    serde_json::to_string(&ofs_core::geometry::compute_2d_geometry(&k)).map_err(|e|e.to_string())
+}

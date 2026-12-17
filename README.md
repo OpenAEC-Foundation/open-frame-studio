@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.8
+# Open Frame Studio v2026.51.9
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,16 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.9 (2026-12-17)
+
+- De werkruimten zijn gegroepeerd. De 2D-editor en 3D-viewer blijven direct bereikbaar. Het contrast van de bediening in de donkere modus is verbeterd en het programma heeft een nieuw icoon.
+- Onder Productie kun je barcode-etiketten voor A4 en rollen indelen, vooraf bekijken en als sjabloon bewaren.
+- Kies binnen- en buitenkleuren per onderdeel en pas een opgeslagen kleurcombinatie toe op meerdere kozijnen. Het aanzicht toont standaard de buitenzijde.
+- Klik in de 2D-editor op een vak voor vrije indeling, vulling, glas en draairichting, op het hout voor profielkeuze en op een hoek voor de verbinding. Gebruik Ctrl+klik voor meerdere vakken en Ctrl+C en Ctrl+V om eigenschappen ook tussen compatibele kozijnen in hetzelfde project over te nemen.
+- Voor een rechthoekig binnenkozijn met één deur zijn stomp en opdek beschikbaar, met onder meer een stofdorpel of een open onderzijde met tijdelijke stellat voor productie.
+- De profieleditor toont buiten onderaan. Kies een sponningvorm en controleer de combinatie van kozijn, raam of deur, beglazing, latten en afdichting in de doorsnede. Stel de wandlagen, negge, spouwlatten en folies in en bewaar de samenstelling als profielset.
+- Sjablonen en sets blijven lokaal op het apparaat. Toegepaste kozijninstellingen worden in het project opgeslagen. Sponningvoorbeelden en schematisch beslag zijn ontwerphulpen. Controleer leveranciersmaten en boormallen vóór productie.
 
 ## Changelog v2026.51.8 (2026-12-17)
 

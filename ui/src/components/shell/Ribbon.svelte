@@ -209,9 +209,7 @@
         <button class="ribbon-btn" onclick={createInterior}>
           <BlueprintIcon name="frame.new" size={24} /><span>Binnenkozijn</span>
         </button>
-        <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>{activeWorkspaceView.set("kozijnstaat");setTimeout(()=>window.dispatchEvent(new Event("ofs-labels")),0)}}>
-          <BlueprintIcon name="frame.schedule" size={24} /><span>Barcodes</span>
-        </button>
+
         <button class="ribbon-btn" onclick={() => handleTemplate("single_turn_tilt")}>
           <BlueprintIcon name="frame.new-turn-tilt" size={24} />
           <span>{$_('ribbon.turnTilt')}</span>
@@ -478,6 +476,9 @@
         <button class="ribbon-btn" disabled title="G-code is niet vrijgegeven zonder gevalideerde producent- en machineconfiguratie">
           <BlueprintIcon name="frame.cnc" size={24} />
           <span>G-code niet vrijgegeven</span>
+        </button>
+        <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>{activeWorkspaceView.set("kozijnstaat");setTimeout(()=>window.dispatchEvent(new Event("ofs-labels")),0)}}>
+          <BlueprintIcon name="frame.schedule" size={24} /><span>Barcodes</span>
         </button>
         <button class="ribbon-btn" onclick={exportLabels}>
           <BlueprintIcon name="file.export" size={24} />

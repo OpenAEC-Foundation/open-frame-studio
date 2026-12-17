@@ -1,3 +1,5 @@
+import {aansluitDoorsnede} from "../../lib/aansluitDoorsnede.js";
+import {paintMeshes} from "./paintMeshes.js";
 import {routingCheck,berduLeaf,provixDoorStudy} from "../../lib/supplierSections.js";
 import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
 import {routeJamb,machineDoor} from "./jambRouting.js";
@@ -71,7 +73,7 @@ function getMaterialKey(material) {
 function getFrameColor(kozijn) {
   // #8: prefer the chosen RAL colour so the picked colour shows in 3D too;
   // fall back to the material's natural tint when no RAL is set.
-  const ral = kozijn?.frame?.colorInside;
+  const ral = kozijn?.frame?.colorOutside;
   if (ral) {
     const hex = ralToHex(ral);
     if (typeof hex === "string" && hex[0] === "#") return parseInt(hex.slice(1), 16);
@@ -423,6 +425,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
   if(route?.ivana?.receiverDepth)for(const y of route.centres)
     kozijnGroup.add(tag(securityPin(THREE,f,route,y),"hardware"));
+  const insideDoor=kozijn.interior&&!kozijn.layout&&kozijn.cells?.length===1&&kozijn.cells[0].panelType==="door"&&f.shape?.shapeType==="rectangular"?kozijn.studio:null;
+  const doorDetail=insideDoor?.doorFit;
   const berdu=berduLeaf(kozijn),provix=provixDoorStudy(kozijn);
   const baseMat = matKey.startsWith("wood(") ? "wood" : matKey; // wood|pvc|aluminum|wood_aluminum
   const miterCorners = baseMat === "aluminum" || baseMat === "pvc";
@@ -700,6 +704,23 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
   function addMember(rect, side, base, opts = {}, half = false) {
     if(!half && dts && side==="bottom") return;
+    if(!half && insideDoor && ["open","dust","wet"].includes(insideDoor.base)&&side==="bottom"){
+      if(rect.height>0)kozijnGroup.add(tag(makeBox({...rect,x:f.frameWidth,width:f.outerWidth-2*f.frameWidth},frameDepth,frameMat,0),"frame-member"));
+      return;
+    }
+    if(!half&&doorDetail&&side!=="bottom"){
+      const outside=kozijn.cells[0].openingDirection==="outward";
+      const [rise,seat]=doorDetail==="opdek"?[19.5,25.5]:[17,45];
+      const isHead=side==="top";
+      const back={...rect};
+      if(isHead)back.height-=rise;
+      else{back.width-=rise;if(side==="right")back.x+=rise}
+      if(back.width>0&&back.height>0&&frameDepth>seat){
+        kozijnGroup.add(tag(makeBox(back,seat,frameMat,(outside?-1:1)*(frameDepth-seat)/2),"frame-member"));
+        kozijnGroup.add(tag(makeBox(rect,frameDepth-seat,frameMat,(outside?1:-1)*seat/2),"frame-member"));
+        return
+      }
+    }
     if(!half && (side==="left"||side==="right")) rect=trimForNeut(rect);
     const { orientation, mirrored } = memberDefaults[side];
     const vertical = orientation === "v";
@@ -1262,6 +1283,24 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   const mount=study?.installed;
   const isLiftBay=job=>mount?.cell===job.cellIndex || dts?.track && Math.abs(job.rect.y+job.rect.height-f.outerHeight+dts.height)<1e-4;
   for (const job of cells) {
+    if(doorDetail){
+      const o=doorDetail==="opdek",r=job.rect,rise=(o?19.5:17)-3;
+      const gap=insideDoor.gap??(o?20:22);
+      const leaf={x:r.x-rise,y:r.y-rise,width:r.width+2*rise,height:r.height+rise-gap};
+      const sign=kozijn.cells[0].openingDirection==="outward"?-1:1;
+      const seat=o?25.5:45,thick=o?23:40;
+      if(leaf.height>0){
+        kozijnGroup.add(tag(makeBox(leaf,thick,doorMat,sign*(frameInner-seat+2+thick/2)),"door"));
+        if(o)kozijnGroup.add(tag(makeBox({x:leaf.x-10,y:leaf.y-10,width:leaf.width+20,height:leaf.height+10},17,doorMat,sign*(frameInner-seat+2+thick+8.5)),"door"));
+        const count=insideDoor.hingeCount||3,right=(insideDoor.cells?.[0]?.hinge||kozijn.cells[0].openingDirection)==="right";
+        for(let i=0;i<count;i++){
+          const barrel=new THREE.Mesh(new THREE.CylinderGeometry(o?7:5,o?7:5,o?65:76,16),new THREE.MeshStandardMaterial({color:0x939698,metalness:.65}));
+          barrel.position.set(right?leaf.x+leaf.width:leaf.x,-leaf.y-160-(leaf.height-320)*i/(count-1),sign*(frameInner+(o?16:4)));
+          kozijnGroup.add(tag(barrel,"hardware"));
+        }
+      }
+      continue
+    }
     if(provix){
       // Clearance model only. Detail 6 supplies no leaf order or sill dimensions.
       for(const [x,v,d] of [[53,0,64],[75,64,15]]){
@@ -1476,7 +1515,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const material = new THREE.LineBasicMaterial({ color: carved.technique === "cut_out" ? 0x2b2418 : 0x6b5a3a });
     kozijnGroup.add(tag(new THREE.LineSegments(lines, material), "carving"));
   }
-  if(!berdu&&!provix) addHardware(THREE,kozijnGroup,cells.filter(job=>!isLiftBay(job)),frameInner,frameDepth);
+  if(!doorDetail&&!berdu&&!provix) addHardware(THREE,kozijnGroup,cells.filter(job=>!isLiftBay(job)),frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {
     addSlab(contourPoints(stop.outer), [contourPoints(stop.inner)],
@@ -1495,6 +1534,30 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     { x: outer.x+outer.width, y: outer.y, width: 300, height: outer.height },
   ];
   const wall=f.aansluiting?.wall;
+  if(!curve&&!polygonDay){
+    for(let i=0;i<4;i++){
+      const e=f.edges?.[i];
+      if(!e||!(e.carrier||e.overig?.length||[e.folieBinnen,e.folieBuiten].some(v=>v&&v!=="geen")))continue;
+      const section=aansluitDoorsnede(kozijn,i,{profiles:profileList});
+      const shapes=section.shapes.filter(p=>["carrier","lat","folie"].includes(p.kind));
+      const outside=Math.max(0,-section.seat+(e.carrier?.height||0)+(e.stelruimteMm??5));
+      const strip=strips[[2,3,0,1][i]];
+      if(i<2){strip.width=Math.max(1,strip.width-outside);if(i===1)strip.x+=outside}
+      else{strip.height=Math.max(1,strip.height-outside);if(i===3)strip.y+=outside}
+      for(const sh of shapes){
+        const foil=sh.kind==="folie";
+        const mat=new THREE.MeshStandardMaterial({color:foil?0xba4330:0xc8995a});
+        const a=sh.points.map(([x,y])=>[[x,y],[-x,y],[y,x],[-y,x]][i]);
+        const pieces=foil?a.slice(1).map((p,j)=>[a[j],p]):[a];
+        for(const points of pieces){
+          const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+          const u=Math.min(...xs),v=Math.min(...zs),t=Math.max(.6,Math.max(...xs)-u),d=Math.max(.6,Math.max(...zs)-v);
+          const rect=i<2?{x:i?outer.width-u-t:u,y:0,width:t,height:outer.height}:{x:0,y:i===2?u:outer.height-u-t,width:outer.width,height:t};
+          kozijnGroup.add(tag(makeBox(rect,d,mat,v+d/2-frameInner),foil?"folie":"carrier"));
+        }
+      }
+    }
+  }
   const layers=[];
   if(!kozijn.interior && wall?.outerLeafMm>0 && wall.innerLeafMm>0 && wall.cavityMm>=0){
     const start=-frameInner-(wall.neggeMm||0);
@@ -1510,5 +1573,6 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip,d,mat,z0+d/2),"wall"));
   }
 
+  paintMeshes(THREE,kozijnGroup,kozijn,cells);
   return kozijnGroup;
 }

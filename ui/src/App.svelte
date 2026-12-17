@@ -59,7 +59,7 @@
     { id: "production", icon: "frame.production", component: ProductionListsView },
     { id: "calculation", icon: "frame.calculation", component: CalculationView },
     { id: "dashboard", icon: "field.dashboard", component: DashboardView },
-    { id: "layoutProto", icon: "frame.layout", component: LayoutProtoView },
+
     { id: "profiles", icon: "profile.editor", component: ProfileEditorView },
     { id: "planning", icon: "planning.production", component: PlanningView },
     { id: "energy", icon: "frame.energy", component: EnergyView },

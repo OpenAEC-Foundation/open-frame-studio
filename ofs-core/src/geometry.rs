@@ -655,9 +655,10 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     let dts=crate::dts::assembly(kozijn,&v_dividers,!frame_polygons.is_empty() || curved_frame.is_some(),wrong_direction);
     // The grid remains in its editable reference dimensions. Only the bottom
     // openings move. Update glass, door and divider geometry before fitting.
-    let extra=if kozijn.berdu_open_base() { fw } else {
+    let extra=if let Some(h)=kozijn.interior_threshold(){fw-h} else if kozijn.berdu_open_base() { fw } else {
         dts.as_ref().filter(|d|d.issue.is_none()).map_or(0.,|d|fw-d.height)
     };
+    if kozijn.interior_threshold().is_some(){frame_polygons.clear();}
     if extra!=0. {
         inner_rect.height+=extra;
         frame_rects[1].y+=extra;
@@ -681,6 +682,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         (cr.fit, cr.second_fit, mount) = crate::glazing_fit::glazing_fits(
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
+        if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
         if let Some(shape) = &frame_curve {
             let contour = shape.window(fw, &window);
             cr.opening_bounds = Some(contour.bounds());
