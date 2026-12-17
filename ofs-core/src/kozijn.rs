@@ -2321,6 +2321,14 @@ impl Project {
     /// Adds a kozijn the user just made, under a mark of its own (#15), and
     /// returns it as the project keeps it.
     pub fn add_new_kozijn(&mut self, mut kozijn: Kozijn) -> Kozijn {
+        if matches!(kozijn.frame.material, Material::Wood(_)) && !kozijn.frame.joints_configured
+            && matches!(kozijn.frame.shape.shape_type, ShapeType::Rectangular)
+            && crate::joint::effective_corner_joints(&kozijn.frame.corner_joints,false).is_none() {
+            kozijn.frame.corner_joints=vec![crate::joint::Joint{
+                joint_type:crate::joint::JointType::Contramal,through_member:crate::joint::ThroughMember::Dorpel,
+                pen_length:0.,angle:90.,..Default::default()
+            };4];
+        }
         kozijn.mark = self.free_mark(&kozijn.mark);
         self.add_kozijn(kozijn);
         self.kozijnen.last().cloned().expect("a kozijn was just added")

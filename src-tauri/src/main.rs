@@ -161,6 +161,7 @@ fn main() {
             commands::cnc::get_cnc_parts,
             // IFC import commands
             commands::import_ifc::import_ifc_file,
+            commands::import_ifc::add_ifc_frames,
             commands::import_ifc::restore_own_ifc_project,
             // Combination commands
             commands::combination::create_combination,

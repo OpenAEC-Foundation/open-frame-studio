@@ -7,6 +7,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IfcImportResult {
+    #[serde(default)]
+    pub candidates: Vec<IfcCandidate>,
     pub windows: Vec<ImportedWindow>,
     pub doors: Vec<ImportedDoor>,
     pub openings: Vec<ImportedOpening>,
@@ -90,7 +92,9 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
     let entities = parse_entities(content)?;
     let length_to_mm = length_unit_to_mm(&entities)?;
     let properties = collect_properties(&entities);
+    let index=Relations::read(&entities);
     let mut result = IfcImportResult {
+        candidates:Vec::new(),
         windows: Vec::new(),
         doors: Vec::new(),
         openings: Vec::new(),
@@ -110,6 +114,7 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
             "IFCWINDOW" | "IFCWINDOWSTANDARDCASE"
                 if object_props.get("CPset_31.Onderdeel").map(String::as_str) != Some("Ruit") =>
             {
+                result.candidates.push(index.candidate(id,&entities,length_to_mm,false));
                 result.windows.push(ImportedWindow {
                 guid,
                 name,
@@ -118,18 +123,20 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
                 properties: object_props,
                 })
             }
-            "IFCDOOR" | "IFCDOORSTANDARDCASE" => result.doors.push(ImportedDoor {
+            "IFCDOOR" | "IFCDOORSTANDARDCASE" => {
+                result.candidates.push(index.candidate(id,&entities,length_to_mm,true));
+                result.doors.push(ImportedDoor {
                 guid,
                 name,
                 height_mm: attr_length(entity, 8, length_to_mm),
                 width_mm: attr_length(entity, 9, length_to_mm),
                 properties: object_props,
-            }),
+            });},
             "IFCOPENINGELEMENT" => result.openings.push(ImportedOpening {
                 guid,
                 width_mm: None,
                 height_mm: None,
-                wall_guid: None,
+                wall_guid:index.walls.get(&id).and_then(|i|entities.get(i)).and_then(|w|attr_string(w,0)),
             }),
             "IFCELEMENTASSEMBLY" => result.assemblies.push(ImportedAssembly {
                 guid,
@@ -705,6 +712,9 @@ fn own_placement(
     if local.attrs.first().map(String::as_str) != Some("$") {
         return Err("IFC-herstel: geneste plaatsing wordt niet ondersteund".into());
     }
+    axis_placement(local,entities,to_mm)
+}
+fn axis_placement(local:&StepEntity,entities:&HashMap<u32,StepEntity>,to_mm:f64)->Result<crate::kozijn::Placement,String>{
     let axis_id = local
         .attrs
         .get(1)
@@ -1009,3 +1019,5 @@ mod tests {
             .contains("dubbel GlobalId"));
     }
 }
+
+include!("ifc_candidates.rs");

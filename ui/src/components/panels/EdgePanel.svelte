@@ -13,10 +13,10 @@
     nameForWidth, overigOf, withProfile,
   } from "../../lib/edgeLatten.js";
 
-  let { kozijn } = $props();
+  let { kozijn, initialSide=null } = $props();
 
   const SIDES = ["left", "right", "top", "bottom"];
-  let open = $state(null);
+  let open = $state(initialSide);
   let wallOpen = $state(false);
   let findings = $state([]);
   let sections = $derived(latProfiles($allProfiles));
@@ -109,7 +109,7 @@
 <div class="section">
   <h3>{$_("edge.title")}</h3>
 
-  <div class="side">
+  <div class="side" hidden={initialSide===3}>
     <button class="side-head" type="button" onclick={() => (wallOpen = !wallOpen)}>
       <span class="collapse-icon" class:open={wallOpen}>&#9656;</span>
       <strong>{$_("edge.wall")}</strong>
@@ -218,7 +218,7 @@
     {@const carrier = carrierOf(edge)}
     {@const overig = overigOf(edge)}
     {@const parts = edge?.parts || []}
-    <div class="side">
+    <div class="side" hidden={initialSide===3 && side!==3}>
       <button class="side-head" type="button" onclick={() => (open = open === side ? null : side)}>
         <span class="collapse-icon" class:open={open === side}>&#9656;</span>
         <strong>{$_("edge.side." + name)}</strong>
@@ -226,6 +226,7 @@
       </button>
 
       {#if open === side}
+        {#if initialSide===3 && side===3}<AansluitDoorsnede {kozijn} {side}/>{/if}
         <p class="sub">{$_("edge.carrier")}</p>
         <div class="field-row">
           <label>{$_("edge.carrierKind")}
@@ -247,6 +248,14 @@
           {/if}
         </div>
         {#if carrier}
+          <label>Dieptepositie drager vanaf buitenvlak (mm)
+            <input type="number" step="0.1" min="-1000" max="1000" value={carrier.offsetMm??0} onchange={e=>patchCarrier(side,{offsetMm:number(e)})}/>
+          </label>
+          {@const bridge=(wall.outerLeafMm??0)+(wall.cavityMm??0)-(wall.neggeMm??0)-(carrier.offsetMm??0)}
+          {#if bridge>0&&bridge<=1000&&wall.innerLeafMm}
+            <button type="button" onclick={()=>patchCarrier(side,{width:bridge})}>Tot binnenblad · {+bridge.toFixed(2)} mm</button>
+            <small>Overlap binnenblad {+(carrier.width-bridge).toFixed(2)} mm · controleer oplegging</small>
+          {/if}
           <div class="field-row">
             <label>{$_("edge.width")}
               <input type="number" min="1" value={carrier.width} onchange={(e) => patchCarrier(side, { width: number(e) })} /></label>
@@ -378,9 +387,9 @@
           </div>
         {/each}
         <CoreDoorsnede {kozijn} {side} />
-        <details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
+        {#if side!==3 || initialSide!==3}<details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
           <AansluitDoorsnede {kozijn} {side} />
-        </details>
+        </details>{/if}
         <div class="field-row buttons">
           {#if parts.length < MAX_PARTS}
             <button class="convert-btn" type="button" onclick={() => save(side, { parts: [...parts, defaultPart(side === 3 ? "waterslag" : side === 2 ? "lood" : "overig")] })}>+ {$_("edge.addPart")}</button>

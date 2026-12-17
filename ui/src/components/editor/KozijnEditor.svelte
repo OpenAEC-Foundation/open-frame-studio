@@ -1,5 +1,5 @@
 <script>
-  import { createKozijn, currentKozijn, currentGeometry, selectedCellIndex, updateGridSizes, addColumn, addRow, setKozijnLayout } from "../../stores/kozijn.js";
+  import { setFrameIdentity, createKozijn, currentKozijn, currentGeometry, selectedCellIndex, updateGridSizes, addColumn, addRow, setKozijnLayout } from "../../stores/kozijn.js";
   import { fileOpen } from "../../lib/project-actions.js";
   import { hostFileRef } from "../../stores/project.js";
   import BlueprintIcon from "../shell/BlueprintIcon.svelte";
@@ -304,8 +304,11 @@
     <div class="empty-state">
       <h2>{$_("workspace.emptySelection")}</h2>
       <div class="empty-actions">
-        <button class="primary" disabled={$hostFileRef?.readOnly} onclick={() => createKozijn($_("ribbon.newKozijn"))}>
-          <BlueprintIcon name="frame.new" />{$_("ribbon.newKozijn")}
+        <button class="primary" disabled={$hostFileRef?.readOnly} onclick={() => createKozijn("Buitenkozijn")}>
+          <BlueprintIcon name="frame.new" />Buitenkozijn
+        </button>
+        <button disabled={$hostFileRef?.readOnly} onclick={async()=>{await createKozijn("Binnenkozijn");await setFrameIdentity({interior:true})}}>
+          <BlueprintIcon name="frame.new" />Binnenkozijn
         </button>
         <button onclick={fileOpen}><BlueprintIcon name="file.open" />{$_("backstage.open")}</button>
       </div>

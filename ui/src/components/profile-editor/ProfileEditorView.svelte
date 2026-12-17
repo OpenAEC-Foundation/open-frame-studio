@@ -1,4 +1,5 @@
 <script>
+ import EdgeSets from "../panels/EdgeSets.svelte";
   import { _ } from "svelte-i18n";
   import ProfileLibrary from "./ProfileLibrary.svelte";
   import ProfileCanvas from "./ProfileCanvas.svelte";
@@ -35,6 +36,7 @@
 
   <WorkspacePanel side="right" width={280} label={$_("workspace.properties")} open={compact ? openPanel === "right" : showProperties}
     ontoggle={() => { if (compact) openPanel = openPanel === "right" ? null : "right"; else showProperties = !showProperties; }}>
+    <EdgeSets/>
     <ProfileParams />
   </WorkspacePanel>
 </div>

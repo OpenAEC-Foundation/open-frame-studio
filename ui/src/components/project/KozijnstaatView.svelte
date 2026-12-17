@@ -65,6 +65,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   }
 </script>
+<svelte:window onofs-labels={()=>labelsOpen=true}/>
 
 <div class="kozijnstaat">
   <div class="switch">

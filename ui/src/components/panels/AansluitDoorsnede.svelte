@@ -170,6 +170,15 @@
   {#if side===3 && (kozijn.frame.material?.wood || edge?.dtsArticle)}
     <div class="dts">
       <label>Onderdorpel · stijl {kozijn.frame.frameWidth} × {kozijn.frame.frameDepth} mm
+        <label>Neutset DTS · kiest bijbehorende H67-dorpel
+          <select disabled={busy || $hostFileRef?.readOnly} value={edge?.dtsArticle||""} onchange={e=>selectDts(e.currentTarget.value)}>
+            <option disabled value="">Links / tussen 67 / rechts</option>
+            <option value="464400">BI51 · 464410 / 464414 / 464411</option>
+            <option value="464401">BI57 · 464412 / 464416 / 464413</option>
+            <option value="464405">BU67 · 464420 / 464425 / 464421</option>
+            <option value="464406">BU72 · 464550 / 464554 / 464551</option>
+          </select>
+        </label>
         <select aria-label="Leveranciersprofiel onderdorpel" disabled={busy || $hostFileRef?.readOnly} value={edge?.dtsArticle??""} onchange={e=>selectDts(e.currentTarget.value)}>
           <option value="">Eigen kozijnprofiel</option>
           <optgroup label="Hefschuif · beide richtingen">

@@ -1,3 +1,4 @@
+import {checkSeat,beadContour} from "./woodGlazing.js";
 // The section of a connection, generated from the model: the member of the
 // frame, its carrier and other timber, the water layer, the foils, the seal
 // in each plane and the wall as far as it is known. Nothing is drawn by hand;
@@ -219,7 +220,12 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       const part = (kind,x0,x1,y0,y1,detail) => push({kind,
         n: detail ? number({kind,detail}) : null,points:rect(x0,y(y0),x1,y(y1))});
       part("pane",W-cover,W+45,s,s+t,`V${field.cellIndex+1} · ${t} mm`);
-      part("bead",W-g.depth,W-g.depth+h,t+2*s,t+2*s+b,`${b} × ${h} mm`);
+      const timber=frame.material?.wood && !kozijn.interior;
+      if(timber){
+        const seat=checkSeat({depth:D,pocket:g.width,height:g.depth,glass:t,seal:s,bead:b,outside:isOutside,clearance,bottom:side===3});
+        if(!seat.ok) notes.push("glazingSize");
+        push({kind:"bead",n:number({kind:"bead",detail:b+" × "+h+" mm · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"}),points:beadContour(W-g.depth,W-g.depth+h,h,b,v=>y(t+2*s+v))});
+      }else part("bead",W-g.depth,W-g.depth+h,t+2*s,t+2*s+b,`${b} × ${h} mm`);
       if (s>0) {
         part("gasket",W-cover,W,0,s,null);
         part("gasket",W-cover,W-g.depth+h,t+s,t+2*s,null);
@@ -282,7 +288,8 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
       kind: "folie", line: true,
       dash: type === "dampopen" ? "5 2" : type === "vochtvariabel" ? "1.5 2" : null,
       n: number({ kind: "folie." + type, detail: place, delivery: who("folie") }),
-      points: [[reveal - 25, y], [0, y]],
+      points: [[0,y],[reveal-(place==="buiten"?2:5),y],[reveal-(place==="buiten"?2:5),
+        cavity>0?outer-negge+cavity*(place==="buiten"?.25:.75):y+(place==="buiten"?50:-50)]],
     });
   }
 

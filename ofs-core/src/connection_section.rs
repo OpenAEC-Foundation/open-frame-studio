@@ -799,7 +799,12 @@ impl Frame {
                     _ => None,
                 };
                 let n = number(format!("{} {}, {}", text(lang, "leg.folie"), text(lang, folie_key(folie)), text(lang, &format!("plane.{place}"))), who(supply.folie), &mut legend);
-                shapes.push(SectionShape { kind: ShapeKind::Folie, n: Some(n), line: true, dash, points: vec![[reveal - 25.0, y], [0.0, y]] });
+                shapes.push(SectionShape { kind: ShapeKind::Folie, n: Some(n), line: true, dash, points: {
+                    let end=if cavity>0.0 {outer-negge+if place=="buiten" {0.25*cavity} else {0.75*cavity}}
+                        else if place=="buiten" {y+50.} else {y-50.};
+                    let x=if place=="buiten" {reveal-2.} else {reveal-5.};
+                    vec![[0.,y],[x,y],[x,end]]
+                } });
             }
         }
 

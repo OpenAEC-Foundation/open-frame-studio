@@ -198,10 +198,10 @@ export async function exportIfcWithLod(lod) {
   if (check.downgraded) toast.warning(check.message);
 }
 
-export async function exportIfcProjectWithLod(lod) {
+export async function exportIfcProjectWithLod(lod,ids=null) {
   const p = get(project);
   if (!p?.kozijnen?.length) return;
-  const check = ifcPreflight(p.kozijnen, lod, { allowLodFallback: true });
+  const check = ifcPreflight(ids?p.kozijnen.filter(k=>ids.includes(k.id)):p.kozijnen, lod, { allowLodFallback: true });
   if (ifcRefused(check)) return;
   lod = check.lod;
   const { save } = await getSaveDialog();
@@ -210,7 +210,7 @@ export async function exportIfcProjectWithLod(lod) {
     defaultPath: "project.ifc",
   });
   if (!path) return;
-  const result = await api("export_ifc_project", { outputPath: path, lod: String(lod) });
+  const result = await api("export_ifc_project", { outputPath: path, lod: String(lod),ids });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: `Project IFC LOD${lod}`, path } }));
   if (check.downgraded) toast.warning(check.message);
@@ -273,7 +273,7 @@ export async function importIfcFile() {
   const assemblies = parsed.assemblies?.length ?? 0;
   const parts = parsed.assemblies?.reduce((sum, assembly) => sum + (assembly.parts?.length ?? 0), 0) ?? 0;
   toast.success(`IFC gelezen: ${parsed.windows?.length ?? 0} ramen, ${parsed.doors?.length ?? 0} deuren, ${assemblies} samenstellingen, ${parts} onderdelen.`);
-  return parsed;
+  return {...parsed,filePath:path};
 }
 
 export async function restoreOwnIfcProject() {

@@ -28,11 +28,21 @@ pub async fn export_ifc(
 
 #[tauri::command]
 pub async fn export_ifc_project(
+    ids: Option<Vec<String>>,
     state: State<'_, AppState>,
     output_path: String,
     lod: Option<String>,
 ) -> Result<String, String> {
-    let project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    let mut project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    if let Some(selected) = ids {
+        project
+            .kozijnen
+            .retain(|k| selected.contains(&k.id.to_string()));
+        if project.kozijnen.is_empty() || project.kozijnen.len() != selected.len() {
+            return Err("IFC-selectie is gewijzigd".into());
+        }
+        project.combinations.clear();
+    }
     ofs_core::export::ifc::generate_project_ifc_with_lod(
         &project,
         &output_path,

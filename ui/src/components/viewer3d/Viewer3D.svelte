@@ -143,7 +143,24 @@
 
   let axis=$state("y"), cutMM=$state(0), reverse=$state(false);
   const extent=$derived($currentKozijn?.frame[{x:"outerWidth",y:"outerHeight",z:"frameDepth"}[axis]] || 1);
+  import {sliceModel,printBook} from "../../lib/detailBook.js";
+  let boxOn=$state(false),insets=$state([0,0,0,0,0,0]),hide=$state([]),pages=$state([]),title=$state(""),angle=$state(0),originY=$state(0),failure=$state("");
+  const suppressed=new WeakSet();
+  function addSheet(){
+    try{
+      sectionCaps.visible=false;
+      const pos=axis==="y"?extent-cutMM:axis==="x"?cutMM:cutMM-extent/2;
+      const name=[$currentKozijn.mark,title,axis.toUpperCase()+" "+cutMM+" mm",axis==="x"?angle+"° · Y "+originY:""].join(" ");
+      pages.push({name,...sliceModel(THREE,kozijnGroup,axis,pos,axis==="x"?angle:0,originY)});
+      failure="";
+    }catch(e){failure=String(e)}finally{if(sectionCaps)sectionCaps.visible=true}
+  }
   function showSection(){
+    if(!renderer||!kozijnGroup)return;
+    kozijnGroup.traverse(o=>{
+      if(suppressed.has(o)){o.visible=true;suppressed.delete(o)}
+      if(o.visible&&hide.includes(o.userData.role)){suppressed.add(o);o.visible=false}
+    });
     renderer.clippingPlanes=[];
     if(gridHelper)gridHelper.visible=!sectionOn;
     if(sectionCaps){
@@ -158,6 +175,14 @@
       sectionCaps=sectionCapsAt(THREE,kozijnGroup,position,axis,true);
       kozijnGroup.add(sectionCaps);
       renderer.clippingPlanes=[sectionPlane(THREE,kozijnGroup,axis,axis==="y"?-position:position,axis==="y"?!reverse:reverse)];
+    }
+    if(boxOn){
+      const f=$currentKozijn.frame;
+      [f.outerWidth,f.outerHeight,f.frameDepth].forEach((size,i)=>{
+        const lo=Math.max(0,Math.min(size-1,insets[2*i]||0)),hi=Math.max(0,Math.min(size-lo-1,insets[2*i+1]||0));
+        const start=[0,-size,-size/2][i];
+        renderer.clippingPlanes.push(sectionPlane(THREE,kozijnGroup,"xyz"[i],start+lo,i!==2),sectionPlane(THREE,kozijnGroup,"xyz"[i],start+size-hi,i===2));
+      });
     }
     requestRender();
   }
@@ -631,6 +656,26 @@
     {/if}
     {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
       <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
+        <details><summary>Weergave · sectionbox</summary>
+          {#each [["wall","Muur"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
+            <label><input type="checkbox" checked={!hide.includes(pair[0])} onchange={e=>{hide=e.target.checked?hide.filter(r=>r!==pair[0]):[...hide,pair[0]];showSection()}}/>{pair[1]}</label>
+          {/each}
+          <label><input type="checkbox" checked={boxOn} onchange={()=>{boxOn=!boxOn;showSection()}}/>Sectionbox · mm naar binnen</label>
+          {#if boxOn}{#each ["Links","Rechts","Onder","Boven","Buiten","Binnen"] as s,i}
+            <label>{s}<input type="number" min="0" value={insets[i]} onchange={e=>{insets[i]=Math.max(0,+e.target.value);showSection()}}/></label>
+          {/each}{/if}
+        </details>
+        <details><summary>Detailboek A4 ({pages.length})</summary>
+          {#if sectionOn}
+           <input placeholder="Detailnaam" maxlength="48" bind:value={title}/>
+           {#if axis==="x"}<label>Boekhoek ° <input type="number" bind:value={angle}/></label>
+           <label>Y van boven <input type="number" bind:value={originY}/></label>{/if}
+           <button onclick={addSheet}>Snede toevoegen</button>
+           <div>Volledige snede zonder box · hoek alleen op blad</div>
+          {:else}Open eerst Doorsnede.{/if}
+          {#each pages as sheet,i}<div>{sheet.name} <button onclick={()=>pages.splice(i,1)}>Verwijder</button></div>{/each}
+          <button disabled={!pages.length} onclick={()=>printBook(pages)}>Afdrukken / PDF</button> {failure}
+        </details>
         <button onclick={homeView}>{$currentKozijn.interior?"Zijde A":"Buitenaanzicht"}</button>
         <button aria-pressed={sectionOn} onclick={toggleSection}>{sectionOn?"Snede sluiten":"Doorsnede"}</button>
         {#if sectionOn}
@@ -651,6 +696,10 @@
 {/if}
 
 <style>
+  .section-tools details[open]{padding:10px;box-shadow:0 3px 14px #0002}
+  .section-tools details input,.section-tools details button{background:var(--bg-panel);color:inherit;border:1px solid var(--border-color);border-radius:4px;padding:4px;margin:3px}
+  .section-tools details button:hover{border-color:var(--amber)}
+  .section-tools details{max-width:320px;max-height:42vh;overflow:auto} .section-tools label{display:inline-flex;align-items:center;margin:3px} .section-tools summary{cursor:pointer}
   .section-tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;pointer-events:none}
   .section-tools>*{pointer-events:auto;background:var(--bg-panel,white);color:var(--text-primary,#234);padding:5px;border:1px solid var(--border-color);border-radius:4px}
   .section-tools input[type=number]{width:75px}

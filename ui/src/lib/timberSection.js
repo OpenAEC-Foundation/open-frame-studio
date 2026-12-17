@@ -1,3 +1,4 @@
+import {checkSeat,beadContour} from "./woodGlazing.js";
 // Local x runs towards the daylight opening. y runs from outside to inside.
 // Principles from KVT 12.05, 13.02, 14.02. No machining paths or product ratings.
 export const detailDefaults = {
@@ -208,14 +209,16 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
       solid("spacer",rect(end-cover,lower,end-cover+5,upper));
     }
   }
-  solid(panel?"panelBead":"bead",rect(end-glassHeight,z(fillEnd+seal),beadEnd,z(fillEnd+seal+fit.beadWidth)),
-    fit.beadWidth+" × "+fit.beadHeight+" mm");
+  const seat=checkSeat({depth,pocket,height:glassHeight,glass:thickness,seal,bead:fit.beadWidth,outside:outsideGlass,clearance:glassHeight-cover,bottom});
+  solid(panel?"panelBead":"bead",panel?rect(end-glassHeight,z(fillEnd+seal),beadEnd,z(fillEnd+seal+fit.beadWidth)):
+    beadContour(end-glassHeight,beadEnd,fit.beadHeight,fit.beadWidth,v=>z(fillEnd+seal+v)),
+    fit.beadWidth+" × "+fit.beadHeight+" mm"+(panel||k.interior?"":" · oplegging "+mm(seat.bearing)+" / min. "+seat.minSeat+" · achterhout "+mm(seat.remaining)+(seat.minBack?" / min. "+seat.minBack:"")+" mm"));
   solid("gasket",rect(end-cover,z(0),end,z(seal)));
   solid("gasket",rect(end-cover,z(fillEnd),beadEnd,z(fillEnd+seal)));
   if(!panel) {
     add("clearance",mm(glassHeight-cover)+" mm");
     add("cover",cover+" mm");
-    if (glassHeight<17 || glassHeight-cover<4.999) notes.push("glazingSize");
+    if (!k.interior && !seat.ok) notes.push("glazingSize");
     if(!outsideGlass) {
       solid("heel",rect(end-glassHeight,z(fillEnd),end-glassHeight+3,z(fillEnd+seal)));
       add("heel","KVT 12.12");

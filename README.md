@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.7
+# Open Frame Studio v2026.51.8
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,14 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.8 (2026-12-17)
+
+- Basis, Randen en voor hout ook Dorpel, Sierdelen en Verbinding. Nieuwe rechthoekige houtkozijnen gebruiken standaard contramal met deuvels. Controleer de boormal apart.
+- Binnen- en buitenkeuze bij nieuw kozijn. Randsets in de profieleditor, dragerdiepte, folies, gekoppelde DTS-neutsets. KVT 12.2 controle van oplegging en achterhout in de aansluitdetails. Geen productievrijgave.
+- Inkoop toont glasmaten, een lokale productbibliotheek en filters. Barcodes staan bij Nieuw kozijn en de Kozijnstaat.
+- 3D met zichtfilters en sectionbox. Detailboek met tijdelijke sneden per viewersessie, één per liggend A4. Print op 100%. De box begrenst de weergave, de snede gebruikt het volledige zichtbare model.
+- Desktop IFC-selectie leest IFC4-ramen en deuren met maat en rechtopstaande lokale plaatsing. Controleer buitenblad, negge, beglazing en vakken voor verdere uitwerking. Export van alle projectkozijnen of een selectie behoudt projectposities, zonder de oorspronkelijke gebouwonderlegger.
 
 ## Changelog v2026.51.7 (2026-12-16)
 

@@ -1494,10 +1494,21 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     { x: outer.x-300, y: outer.y, width: 300, height: outer.height },
     { x: outer.x+outer.width, y: outer.y, width: 300, height: outer.height },
   ];
+  const wall=f.aansluiting?.wall;
+  const layers=[];
+  if(!kozijn.interior && wall?.outerLeafMm>0 && wall.innerLeafMm>0 && wall.cavityMm>=0){
+    const start=-frameInner-(wall.neggeMm||0);
+    const inner=start+wall.outerLeafMm+(wall.cavityMm||0);
+    const insulation=Math.min(wall.insulationMm||0,wall.cavityMm||0);
+    layers.push([start,wall.outerLeafMm,wallMat],[inner,wall.innerLeafMm,new THREE.MeshStandardMaterial({color:0xbac2ca})]);
+    if(insulation>0) layers.push([inner-insulation,insulation,new THREE.MeshStandardMaterial({color:0xe7c779})]);
+  }else layers.push([wallStart,wallDepth,wallMat]);
+  for(const [z0,d,mat] of layers){
   if (curve || polygonDay) {
     const x0 = outer.x-300, x1 = outer.x+outer.width+300, y0 = outer.y-200, y1 = outer.y+outer.height+200;
-    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], wallStart, wallDepth, wallMat, "wall");
-  } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip, wallDepth, wallMat, wallStart+wallDepth/2), "wall"));
+    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], z0,d,mat,"wall");
+  } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip,d,mat,z0+d/2),"wall"));
+  }
 
   return kozijnGroup;
 }

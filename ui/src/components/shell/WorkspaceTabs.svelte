@@ -4,6 +4,10 @@
   import BlueprintIcon from "./BlueprintIcon.svelte";
 
   let { views } = $props();
+  $effect(()=>{
+    const id=$activeWorkspaceView;
+    requestAnimationFrame(()=>document.getElementById("tab-"+id)?.scrollIntoView({block:"nearest",inline:"nearest"}));
+  });
 
   function navigate(event, index) {
     let next;
@@ -36,10 +40,12 @@
   .workspace-tabs {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width:thin;
     gap: 0 2px;
     max-height: min(24vh, 150px);
-    overflow-y: auto;
+    overflow-y: hidden;
     padding: 0 var(--oa-space-sm);
     background: var(--oa-docbar);
     border-bottom: 1px solid var(--oa-border);
