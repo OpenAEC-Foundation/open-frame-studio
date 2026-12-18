@@ -1,0 +1,451 @@
+{
+  "frame": "7edacd42-9087-4e62-85be-30c076f2b64c",
+  "mark": "P6",
+  "count": 1,
+  "cuts": [
+    {
+      "pieceId": "P6-SL",
+      "memberType": "frame_left",
+      "profileName": "Proefprofiel 70 x 180",
+      "material": "Kunststof",
+      "netLengthMm": 2160,
+      "grossLengthMm": 2312,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-SR",
+      "memberType": "frame_right",
+      "profileName": "Proefprofiel 70 x 180",
+      "material": "Kunststof",
+      "netLengthMm": 2160,
+      "grossLengthMm": 2312,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-DB",
+      "memberType": "frame_top",
+      "profileName": "Proefprofiel 70 x 180",
+      "material": "Kunststof",
+      "netLengthMm": 3060,
+      "grossLengthMm": 3212,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-DO",
+      "memberType": "frame_bottom",
+      "profileName": "Proefprofiel 70 x 180",
+      "material": "Kunststof",
+      "netLengthMm": 3060,
+      "grossLengthMm": 3212,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-L-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1972,
+      "grossLengthMm": 2164,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-L-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1972,
+      "grossLengthMm": 2164,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-L-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1344,
+      "grossLengthMm": 1536,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-L-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1344,
+      "grossLengthMm": 1536,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-R-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1972,
+      "grossLengthMm": 2164,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-R-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1972,
+      "grossLengthMm": 2164,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-R-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1344,
+      "grossLengthMm": 1536,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    },
+    {
+      "pieceId": "P6-V1-R-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 76",
+      "material": "Kunststof",
+      "netLengthMm": 1344,
+      "grossLengthMm": 1536,
+      "miterLeftDeg": 45,
+      "miterRightDeg": 45,
+      "quantity": 1,
+      "mark": "P6",
+      "mortises": []
+    }
+  ],
+  "parts": [
+    {
+      "suffix": "SL",
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2152,
+        76
+      ],
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          90,
+          90
+        ],
+        [
+          90,
+          2062
+        ],
+        [
+          0,
+          2152
+        ]
+      ],
+      "net": 1972,
+      "id": "P6-V1-R-RSL",
+      "ops": []
+    },
+    {
+      "suffix": "SR",
+      "start": [
+        1434,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2152,
+        76
+      ],
+      "outline": [
+        [
+          0,
+          90
+        ],
+        [
+          90,
+          0
+        ],
+        [
+          90,
+          2152
+        ],
+        [
+          0,
+          2062
+        ]
+      ],
+      "net": 1972,
+      "id": "P6-V1-R-RSR",
+      "ops": [
+        {
+          "kind": "lock",
+          "side": -1,
+          "origin": [
+            90,
+            971,
+            38
+          ],
+          "width": 22,
+          "length": 232,
+          "depth": 44.5
+        },
+        {
+          "kind": "cup",
+          "origin": [
+            48,
+            973,
+            0
+          ],
+          "width": 30,
+          "length": 96,
+          "depth": 14
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            48,
+            1013,
+            76
+          ],
+          "diameter": 12,
+          "depth": 38
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            48,
+            973,
+            76
+          ],
+          "diameter": 18,
+          "depth": 38
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            48,
+            933,
+            76
+          ],
+          "diameter": 12,
+          "depth": 38
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            48,
+            904,
+            76
+          ],
+          "diameter": 20,
+          "depth": 38
+        },
+        {
+          "kind": "handle",
+          "origin": [
+            48,
+            888,
+            76
+          ],
+          "diameter": 20,
+          "depth": 38
+        },
+        {
+          "kind": "groove",
+          "origin": [
+            -327.5,
+            0,
+            38
+          ],
+          "width": 22,
+          "length": 417.5,
+          "depth": 36,
+          "openStart": false,
+          "openEnd": true
+        }
+      ]
+    },
+    {
+      "suffix": "DO",
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1524,
+        90,
+        76
+      ],
+      "outline": [
+        [
+          0,
+          0
+        ],
+        [
+          1524,
+          0
+        ],
+        [
+          1434,
+          90
+        ],
+        [
+          90,
+          90
+        ]
+      ],
+      "net": 1344,
+      "id": "P6-V1-R-RDO",
+      "ops": [
+        {
+          "kind": "groove",
+          "origin": [
+            1106.5,
+            0,
+            38
+          ],
+          "width": 22,
+          "length": 417.5,
+          "depth": 36,
+          "openStart": false,
+          "openEnd": true
+        },
+        {
+          "kind": "groove",
+          "origin": [
+            60,
+            0,
+            38
+          ],
+          "width": 22,
+          "length": 365,
+          "depth": 36,
+          "openStart": false,
+          "openEnd": false
+        }
+      ]
+    },
+    {
+      "suffix": "DB",
+      "start": [
+        0,
+        2062,
+        0
+      ],
+      "size": [
+        1524,
+        90,
+        76
+      ],
+      "outline": [
+        [
+          90,
+          0
+        ],
+        [
+          1434,
+          0
+        ],
+        [
+          1524,
+          90
+        ],
+        [
+          0,
+          90
+        ]
+      ],
+      "net": 1344,
+      "id": "P6-V1-R-RDB",
+      "ops": []
+    }
+  ],
+  "stock": null,
+  "mass": null,
+  "metrics": {
+    "uw": 1.3,
+    "day": 5.301,
+    "vent": null
+  },
+  "library": null,
+  "shape": {
+    "shapeType": "rectangular",
+    "archRadius": null,
+    "archHeight": null,
+    "topWidth": null,
+    "leftAngle": null,
+    "rightAngle": null,
+    "ellipseRx": null,
+    "ellipseRy": null,
+    "polygonPoints": null,
+    "apexOffset": null
+  },
+  "outer": [
+    3200,
+    2300
+  ],
+  "warnings": [
+    "Geen fabrieksversie gekoppeld",
+    "Alleen kunststof. Controleer as t.o.v. profiel, versterking en komdiepte.",
+    "Wagendiepte volgens orderinvoer. Controleer kamers en versterking.",
+    "Profielpaar niet bevestigd. Glas en bewerkingen niet vrijgeven.",
+    "Geen ordermal. Getekende assen en schroefpunten niet als boorposities gebruiken.",
+    "Wagenboringen ontbreken.",
+    "Massacontrole onvolledig. Controleer glas, raamwerk en beslag."
+  ],
+  "release": false,
+  "units": "mm",
+  "datum": "Per deel vanaf links onder buitenzijde, X rechts, Y omhoog, Z naar binnen. Doorlopende groeven afkappen op deelgrenzen."
+}

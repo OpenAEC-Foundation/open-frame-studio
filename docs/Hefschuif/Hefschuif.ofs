@@ -1,0 +1,3675 @@
+{
+  "id": "ed054662-8cde-4181-8a5b-766fa6fd8981",
+  "formatVersion": "1.3",
+  "projectInfo": {
+    "name": "Hefschuif",
+    "number": "CAD-02",
+    "client": "",
+    "address": "",
+    "series": []
+  },
+  "kozijnen": [
+    {
+      "id": "ae5d1c8f-736f-4c85-96e0-cbb2b1a4b0ef",
+      "name": "Holonite Premax HS114 - schuif links",
+      "mark": "H1",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-meranti-67x114",
+          "name": "Meranti 67x114mm"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 114,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "Premax HS114",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "3d38884a-3644-4a7f-91ec-15b58f530644"
+        ],
+        "rows": [
+          "412f0fb2-641c-47a1-94cd-e5a7dcd3a378"
+        ],
+        "cells": [
+          "ff62d9b1-542b-4656-8f78-7082a92b6fac"
+        ]
+      }
+    },
+    {
+      "id": "a637da21-f415-4055-8996-6b52d7a44011",
+      "name": "Holonite Premax HS114 - schuif rechts",
+      "mark": "H2",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-meranti-67x114",
+          "name": "Meranti 67x114mm"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 114,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "Premax HS114",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "8035695f-02e2-41e5-971e-a7fe51aab427"
+        ],
+        "rows": [
+          "638d065d-2a9e-453f-b1e0-2c1e93360d47"
+        ],
+        "cells": [
+          "3e21eeff-f9e3-4337-866e-e462b43b3169"
+        ]
+      }
+    },
+    {
+      "id": "5757ec21-4308-4078-b6cc-196bd96c0b77",
+      "name": "Holonite Premax HS139 - schuif links",
+      "mark": "H3",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "Premax HS139",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "2f484004-fa67-439b-a037-965d2d88d0e7"
+        ],
+        "rows": [
+          "1bf3dd66-5bd5-4bd4-be05-2a620c8fed7a"
+        ],
+        "cells": [
+          "f57cdb43-897a-4031-a1ef-107393e5b024"
+        ]
+      }
+    },
+    {
+      "id": "8de983d7-555e-4e71-bccd-658ada31d502",
+      "name": "Holonite Premax HS139 - schuif rechts",
+      "mark": "H4",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "Premax HS139",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "a26ccdd5-a418-460b-a020-fe15973455b4"
+        ],
+        "rows": [
+          "b953d895-db1f-44ea-8b91-7f78942d3562"
+        ],
+        "cells": [
+          "f0748e8c-7754-4d9a-823f-da09205a6f1b"
+        ]
+      }
+    },
+    {
+      "id": "f6ada8c5-0a25-4b9d-b336-12ec7c8cd042",
+      "name": "BUVA PS0714 - schuif links",
+      "mark": "H5",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-meranti-67x114",
+          "name": "Meranti 67x114mm"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 114,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "PS0714",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "5148237d-118d-431f-adc3-a8fbebbdefa6"
+        ],
+        "rows": [
+          "87496cc3-6403-4feb-9f41-d9db46fd2422"
+        ],
+        "cells": [
+          "3a46753e-c575-48b4-a103-431ffc8fe879"
+        ]
+      }
+    },
+    {
+      "id": "cb16b752-61df-4a50-a32c-6dc8f8b578e1",
+      "name": "BUVA PS0714 - schuif rechts",
+      "mark": "H6",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-meranti-67x114",
+          "name": "Meranti 67x114mm"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 114,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "PS0714",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "11f2e325-58e8-4f34-930a-c1daa21cd1f2"
+        ],
+        "rows": [
+          "33d6a9cd-7843-4499-8c74-32ee69f6b963"
+        ],
+        "cells": [
+          "2da2ad6f-6749-444c-9b52-9a3a8653913c"
+        ]
+      }
+    },
+    {
+      "id": "9fe4332e-8959-4c76-ac13-904174045ed5",
+      "name": "BUVA PS0700 - schuif links",
+      "mark": "H7",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "PS0700",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "2ac59052-9da7-4f55-aaf7-29a0663684b7"
+        ],
+        "rows": [
+          "8500dbcf-e31d-47f3-b504-d5de76779ee9"
+        ],
+        "cells": [
+          "3f4030c1-6b1d-48ea-ac8c-c2952608f36e"
+        ]
+      }
+    },
+    {
+      "id": "671da27d-75fa-49b5-935c-1d85da21f015",
+      "name": "BUVA PS0700 - schuif rechts",
+      "mark": "H8",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "PS0700",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "b3f59e95-6daf-4404-8ca6-04b1b5adf227"
+        ],
+        "rows": [
+          "0761bcea-dfa2-4687-bdc1-64de2669ad07"
+        ],
+        "cells": [
+          "fcba92c6-5ec4-41d3-980d-ade57779ec71"
+        ]
+      }
+    },
+    {
+      "id": "9a7906eb-9495-4431-9499-2cf35779891e",
+      "name": "DTS 464454 - schuif links",
+      "mark": "H9",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x122",
+          "name": "Hout 67 × 122"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 122,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "464454",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "72a108cf-fa2b-4893-8c26-421c8ad5e93b"
+        ],
+        "rows": [
+          "9ad1eee3-936e-4aab-9d8b-2889093fda09"
+        ],
+        "cells": [
+          "b2650612-93fb-48ce-8454-b696ff02d01d"
+        ]
+      }
+    },
+    {
+      "id": "76df8266-92bd-42ec-8662-19c9bf56cf57",
+      "name": "DTS 464454 - schuif rechts",
+      "mark": "H10",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x122",
+          "name": "Hout 67 × 122"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 122,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "464454",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "2ef141ee-ef3d-490d-807e-60dbe846bf8a"
+        ],
+        "rows": [
+          "be02fe87-0656-4d58-ab9f-f8b1b4474f91"
+        ],
+        "cells": [
+          "7c5649c5-4c7b-4255-8222-6ac5f2328508"
+        ]
+      }
+    },
+    {
+      "id": "4c731ea2-6c3c-40a7-926e-17f4da86f139",
+      "name": "DTS 4644601 - schuif links",
+      "mark": "H11",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "4644601",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "047f7875-fe9c-4ecc-a776-5c44fc0b02ee"
+        ],
+        "rows": [
+          "bfafa258-3b11-4c89-ade1-5de2f11cf757"
+        ],
+        "cells": [
+          "f795cf1b-394f-48ee-94e6-a9fb2a007db7"
+        ]
+      }
+    },
+    {
+      "id": "800b8873-c74d-424b-ac0f-bd50a631d181",
+      "name": "DTS 4644601 - schuif rechts",
+      "mark": "H12",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x139",
+          "name": "Hout 67 × 139"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 139,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "4644601",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "287b7b3d-5657-4303-94a4-a6758c8f0b36"
+        ],
+        "rows": [
+          "a25cef3b-8ebf-45ca-be0c-f9445004b5c1"
+        ],
+        "cells": [
+          "53082d8f-aca4-4153-850e-378832d49038"
+        ]
+      }
+    },
+    {
+      "id": "fde6a339-ab30-4d91-b3a9-f84b3bf49f93",
+      "name": "DTS 464460 - schuif links",
+      "mark": "H13",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x144",
+          "name": "Hout 67 × 144"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 144,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "464460",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "cff3e747-ea4f-469f-ad80-e63acf67893d"
+        ],
+        "rows": [
+          "dd2d712b-4f55-4388-a41d-b44d7803a51f"
+        ],
+        "cells": [
+          "a2c8d5b2-444e-4cb1-9bab-6a86dea7aa28"
+        ]
+      }
+    },
+    {
+      "id": "76d0e0ae-e2fa-439c-8eae-5b3a8654bd52",
+      "name": "DTS 464460 - schuif rechts",
+      "mark": "H14",
+      "frame": {
+        "outerWidth": 1800,
+        "outerHeight": 2350,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-67x144",
+          "name": "Hout 67 × 144"
+        },
+        "sillProfile": {
+          "id": "wood-meranti-67x150",
+          "name": "Meranti 67x114mm (onderdorpel)"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 67,
+        "frameDepth": 144,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": "464460",
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 1666,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2216,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "deur-meranti-67x114",
+            "name": "Deurhout 67x114mm"
+          },
+          "sashWidth": 67,
+          "sashDepth": 114,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "fe17c3f1-f420-45c6-afb2-45d60c972260"
+        ],
+        "rows": [
+          "8fe107b3-9603-493e-90bc-7c657b1ae7d9"
+        ],
+        "cells": [
+          "694ef4c9-eff8-49de-a06d-d1f85940e4db"
+        ]
+      }
+    }
+  ],
+  "vliesgevels": [],
+  "customProfiles": [],
+  "customSjablonen": [],
+  "ifcGuidMap": {},
+  "pricingConfig": null,
+  "bcfTopics": [],
+  "quotations": [],
+  "combinations": []
+}

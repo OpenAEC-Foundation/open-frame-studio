@@ -38,6 +38,19 @@ pub struct EdgeConfig {
     pub randsponning_type: RandsponningType,
     pub randsponning_depth: f64,
     pub randsponning_width: f64,
+    /// Old files contain unused width/depth defaults. Only opt in explicitly.
+    pub custom_rebate: bool,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub dts_article: Option<String>,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub sill_fastener: Option<String>,
+    pub slide_left: bool,
+    pub extra_locks: bool,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub hs_study: Option<crate::hs_study::Input>,
+    /// Section design intent only. Does not designate a certified sill or alter CNC data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timber_detail: Option<TimberDetail>,
     /// What carries the frame on this side; `None` where it stands straight
     /// against the structure (a timber stud, an existing opening).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,6 +95,13 @@ impl Default for EdgeConfig {
             randsponning_type: RandsponningType::Vlak,
             randsponning_depth: default_randsponning_depth(),
             randsponning_width: default_randsponning_width(),
+            custom_rebate: false,
+            dts_article: None,
+            sill_fastener: None,
+            slide_left: false,
+            extra_locks: false,
+            hs_study: None,
+            timber_detail: None,
             carrier: Some(Carrier::default()),
             overig: Vec::new(),
             water: WaterLine::default(),
@@ -96,6 +116,35 @@ impl Default for EdgeConfig {
         }
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimberDetail {
+    /// Measured hanging gaps per leaf, independent of the profile overlap.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub measured_gaps: std::collections::BTreeMap<String, f64>,
+    pub gap: f64,
+    pub stops: f64,
+    pub slope: f64,
+    pub channel: Channel,
+    pub sill: DetailSill,
+    pub base: f64,
+    pub above_water: Option<f64>,
+    pub ventilation: Ventilation,
+    pub protected_head: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Channel { None, Small, Large }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DetailSill { Wood, Composite, Stone, Plastic }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ventilation { Slots, Holes, None }
 
 impl EdgeConfig {
     /// A side on which nothing is fixed to the frame.
@@ -525,6 +574,20 @@ struct EdgeConfigRead {
     #[serde(default = "default_randsponning_width")]
     randsponning_width: f64,
     #[serde(default)]
+    custom_rebate: bool,
+    #[serde(default)]
+    dts_article: Option<String>,
+    #[serde(default)]
+    sill_fastener: Option<String>,
+    #[serde(default)]
+    slide_left: bool,
+    #[serde(default)]
+    extra_locks: bool,
+    #[serde(default)]
+    hs_study: Option<crate::hs_study::Input>,
+    #[serde(default)]
+    timber_detail: Option<TimberDetail>,
+    #[serde(default)]
     carrier: Option<Carrier>,
     #[serde(default)]
     overig: Vec<EdgeLat>,
@@ -584,6 +647,13 @@ impl From<EdgeConfigRead> for EdgeConfig {
             randsponning_type: read.randsponning_type,
             randsponning_depth: read.randsponning_depth,
             randsponning_width: read.randsponning_width,
+            custom_rebate: read.custom_rebate,
+            dts_article: read.dts_article,
+            sill_fastener: read.sill_fastener,
+            slide_left: read.slide_left,
+            extra_locks: read.extra_locks,
+            hs_study: read.hs_study,
+            timber_detail: read.timber_detail,
             carrier,
             overig,
             water: read.water.unwrap_or_default(),
@@ -838,7 +908,8 @@ impl Aansluiting {
 
     pub fn check(&self) -> Result<(), String> {
         let wall = &self.wall;
-        for size in [wall.outer_leaf_mm, wall.negge_mm, wall.cavity_mm, wall.insulation_mm, wall.inner_leaf_mm] {
+        if wall.negge_mm.is_some_and(|v| !(-2000.0..=2000.0).contains(&v)){return Err("Negge buiten bereik".into())}
+        for size in [wall.outer_leaf_mm, wall.cavity_mm, wall.insulation_mm, wall.inner_leaf_mm] {
             if size.is_some_and(|v| !(v.is_finite() && (0.0..=2000.0).contains(&v))) {
                 return Err("Wand: een maat is geen bruikbaar getal".into());
             }
@@ -880,6 +951,31 @@ impl crate::kozijn::Frame {
             return Err("Ongeldige kozijnzijde".into());
         }
         let edge: EdgeConfig = serde_json::from_str(json).map_err(|e| format!("Ongeldig edge JSON: {e}"))?;
+        if edge.dts_article.as_deref().is_some_and(|id| index!=3 || crate::dts::profile(id).is_none()){
+            return Err("Ongeldige onderdorpel of onjuiste kozijnzijde".into());
+        }
+        if edge.sill_fastener.as_deref().is_some_and(|s|index!=3 || !matches!(s,"MaxFix"|"Lamellenplug"|"Plug 140")){
+            return Err("Onbekende dorpelbevestiging".into());
+        }
+        if let Some(detail) = &edge.timber_detail {
+            if detail.measured_gaps.values().any(|v| !(0.0..=50.0).contains(v))
+                || !(0.0..=5.0).contains(&detail.gap) || !(5.0..=40.0).contains(&detail.stops)
+                || !(0.0..=25.0).contains(&detail.slope) || !(5.0..=150.0).contains(&detail.base)
+                || detail.above_water.is_some_and(|v| !(-200.0..=2000.0).contains(&v))
+            {
+                return Err("Controleer de detailmaten van het bewegende deel en de dorpel".into());
+            }
+        }
+        if edge.custom_rebate && edge.randsponning_type != RandsponningType::Vlak {
+            let (points, _) = self.member_outline(index);
+            let depth = points.iter().map(|p| p[1]).fold(0.0, f64::max);
+            if !(edge.randsponning_depth > 0.0 && edge.randsponning_width > 0.0
+                && edge.randsponning_width < depth)
+                || points.iter().any(|p| p[0] > 0.0 && p[0] <= edge.randsponning_depth)
+            {
+                return Err("Randsponning past niet in de doorsnede".into());
+            }
+        }
         if let Some(carrier) = &edge.carrier {
             carrier.check()?;
         }
@@ -1199,6 +1295,21 @@ mod tests {
 
     fn put(k: &mut Kozijn, side: usize, edge: &EdgeConfig) {
         k.frame.set_edge_config(side, &serde_json::to_string(edge).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn timber_details_round_trip_and_refuse_invalid_dimensions() {
+        let mut k = frame();
+        let json = r#"{"timberDetail":{"gap":0.8,"stops":16,"slope":10,"channel":"large","sill":"composite","base":25,"aboveWater":5,"ventilation":"holes","protectedHead":false}}"#;
+        k.frame.set_edge_config(3, json).unwrap();
+        let saved = serde_json::to_string(&k).unwrap();
+        let restored: Kozijn = serde_json::from_str(&saved).unwrap();
+        let detail = restored.frame.edges[3].timber_detail.as_ref().unwrap();
+        assert_eq!(detail.sill, DetailSill::Composite);
+        assert_eq!(detail.ventilation, Ventilation::Holes);
+        assert_eq!(detail.above_water, Some(5.0));
+        assert!(k.frame.set_edge_config(3, &json.replace("0.8", "99")).is_err());
+        assert_eq!(k.frame.edges[3].timber_detail.as_ref(), Some(detail));
     }
 
     #[test]

@@ -10,6 +10,8 @@
   let profile = $derived($editorProfile);
   let bounds = $derived($editorBounds);
 
+  let kind=$state("draaikiep"),rw=$state(51),rh=$state(17),lip=$state(13),issue=$state("");
+  const variants={draaikiep:["Draaikiep",51,17],schuif:["Schuifpui · dubbele geleiding",14,8],hefschuif:["Hefschuif · railgroeven",22,12],stomp:["Berlegno stomp",45,17],opdek:["Berlegno opdek",25.5,19.5],binnen:["Binnenbeglazing",51,17],buiten:["Buitenbeglazing",51,17],dubbel:["Dubbel / tussenstijl",40,17]};
   let sponning = $derived($profileEditor.sponning);
 
   function updateName(e) {
@@ -150,6 +152,18 @@
 
   <div class="section">
     <div class="section-header">{$_("profileEditor.sponning") || "Sponning"}</div>
+    {#if $editorProfile?.material==="wood"}
+    <details><summary>Sponningvorm kiezen</summary>
+      <select aria-label="Sponningvorm" value={kind} onchange={e=>{kind=e.target.value;rw=variants[kind][1];rh=variants[kind][2]}}>
+        {#each Object.entries(variants) as [id,v]}<option value={id}>{v[0]}</option>{/each}
+      </select>
+      <label>Breedte mm<input type="number" step=".1" bind:value={rw}/></label>
+      <label>Hoogte mm<input type="number" step=".1" bind:value={rh}/></label>
+      {#if kind==="draaikiep"}<label>Opdek mm<input type="number" bind:value={lip}/></label>{/if}
+      <p>Vervangt de contour. Ontwerpmaat, controleer de beslag- en railtekening.</p>
+      <button onclick={()=>issue=profileEditor.applyRebate(kind,rw,rh,lip)?"":"Maat past niet in profiel"}>Contour opbouwen</button>{issue}
+    </details>
+    {/if}
     {#if !$editorParametric}
       <span class="meta">{$_("profileEditor.freeformRebate")}</span>
     {/if}

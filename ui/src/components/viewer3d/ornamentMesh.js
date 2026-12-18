@@ -20,7 +20,7 @@ function drawing(THREE, paths, strokeColor, role) {
     }
     for (const curve of element.subPaths) {
       const stroke = SVGLoader.pointsToStroke(curve.getPoints(20), SVGLoader.getStrokeStyle(width, strokeColor, "round", "round"));
-      if (stroke) mesh(stroke, strokeColor, .1);
+      if (stroke) mesh(stroke, strokeColor, -.1);
     }
   }
   group.scale.y = -1;

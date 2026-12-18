@@ -86,10 +86,12 @@
         <tbody>
           {#each jobs as job}
             <tr>
-              <td class="mark">{job.mark || "\u2014"}</td>
-              <td>{job.name || "\u2014"}</td>
+              <td class="mark">{job.kozijnMark || job.mark || "\u2014"}</td>
+              <td>{job.kozijnName || job.name || "\u2014"}</td>
               <td class="phases">
-                {#if job.phases}
+                {#if Array.isArray(job.phases)}
+                  {#each job.phases as phase}<div>{phase.name} · {phase.estimatedHours.toFixed(2)} u</div>{/each}
+                {:else if job.phases}
                   <div class="phase-bars">
                     {#each Object.entries(job.phases) as [name, phase]}
                       <div class="phase-bar" title="{name}: {phasePercent(phase)}%">

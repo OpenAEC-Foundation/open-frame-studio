@@ -24,10 +24,6 @@ function tr(key, fallback, values) {
 /** Structural reason a kozijn can never be exported to IFC (any LOD), or null. */
 export function ifcStructuralBlocker(k) {
   if (!k) return null;
-  const shape = k.frame?.shape?.shapeType;
-  if (shape && shape !== "rectangular") {
-    return tr("ifc.onlyRectangular", "alleen rechthoekige kozijnen worden naar IFC geëxporteerd (dit kozijn heeft een andere vorm)");
-  }
   if (k.layout) {
     return tr("ifc.freeLayout", "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren");
   }
@@ -37,19 +33,13 @@ export function ifcStructuralBlocker(k) {
   return null;
 }
 
-/** True when LOD 300 cannot describe this kozijn (anything but fixed glass). */
-export function needsLod200(k) {
-  return (k?.cells || []).some((c) => (c.panelType || "fixed_glass") !== "fixed_glass");
-}
-
 /**
  * Preflight for one or more kozijnen.
  * @param {object[]} kozijnen
  * @param {string|number} lod requested LOD ("200" | "300")
- * @param {{ allowLodFallback?: boolean }} [opts] fall back 300 → 200 (with notice)
  * @returns {{ ok: boolean, lod: string, downgraded: boolean, message: string|null }}
  */
-export function ifcPreflight(kozijnen, lod, opts = {}) {
+export function ifcPreflight(kozijnen, lod) {
   const list = (kozijnen || []).filter(Boolean);
   const blocked = list
     .map((k) => ({ mark: k.mark || k.name || "?", reason: ifcStructuralBlocker(k) }))
@@ -63,30 +53,5 @@ export function ifcPreflight(kozijnen, lod, opts = {}) {
       message: tr("ifc.blocked", `IFC-export niet mogelijk — ${lines.join("; ")}.`, { lines: lines.join("; ") }),
     };
   }
-  let effective = String(lod);
-  let downgraded = false;
-  if (effective === "300") {
-    const marks = list.filter(needsLod200).map((k) => k.mark || k.name || "?");
-    if (marks.length) {
-      if (opts.allowLodFallback) {
-        effective = "200";
-        downgraded = true;
-      } else {
-        return {
-          ok: false,
-          lod: effective,
-          downgraded: false,
-          message: tr("ifc.lod300Only", `LOD 300 ondersteunt alleen vaste beglazing (${marks.join(", ")} heeft draaiende delen of deuren) — kies LOD 200.`, { marks: marks.join(", ") }),
-        };
-      }
-    }
-  }
-  return {
-    ok: true,
-    lod: effective,
-    downgraded,
-    message: downgraded
-      ? tr("ifc.downgraded", "LOD 300 ondersteunt alleen vaste beglazing — dit project is op LOD 200 geëxporteerd.")
-      : null,
-  };
+  return {ok:true,lod:String(lod),downgraded:false,message:null};
 }

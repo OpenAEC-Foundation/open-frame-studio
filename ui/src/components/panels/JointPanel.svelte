@@ -103,6 +103,7 @@
     <!-- Quick apply buttons -->
     <div class="quick-apply">
       <span class="label">{$_("joint.allCorners")}</span>
+      {#if !system}<button class="chip" onclick={() => applyToAll("contramal")}>{$_("joint.contramal")}</button>{/if}
       {#if !system}<button class="chip" onclick={() => applyToAll("pen_slis")}>{$_("joint.penSlis")}</button>{/if}
       <button class="chip" onclick={() => applyToAll("verstek")}>{$_("member.miter")}</button>
       <button class="chip" onclick={() => applyToAll("stomp")}>{$_("joint.butt")}</button>

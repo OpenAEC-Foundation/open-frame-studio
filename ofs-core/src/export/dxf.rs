@@ -45,6 +45,15 @@ pub fn generate_dxf(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
     // === ENTITIES ===
     w_section(&mut dxf, "ENTITIES");
 
+    if super::outline::special(kozijn){
+        for part in super::outline::parts(kozijn)? {
+            for path in [&part.path,&part.hole]{
+                for (a,b) in path.iter().zip(path.iter().cycle().skip(1)){
+                    draw_line(&mut dxf,a[0],oh-a[1],b[0],oh-b[1],if part.role=="Glazing"{"GLASS"}else{"FRAME"});
+                }
+            }
+        }
+    }else{
     // Outer frame
     draw_rect(&mut dxf, 0.0, 0.0, ow, oh, "FRAME");
     // Inner opening
@@ -133,6 +142,7 @@ pub fn generate_dxf(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
         }
     }
 
+    }
     // Overall dimensions
     let dim_offset = 80.0;
 

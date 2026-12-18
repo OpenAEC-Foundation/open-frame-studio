@@ -198,10 +198,10 @@ export async function exportIfcWithLod(lod) {
   if (check.downgraded) toast.warning(check.message);
 }
 
-export async function exportIfcProjectWithLod(lod) {
+export async function exportIfcProjectWithLod(lod,ids=null) {
   const p = get(project);
   if (!p?.kozijnen?.length) return;
-  const check = ifcPreflight(p.kozijnen, lod, { allowLodFallback: true });
+  const check = ifcPreflight(ids?p.kozijnen.filter(k=>ids.includes(k.id)):p.kozijnen, lod, { allowLodFallback: true });
   if (ifcRefused(check)) return;
   lod = check.lod;
   const { save } = await getSaveDialog();
@@ -210,7 +210,7 @@ export async function exportIfcProjectWithLod(lod) {
     defaultPath: "project.ifc",
   });
   if (!path) return;
-  const result = await api("export_ifc_project", { outputPath: path, lod: String(lod) });
+  const result = await api("export_ifc_project", { outputPath: path, lod: String(lod),ids });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: `Project IFC LOD${lod}`, path } }));
   if (check.downgraded) toast.warning(check.message);
@@ -231,17 +231,17 @@ export async function exportIfcLibrary() {
   toast.success(get(_)("alert.exportSuccess", { values: { type: "IFC typebibliotheek", path } }));
 }
 
-export async function exportIfcPartsProject() {
+export async function exportIfcPartsProject(ids=null) {
   const p = get(project);
   if (!p?.kozijnen?.length) return;
-  if (ifcRefused(ifcPreflight(p.kozijnen, "200"))) return;
+  if(!Array.isArray(ids))ids=null;
   const { save } = await getSaveDialog();
   const path = await save({
     filters: [{ name: "IFC", extensions: ["ifc"] }],
     defaultPath: "project_onderdelen.ifc",
   });
   if (!path) return;
-  const result = await api("export_ifc_parts_project", { outputPath: path });
+  const result = await api("export_ifc_parts_project", { outputPath: path, ids });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: "IFC onderdelenmodel", path } }));
 }
@@ -260,6 +260,22 @@ export async function exportManufacturerHandoff() {
 
 // ── IFC Import & Compare ───────────────────────────────────
 
+export async function returnIfcModel(ids) {
+  if (!isTauri) throw new Error("Open de desktopapp voor een gebouwretour.");
+  const { open, save } = await desktopDialogs();
+  const filters = [{ name: "IFC", extensions: ["ifc"] }];
+  const sourcePath = await open({ title: "Kies het oorspronkelijke Revit-IFC", filters, multiple: false });
+  if (!sourcePath) return;
+  const outputPath = await save({
+    title: "Bewaar het volledige gebouw onder een nieuwe naam",
+    defaultPath: sourcePath.replace(/\.ifc$/i, "-retour.ifc"),
+    filters,
+  });
+  if (!outputPath) return;
+  const count = await api("return_ifc_model", { ids, sourcePath, outputPath });
+  toast.success(`Gebouwkopie met ${count} gewijzigde kozijnen en behouden IFC-typekoppelingen opgeslagen in ${outputPath}`);
+}
+
 export async function importIfcFile() {
   const { open } = await getOpenDialog();
   const path = await open({
@@ -270,10 +286,8 @@ export async function importIfcFile() {
   const result = await api("import_ifc_file", { filePath: path });
   if (importUnavailable(result)) return;
   const parsed = typeof result === "string" ? JSON.parse(result) : result;
-  const assemblies = parsed.assemblies?.length ?? 0;
-  const parts = parsed.assemblies?.reduce((sum, assembly) => sum + (assembly.parts?.length ?? 0), 0) ?? 0;
-  toast.success(get(_)("export.ifcRead", { values: { windows: parsed.windows?.length ?? 0, doors: parsed.doors?.length ?? 0, assemblies, parts } }));
-  return parsed;
+  toast.success(get(_)("export.ifcReadMerged"));
+  return {...parsed,filePath:path};
 }
 
 export async function restoreOwnIfcProject() {

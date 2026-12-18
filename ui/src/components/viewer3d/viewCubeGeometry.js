@@ -14,8 +14,8 @@ const cross = (a, b) => [
 const faces = [
   { direction: [0, 0, -1], label: "outside" },
   { direction: [0, 0, 1], label: "inside" },
-  { direction: [-1, 0, 0], label: "left" },
-  { direction: [1, 0, 0], label: "right" },
+  { direction: [1, 0, 0], label: "left" },
+  { direction: [-1, 0, 0], label: "right" },
   { direction: [0, 1, 0], label: "top" },
   { direction: [0, -1, 0], label: "bottom" },
 ];

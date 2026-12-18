@@ -113,6 +113,12 @@ pub(super) fn draw(
         let size = format!("{} x {}", mm(r.width), mm(r.height));
         let x = px(r.x + r.width / 2.);
         let y = py(r.y + r.height / 2.);
+        if g.dts.as_ref().is_some_and(|d|d.track.is_some() && (cell.rect.y+cell.rect.height+d.height-k.frame.outer_height).abs()<1e-4) {
+            if r.width as f32 * scale > 55. && r.height as f32 * scale > 35. {
+                centred(ops,&format!("{id}   {size} mm"),x,py(r.y+r.height*0.78),8.,false);
+            }
+            continue;
+        }
         let fits = r.width as f32 * scale >= 4. + size.len().max(id.len()) as f32 * 1.65
             && r.height as f32 * scale >= 11.;
         if physical_openings && fits {

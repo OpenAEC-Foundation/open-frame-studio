@@ -10,7 +10,9 @@ use std::fmt::Write as FmtWrite;
 use std::io::Write;
 
 use crate::geometry::{compute_2d_geometry, Rect2D};
-use crate::kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, ShapeType, WoodType};
+use crate::kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, WoodType};
+#[cfg(test)]
+use crate::kozijn::ShapeType;
 use crate::production::{compute_production_data, CutListItem, GlassListItem, MemberType};
 
 /// Level of Detail for IFC geometry export
@@ -65,7 +67,8 @@ pub fn generate_project_ifc_with_lod(
             "IFC-projectexport ondersteunt nog geen vliesgevels of kozijncombinaties".into(),
         );
     }
-    let kozijnen: Vec<&Kozijn> = project.kozijnen.iter().collect();
+    let expanded = crate::ifc_marks::expand(&project.kozijnen)?;
+    let kozijnen: Vec<&Kozijn> = expanded.iter().collect();
     generate_ifc_collection(
         &kozijnen,
         &project.project_info.name,
@@ -86,7 +89,8 @@ pub fn generate_ifc_parts_project(project: &Project, output_path: &str) -> Resul
     if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
         return Err("IFC-onderdelenexport ondersteunt nog geen vliesgevels of kozijncombinaties".into());
     }
-    let kozijnen: Vec<&Kozijn> = project.kozijnen.iter().collect();
+    let expanded = crate::ifc_marks::expand(&project.kozijnen)?;
+    let kozijnen: Vec<&Kozijn> = expanded.iter().collect();
     generate_ifc_collection(
         &kozijnen,
         &project.project_info.name,
@@ -116,6 +120,9 @@ pub fn generate_ifc_type_library(project: &Project, output_path: &str) -> Result
                 "IFC-typebibliotheek: dubbel kozijn-ID bij {}",
                 kozijn.mark
             ));
+        }
+        if kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass){
+            return Err(format!("Kozijn {}: typebibliotheek vereist vaste beglazing",kozijn.mark));
         }
         validate_ifc_export(kozijn, LodLevel::Lod300)
             .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
@@ -251,9 +258,19 @@ fn generate_ifc_collection(
         if !ids.insert(kozijn.id) {
             return Err(format!("IFC-export: dubbel kozijn-ID bij {}", kozijn.mark));
         }
-        validate_ifc_export(kozijn, lod)
+        if parts && kozijn.layout.is_some() && kozijn.extensions.is_empty() {
+            if !kozijn.placement.x.is_finite()||!kozijn.placement.y.is_finite()||!kozijn.placement.z.is_finite(){return Err("Ongeldige positie".into())}
+            super::outline::parts(kozijn)?;
+        } else { validate_ifc_export(kozijn, lod)
             .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
+        }
         if parts {
+            if outlined(kozijn) {
+                for (i,_) in super::outline::parts(kozijn)?.iter().enumerate(){
+                    if !ids.insert(kozijn.legacy_part_id(10000+i as u128)){return Err("Dubbel onderdeel-ID".into())}
+                }
+                continue;
+            }
             validate_parts_calculation(kozijn)
                 .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
             for id in part_ids(kozijn) {
@@ -356,7 +373,7 @@ fn generate_ifc_collection(
         // ── Frame geometry (LOD-dependent) ──────────────────────────
         let product_shape = if parts {
             "$".to_string()
-        } else { match lod {
+        } else { match if super::outline::special(kozijn){LodLevel::Lod300}else{lod} {
             LodLevel::Lod200 => {
                 let box_extrusion = add_polygon_solid(
                     &mut ifc,
@@ -419,8 +436,11 @@ fn generate_ifc_collection(
         // PartitioningType/OperationType, UserDefinedPartitioningType/
         // UserDefinedOperationType. The merkteken travels in Tag.
         let guid_elem = crate::ifc_guid::uuid_to_ifc_guid(&kozijn.id);
+        let operation=if has_door {match kozijn.studio["ifcOperation"].as_str(){
+            Some("SINGLE_SWING_LEFT")=>".SINGLE_SWING_LEFT.",Some("SINGLE_SWING_RIGHT")=>".SINGLE_SWING_RIGHT.",_=>"$"
+        }}else{"$"};
         let element = ifc.add_entity(&format!(
-            "{}('{}',{},'{}',$,$,{},{},'{}',{:.6},{:.6},$,$,$)",
+            "{}('{}',{},'{}',$,$,{},{},'{}',{:.6},{:.6},$,{operation},$)",
             ifc_class,
             guid_elem,
             owner_history,
@@ -521,8 +541,8 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
                 .into(),
         );
     }
-    if frame.shape.shape_type != ShapeType::Rectangular {
-        return Err("IFC-export ondersteunt momenteel alleen rechthoekige kozijnen".into());
+    if super::outline::special(kozijn) || (lod==LodLevel::Lod300 && kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())) {
+        super::outline::parts(kozijn)?;
     }
     if kozijn.layout.is_some() || !kozijn.extensions.is_empty() {
         return Err("IFC-export ondersteunt nog geen vrije vakindeling of kozijnaanbouw".into());
@@ -575,14 +595,13 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     }
     if lod == LodLevel::Lod300
         && kozijn.cells.iter().any(|cell| {
-            cell.panel_type != PanelType::FixedGlass
-                || !cell.glazing.thickness_mm.is_finite()
+            !matches!(cell.panel_type,PanelType::Panel|PanelType::Ventilation) && (!cell.glazing.thickness_mm.is_finite()
                 || cell.glazing.thickness_mm <= 0.0
-                || cell.glazing.thickness_mm > frame.frame_depth
+                || cell.glazing.thickness_mm > frame.frame_depth)
         })
     {
         return Err(
-            "IFC LOD300 ondersteunt momenteel alleen vaste beglazing met geldige glasdikte".into(),
+            "IFC LOD300 vereist een geldige glasdikte".into(),
         );
     }
     Ok(())
@@ -600,6 +619,13 @@ fn add_lod300_body_representation(
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let mut solids = Vec::new();
 
+    if super::outline::special(kozijn) || kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some()){
+        for part in super::outline::parts(kozijn).expect("preflight checked outline"){
+            let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
+            solids.push(add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role));
+        }
+        return ifc.add_entity(&format!("IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))",body_context,solids.join(",")));
+    }
     // SVG y runs downwards; IFC local y runs upwards.
     if geometry.frame_polygons.is_empty() {
         for rect in &geometry.frame_rects {
@@ -642,6 +668,9 @@ fn add_lod300_body_representation(
     ))
 }
 
+fn outlined(k:&Kozijn)->bool{
+    k.layout.is_some()||super::outline::special(k)||k.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())
+}
 fn add_parts_assembly(
     ifc: &mut IfcWriter,
     owner_history: &str,
@@ -668,6 +697,22 @@ fn add_parts_assembly(
     let height_m = kozijn.frame.outer_height / 1000.0;
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let geometry = compute_2d_geometry(kozijn);
+    if outlined(kozijn) {
+        let mut children=Vec::new();
+        for (i,part) in super::outline::parts(kozijn).expect("preflight").iter().enumerate(){
+            let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
+            let solid=add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role);
+            let (class,role)=match part.role {
+                "Glazing"=>("IFCPLATE","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
+                "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
+                "Divider"=>("IFCMEMBER","Tussenhout"),"GlazingBar"=>("IFCMEMBER","Roede"),_=>("IFCMEMBER",part.role)
+            };
+            children.push(add_parts_element(ifc,owner_history,body_context,kozijn,&part_placement,class,role,
+                1+i as u128,kozijn.legacy_part_id(10000+i as u128),&solid,None));
+        }
+        ifc.add_rel_aggregates(owner_history,"Kozijnonderdelen",&assembly,&children);
+        return assembly;
+    }
     let roles = ["Bovenregel", "Onderregel", "Linkerstijl", "Rechterstijl"];
     let mut members = Vec::new();
     let mut plates = Vec::new();
@@ -1044,6 +1089,10 @@ fn add_polygon_solid(
     depth: f64,
     name: &str,
 ) -> String {
+    add_ring_solid(ifc,points,&[],z,depth,name)
+}
+fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],hole:&[(f64,f64)],z:f64,depth:f64,name:&str)->String{
+    let mut ring=|points:&[(f64,f64)],reverse:bool|{
     // IFC profile outer curves use counter-clockwise winding when viewed
     // along the extrusion axis. SVG frame polygons become clockwise when
     // their downward Y is flipped to the IFC upward Y.
@@ -1054,7 +1103,7 @@ fn add_polygon_solid(
         .map(|((x1, y1), (x2, y2))| x1 * y2 - x2 * y1)
         .sum();
     let mut ordered = points.to_vec();
-    if signed_area_twice < 0.0 {
+    if (signed_area_twice < 0.0) != reverse {
         ordered.reverse();
     }
     let mut vertices: Vec<String> = ordered
@@ -1062,11 +1111,15 @@ fn add_polygon_solid(
         .map(|(x, y)| ifc.add_entity(&format!("IFCCARTESIANPOINT(({:.6},{:.6}))", x, y)))
         .collect();
     vertices.push(vertices[0].clone());
-    let polyline = ifc.add_entity(&format!("IFCPOLYLINE(({}))", vertices.join(",")));
-    let profile = ifc.add_entity(&format!(
-        "IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,'{}',{})",
-        name, polyline,
-    ));
+    ifc.add_entity(&format!("IFCPOLYLINE(({}))", vertices.join(",")))
+    };
+    let outer=ring(points,false);
+    let profile=if hole.is_empty(){
+        ifc.add_entity(&format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,'{name}',{outer})"))
+    }else{
+        let inner=ring(hole,true);
+        ifc.add_entity(&format!("IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,'{name}',{outer},({inner}))"))
+    };
     let location = ifc.add_entity(&format!("IFCCARTESIANPOINT((0.0,{:.6},0.0))", -z));
     let profile_normal = ifc.add_entity("IFCDIRECTION((0.0,-1.0,0.0))");
     let horizontal = ifc.add_entity("IFCDIRECTION((1.0,0.0,0.0))");
@@ -1112,6 +1165,9 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
     ));
     props.push(p);
 
+    if kozijn.interior {
+        props.push(ifc.add_entity("IFCPROPERTYSINGLEVALUE('IsExternal',$,IFCBOOLEAN(.F.),$)"));
+    }
     // GlazingAreaFraction
     if total_area > 0.0 && glass_area > 0.0 {
         let frac = glass_area / total_area;
@@ -1128,6 +1184,14 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
 
     ifc.add_property_set(oh, pset_name, element, &props);
 
+    if !kozijn.studio["ifcLevel"].is_null(){
+        let mut glazing=Vec::new();
+        for (i,c) in cells.iter().enumerate(){
+            if matches!(c.panel_type,PanelType::Panel|PanelType::Ventilation)||c.panel_filling.is_some(){continue}
+            glazing.push(ifc.add_prop_label(&format!("Vak_{}_Glas",i+1),&format!("{} · {} mm",c.glazing.glass_type,c.glazing.thickness_mm)));
+        }
+        if !glazing.is_empty(){ifc.add_property_set(oh,"OFS_Retourbeglazing",element,&glazing)}
+    }
     // Pset_OFS_Kozijn
     let mat_str = material_label(&frame.material);
     let mut ofs_props: Vec<String> = vec![
@@ -1178,6 +1242,32 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
         ifc.add_prop_label("Onderdeel", "Kozijnsamenstelling"),
     ];
     ifc.add_property_set(oh, "CPset_31", element, &identity);
+
+    let mut fitted_handle = None;
+    if frame.edges.get(3).is_some_and(|e| e.hs_study.as_ref().is_some_and(|h|h.mount.is_some())) {
+        if let Some(h) = crate::geometry::compute_2d_geometry(kozijn).hs_study {
+            let mut props = vec![
+                ifc.add_prop_label("Systeem", &h.title),
+                ifc.add_prop_label("Status", "Controle vereist - geen CNC-vrijgave"),
+                ifc.add_prop_int("OpenPunten", (h.holds.len()+h.tooling.hold.len()+usize::from(h.issue.is_some())) as i64),
+            ];
+            if let Some(m) = h.installed {
+                fitted_handle = Some((m.cell, m.height, m.left));
+                props.extend([
+                    ifc.add_prop_label("Sluitstijl", &m.member),
+                    ifc.add_prop_label("Schuifzijde", if m.left {"Links"} else {"Rechts"}),
+                    ifc.add_prop_real("Tussenruimte_mm", m.axis-m.fixed_axis-m.depth),
+                    ifc.add_prop_real("Greephoogte_mm", m.height),
+                    ifc.add_prop_int("Wagenboringen",h.tooling.drills.len() as i64),
+                    ifc.add_prop_int("VrijeContouren",h.tooling.contours.len() as i64),
+                ]);
+                if let Some(jig)=h.input.mount.and_then(|m|m.jig){
+                    props.push(ifc.add_prop_label("Ordermal",&jig.reference));
+                }
+            }
+            ifc.add_property_set(oh,"OFS_Hefschuif",element,&props);
+        }
+    }
 
     // OFS_KozijnAlgemeen
     {
@@ -1303,6 +1393,17 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
                 props.push(ifc.add_prop_label(&format!("Cel_{}_Draairichting", i + 1), ils_dir));
             }
 
+            if cell.panel_type.is_operable() {
+                if let Some(side) = kozijn.studio["cells"][i.to_string()]["hinge"].as_str() {
+                    if matches!(side, "left" | "right") {
+                        props.push(ifc.add_prop_label(
+                            &format!("Cel_{}_Scharnierzijde", i + 1),
+                            if side == "left" { "links" } else { "rechts" },
+                        ));
+                    }
+                }
+            }
+
             // glazing bars over the glass of the cell (#17)
             if let Some(roeden) = cell.roeden.as_ref().filter(|r| r.check().is_ok()) {
                 let n = i + 1;
@@ -1392,7 +1493,11 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
                         hinges.load_capacity_kg,
                     ));
                 }
-                if let Some(ref handle) = hw.handle {
+                if let Some((_, height, left)) = fitted_handle.filter(|v| v.0==i) {
+                    props.push(ifc.add_prop_label(&format!("Cel_{}_GreepType", i+1), "Hefschuif"));
+                    props.push(ifc.add_prop_label(&format!("Cel_{}_GreepZijde", i+1), if left {"Links"} else {"Rechts"}));
+                    props.push(ifc.add_prop_real(&format!("Cel_{}_GreepHoogte_mm", i+1), height));
+                } else if let Some(ref handle) = hw.handle {
                     props.push(ifc.add_prop_label(
                         &format!("Cel_{}_GreepType", i + 1),
                         &format!("{:?}", handle.handle_type),
@@ -1583,6 +1688,10 @@ fn get_wood_type(mat: &Material) -> String {
 
 // ── IFC-SPF writer ─────────────────────────────────────────────
 
+#[path="return_body.rs"]
+mod return_body;
+pub(crate) use return_body::return_body;
+
 struct IfcWriter {
     entities: Vec<String>,
     next_id: u32,
@@ -1755,6 +1864,21 @@ impl IfcWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hs_handle_uses_mounted_datum_in_both_sets() {
+        let project: Project = serde_json::from_str(include_str!("../../../docs/Profielcontrole/Wagenmallen.ofs")).unwrap();
+        let file = std::env::temp_dir().join(format!("hs-{}.ifc",uuid::Uuid::new_v4()));
+        generate_project_ifc_with_lod(&project,file.to_str().unwrap(),LodLevel::Lod200).unwrap();
+        let model=std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(file).unwrap();
+        assert_eq!(model.matches("'OFS_Hefschuif'").count(),6);
+        for height in [1005,1010,973]{
+            for key in ["Cel_1_GreepHoogte_mm","Greephoogte_mm"] {
+                assert_eq!(model.matches(&format!("'{key}','',IFCREAL({height}.000000)")).count(),2);
+            }
+        }
+    }
 
     /// Export a kozijn to a temp file and return the IFC text.
     fn export_to_string(kozijn: &Kozijn) -> String {
@@ -2107,14 +2231,11 @@ mod tests {
         kozijn.frame.shape.shape_type = ShapeType::Arched;
         let path = std::env::temp_dir().join(format!("ofs_rejected_{}.ifc", kozijn.id));
         let path_str = path.to_string_lossy().into_owned();
-        let error = generate_ifc(&kozijn, &path_str).unwrap_err();
-        assert!(error.contains("rechthoekige"));
-        assert!(!path.exists());
+        assert!(export_to_string(&kozijn).contains("IFCARBITRARYPROFILEDEFWITHVOIDS"));
 
         kozijn.frame.shape.shape_type = ShapeType::Rectangular;
         kozijn.cells[0].panel_type = PanelType::Door;
-        let error = generate_ifc(&kozijn, &path_str).unwrap_err();
-        assert!(error.contains("vaste beglazing"));
+        assert!(export_to_string(&kozijn).contains("DoorLeaf"));
         assert!(!path.exists());
 
         let error = generate_ifc_with_lod(&kozijn, &path_str, LodLevel::Lod400).unwrap_err();
@@ -2340,7 +2461,7 @@ mod tests {
             .kozijnen
             .push(Kozijn::new("Goed", "K-01", 1200.0, 1500.0));
         let mut bad = Kozijn::new("Boog", "K-02", 900.0, 1200.0);
-        bad.frame.shape.shape_type = ShapeType::Arched;
+        bad.frame.outer_height = 0.;
         project.kozijnen.push(bad);
         let path = std::env::temp_dir().join(format!(
             "ofs_invalid_project_{}.ifc",
@@ -2695,10 +2816,11 @@ mod tests {
         project.kozijnen.push(Kozijn::new("Goed", "K-01", 900.0, 1200.0));
         let mut bad = Kozijn::new("Draaideel", "K-02", 900.0, 1200.0);
         bad.cells[0].panel_type = PanelType::Door;
+        bad.frame.outer_width = -1.;
         project.kozijnen.push(bad);
         let path = std::env::temp_dir().join(format!("ofs_parts_rejected_{}.ifc", project.id));
         let error = generate_ifc_parts_project(&project, &path.to_string_lossy()).unwrap_err();
-        assert!(error.contains("vaste beglazing"));
+        assert!(error.contains("K-02"));
         assert!(!path.exists());
         // De glasmaat volgt de sponningregel (dagmaat + 2×(sponning − speling)) en
         // is dus altijd positief; de oude "te klein kozijn → negatieve ruit"-

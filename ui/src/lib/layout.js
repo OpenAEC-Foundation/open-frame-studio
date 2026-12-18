@@ -137,7 +137,7 @@ const OPENTYPE_FROM_PANELTYPE = {
   top_hung: "uitzet", bottom_hung: "tuimel", lift_slide: "hefschuif", pivot: "taats",
 };
 
-function cellToVulling(cell) {
+export function cellToVulling(cell) {
   if (!cell) return { type: "glas" };
   const pt = cell.panelType || "fixed_glass";
   const extra = {};

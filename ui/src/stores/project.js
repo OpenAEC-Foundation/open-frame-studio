@@ -43,8 +43,10 @@ export function markDirty() {
 }
 
 export async function loadProject() {
+  const epoch=projectEpoch;
   try {
     const p = await invoke("get_project");
+    if(epoch!==projectEpoch)return null;
     project.set(p);
     return p;
   } catch (e) {
@@ -91,7 +93,9 @@ export async function openProjectJson(json, ref) {
 }
 
 export async function saveProject(filePath) {
+  const token=projectSaveToken();
   await invoke("save_project", { filePath });
+  if(!isProjectTokenCurrent(token))return;
   projectPath.set(filePath);
   isDirty.set(false);
 }

@@ -1,37 +1,65 @@
 import { cutCaps, stockMesh } from "./dividerMesh.js";
 
-// The inspector uses the actual swept solids. A flat cap preserves the space
-// between glass, rubber and extrusion when looking down onto the cross-cut.
-export function sectionCapsAt(THREE, group, y) {
-  const caps = new THREE.Group();
-  for (const mesh of group.children) {
-    if (!mesh.isMesh) continue;
-    mesh.updateMatrix();
-    const geometry = mesh.geometry;
+// Frame coordinates are X from left outside, Y down, Z from centre toward inside.
+// Three stores Y up. Use group-local planes so rotation and reflection commute.
+export function sectionPlane(THREE,group,axis,at,reverse=false){
+  group.updateWorldMatrix(true,false);
+  const sign=(axis==="z"?1:-1)*(reverse?-1:1);
+  const normal=new THREE.Vector3();
+  normal[axis]=sign;
+  return new THREE.Plane(normal,-sign*at+.01).applyMatrix4(group.matrixWorld);
+}
+
+export function sectionCapsAt(THREE,group,position,axis="y",highlight=false){
+  const caps=new THREE.Group();
+  const at=axis==="y"?-position:position;
+  const order={x:[0,1,2],y:[1,0,2],z:[2,0,1]}[axis];
+  const [a,b,c]=order;
+  group.updateWorldMatrix?.(true,true);
+  const inverse=group.matrixWorld?.clone().invert();
+  const point=new THREE.Vector3();
+  const palette=new Map();
+  function cutMaterial(mesh){
+    if(!highlight)return mesh.material;
+    const role=mesh.userData.role||"";
+    const color=mesh.userData.boltFit?(mesh.userData.boltFit.free?0x38738d:0xc43e22):mesh.userData.securityPin?0x38738d:/wall|masonry/.test(role)?0xc7bfb2:/glass|pane$/.test(role)?0x72bfd8:
+      /seal|rubber|gasket/.test(role)?0x293342:/bead/.test(role)?0xb67430:0xe6a04b;
+    if(!palette.has(color))palette.set(color,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+    return palette.get(color);
+  }
+  function slice(mesh){
+    if(!mesh.isMesh||mesh.userData.role==="section")return;
+    const geometry=mesh.geometry,positions=geometry.getAttribute("position"),indices=geometry.index;
+    if(!positions)return;
+    if(!inverse)mesh.updateMatrix();
+    const matrix=inverse?new THREE.Matrix4().multiplyMatrices(inverse,mesh.matrixWorld):mesh.matrix;
     if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const bounds = geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
-    if (-y <= bounds.min.y || -y >= bounds.max.y) continue;
-    // Only a few stations of a curved extrusion touch this plane. Keep
-    // the full mesh in its existing coordinates and transform those faces.
-    const positions = geometry.getAttribute("position"), indices=geometry.index;
-    const matrix=mesh.matrix.elements, point=new THREE.Vector3();
-    const worldY=i=>matrix[1]*positions.getX(i)+matrix[5]*positions.getY(i)+matrix[9]*positions.getZ(i)+matrix[13];
-    const modelPoint=i=>{
-      point.fromBufferAttribute(positions,i).applyMatrix4(mesh.matrix);
-      return [point.x,-point.y,point.z];
+    const bounds=geometry.boundingBox.clone().applyMatrix4(matrix);
+    if(at<=bounds.min[axis]||at>=bounds.max[axis])return;
+    const m=matrix.elements;
+    const coord=i=>m[a]*positions.getX(i)+m[a+4]*positions.getY(i)+m[a+8]*positions.getZ(i)+m[a+12];
+    const project=i=>{
+      point.fromBufferAttribute(positions,i).applyMatrix4(matrix);
+      return [point.getComponent(a),point.getComponent(b),point.getComponent(c)];
     };
     const faces=[];
-    for (let i=0;i<(indices?.count ?? positions.count);i+=3) {
-      const a=indices ? indices.getX(i) : i;
-      const b=indices ? indices.getX(i+1) : i+1;
-      const c=indices ? indices.getX(i+2) : i+2;
-      const ya=worldY(a), yb=worldY(b), yc=worldY(c);
-      if (Math.min(ya,yb,yc)>-y+0.00001 || Math.max(ya,yb,yc)<-y-0.00001) continue;
-      faces.push([modelPoint(a),modelPoint(b),modelPoint(c)]);
+    for(let i=0;i<(indices?.count??positions.count);i+=3){
+      const u=indices?indices.getX(i):i,v=indices?indices.getX(i+1):i+1,w=indices?indices.getX(i+2):i+2;
+      const x=coord(u),y=coord(v),z=coord(w);
+      if(Math.min(x,y,z)>at+1e-5||Math.max(x,y,z)<at-1e-5)continue;
+      faces.push([project(u),project(v),project(w)]);
     }
-    const cuts = cutCaps(faces,{nx:0,ny:-1,c:-y,t0:bounds.min.x-1,t1:bounds.max.x+1});
-    const cap = stockMesh(THREE,cuts,mesh.material,"section");
-    if (cap) caps.add(cap);
+    const cuts=cutCaps(faces,{nx:1,ny:0,c:at,t0:bounds.min.getComponent(b)-1,t1:bounds.max.getComponent(b)+1});
+    for(const face of cuts)for(let i=0;i<face.length;i++){
+      const p=face[i],local=[];
+      local[a]=p[0];local[b]=p[1];local[c]=p[2];
+      face[i]=[local[0],-local[1],local[2]];
+    }
+    const cap=stockMesh(THREE,cuts,cutMaterial(mesh),"section");
+    if(cap)caps.add(cap);
   }
+  if(inverse)group.traverseVisible(slice);
+  else group.children.forEach(slice);
+  caps.userData.fills=[...palette.values()];
   return caps;
 }

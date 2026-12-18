@@ -191,7 +191,7 @@ const MIN_BAR: f64 = 5.0;
 const WALK: f64 = 2.0;
 
 /// The outline of a contour as a polygon: its corners, and an arc in steps.
-fn polygon_of(contour: &Contour) -> Vec<[f64; 2]> {
+pub(crate) fn polygon_of(contour: &Contour) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for segment in &contour.segments {
         let steps = match segment {

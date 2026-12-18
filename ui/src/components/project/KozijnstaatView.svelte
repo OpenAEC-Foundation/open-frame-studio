@@ -1,138 +1,179 @@
 <script>
-  import { _ } from "svelte-i18n";
-  import { kozijnen } from "../../stores/project.js";
+  import BarcodePrint from "./BarcodePrint.svelte";
+  import FrameSheets from "./FrameSheets.svelte";
+  import {amount} from "../../lib/ifcSession.js";
+  let sheets=false,labelsOpen=false;
+  import { _, locale } from "svelte-i18n";
+  import { kozijnen, project } from "../../stores/project.js";
+  import Workshop from "./Workshop.svelte";
   import { currentKozijn, selectKozijn } from "../../stores/kozijn.js";
-  import { panelTypeSummary } from "../../lib/labels.js";
+  import { activeWorkspaceView } from "../../stores/ui.js";
+  import { toast } from "../../stores/toast.js";
+  import { invoke } from "../../lib/tauri.js";
+  import { scheduleRows, scheduleCsv } from "../../lib/frameSchedule.js";
 
-  function materialLabel(material) {
-    if (!material) return "-";
-    if (typeof material === "string") return material;
-    // Rust enum serializes as { "wood": "meranti" } or "aluminum" etc.
-    if (material.wood) {
-      const woods = { meranti: $_('material.meranti'), accoya: $_('material.accoya'), vuren: $_('material.vuren'), eiken: $_('material.eiken') };
-      return woods[material.wood] || material.wood;
+  let search = "", material = "", review = false, expanded = null, preparing = false;
+  let data = null, generation = 0, opening = false;
+  async function load(frames) {
+    const request = ++generation;
+    data = null;
+    if (!frames.length) return;
+    try {
+      const result = await invoke("get_production_data_project", {});
+      if (request === generation) data = result ?? [];
+    } catch (error) {
+      if (request === generation) data = [];
     }
-    if (material === "aluminum") return $_('material.aluminum');
-    if (material === "pvc") return $_('material.pvc');
-    if (material === "wood_aluminum") return $_('material.woodAluminum');
-    // Fallback for object keys
-    const key = Object.keys(material)[0];
-    if (key === "wood") return materialLabel({ wood: material[key] });
-    const labels = { aluminum: $_('material.aluminum'), pvc: $_('material.pvc'), woodAluminum: $_('material.woodAluminum') };
-    return labels[key] || key || "-";
   }
-
-  function cellSummary(kozijn) {
-    if (!kozijn.cells || kozijn.cells.length === 0) return "-";
-    return panelTypeSummary($_, kozijn.cells);
+  $: load($kozijnen);
+  $: rows = scheduleRows($kozijnen, data, $_);
+  $: materials = [...new Set(rows.map(r => r.material))].sort();
+  $: if (!materials.includes(material)) material = "";
+  $: visible = rows.filter(r => (!material || r.material === material) &&
+    (!review || r.issues.length) && r.details.includes(search.trim().toLowerCase()));
+  $: columns = ["kozijnstaat.mark", "kozijnstaat.name", "schedule.check", "kozijnstaat.material",
+    "kozijnstaat.width", "kozijnstaat.height", "kozijnstaat.cells", "schedule.panes",
+    "schedule.area", "schedule.panels", "schedule.cuts", "kozijnstaat.panelTypes",
+    "schedule.fill", "kozijnstaat.ugValue", "kozijnstaat.columns", "kozijnstaat.rows"].map(key => $_(key)).concat("Aantal");
+  $: decimal = new Intl.NumberFormat($locale || "nl", {useGrouping:false, minimumFractionDigits:2, maximumFractionDigits:2});
+  function values(r, format) {
+    const { k } = r;
+    return [k.mark, k.name, r.issues.join(" · "), r.material, Math.round(k.frame.outerWidth), Math.round(k.frame.outerHeight),
+      r.cells, r.panes, r.area == null ? null : format.format(r.area), r.panels, r.cuts, r.summary, r.fillings,
+      r.ug.map(value => format.format(value)).join(" / "),
+      k.layout ? $_("schedule.free") : k.grid.columns.length, k.layout ? "—" : k.grid.rows.length, amount(k)];
   }
-
-  const FILLING_KEYS = { door_panel: "kozijnstaat.fill.doorPanel", solid: "kozijnstaat.fill.solid", sandwich: "kozijnstaat.fill.sandwich" };
-  const doorPanel = (cell) => (cell.panelType === "door" ? cell.panelFilling : null);
-
-  function glazingSummary(kozijn) {
-    if (!kozijn.cells || kozijn.cells.length === 0) return "-";
-    const types = new Set();
-    for (const cell of kozijn.cells) {
-      // a door whose leaf holds a panel has no glass (#14)
-      if (doorPanel(cell)) {
-        types.add($_(FILLING_KEYS[doorPanel(cell).fillingType] || "panel.panel"));
-      } else if (cell.glazing && cell.glazing.glassType) {
-        types.add(cell.glazing.glassType);
-      }
-    }
-    return types.size > 0 ? [...types].join(", ") : "-";
+  const metrics = ["cells","panes","area","panels","cuts"];
+  function total(list, key, format) {
+    if (list.some(r => r[key] == null)) return "—";
+    const sum = list.reduce((n,r) => n + r[key]*amount(r.k), 0);
+    return key === "area" ? format.format(sum) : sum;
   }
-
-  function ugSummary(kozijn) {
-    if (!kozijn.cells || kozijn.cells.length === 0) return "-";
-    const values = new Set();
-    for (const cell of kozijn.cells) {
-      if (doorPanel(cell)) continue;
-      if (cell.glazing && cell.glazing.ugValue != null) {
-        values.add(cell.glazing.ugValue);
-      }
-    }
-    if (values.size === 0) return "-";
-    const arr = [...values];
-    if (arr.length === 1) return arr[0].toFixed(1);
-    return arr.map((v) => v.toFixed(1)).join(" / ");
+  async function edit(id) {
+    opening = true;
+    try {
+      if ($currentKozijn?.id !== id) await selectKozijn(id);
+      if ($currentKozijn?.id === id && $kozijnen.some(k => k.id === id)) activeWorkspaceView.set("editor");
+    } catch (error) {
+      toast.error(String(error));
+    } finally { opening = false; }
   }
-
-  $: totalCells = $kozijnen.reduce((sum, k) => sum + (k.cells ? k.cells.length : 0), 0);
+  function download() {
+    const blob = new Blob([scheduleCsv([...columns,"Toepassing"], visible.map(row => [...values(row, decimal),row.k.interior?"Binnenkozijn":"Buitenkozijn"]))], {type:"text/csv;charset=utf-8"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "Open-Frame-Studio-kozijnstaat.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
 </script>
+<svelte:window onofs-labels={()=>labelsOpen=true}/>
 
 <div class="kozijnstaat">
-  {#if $kozijnen.length === 0}
-    <div class="empty-state">
-      <p>{$_('kozijnstaat.noKozijnen')}</p>
-    </div>
+  <div class="switch">
+    <button class:chosen={!preparing} onclick={() => preparing=false}>{$_("tabs.kozijnstaat")}</button>
+    <button class:chosen={preparing} onclick={() => preparing=true}>{$_("schedule.workshop")}</button>
+  </div>
+  {#if preparing && $project}
+    {#key $project.id}
+      <Workshop {rows} {edit} />
+    {/key}
+  {:else if !$kozijnen.length}
+    <div class="empty-state"><p>{$_("kozijnstaat.noKozijnen")}</p></div>
   {:else}
+    <div class="filters">
+      <input type="search" bind:value={search} placeholder={$_("schedule.search")} aria-label={$_("schedule.search")} />
+      <select bind:value={material} aria-label={$_("kozijnstaat.material")}>
+        <option value="">{$_("schedule.all")}</option>
+        {#each materials as name}<option value={name}>{name}</option>{/each}
+      </select>
+      <label><input type="checkbox" bind:checked={review} /> {$_("schedule.review")} ({rows.filter(r => r.issues.length).length})</label>
+      <button onclick={() => { search = ""; material = ""; review = false; }}>{$_("schedule.reset")}</button>
+      {#if data && rows.some(r => !r.production)}
+        <button onclick={() => load($kozijnen)}>{$_("schedule.retry")}</button>
+      {/if}
+      <button disabled={!visible.length} onclick={()=>sheets=true}>Grafische kozijnstaat</button>
+      {#if sheets}<FrameSheets frames={visible.map(r=>r.k)} close={()=>sheets=false}/>{/if}
+      <button disabled={!visible.length} onclick={()=>labelsOpen=true}>Barcodes</button>
+      {#if labelsOpen}<BarcodePrint rows={visible} close={()=>labelsOpen=false}/>{/if}
+      <button class="export" disabled={!data || !visible.length} onclick={download}>{$_("schedule.export")} · {visible.length}</button>
+    </div>
+    <div class="note">{$_("schedule.note")}</div>
     <div class="table-wrapper">
       <table>
-        <thead>
-          <tr>
-            <th>{$_('kozijnstaat.mark')}</th>
-            <th>{$_('kozijnstaat.name')}</th>
-            <th class="num">{$_('kozijnstaat.width')}</th>
-            <th class="num">{$_('kozijnstaat.height')}</th>
-            <th>{$_('kozijnstaat.material')}</th>
-            <th class="num">{$_('kozijnstaat.columns')}</th>
-            <th class="num">{$_('kozijnstaat.rows')}</th>
-            <th class="num">{$_('kozijnstaat.cells')}</th>
-            <th>{$_('kozijnstaat.panelTypes')}</th>
-            <th>{$_('kozijnstaat.glazing')}</th>
-            <th class="num">{$_('kozijnstaat.ugValue')}</th>
-          </tr>
-        </thead>
+        <thead><tr>
+          {#each columns as title, i}<th class:num={i >= 4 && i <= 10}>{title}</th>{/each}
+        </tr></thead>
         <tbody>
-          {#each $kozijnen as kozijn, i}
-            <tr
-              class:active={$currentKozijn?.id === kozijn.id}
-              class:alt={i % 2 === 1}
-              onclick={() => selectKozijn(kozijn.id)}
-            >
-              <td class="mark-cell">{kozijn.mark}</td>
-              <td>{kozijn.name}</td>
-              <td class="num">{kozijn.frame.outerWidth}</td>
-              <td class="num">{kozijn.frame.outerHeight}</td>
-              <td>{materialLabel(kozijn.frame.material)}</td>
-              <td class="num">{kozijn.grid.columns.length}</td>
-              <td class="num">{kozijn.grid.rows.length}</td>
-              <td class="num">{kozijn.cells.length}</td>
-              <td class="panel-types">{cellSummary(kozijn)}</td>
-              <td>{glazingSummary(kozijn)}</td>
-              <td class="num">{ugSummary(kozijn)}</td>
+          {#each visible as row, i (row.k.id)}
+            {@const k = row.k}
+            {@const open = expanded === k.id}
+            <tr class:active={open} class:alt={i % 2 === 1}>
+              <td><button class="mark" aria-expanded={open} onclick={() => expanded = open ? null : k.id}>{open ? "▾" : "▸"} {k.mark || "—"}</button></td>
+              <td>{k.name} <small>{k.interior?"Binnenkozijn":"Buitenkozijn"}</small> <button disabled={opening} onclick={() => edit(k.id)}>{$_("tabs.editor")} ↗</button></td>
+              <td class="issues">{#each row.issues as issue}<div>{issue}</div>{:else}—{/each}</td>
+              {#each values(row, decimal).slice(3) as value, j}
+                <td class:num={j >= 1 && j <= 7}>{value === "" ? "—" : value ?? "—"}</td>
+              {/each}
             </tr>
+            {#if open && row.production}
+              <tr><td colspan={columns.length}>
+                <div class="parts">
+                  {#each [row.production.cutList, row.production.glassList, row.production.panelList] as items, n}
+                    <section>
+                      <strong>{$_(["production.cutList","production.glassList","production.panelList"][n])} · mm</strong>
+                      {#each items as item}
+                        <div>{item.pieceId} · {item.quantity}× {item.profileName || item.glassType || item.panelType}
+                          {#if n === 0}
+                            · {$_("production.net")} {item.netLengthMm.toFixed(1)} · {$_("production.gross")} {item.grossLengthMm?.toFixed(1) ?? "—"}
+                          {:else}
+                            · {item.widthMm.toFixed(1)} × {item.heightMm.toFixed(1)}
+                            {#if item.cutContour} · {$_("schedule.contour")}{/if}
+                          {/if}
+                        </div>
+                      {:else}—{/each}
+                    </section>
+                  {/each}
+                </div>
+              </td></tr>
+            {/if}
+          {:else}
+            <tr><td colspan={columns.length}>{$_("schedule.none")}</td></tr>
           {/each}
         </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="2" class="footer-label">{$_('kozijnstaat.total', { values: { count: $kozijnen.length } })}</td>
-            <td class="num">-</td>
-            <td class="num">-</td>
-            <td>-</td>
-            <td class="num">-</td>
-            <td class="num">-</td>
-            <td class="num">{totalCells}</td>
-            <td>-</td>
-            <td>-</td>
-            <td class="num">-</td>
-          </tr>
-        </tfoot>
+        {#if visible.length}
+          <tfoot><tr>
+            <td colspan="2">{$_("kozijnstaat.total", { values: { count: visible.length } })}</td>
+            <td colspan="4">{$_("schedule.review")} · {visible.filter(r => r.issues.length).length}</td>
+            {#each metrics as key}<td class="num">{total(visible,key,decimal)}</td>{/each}
+            <td colspan="5"></td><td>{visible.reduce((n,r)=>n+amount(r.k),0)}</td>
+          </tr></tfoot>
+        {/if}
       </table>
     </div>
   {/if}
 </div>
 
 <style>
-  .kozijnstaat {
-    width: 100%;
-    height: 100%;
-    overflow: auto;
-    background: var(--bg-surface);
-  }
-
+  .switch { display:flex; gap:5px; padding:6px 12px; border-bottom:1px solid var(--border-subtle); color:var(--text-primary); font-size:13px; }
+  .switch .chosen { border-bottom:3px solid var(--amber); font-weight:600; }
+  .filters, .parts { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; }
+  .filters, .note, .parts { font-size:12px; color:var(--text-primary); }
+  .parts { align-items:flex-start; gap:24px; line-height:1.75; white-space:normal; max-width:85vw; }
+  .note { padding:0 12px 10px; color:var(--text-secondary); }
+  input[type=search], select, button { padding:5px 8px; border:1px solid var(--border-subtle); border-radius:4px;
+    background:var(--bg-surface-alt); color:inherit; font:inherit; }
+  input[type=search] { width:235px; }
+  button { cursor:pointer; }
+  button:hover, button:focus-visible { outline:1px solid var(--amber); }
+  button:disabled { opacity:.55; cursor:default; }
+  .export { margin-left:auto; background:var(--amber); color:#201705; font-weight:600; }
+  .mark { font-weight:700; }
+  .issues { white-space:normal; min-width:155px; max-width:290px; font-size:12px; overflow-wrap:anywhere; }
+  .issues div { border-left:3px solid var(--amber); padding-left:6px; margin:3px 0; }
+  .kozijnstaat { display:flex; flex-direction:column; height:100%; min-width:0; background:var(--bg-surface); }
+  .table-wrapper { overflow:auto; flex:1; }
+  tfoot { position:sticky; bottom:0; }
   .empty-state {
     display: flex;
     align-items: center;
@@ -146,10 +187,7 @@
     font-size: 14px;
   }
 
-  .table-wrapper {
-    width: 100%;
-    min-width: fit-content;
-  }
+
 
   table {
     width: 100%;
@@ -170,7 +208,7 @@
   }
 
   th {
-    padding: 8px 12px;
+    padding: 8px 8px;
     text-align: left;
     font-weight: 600;
     font-size: 11px;
@@ -205,7 +243,7 @@
   }
 
   td {
-    padding: 6px 12px;
+    padding: 6px 8px;
     white-space: nowrap;
     border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   }
@@ -215,28 +253,13 @@
     font-variant-numeric: tabular-nums;
   }
 
-  td.mark-cell {
-    font-weight: 700;
-    color: var(--amber);
-  }
-
-  td.panel-types {
-    font-size: 12px;
-    color: var(--text-secondary);
-  }
-
-  .footer-label {
-    font-weight: 700;
-    color: var(--text-primary);
-  }
-
   tfoot tr {
     background: var(--bg-surface-alt);
     border-top: 2px solid var(--amber);
   }
 
   tfoot td {
-    padding: 8px 12px;
+    padding: 8px 8px;
     font-weight: 600;
     font-size: 12px;
     color: var(--text-muted);

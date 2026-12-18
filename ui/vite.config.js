@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => ({
       },
     }] : []),
   ],
+  worker: { format: "es" },
+  optimizeDeps: { include: ["dxf-parser", "replicad-opencascadejs", "@mlightcad/libredwg-web"] },
   clearScreen: false,
   server: {
     port: 5173,

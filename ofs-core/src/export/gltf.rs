@@ -23,6 +23,39 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
     let mut positions: Vec<f32> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
 
+    let mut glass_indices=Vec::new();
+    if super::outline::special(kozijn) {
+        for part in super::outline::parts(kozijn)? {
+            let indices=if part.role=="Glazing"{&mut glass_indices}else{&mut indices};
+            let outer=part.path.len();
+            let holes=if part.hole.is_empty(){vec![]}else{vec![outer]};
+            let mut points=vec![];
+            for (i,path) in [part.path,part.hole].into_iter().enumerate(){
+                if path.is_empty(){continue}
+                let mut ring:Vec<_>=path.iter().map(|[x,y]|[*x,oh-y]).collect();
+                let area=ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a,b)|a[0]*b[1]-a[1]*b[0]).sum::<f64>();
+                if (area<0.)!=(i==1){ring.reverse()}
+                points.extend(ring);
+            }
+            let n=points.len() as u32;
+            let base=(positions.len()/3) as u32;
+            for z in [part.offset,part.offset+part.depth]{
+                for &[x,y] in &points{positions.extend([x,y,z].map(|v|(v*scale) as f32))}
+            }
+            let faces=earcutr::earcut(&points.iter().flatten().copied().collect::<Vec<_>>(),&holes,2).map_err(|_|"Contour kon niet worden verdeeld")?;
+            if faces.is_empty(){return Err("Lege profielcontour".into())}
+            for face in faces.chunks_exact(3){
+                let (a,b,c)=(base+face[0] as u32,base+face[1] as u32,base+face[2] as u32);
+                indices.extend([c,b,a,a+n,b+n,c+n]);
+            }
+            for (start,end) in [(0,outer),(outer,points.len())]{
+                for j in start..end{
+                    let a=base+j as u32;let b=base+(if j+1==end{start}else{j+1}) as u32;
+                    indices.extend([a,b,b+n,a,b+n,a+n]);
+                }
+            }
+        }
+    } else {
     let mut add_box = |x: f64, y: f64, z: f64, w: f64, h: f64, d: f64| {
         let base_idx = (positions.len() / 3) as u32;
 
@@ -150,6 +183,7 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
         y_acc += row.size;
     }
 
+    }
     // Materials
     let materials = serde_json::json!([
         {
@@ -171,7 +205,9 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
         }
     ]);
 
-    write_glb(output_path, &positions, &indices, &materials)
+    let first_glass=indices.len();
+    indices.extend(glass_indices);
+    write_glb(output_path, &positions, &indices, &materials, first_glass)
 }
 
 fn write_glb(
@@ -179,6 +215,7 @@ fn write_glb(
     positions: &[f32],
     indices: &[u32],
     materials: &serde_json::Value,
+    first_glass: usize,
 ) -> Result<(), String> {
     // Pack binary buffer
     let pos_bytes: Vec<u8> = positions
@@ -218,7 +255,7 @@ fn write_glb(
     }
 
     // Build glTF JSON
-    let gltf = serde_json::json!({
+    let mut gltf = serde_json::json!({
         "asset": {"version": "2.0", "generator": "Open Frame Studio"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
@@ -268,6 +305,13 @@ fn write_glb(
         }]
     });
 
+    if first_glass<indices.len(){
+        gltf["accessors"][1]["count"]=first_glass.into();
+        gltf["accessors"][1]["max"][0]=indices[..first_glass].iter().copied().max().unwrap_or_default().into();
+        let glass=serde_json::json!({"bufferView":1,"byteOffset":4*first_glass,"componentType":5125,"count":indices.len()-first_glass,"type":"SCALAR"});
+        gltf["accessors"].as_array_mut().unwrap().push(glass);
+        gltf["meshes"][0]["primitives"].as_array_mut().unwrap().push(serde_json::json!({"attributes":{"POSITION":0},"indices":2,"material":1}));
+    }
     let json_str = serde_json::to_string(&gltf).map_err(|e| e.to_string())?;
     let json_bytes = json_str.as_bytes();
     let json_padding = (4 - json_bytes.len() % 4) % 4;

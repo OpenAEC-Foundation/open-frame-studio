@@ -1,6 +1,6 @@
 import { writable, derived, get } from "svelte/store";
 import { invoke } from "../lib/tauri.js";
-import { refreshProject, markDirty } from "./project.js";
+import { refreshProject, markDirty, projectSaveToken, kozijnen } from "./project.js";
 import { pushSnapshot, clearHistory } from "./history.js";
 import { selectedJoints } from "../lib/dividerJoinery.js";
 import { tr } from "../lib/tr.js";
@@ -50,9 +50,49 @@ export async function createFromTemplate(template, width, height, sjabloonId) {
   return k;
 }
 
+let identityQueue = Promise.resolve();
+export function setFrameIdentity(changes) {
+  const id = get(currentKozijn)?.id;
+  const epoch = projectSaveToken().epoch;
+  const edit = identityQueue.then(() => {
+    if (get(currentKozijn)?.id === id && epoch === projectSaveToken().epoch) return applyIdentity(changes);
+  });
+  identityQueue = edit.catch(() => {});
+  return edit;
+}
+
+async function applyIdentity(changes) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const {name,mark,interior} = {...k,...changes};
+  const updated = await invoke("set_frame_identity",{id:k.id,name,mark,interior:!!interior});
+  if (get(currentKozijn)?.id === k.id) {
+    pushSnapshot();
+    currentKozijn.set(updated);
+  }
+  markDirty();
+  await refreshProject();
+}
+
+export async function setHingeRouting(job) {
+  const k=get(currentKozijn);
+  if(!k)return;
+  const updated=await invoke("set_hinge_routing",{id:k.id,jobJson:JSON.stringify(job)});
+  if(get(currentKozijn)?.id===k.id){
+    pushSnapshot();
+    currentKozijn.set(updated);
+  }
+  markDirty();
+  await refreshProject();
+}
+
+let choosing=0;
 export async function selectKozijn(id) {
+  const request=++choosing, epoch=projectSaveToken().epoch;
   clearHistory();
   const k = await invoke("get_kozijn", { id });
+  if(request!==choosing||epoch!==projectSaveToken().epoch)return;
+  currentGeometry.set(null);
   currentKozijn.set(k);
   selectedCellIndex.set(null);
   selectedLayoutLeafId.set(null);
@@ -229,8 +269,10 @@ export async function autoSelectHardware(cellIndex) {
   await refreshGeometry(updated.id);
 }
 
-export async function updateFrameProfile(profileId, profileName, profileWidth, profileDepth, profileSnapshot, material, subtype) {
-  const k = get(currentKozijn);
+export async function updateFrameProfile(profileId, profileName, profileWidth, profileDepth, profileSnapshot, material, subtype, targetId) {
+  const epoch=projectSaveToken().epoch;
+  const selected=get(currentKozijn);
+  const k=targetId && targetId!==selected?.id ? get(kozijnen).find(x=>x.id===targetId) : selected;
   if (!k) return;
   let frameMaterial = null;
   if (material === "wood") {
@@ -239,7 +281,7 @@ export async function updateFrameProfile(profileId, profileName, profileWidth, p
   } else if (["pvc", "aluminum", "wood_aluminum"].includes(material)) {
     frameMaterial = material;
   }
-  pushSnapshot();
+  if(k===selected) pushSnapshot();
   const updated = await invoke("update_frame_profile", {
     id: k.id, profileId, profileName,
     profileWidth: profileWidth || null,
@@ -249,9 +291,11 @@ export async function updateFrameProfile(profileId, profileName, profileWidth, p
     profileSnapshotJson: profileSnapshot ? JSON.stringify(profileSnapshot) : null,
     profileMaterialJson: frameMaterial ? JSON.stringify(frameMaterial) : null,
   });
-  currentKozijn.set(updated);
+  if(projectSaveToken().epoch!==epoch) return;
+  if(get(currentKozijn)?.id===k.id) currentKozijn.set(updated);
+  markDirty();
   await refreshProject();
-  await refreshGeometry(updated.id);
+  if(get(currentKozijn)?.id===k.id) await refreshGeometry(updated.id);
 }
 
 export async function updatePerimeterStop(profile) {
@@ -264,15 +308,21 @@ export async function updatePerimeterStop(profile) {
   await refreshGeometry(updated.id);
 }
 
-export async function updateEdgeConfig(edgeIndex, changes) {
-  const k = get(currentKozijn);
+export async function updateEdgeConfig(edgeIndex, changes, targetId) {
+  const epoch=projectSaveToken().epoch;
+  const selected=get(currentKozijn);
+  const k = targetId && targetId!==selected?.id ? get(kozijnen).find(x=>x.id===targetId) : selected;
   if (!k) return;
   const edge = { ...k.frame.edges?.[edgeIndex], ...changes };
-  pushSnapshot();
+  if (k===selected) pushSnapshot();
   const updated = await invoke("update_edge_config", {
     id: k.id, edgeIndex, edgeJson: JSON.stringify(edge),
   });
-  currentKozijn.set(updated);
+  if (projectSaveToken().epoch!==epoch) return;
+  if (get(currentKozijn)?.id===k.id) {
+    currentKozijn.set(updated);
+    if(edgeIndex===3 && (edge.hsStudy || k.frame.edges?.[3]?.hsStudy || edge.dtsArticle || k.frame.edges?.[3]?.dtsArticle)) await refreshGeometry(k.id);
+  }
   markDirty();
   await refreshProject();
 }

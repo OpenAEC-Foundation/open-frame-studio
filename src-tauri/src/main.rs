@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod live_api;
+mod bim_link;
+mod codex_link;
+mod live_actions;
 mod commands;
 mod state;
 mod blender;
@@ -17,25 +21,44 @@ fn get_platform() -> &'static str {
 }
 
 fn main() {
-    tauri::Builder::default()
+    #[cfg(windows)]
+    if let Some(result)=codex_link::command(){
+        if let Err(message)=result { eprintln!("{message}");std::process::exit(1) }
+        return;
+    }
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
         .manage(AppState::new())
+        .manage(live_api::Server::default())
         .invoke_handler(tauri::generate_handler![
+            codex_link::live_profile, codex_link::live_forget, live_api::live_apply, live_api::live_start, live_api::live_stop, live_api::live_reply,
             // Project commands
             commands::project::new_project,
             commands::project::open_project,
             commands::project::save_project,
             commands::project::get_project,
+            commands::project::update_workshop,
             commands::project::get_container_startup,
             // Kozijn commands
             commands::kozijn::create_kozijn,
             commands::kozijn::create_kozijn_from_template,
             commands::kozijn::get_kozijn,
             commands::kozijn::get_all_kozijnen,
+            commands::kozijn::set_frame_identity,
+            commands::kozijn::set_hinge_routing,
             commands::kozijn::update_kozijn_dimensions,
+            commands::kozijn::profile_example,
+            commands::kozijn::preview_frame,
+            commands::kozijn::preview_parts,
+            commands::kozijn::make_series,
+            bim_link::send_to_bim,
+            commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,
             commands::kozijn::update_frame_profile,
@@ -78,6 +101,7 @@ fn main() {
             // Export commands
             commands::export_ifc::export_ifc,
             commands::export_ifc::export_ifc_project,
+            commands::export_ifc::return_ifc_model,
             commands::export_ifc::export_ifc_library,
             commands::export_ifc::export_ifc_parts_project,
             commands::export_ifc::export_manufacturer_handoff,
@@ -155,6 +179,8 @@ fn main() {
             commands::cnc::get_cnc_parts,
             // IFC import commands
             commands::import_ifc::import_ifc_file,
+            commands::import_ifc::add_ifc_frames,
+            commands::import_ifc::detach_ifc_frame,
             commands::import_ifc::restore_own_ifc_project,
             // Combination commands
             commands::combination::create_combination,
