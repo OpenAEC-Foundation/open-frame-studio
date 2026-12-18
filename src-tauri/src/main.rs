@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod live_api;
+mod codex_link;
 mod live_actions;
 mod commands;
 mod state;
@@ -19,6 +20,11 @@ fn get_platform() -> &'static str {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if let Some(result)=codex_link::command(){
+        if let Err(message)=result { eprintln!("{message}");std::process::exit(1) }
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -30,7 +36,7 @@ fn main() {
         .manage(AppState::new())
         .manage(live_api::Server::default())
         .invoke_handler(tauri::generate_handler![
-            live_api::live_apply, live_api::live_start, live_api::live_stop, live_api::live_reply,
+            codex_link::live_profile, codex_link::live_forget, live_api::live_apply, live_api::live_start, live_api::live_stop, live_api::live_reply,
             // Project commands
             commands::project::new_project,
             commands::project::open_project,

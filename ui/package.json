@@ -1,7 +1,7 @@
 {
   "name": "open-frame-studio-ui",
   "private": true,
-  "version": "2026.51.13",
+  "version": "2026.51.14",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@mlightcad/libredwg-web": "0.9.12",
-    "@tauri-apps/api": "^2.10.1",
+    "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-fs": "^2.5.0",
     "@tauri-apps/plugin-process": "^2.3.1",

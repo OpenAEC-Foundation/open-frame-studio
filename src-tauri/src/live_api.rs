@@ -22,6 +22,7 @@ struct Session {
     write: bool,
     export_ifc: bool,
     project_id: Uuid,
+    bound_path: Option<String>,
     bridge: Arc<Bridge>,
     replies: Replies,
     task: tokio::task::JoinHandle<()>,
@@ -115,6 +116,15 @@ async fn request(
 }
 fn router(b: Arc<Bridge>) -> Router {
     Router::new()
+        .route(
+            "/api/session",
+            get(|State(b): State<Arc<Bridge>>| async move {
+                (
+                    [(header::CACHE_CONTROL, "no-store")],
+                    crate::codex_link::session_id(b.auth.trim_start_matches("Bearer ")),
+                )
+            }),
+        )
         .route("/mcp", post(request))
         .route("/api/tools", get(request))
         .route("/api/{tool}", post(request))
@@ -125,6 +135,11 @@ fn router(b: Arc<Bridge>) -> Router {
 #[tauri::command]
 pub async fn live_start(
     state: tauri::State<'_, Server>,
+    model: tauri::State<'_, crate::state::AppState>,
+    remember: bool,
+    resume: bool,
+    control: bool,
+    tools: Value,
     port: u16,
     write: bool,
     export_ifc: bool,
@@ -154,6 +169,33 @@ pub async fn live_start(
     if slot.is_some() {
         return Err("Koppeling al actief".into());
     }
+    let bound_path = if remember {
+        let project = model.project.lock().map_err(|e| e.to_string())?;
+        let path = model
+            .project_path
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone()
+            .ok_or("Sla het project eerst op")?;
+        if project.id != project_id
+            || !std::path::Path::new(&path).is_absolute()
+            || !path.to_lowercase().ends_with(".ofs")
+        {
+            return Err("Gebruik een lokaal opgeslagen OFS-project".into());
+        }
+        let profile = crate::codex_link::Profile {
+            path: path.clone(),
+            project_id,
+            write,
+            control,
+            export_ifc,
+            port,
+        };
+        crate::codex_link::remember(profile, token.clone(), tools, resume)?;
+        Some(path)
+    } else {
+        None
+    };
     let app = router(bridge.clone());
     let task = tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
@@ -162,6 +204,7 @@ pub async fn live_start(
         write,
         export_ifc,
         project_id,
+        bound_path,
         replies,
         task,
         bridge,
@@ -198,6 +241,17 @@ pub async fn live_apply(
             return Err("Verzoek verlopen".into());
         }
         let mut p = state.project.lock().map_err(|e| e.to_string())?;
+        if let Some(expected) = &session.bound_path {
+            if state
+                .project_path
+                .lock()
+                .map_err(|e| e.to_string())?
+                .as_ref()
+                != Some(expected)
+            {
+                return Err("Projectpad gewijzigd".into());
+            }
+        }
         if p.id != session.project_id {
             return Err("Project gewijzigd".into());
         }

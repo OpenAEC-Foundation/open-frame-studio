@@ -1,10 +1,18 @@
 # Open Frame Studio koppelen aan een lokale client
 
-Ga in de desktopapp naar **Bestand → API / MCP**. De server staat bij het starten uit. Kies een vrije poort en klik op **Koppeling starten**. Standaard kun je alleen lezen. Met de extra optie voor bediening kan een client ook een bestaand kozijn selecteren en in 2D of 3D tonen.
+Ga in de desktopapp naar **Bestand → API / MCP**. Standaard staat de server bij het starten uit. Kies een vrije poort en klik op **Koppeling starten**. Standaard kun je alleen lezen. Met de extra optie voor bediening kan een client ook een bestaand kozijn selecteren en in 2D of 3D tonen.
 
-Kies **MCP** voor een JSON-configuratie met Streamable HTTP, **Codex** voor een TOML-fragment of **PowerShell** voor een directe projectcontrole. Klik op **Configuratie kopiëren**. De configuratie bevat de sleutel voor deze sessie. Bewaar deze buiten versiebeheer en deel hem alleen met een vertrouwde lokale client. Sluit het dialoogvenster om verder te werken. De indicator in de titelbalk opent het venster opnieuw.
+Kies **MCP** voor een JSON-configuratie met Streamable HTTP, **Codex** voor een TOML-fragment of **PowerShell** voor een directe projectcontrole. Klik op **Configuratie kopiëren**. Bij een tijdelijke koppeling bevat de configuratie de sleutel voor deze sessie. Bewaar deze buiten versiebeheer en deel hem alleen met een vertrouwde lokale client. Sluit het dialoogvenster om verder te werken. De indicator in de titelbalk opent het venster opnieuw.
 
-De client ziet ook niet-opgeslagen wijzigingen. Bij wisselen van project of afsluiten vervalt de toegang. Na **Koppeling stoppen** en opnieuw starten moet je de sleutel in de client vernieuwen. Je kunt **Kozijnen aanmaken en wijzigen** en **IFC opslaan** afzonderlijk inschakelen. Een gekoppelde client voert toegestane opdrachten direct uit zodra het venster is gesloten. Laat bewerken uit bij onbetrouwbare clients. De wijzigingen komen in het actieve project. Sla het project zelf op als je ze wilt behouden. De client kan geen ander project openen en geen projectbestand overschrijven.
+De client ziet ook niet-opgeslagen wijzigingen. Bij wisselen van project of afsluiten vervalt de toegang. Bij een tijdelijke koppeling moet je na **Koppeling stoppen** en opnieuw starten de sleutel in de client vernieuwen. Je kunt **Kozijnen aanmaken en wijzigen** en **IFC opslaan** afzonderlijk inschakelen. Een gekoppelde client voert toegestane opdrachten direct uit zodra het venster is gesloten. Laat bewerken uit bij onbetrouwbare clients. De wijzigingen komen in het actieve project. Sla het project zelf op als je ze wilt behouden. De client kan geen ander project openen en geen projectbestand overschrijven.
+
+## Automatisch opnieuw verbinden met Codex op Windows
+
+1. Sla het project lokaal op als `.ofs`. Kies onder **Bestand → API / MCP** de gewenste rechten en **Dit project en de gekozen rechten onthouden voor Codex**. Start de koppeling.
+2. Kies **Codex** en vervang de bestaande registratie van `open_frame_studio` eenmalig door de getoonde configuratie. Deze gebruikt het pad van de app en `--codex-mcp`. Herstart de Codex-client om de gewijzigde configuratie in te lezen.
+3. Bij een volgende start opent de desktopapp het onthouden bestand. Alleen bij hetzelfde pad en project-ID krijgt Codex de gekozen rechten terug. Bij verplaatsen van de app moet ook het pad in Codex worden bijgewerkt.
+
+Windows beveiligt het profiel en de wisselende sessiesleutel met DPAPI voor de huidige gebruiker. Lokale processen onder hetzelfde account kunnen die gegevens ontsleutelen. De Codex-configuratie bevat geen sleutel. Gewone HTTP-clients hebben na een herstart een nieuwe sleutel nodig. Bij een gesloten app zijn projectopdrachten niet beschikbaar. Gebruik **Stoppen en koppeling vergeten** om de automatische start uit te schakelen en het profiel te wissen.
 
 ## HTTP gebruiken
 

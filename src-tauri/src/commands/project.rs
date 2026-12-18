@@ -66,7 +66,7 @@ pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<(),
 
 /// Write beside the target, then replace it. A failed write leaves the
 /// previously saved .ofs file intact instead of truncating it first.
-fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
+pub(crate) fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

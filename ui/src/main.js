@@ -27,6 +27,19 @@ async function boot() {
   await import("./lib/i18n.js");
   if (isTauri) {
     const container = await invoke("get_container_startup");
+    if (!container) {
+      try {
+        const { profile } = await invoke("live_profile");
+        if (profile) {
+          const { openProject } = await import("./stores/project.js");
+          const opened = await openProject(profile.path);
+          if (opened.id !== profile.projectId) throw Error("Ander project-ID op het gekoppelde pad");
+        }
+      } catch (error) {
+        const { toast } = await import("./stores/toast.js");
+        toast.error("Automatische Codex-koppeling overgeslagen. " + String(error));
+      }
+    }
     if (container) {
       const { setDialogWorkspace } = await import("./lib/desktopDialogs.js");
       setDialogWorkspace(container.workspace);

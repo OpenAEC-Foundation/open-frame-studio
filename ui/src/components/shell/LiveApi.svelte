@@ -4,7 +4,7 @@
   import { invoke } from "../../lib/tauri.js";
   import { FrameToolError } from "../../lib/frameTools.js";
   import { liveRequest } from "../../lib/liveTools.js";
-  import { project, isDirty, hostFileRef, markDirty, refreshProject } from "../../stores/project.js";
+  import { project, projectPath, isDirty, hostFileRef, markDirty, refreshProject } from "../../stores/project.js";
   import { currentKozijn, selectKozijn, refreshGeometry } from "../../stores/kozijn.js";
   import { currentVliesgevel, clearVliesgevelSelection } from "../../stores/vliesgevel.js";
   import { activeWorkspaceView } from "../../stores/ui.js";
@@ -14,11 +14,40 @@
   let write=false, exportIfc=false, applying=false;
   let modal, port=19762, control=false, session=null, pending=false, message="", error="", calls=0;
   let format="MCP";
-  onMount(()=>{invoke("live_stop").catch(e=>error=String(e))});
-  $: if(session && !pending && session.projectId!==$project?.id) stop();
+  let pairing=null, remember=false, attempted=false;
+  onMount(()=>{
+    (async()=>{
+      await invoke("live_stop");
+      pairing=await invoke("live_profile");
+    })().catch(e=>error=String(e));
+  });
+  $: linked=pairing?.profile;
+  $: matches=!!linked && !$hostFileRef && linked.projectId===$project?.id && linked.path===$projectPath;
+  $: if(!pending){
+    if(session && (session.projectId!==$project?.id || session.path!==$projectPath)) stop();
+    else if(!matches) attempted=false;
+    else if(!session && !attempted) {
+      attempted=true;
+      ({port,control,write,exportIfc}=linked);
+      remember=true;
+      start(true);
+    }
+  }
+  async function forget(){
+    pending=true;
+    try{
+      await invoke("live_forget");
+      pairing={...pairing,profile:null};
+      session=null;remember=write=exportIfc=control=false;
+      message="Automatisch verbinden uitgeschakeld.";
+    }catch(e){error=String(e)}
+    finally{pending=false}
+  }
   $: config=session ? format==="MCP" ? JSON.stringify({mcpServers:{"open-frame-studio":{
     type:"http",url:session.url+"/mcp",headers:{Authorization:"Bearer "+session.token}
-  }}},null,2) : format==="Codex" ?
+  }}},null,2) : format==="Codex" && session.remember ?
+    '[mcp_servers.open_frame_studio]\ncommand = '+JSON.stringify(pairing.executable)+'\nargs = ["--codex-mcp"]' :
+    format==="Codex" ?
     '[mcp_servers.open_frame_studio]\nurl = "'+session.url+'/mcp"\nhttp_headers = { Authorization = "Bearer '+session.token+'" }' :
     'Invoke-RestMethod -Method Post -Uri "'+session.url+'/api/frame_stand" -Headers @{ Authorization = "Bearer '+session.token+'" } -ContentType application/json -Body "{}"' : "";
 
@@ -54,12 +83,12 @@
     }catch(e){throw new FrameToolError("opdracht_mislukt",String(e))}
     finally{applying=false}
   }
-  async function start(){
+  async function start(resume=false){
     pending=true; error=message=""; calls=0;
-    const projectId=$project.id;
+    const projectId=$project.id,path=$projectPath;
     const channel=new Channel();
     channel.onmessage=async req=>{
-      if(session?.channel!==channel || projectId!==$project?.id)return;
+      if(session?.channel!==channel || projectId!==$project?.id || path!==$projectPath)return;
       calls++;
       let reply;
       try{
@@ -72,14 +101,21 @@
     };
     try{
       const permissions={write:write&&!$hostFileRef?.readOnly,exportIfc,control};
-      session={...await invoke("live_start",{port,channel,projectId,write:permissions.write,exportIfc}),channel,projectId,...permissions};
+      const tools=await liveRequest({path:"/api/tools"},{...permissions,show:control});
+      const result=await invoke("live_start",{port,channel,projectId,...permissions,remember,resume,tools});
+      session={...result,channel,projectId,path,remember,...permissions};
+      if(remember){
+        attempted=true;
+        pairing={...pairing,profile:{port,projectId,path,...permissions}};
+        format="Codex";
+      }
     }
-    catch(e){error=String(e)}
+    catch(e){error=String(e);if(remember)toast.error("Codex starten mislukt. "+error)}
     finally{pending=false}
   }
   async function stop(){
     pending=true; message=error="";
-    try{await invoke("live_stop");session=null;write=exportIfc=control=false}
+    try{await invoke("live_stop");session=null;remember=write=exportIfc=control=false}
     catch(e){error=String(e)}
     finally{pending=false}
   }
@@ -98,14 +134,24 @@
     {#if session}
       <p>{session.url}/mcp<br/>{session.url}/api/tools</p>
       <p>{["Lezen",session.control&&"bediening",session.write&&"bewerken",session.exportIfc&&"IFC-export"].filter(Boolean).join(" · ")}</p>
-      <button onclick={stop} disabled={pending}>Koppeling stoppen</button>
+      {#if session.remember}<p>Codex wordt na herstart opnieuw verbonden met dit project.</p>{/if}
+      <button onclick={stop} disabled={pending}>{session.remember?"Pauzeren tot herstart":"Koppeling stoppen"}</button>
     {:else}
       <label>Lokale poort <input type="number" min="1024" max="65535" bind:value={port}/></label>
       <label><input type="checkbox" bind:checked={control}/> Selectie en 2D/3D-weergave laten bedienen</label>
       <label><input type="checkbox" disabled={!!$hostFileRef?.readOnly} bind:checked={write}/> Kozijnen aanmaken en wijzigen</label>
       <label><input type="checkbox" bind:checked={exportIfc}/> IFC opslaan in Downloads/Open Frame Studio</label>
+      {#if pairing?.available}
+        <label><input type="checkbox" disabled={!$projectPath||!!$hostFileRef} bind:checked={remember}/> Dit project en de gekozen rechten onthouden voor Codex</label>
+        {#if !$projectPath || $hostFileRef}<p>Sla eerst een lokaal OFS-bestand op.</p>
+        {:else if remember}<p>Bij het opstarten opent dit bestand automatisch. De koppeling geldt alleen voor dit pad en dit project-ID.</p>{/if}
+      {/if}
       {#if write || exportIfc}<p>Een gekoppelde client mag deze opdrachten direct uitvoeren. Projectwijzigingen sla je zelf op.</p>{/if}
-      <button class="primary" onclick={start} disabled={pending||!$project?.id||!Number.isInteger(port)||port<1024||port>65535}>Koppeling starten</button>
+      <button class="primary" onclick={()=>start()} disabled={pending||!$project?.id||!Number.isInteger(port)||port<1024||port>65535}>Koppeling starten</button>
+    {/if}
+    {#if linked}
+      <p style="overflow-wrap:anywhere">Onthouden project · {linked.path}</p>
+      <button onclick={forget} disabled={pending}>Stoppen en koppeling vergeten</button>
     {/if}
   </section>
   {#if session}
@@ -113,7 +159,12 @@
     <label>Configuratie <select bind:value={format}><option>MCP</option><option>Codex</option><option>PowerShell</option></select></label>
     <button onclick={()=>copy(config)}>Configuratie kopiëren</button>
     <button onclick={()=>copy(session.token)}>Sleutel kopiëren</button>
-    <p>De configuratie bevat een persoonlijke toegangssleutel. Na opnieuw starten is een nieuwe sleutel nodig. Sluit dit venster om verder te werken.</p>
+    {#if format==="Codex" && session.remember}
+      <p>Neem deze configuratie eenmalig op in Codex. De lokale verbinding leest bij elke opdracht de actuele sleutel.</p>
+    {:else}
+      <p>De configuratie bevat een tijdelijke sleutel. Bij een herstart verandert deze.</p>
+    {/if}
+    <p>Sluit dit venster om verder te werken.</p>
   {/if}
   <p>Beschikbare functies · projectstatus, kozijnen zoeken, eigenschappen, oppervlakte en IFC-plaatsingen per merk.</p>
   {#if message}<p role="status">{message}</p>{/if}
