@@ -1529,5 +1529,19 @@
   "edge.doorBiClearance": "Speling deur boven Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (binnendraaiend, zoals getekend)",
   "edge.threshold.dts": "DTS (buitendraaiend, zoals getekend)",
-  "edge.manchet": "Manchet bij de stijlvoet"
+  "edge.manchet": "Manchet bij de stijlvoet",
+  "joint.finger.name": "Vingerlas",
+  "joint.finger.tenonShoulder": "Penschouder pendrager",
+  "joint.finger.throughShoulder": "Penschouder doorgaand hout",
+  "joint.finger.endDeduction": "Eindaftrek",
+  "joint.finger.planesHint": "De lagen volgen de verbindingsvlakken van het doorgaande profiel (profieleditor).",
+  "joint.sash.title": "Raamhoutverbindingen",
+  "joint.sash.type": "Verbinding raamhout",
+  "joint.sash.default": "Standaard (stijlen door)",
+  "profileEditor.jointPlanes": "Verbindingsvlakken",
+  "profileEditor.addJointPlane": "Vlak toevoegen",
+  "profileEditor.jointPlanesHint": "Vingerlaslagen over de diepte; de binnenste laag is van het doorgaande hout.",
+  "production.tenoningLength": "Penmaat",
+  "profileEditor.jointPlaneOffStep": "Profieltrappen binnen een laag: {steps} mm. Contramal-verbindingen sluiten het best met een vlak op elke trap.",
+  "profileEditor.suggestJointPlanes": "Vlakken op profieltrappen"
 }

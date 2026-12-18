@@ -12,6 +12,10 @@ pub enum JointType {
     Contramal,
     /// Stomp (butt joint) — flat against flat
     Stomp,
+    /// Finger joint (sormiliitos): slot-and-tenon layers interleave across
+    /// the depth. Both members run over the corner square; the joint planes
+    /// come from the through member's profile (`ProfileDefinition::joint_planes`).
+    Finger,
 }
 
 impl Default for JointType {
@@ -50,6 +54,80 @@ pub struct Joint {
     /// Pen length in mm (for pen/slis joints, typically 20mm)
     #[serde(default = "default_pen_length")]
     pub pen_length: f64,
+    /// Shoulders and end deduction of a finger joint. `None` = zero shoulders.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finger: Option<FingerSpec>,
+}
+
+/// Production numbers of a finger joint (ADR-0018 of the WinMaster
+/// configurator): the tenoning length (tapitusmitta) of a member is its cut
+/// length minus `shoulder − end deduction` at every finger end.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FingerSpec {
+    /// Tenon shoulder (tapituksen olka) of the member that carries the tenons,
+    /// measured from the ring's outer edge.
+    #[serde(default)]
+    pub tenon_shoulder_mm: f64,
+    /// Tenon shoulder of the through member, measured from the outer edge.
+    #[serde(default)]
+    pub through_shoulder_mm: f64,
+    /// The tenon member ends this far short of the outer edge, where the
+    /// through member's lip runs over the corner (päätyvähennys).
+    #[serde(default)]
+    pub end_deduction_mm: f64,
+}
+
+impl Joint {
+    /// A finger joint with zero shoulders and the given through member.
+    pub fn finger(through_member: ThroughMember) -> Self {
+        Self {
+            joint_type: JointType::Finger,
+            through_member,
+            angle: 90.0,
+            pen_length: 0.0,
+            finger: None,
+        }
+    }
+
+    /// Finger numbers, zeros when none were entered.
+    pub fn finger_spec(&self) -> FingerSpec {
+        let clean = |v: f64| if v.is_finite() && v > 0.0 { v } else { 0.0 };
+        let spec = self.finger.clone().unwrap_or_default();
+        FingerSpec {
+            tenon_shoulder_mm: clean(spec.tenon_shoulder_mm),
+            through_shoulder_mm: clean(spec.through_shoulder_mm),
+            end_deduction_mm: clean(spec.end_deduction_mm),
+        }
+    }
+
+    /// How far a member's cut end lies from the ring's outer edge, and how far
+    /// its tenon shoulder lies from that cut end, at a finger end.
+    /// `through` tells whether the member runs through at this corner.
+    /// Returns `None` for every other joint type.
+    pub fn finger_end(&self, through: bool) -> Option<FingerEnd> {
+        if self.joint_type != JointType::Finger {
+            return None;
+        }
+        let spec = self.finger_spec();
+        Some(if through {
+            FingerEnd { cut_setback_mm: 0.0, shoulder_from_cut_mm: spec.through_shoulder_mm }
+        } else {
+            FingerEnd {
+                cut_setback_mm: spec.end_deduction_mm,
+                shoulder_from_cut_mm: (spec.tenon_shoulder_mm - spec.end_deduction_mm).max(0.0),
+            }
+        })
+    }
+}
+
+/// One member end at a finger joint.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FingerEnd {
+    /// The cut end lies this far in from the ring's outer edge.
+    pub cut_setback_mm: f64,
+    /// The tenon shoulder lies this far in from the cut end.
+    pub shoulder_from_cut_mm: f64,
 }
 
 fn default_angle() -> f64 {
@@ -67,6 +145,7 @@ impl Default for Joint {
             through_member: ThroughMember::Stijl,
             angle: 90.0,
             pen_length: 20.0,
+            finger: None,
         }
     }
 }
@@ -88,6 +167,7 @@ use crate::kozijn::Material;
 /// material's dorpel-through corner.
 pub fn is_untouched_default_joint(j: &Joint) -> bool {
     j.joint_type == JointType::PenSlis
+        && j.finger.is_none()
         && j.through_member == ThroughMember::Stijl
         && (j.angle - 90.0).abs() < 1e-6
         && (j.pen_length - 20.0).abs() < 1e-6
@@ -141,6 +221,7 @@ pub fn resolved_frame_joints(material: &Material, corner_joints: &[Joint], confi
         through_member: ThroughMember::Dorpel,
         angle: if miter { 45.0 } else { 90.0 },
         pen_length: if miter { 0.0 } else { default_pen_length() },
+        finger: None,
     })
 }
 
@@ -207,6 +288,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         let joints = vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
         let m = frame_corner_model(&Material::Wood(WoodType::Meranti), &joints, false);
@@ -221,6 +303,7 @@ mod tests {
             through_member: ThroughMember::Dorpel,
             angle: 90.0,
             pen_length: 20.0,
+            finger: None,
         };
         let joints = vec![dorpel.clone(), dorpel.clone(), dorpel.clone(), dorpel];
         let m = frame_corner_model(&Material::Aluminum, &joints, false);

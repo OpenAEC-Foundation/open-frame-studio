@@ -1481,5 +1481,19 @@
   "edge.doorBiClearance": "Kapı ile Premax BI arası (mm)",
   "edge.threshold.holonite": "Holonite (içe açılan, çizildiği gibi)",
   "edge.threshold.dts": "DTS (dışa açılan, çizildiği gibi)",
-  "edge.manchet": "Dikme ayağında manşet"
+  "edge.manchet": "Dikme ayağında manşet",
+  "joint.finger.name": "Parmak geçme",
+  "joint.finger.tenonShoulder": "Zıvana omuzu (zıvanalı parça)",
+  "joint.finger.throughShoulder": "Zıvana omuzu (geçen parça)",
+  "joint.finger.endDeduction": "Uç kesintisi",
+  "joint.finger.planesHint": "Katmanlar, geçen parçanın profilindeki birleşim düzlemlerini izler (profil düzenleyici).",
+  "joint.sash.title": "Kanat köşe birleşimleri",
+  "joint.sash.type": "Kanat birleşimi",
+  "joint.sash.default": "Varsayılan (dikmeler geçer)",
+  "profileEditor.jointPlanes": "Birleşim düzlemleri",
+  "profileEditor.addJointPlane": "Düzlem ekle",
+  "profileEditor.jointPlanesHint": "Derinlik boyunca parmak geçme katmanları; oda tarafındaki katman geçen parçaya aittir.",
+  "production.tenoningLength": "Zıvana ölçüsü",
+  "profileEditor.jointPlaneOffStep": "Katman içindeki profil basamakları: {steps} mm. Karşı profil birleşimleri her basamakta bir düzlemle en iyi kapanır.",
+  "profileEditor.suggestJointPlanes": "Profil basamaklarına düzlem"
 }

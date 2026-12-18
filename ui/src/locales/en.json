@@ -1535,5 +1535,19 @@
   "edge.doorBiClearance": "Room door over Premax BI (mm)",
   "edge.threshold.holonite": "Holonite (inward opening, as drawn)",
   "edge.threshold.dts": "DTS (outward opening, as drawn)",
-  "edge.manchet": "Collar sleeve at the foot of the jamb"
+  "edge.manchet": "Collar sleeve at the foot of the jamb",
+  "joint.finger.name": "Finger joint",
+  "joint.finger.tenonShoulder": "Tenon shoulder (tenon member)",
+  "joint.finger.throughShoulder": "Tenon shoulder (through member)",
+  "joint.finger.endDeduction": "End deduction",
+  "joint.finger.planesHint": "The layers follow the joint planes of the through member's profile (profile editor).",
+  "joint.sash.title": "Sash corner joints",
+  "joint.sash.type": "Sash joint",
+  "joint.sash.default": "Default (stiles through)",
+  "profileEditor.jointPlanes": "Joint planes",
+  "profileEditor.addJointPlane": "Add plane",
+  "profileEditor.jointPlanesHint": "Finger joint layers across the depth; the room-side layer belongs to the through member.",
+  "production.tenoningLength": "Tenoning length",
+  "profileEditor.jointPlaneOffStep": "Profile steps inside a layer: {steps} mm. Counter-cutter joints close best with a plane at every step.",
+  "profileEditor.suggestJointPlanes": "Planes at profile steps"
 }
