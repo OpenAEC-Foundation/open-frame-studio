@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyse } from "./ifcScene.js";
+import { analyse, assemblyOwners } from "./ifcScene.js";
 import { labelRows } from "./barcode.js";
 const c={placement:{x:0,y:0,z:-130,orientation:0},kind:"Deur",operation:"SINGLE_SWING_LEFT"};
 const box=(id,x,z,X,Z,extra={})=>({id,xyz:[x/1000,z/1000,0,X/1000,Z/1000,.114],idx:[],...extra});
@@ -25,4 +25,15 @@ test("IFC mark labels account for every occurrence",()=>{
 
 test("Sectional tracks must not become a 2400 mm deep hinged frame",()=>{
  assert.equal(analyse({...c,name:"DO_sectionaaldeur"},[box(1,0,0,2560,2600)]),null);
+});
+
+test("Nested sash and glass share the frame selection, adjacent frames stay separate",()=>{
+ const frame={expressId:1,children:[2,3,4]};
+ const sash={expressId:2,children:[3]};
+ const neighbour={expressId:5,children:[]};
+ for(const rows of [[frame,sash,neighbour],[sash,neighbour,frame]]){
+  const owners=assemblyOwners(rows);
+  for(const id of [1,2,3,4])assert.equal(owners.get(id),frame);
+  assert.equal(owners.get(5),neighbour);
+ }
 });

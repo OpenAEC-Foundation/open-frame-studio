@@ -37,7 +37,7 @@
     const m=scene.measures[c.guid];
     return {...c,width:Math.round(m?.width??c.width),height:Math.round(m?.height??c.height),m}
   });
-  const children=new Set(rows.filter(c=>c.kind==="Vliesgevel"&&c.m).flatMap(c=>c.children));
+  const children=new Set(rows.filter(c=>c.m&&valid(c)).flatMap(c=>c.children));
   ifcScene.set({...scene,projectId:$project.id,path:parsed.filePath,rows:rows.filter(c=>!children.has(c.expressId)&&(c.kind!=="Vliesgevel"||c.m))});
   ids=[];query="";
  }

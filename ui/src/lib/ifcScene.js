@@ -117,10 +117,17 @@ export function analyse(c,parts){
  const signature=JSON.stringify(components.map(({b,idx,fill,name,op})=>[fill?panel(name,op):'',mm(b[0]-x),mm(b[1]-y),mm(b[2]-z),mm(b[3]-x),mm(b[4]-y),mm(b[5]-z),idx.length]).sort());
  return {width,height,depth,face,orientation,layout,offset:[x,Y,z],columns:uncertain?[]:columns,rows:uncertain?[]:lines,panels:uncertain?[]:codes,signature,note};
 }
+// Resolve the full assembly before assigning any mesh. Keep independent
+// neighbours separate, even when their bounding boxes touch.
+export function assemblyOwners(rows){
+ const owner=new Map(rows.map(c=>[c.expressId,c]));
+ for(const c of [...rows].sort((a,b)=>a.children.length-b.children.length)){
+  for(const id of c.children)owner.set(id,c);
+ }
+ return owner;
+}
 export function readScene(api,m,rows){
- const owner=new Map(),parts=[],byGuid=new Map(),measures={};
- for(const c of rows)owner.set(c.expressId,c);
- for(const c of rows)for(const id of c.children)owner.set(id,c);
+ const owner=assemblyOwners(rows),parts=[],byId=new Map(),measures={};
  let bytes=0;
  api.StreamAllMeshes(m,mesh=>{
   const id=mesh.expressID,c=owner.get(id),line=c?api.GetLine(m,id):null;
@@ -135,14 +142,25 @@ export function readScene(api,m,rows){
     if(bytes>380e6)throw Error('3D-model te groot voor de viewer');
     for(let j=0,k=0;j<v.length;j+=6)for(let a=0;a<3;a++)xyz[k++]=t[a]*v[j]+t[a+4]*v[j+1]+t[a+8]*v[j+2]+t[a+12];
     const part={id,xyz,idx,guid:c?.guid,member:kind==='ifcmember',fill:/ifc(plate|window|door)/.test(kind)&&id!==c?.expressId,name:line?.Name?.value||'',op:line?.OperationType?.value||''};
+    if(c){
+     const namedGlass=/glas|glazing|glass/i.test(part.name);
+     part.role=part.member?'frame':(ref.color?.w<.8||namedGlass&&mesh.geometries.size()===1)?'glass':
+       part.fill?'sash':'frame';
+    }
     parts.push(part);
-    if(c){if(!byGuid.has(c.guid))byGuid.set(c.guid,[]);byGuid.get(c.guid).push(part)}
+    if(c){if(!byId.has(id))byId.set(id,[]);byId.get(id).push(part)}
    }finally{g.delete()}
   }
  });
  for(const c of rows){
-  const measure=analyse(c,byGuid.get(c.guid)||[]);
+  const subset=[c.expressId,...c.children].flatMap(id=>byId.get(id)||[]);
+  const measure=analyse(c,subset.map(p=>p.id===c.expressId?{...p,fill:false}:p));
   if(measure)measures[c.guid]=measure;
  }
+ // If an entire facade is too large to import, keep its individual windows selectable.
+ const eligible=assemblyOwners(rows.filter(c=>measures[c.guid]&&!unsupported(c)&&
+   measures[c.guid].width<=12000&&measures[c.guid].height<=12000));
+ const direct=new Map(rows.map(c=>[c.expressId,c]));
+ for(const part of parts)if(part.guid)part.guid=(eligible.get(part.id)||direct.get(part.id)||owner.get(part.id)).guid;
  return {parts,measures};
 }

@@ -59,6 +59,24 @@ fn world(
     None
 }
 impl Relations {
+    // Revit may nest a sash assembly between the frame and the glazing.
+    fn descendants(&self, root: u32) -> Vec<u32> {
+        let mut seen = std::collections::HashSet::from([root]);
+        let mut pending = vec![root];
+        let mut result = Vec::new();
+        while let Some(parent) = pending.pop() {
+            if let Some(children) = self.children.get(&parent) {
+                for &id in children {
+                    if seen.insert(id) {
+                        pending.push(id);
+                        result.push(id);
+                    }
+                }
+            }
+        }
+        result
+    }
+
     fn read(map: &HashMap<u32, StepEntity>) -> Self {
         let mut r = Self::default();
         let mut ids = map.keys().copied().collect::<Vec<_>>();
@@ -154,7 +172,7 @@ impl Relations {
         }
         IfcCandidate {
             express_id: id,
-            children: self.children.get(&id).cloned().unwrap_or_default(),
+            children: self.descendants(id),
             operation: e
                 .attrs
                 .get(11)
@@ -301,4 +319,13 @@ fn editable_nested_wall() {
     );
     let broken = parse_ifc_text(&step.replace("#6,#10", "#11,#10")).unwrap();
     assert!(broken.candidates[0].to_kozijn(0).is_err());
+}
+
+#[test]
+fn nested_sash_includes_glass_once_even_with_a_cyclic_reference() {
+    let mut relations = Relations::default();
+    relations.children.insert(1, vec![2, 4]);
+    relations.children.insert(2, vec![3, 4]);
+    relations.children.insert(3, vec![1]);
+    assert_eq!(relations.descendants(1), vec![2, 4, 3]);
 }
