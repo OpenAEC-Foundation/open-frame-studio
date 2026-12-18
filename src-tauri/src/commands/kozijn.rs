@@ -899,6 +899,11 @@ pub fn profile_example() -> ofs_core::kozijn::Kozijn {
 }
 
 #[tauri::command]
+pub fn preview_parts(data: String) -> Result<String, String> {
+    ofs_core::export::preview_parts(&data)
+}
+
+#[tauri::command]
 pub fn preview_frame(data: String) -> Result<ofs_core::geometry::KozijnGeometry2D, String> {
     let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
     k.resolve_missing_sashes();

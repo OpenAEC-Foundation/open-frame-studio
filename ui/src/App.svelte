@@ -52,6 +52,7 @@
   import { toast } from "./stores/toast.js";
 
   // OpenAEC's Frame profile uses a wrapping workspace strip and independent side panels.
+  import ContourDesk from "./components/project/ContourDesk.svelte";
   const views = [
     { id: "editor", icon: "frame.editor" },
     { id: "viewer3d", icon: "bim.workspace" },
@@ -61,6 +62,7 @@
     { id: "dashboard", icon: "field.dashboard", component: DashboardView },
 
     { id: "profiles", icon: "profile.editor", component: ProfileEditorView },
+    { id: "contours", icon: "frame.schedule", component: ContourDesk },
     { id: "planning", icon: "planning.production", component: PlanningView },
     { id: "energy", icon: "frame.energy", component: EnergyView },
     { id: "circularity", icon: "frame.circularity", component: CircularityView },

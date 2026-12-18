@@ -870,6 +870,11 @@ pub fn profile_example()->Result<String,String>{
 }
 
 #[wasm_bindgen]
+pub fn preview_parts(data: &str) -> Result<String, String> {
+    ofs_core::export::preview_parts(data)
+}
+
+#[wasm_bindgen]
 pub fn preview_frame(data:&str)->Result<String,String>{
     let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
     k.resolve_missing_sashes();

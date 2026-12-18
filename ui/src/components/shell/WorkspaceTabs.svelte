@@ -5,7 +5,7 @@
  let {views}=$props();
  const groups=[
  ["Ontwerp",["profiles","combination"]],
- ["Project",["kozijnstaat","dashboard","planning"]],
+ ["Project",["kozijnstaat","contours","dashboard","planning"]],
  ["Kosten",["calculation","quotation","procurement"]],
  ["Productie",["production","optimization","cnc"]],
  ["Toetsing",["energy","circularity","plausibility","certification"]],

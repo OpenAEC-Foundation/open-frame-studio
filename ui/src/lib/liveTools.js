@@ -2,7 +2,14 @@ import { countLeaves } from "./layout.js";
 import { handleMcpRequest } from "../../../packaging/mcp/protocol.mjs";
 import { frameToolDefinitions, FrameToolError, runFrameTool } from "./frameTools.js";
 
+import {measures,contourIssues,section,collisions,mm} from "./contourDesk.js";
 const id = { type: "string", minLength: 1, maxLength: 80 };
+const inspect = {
+  name:"frame_controle",
+  description:"Lees contouren, netto glasoppervlak, controlepunten en doorsnede in mm vanaf links of boven. Geen productievrijgave.",
+  inputSchema:{type:"object",additionalProperties:false,required:["id"],properties:{id,
+    axis:{type:"string",enum:["x","y"]},offsetMm:{type:"number",minimum:0}}}
+};
 const placements = {
   name: "frame_plaatsingen",
   description: "IFC-exemplaren van een merk op kozijn-ID of selectie. Maten in mm, rotatie in graden.",
@@ -45,7 +52,7 @@ const exportIfc={
 
 function occurrences(k) { return k.studio?.ifcInstances?.length || 1; }
 function definitions(ctx) {
-  return [...frameToolDefinitions(), placements, ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
+  return [...frameToolDefinitions(), placements, ...(ctx.previewParts?[inspect]:[]), ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
 }
 
 async function run(name,args={},ctx) {
@@ -58,6 +65,22 @@ async function run(name,args={},ctx) {
     return action(name,args);
   }
   const find = id => frames.find(k=>k.id===id);
+  if(name===inspect.name){
+    const k=find(args.id);
+    const vertical=(args.axis??"x")==="x";
+    const max=vertical?k?.frame.outerWidth:k?.frame.outerHeight;
+    const pos=args.offsetMm===undefined?max/2:args.offsetMm;
+    if(!k||typeof args.id!=="string"||![undefined,"x","y"].includes(args.axis)||
+       !Number.isFinite(pos)||pos<0||pos>max||Object.keys(args).some(key=>!Object.hasOwn(inspect.inputSchema.properties,key)))
+      throw new FrameToolError("ongeldige_argumenten");
+    const parts=await ctx.previewParts(k);
+    const runs=section(parts,vertical,pos);
+    const glass=parts.filter(p=>p.role==="Glazing").reduce((n,p)=>n+measures(p).area,0);
+    return {mark:k.mark,amount:occurrences(k),glassM2:mm(glass),totalGlassM2:mm(glass*occurrences(k)),
+      axis:vertical?"x":"y",offsetMm:pos,parts:parts.length,issues:contourIssues(k,parts).slice(0,30),
+      overlaps:collisions(runs).slice(0,30),section:runs.slice(0,60),omitted:Math.max(0,runs.length-60),
+      productionReleased:false};
+  }
   if (name===placements.name || name===show.name) {
     const schema = name===show.name ? show : placements;
     if (Object.keys(args).some(key=>!Object.hasOwn(schema.inputSchema.properties,key)))

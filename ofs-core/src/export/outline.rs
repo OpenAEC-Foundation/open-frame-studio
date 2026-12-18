@@ -5,6 +5,7 @@ use crate::{
     roeden::polygon_of,
 };
 type Path = Vec<[f64; 2]>;
+#[derive(serde::Serialize)]
 pub struct Part {
     pub path: Path,
     pub hole: Path,
@@ -147,8 +148,15 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
             clip(day.clone(), r)
         }
     };
-    for r in g.v_dividers.iter().chain(&g.h_dividers) {
-        add("Divider", trim(r), vec![], d, 0.)
+    for (i, r) in g.v_dividers.iter().chain(&g.h_dividers).enumerate() {
+        // The grid rectangle starts at the spring line. Use the same head
+        // contour as the viewer, including intentionally empty splitters.
+        let path = g
+            .curved_dividers
+            .get(i)
+            .map(polygon_of)
+            .unwrap_or_else(|| trim(r));
+        add("Divider", path, vec![], d, 0.)
     }
     for c in &g.cell_rects {
         let mut layout_cell;
@@ -285,6 +293,17 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exported_mullion_reaches_arch_crown() {
+        let mut k = Kozijn::new("boog", "B", 3060., 1624.);
+        k.add_column(1530.);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(535.);
+        let solids = parts(&k).unwrap();
+        let mullion = solids.iter().find(|p| p.role == "Divider").unwrap();
+        let top = mullion.path.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+        assert!((top - k.frame.frame_width).abs() < 1., "{top}");
+    }
     #[test]
     fn round_and_sloped_exports_have_real_holes() {
         for shape in [

@@ -54,6 +54,7 @@ fn main() {
             commands::kozijn::update_kozijn_dimensions,
             commands::kozijn::profile_example,
             commands::kozijn::preview_frame,
+            commands::kozijn::preview_parts,
             commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,

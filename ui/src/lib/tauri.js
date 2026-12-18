@@ -22,7 +22,7 @@ export function setHostReadOnly(value) {
 function allowedForReadOnlyProject(cmd) {
   return cmd === "open_project" || cmd === "new_project" || cmd === "save_project"
     || cmd === "load_settings" || cmd === "save_settings" || cmd === "get_platform"
-    || cmd === "generate_dop_for_kozijn"
+    || cmd === "preview_parts" || cmd === "generate_dop_for_kozijn"
     || /^(get_|calculate_|check_|validate_|compare_|optimize_)/.test(cmd);
 }
 
@@ -263,6 +263,7 @@ function wasmCommand(cmd, args) {
         if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
         return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
       case "profile_example": return J(wasm.profile_example());
+      case "preview_parts": return wasm.preview_parts(args.data);
       case "preview_frame": return J(wasm.preview_frame(args.data));
       case "edit_frames": return wasm.edit_frames(args.data);
       case "update_kozijn_layout":

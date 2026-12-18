@@ -1,4 +1,5 @@
 <script>
+ import CadOutline from "./CadOutline.svelte";
  import EdgeSets from "../panels/EdgeSets.svelte";
   import { _ } from "svelte-i18n";
   import ProfileLibrary from "./ProfileLibrary.svelte";
@@ -51,6 +52,7 @@
     ontoggle={() => { if (compact) openPanel = openPanel === "right" ? null : "right"; else showProperties = !showProperties; }}>
     <div class="connections">
       <strong>Samenstelling en aansluiting</strong>
+      <CadOutline/>
       <button onclick={()=>showAssembly("rand")}>Spouwlat, stelkozijn en folie</button>
       <button onclick={()=>showAssembly("glas")}>Raam-, deurhout en glaslatten</button>
       <button onclick={()=>showAssembly("wand")}>Wand en voegen</button>

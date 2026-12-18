@@ -1,6 +1,8 @@
-# Open Frame Studio v2026.51.17
+# Open Frame Studio v2026.51.18
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.51.18** · [Contourcontrole, CAD-invoer en IFC-revisies](docs/contourcontrole.md) onder Project en in de profieleditor.
 
 Built by the [OpenAEC Foundation](https://github.com/OpenAEC-Foundation) — accessible, professional-grade tools for Architecture, Engineering & Construction.
 

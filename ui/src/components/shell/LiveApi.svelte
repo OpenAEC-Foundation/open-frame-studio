@@ -92,7 +92,7 @@
       calls++;
       let reply;
       try{
-        reply=await liveRequest(req,{project:$project,dirty:$isDirty,hostFileRef:$hostFileRef,
+        reply=await liveRequest(req,{previewParts:async k=>JSON.parse(await invoke("preview_parts",{data:JSON.stringify(k)})),project:$project,dirty:$isDirty,hostFileRef:$hostFileRef,
           write:session.write&&!$hostFileRef?.readOnly?apply.bind(null,req.id):null,
           exportIfc:session.exportIfc?apply.bind(null,req.id):null,
           selectedKozijnId:$currentKozijn?.id,selectedVliesgevelId:$currentVliesgevel?.id,show:session.control?show:null});
@@ -101,7 +101,7 @@
     };
     try{
       const permissions={write:write&&!$hostFileRef?.readOnly,exportIfc,control};
-      const tools=await liveRequest({path:"/api/tools"},{...permissions,show:control});
+      const tools=await liveRequest({path:"/api/tools"},{...permissions,previewParts:true,show:control});
       const result=await invoke("live_start",{port,channel,projectId,...permissions,remember,resume,tools});
       session={...result,channel,projectId,path,remember,...permissions};
       if(remember){
