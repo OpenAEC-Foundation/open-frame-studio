@@ -121,7 +121,7 @@
         value={$editorVertices[$editorSelectedVertex]?.radius || 0}
         min="0" max="30" step="0.5"
         oninput={(e) => profileEditor.setVertexRadius($editorSelectedVertex, parseFloat(e.target.value) || 0)}
-        title="Hoekradius (mm)"
+        title={$_("profileEditor.cornerRadius")}
       />
       <span class="vertex-label">mm</span>
     </div>

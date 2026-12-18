@@ -393,15 +393,15 @@
           <div class="preview-label">
             {$_('shapeManager.crossSectionLabel')}
             <div class="mode-toggle">
-              <button class="mode-btn" class:active={drawMode === "parametric"} onclick={switchToParametric}>Parametrisch</button>
-              <button class="mode-btn" class:active={drawMode === "freeform"} onclick={switchToFreeform}>Vrij tekenen</button>
+              <button class="mode-btn" class:active={drawMode === "parametric"} onclick={switchToParametric}>{$_("shapeManager.parametric")}</button>
+              <button class="mode-btn" class:active={drawMode === "freeform"} onclick={switchToFreeform}>{$_("shapeManager.freeDraw")}</button>
             </div>
           </div>
           {#if drawMode === "freeform"}
             <div class="freeform-toolbar">
-              <button class="tool-btn" onclick={freeformUndo} disabled={undoStack.length === 0} title="Ongedaan maken">↩ Undo</button>
-              <button class="tool-btn" onclick={deleteSelectedPoint} disabled={selectedPointIdx < 0 || freeformPoints.length <= 3} title="Verwijder punt">🗑 Punt</button>
-              <span class="tool-hint">Dubbelklik = punt toevoegen · Sleep = verplaatsen</span>
+              <button class="tool-btn" onclick={freeformUndo} disabled={undoStack.length === 0} title={$_("shapeManager.undo")}>{$_("shapeManager.undoBtn")}</button>
+              <button class="tool-btn" onclick={deleteSelectedPoint} disabled={selectedPointIdx < 0 || freeformPoints.length <= 3} title={$_("shapeManager.deletePoint")}>{$_("shapeManager.deletePointBtn")}</button>
+              <span class="tool-hint">{$_("shapeManager.freeformHint")}</span>
             </div>
           {/if}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -492,7 +492,7 @@
           <!-- Library browser -->
           <div class="psection">
             <button class="library-btn" onclick={() => showLibrary = !showLibrary}>
-              📚 {showLibrary ? "Verberg bibliotheek" : "Laden uit bibliotheek"}
+              📚 {showLibrary ? $_("shapeManager.hideLibrary") : $_("shapeManager.loadFromLibrary")}
             </button>
             {#if showLibrary}
               <div class="library-list">
@@ -503,7 +503,7 @@
                   </button>
                 {/each}
                 {#if ($allProfiles || []).length === 0}
-                  <span class="lib-empty">Geen profielen gevonden</span>
+                  <span class="lib-empty">{$_("shapeManager.noProfiles")}</span>
                 {/if}
               </div>
             {/if}

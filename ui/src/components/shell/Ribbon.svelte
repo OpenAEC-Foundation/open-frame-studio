@@ -68,7 +68,7 @@
   async function saveAsTemplate() {
     const k = get(currentKozijn);
     if (!k) return;
-    const name = prompt("Sjabloonnaam:", `Sjabloon ${k.mark || "custom"}`);
+    const name = prompt(get(_)("ribbon.templateNamePrompt"), get(_)("ribbon.templateDefaultName", { values: { mark: k.mark || "custom" } }));
     if (!name) return;
     const sjabloon = {
       id: `custom-${Date.now()}`,
@@ -86,9 +86,9 @@
     try {
       await invoke("save_custom_sjabloon", { sjabloonJson: JSON.stringify(sjabloon) });
       customSjablonen = [...customSjablonen, sjabloon];
-      toast.success(`Sjabloon "${name}" opgeslagen`);
+      toast.success(get(_)("ribbon.templateSaved", { values: { name } }));
     } catch (e) {
-      toast.error(`Fout bij opslaan: ${e}`);
+      toast.error(get(_)("ribbon.templateSaveFailed", { values: { error: String(e) } }));
     }
   }
 
@@ -190,7 +190,7 @@
       <div class="template-tools">
         <select class="sjabloon-select" aria-label={$_('ribbon.template')} bind:value={activeSjabloonId}>
           {#each allSjablonen as sj}
-            <option value={sj.id}>{sj.name}</option>
+            <option value={sj.id}>{$_(`ribbon.sjabloon.${sj.id}`, { default: sj.name })}</option>
           {/each}
         </select>
         <div class="template-actions">
@@ -232,19 +232,19 @@
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("klapraam")}>
           <BlueprintIcon name="frame.new-top-hung" size={24} />
-          <span>Klapraam</span>
+          <span>{$_("panel.topHung")}</span>
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("hefschuif")}>
           <BlueprintIcon name="frame.new-lift-slide" size={24} />
-          <span>Hefschuif</span>
+          <span>{$_("ribbon.liftSlide")}</span>
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("pivot")}>
           <BlueprintIcon name="frame.new-pivot" size={24} />
-          <span>Taats</span>
+          <span>{$_("ribbon.pivot")}</span>
         </button>
         <button class="ribbon-btn" onclick={() => handleTemplate("stolp")}>
           <BlueprintIcon name="frame.new-french" size={24} />
-          <span>Stolp</span>
+          <span>{$_("ribbon.french")}</span>
         </button>
       </div>
     </RibbonGroup>
@@ -352,19 +352,19 @@
         </button>
         <button class="ribbon-btn" onclick={() => exportIfcProjectWithLod(ifcLod)} disabled={!$project?.kozijnen?.length}>
           <BlueprintIcon name="ifc.export" size={24} />
-          <span>Project IFC</span>
+          <span>{$_("ribbon.projectIfc")}</span>
         </button>
-        <button class="ribbon-btn" onclick={exportIfcLibrary} disabled={!$project?.kozijnen?.length} title="Herbruikbare IFC4 kozijn typen">
+        <button class="ribbon-btn" onclick={exportIfcLibrary} disabled={!$project?.kozijnen?.length} title={$_("ribbon.typeLibTitle")}>
           <BlueprintIcon name="ifc.export" size={24} />
-          <span>Typebieb IFC</span>
+          <span>{$_("ribbon.typeLib")}</span>
         </button>
-        <button class="ribbon-btn" onclick={exportIfcPartsProject} disabled={!$project?.kozijnen?.length} title="Kozijnsamenstellingen met losse profielen en ruiten; nog geen productie-IFC">
+        <button class="ribbon-btn" onclick={exportIfcPartsProject} disabled={!$project?.kozijnen?.length} title={$_("ribbon.partsIfcTitle")}>
           <BlueprintIcon name="ifc.export" size={24} />
-          <span>Onderdelen IFC</span>
+          <span>{$_("ribbon.partsIfc")}</span>
         </button>
-        <button class="ribbon-btn" onclick={exportManufacturerHandoff} disabled={!$project?.kozijnen?.length} title="IFC, JSON en CSV met gekoppelde onderdeel-ID's en indicatieve lijsten">
+        <button class="ribbon-btn" onclick={exportManufacturerHandoff} disabled={!$project?.kozijnen?.length} title={$_("ribbon.handoffTitle")}>
           <BlueprintIcon name="file.export" size={24} />
-          <span>Producentenoverdracht</span>
+          <span>{$_("ribbon.handoff")}</span>
         </button>
         <button class="ribbon-btn" onclick={exportDxf} disabled={!$currentKozijn}>
           <BlueprintIcon name="file.export" size={24} />
@@ -374,7 +374,7 @@
       <select class="sjabloon-select" aria-label="IFC LOD" bind:value={ifcLod}>
         <option value="200">LOD 200</option>
         <option value="300">LOD 300</option>
-        <option value="400" disabled>LOD 400 (in ontwikkeling)</option>
+        <option value="400" disabled>{$_("ribbon.lod400")}</option>
       </select>
     </RibbonGroup>
 
@@ -383,11 +383,11 @@
         <button class="ribbon-btn" onclick={()=>workset="import"}><BlueprintIcon name="ifc.import" size={24}/><span>IFC-selectie</span></button>
         <button class="ribbon-btn" onclick={importIfcFile}>
           <BlueprintIcon name="ifc.import" size={24} />
-          <span>IFC Inspectie</span>
+          <span>{$_("ribbon.ifcInspect")}</span>
         </button>
-        <button class="ribbon-btn" onclick={restoreOwnIfcProject} disabled={!!$project?.kozijnen?.length} title="Herstel een bewerkbaar basisproject uit een eigen OFS-onderdelen-IFC; begin in een leeg project">
+        <button class="ribbon-btn" onclick={restoreOwnIfcProject} disabled={!!$project?.kozijnen?.length} title={$_("ribbon.ifcRestoreTitle")}>
           <BlueprintIcon name="ifc.import" size={24} />
-          <span>IFC Basis herstellen</span>
+          <span>{$_("ribbon.ifcRestore")}</span>
         </button>
         <button class="ribbon-btn" onclick={compareIfcRoundtrip}>
           <BlueprintIcon name="ifc.roundtrip-compare" size={24} />
@@ -477,16 +477,16 @@
 
     <RibbonGroup id="cncLabels" icon="frame.cnc">
       <div class="group-buttons">
-        <button class="ribbon-btn" disabled title="G-code is niet vrijgegeven zonder gevalideerde producent- en machineconfiguratie">
+        <button class="ribbon-btn" disabled title={$_("ribbon.gcodeTitle")}>
           <BlueprintIcon name="frame.cnc" size={24} />
-          <span>G-code niet vrijgegeven</span>
+          <span>{$_("cnc.notReleased")}</span>
         </button>
         <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>{activeWorkspaceView.set("kozijnstaat");setTimeout(()=>window.dispatchEvent(new Event("ofs-labels")),0)}}>
           <BlueprintIcon name="frame.schedule" size={24} /><span>Barcodes</span>
         </button>
         <button class="ribbon-btn" onclick={exportLabels}>
           <BlueprintIcon name="file.export" size={24} />
-          <span>Labels PDF</span>
+          <span>{$_("ribbon.labelsPdf")}</span>
         </button>
       </div>
     </RibbonGroup>
@@ -495,11 +495,11 @@
       <div class="group-buttons">
         <button class="ribbon-btn" onclick={() => activeWorkspaceView.set("optimization")}>
           <BlueprintIcon name="planning.cut-list" size={24} />
-          <span>Zaagplan</span>
+          <span>{$_("tabs.optimization")}</span>
         </button>
         <button class="ribbon-btn" onclick={() => activeWorkspaceView.set("planning")}>
           <BlueprintIcon name="planning.production" size={24} />
-          <span>Planning</span>
+          <span>{$_("ribbon.planning")}</span>
         </button>
         <button class="ribbon-btn" onclick={() => activeWorkspaceView.set("cnc")}>
           <BlueprintIcon name="frame.cnc" size={24} />
@@ -576,8 +576,8 @@
   .ribbon-btn:focus-visible, .ribbon-btn-sm:focus-visible { outline-offset: -2px; }
   button:disabled { color: var(--oa-text-disabled, var(--text-muted)); }
   button:disabled :global(svg) { --oa-accent-text: currentColor; opacity: .55; }
-  .template-tools { display: grid; gap: 2px; width: 174px; }
-  .template-actions { display: flex; align-items: center; justify-content: space-between; }
+  .template-tools { display: grid; gap: 2px; min-width: 174px; }
+  .template-actions { display: flex; align-items: center; justify-content: space-between; white-space: nowrap; }
   .ribbon-btn-sm { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 0 4px; border-radius: 3px; font-size: 11px; font-weight: 400; }
   .sjabloon-select { min-width: 0; max-width: 176px; height: 26px; padding: 0 4px; border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); background: var(--bg-surface); font-size: 12px; }
 </style>

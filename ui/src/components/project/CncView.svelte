@@ -106,11 +106,11 @@
         {/each}
       </select>
       <button class="action-btn" onclick={load}>{$_("cnc.refresh")}</button>
-      <button class="action-btn primary" disabled title="Machinecode is geblokkeerd tot producentprofielen en bewerkingen zijn gevalideerd">G-code niet vrijgegeven</button>
+      <button class="action-btn primary" disabled title={$_("cnc.blockedTitle")}>{$_("cnc.notReleased")}</button>
     </div>
   </div>
 
-  <p class="scope-note">Indicatieve zaagpreview. Deze gegevens zijn niet vrijgegeven voor een CNC-machine; controleer systeemprofielen, verbindingen en machine-instellingen bij de producent.</p>
+  <p class="scope-note">{$_("cnc.scopeNote")}</p>
 
   {#if loading}
     <p class="hint">{$_("cnc.loading")}</p>

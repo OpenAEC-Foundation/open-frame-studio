@@ -90,18 +90,18 @@ export async function fileOpen() {
     try {
       const files = await listHostProjects(host);
       if (files.length === 0) {
-        toast.error("Geen .ofs-projecten in deze Docs-map gevonden");
+        toast.error(get(_)("docs.noProjects"));
         return false;
       }
       const id = await chooseDocsFile({ mode: "open", files });
       return id ? await openHostFileById(id) : false;
     } catch (error) {
-      toast.error(`Docs openen mislukt: ${error?.message || error}`);
+      toast.error(get(_)("docs.openFailed", { values: { error: error?.message || String(error) } }));
       return false;
     }
   }
   if (!isTauri) {
-    toast.error("Projecten openen is in deze browser alleen via de SuperCloud Docs-koppeling beschikbaar");
+    toast.error(get(_)("docs.openBrowserOnly"));
     return false;
   }
   const { open } = await getDialogs();
@@ -130,14 +130,14 @@ export async function openHostFileById(id, version) {
       apply: ({ json, ref }) => openProjectJson(json, ref),
     });
     if (!opened) {
-      toast.error("Docs-project niet geopend: het huidige project is intussen gewijzigd");
+      toast.error(get(_)("docs.changedMeanwhile"));
       return false;
     }
     clearHistory();
     clearKozijnSelection();
     return true;
   } catch (error) {
-    toast.error(`Docs-project openen mislukt: ${error?.message || error}`);
+    toast.error(get(_)("docs.projectOpenFailed", { values: { error: error?.message || String(error) } }));
     return false;
   }
 }
@@ -154,12 +154,12 @@ export async function fileSave() {
       reportHostSave(token, saved);
       return true;
     } catch (error) {
-      toast.error(`Docs opslaan mislukt: ${error?.message || error}`);
+      toast.error(get(_)("docs.saveFailed", { values: { error: error?.message || String(error) } }));
       return false;
     }
   }
   if (!isTauri) {
-    toast.error("Projecten opslaan is in deze browser alleen via de SuperCloud Docs-koppeling beschikbaar");
+    toast.error(get(_)("docs.saveBrowserOnly"));
     return false;
   }
   let path = get(projectPath);
@@ -180,9 +180,9 @@ export async function fileSave() {
 
 function reportHostSave(token, saved) {
   const stillOpen = finishHostSave(token, saved.id ? saved : null);
-  if (!saved.id) toast.success(`Gedownload: ${saved.name}`);
-  else if (stillOpen) toast.success(`Opgeslagen in Docs: ${saved.name}`);
-  else toast.success(`Docs-kopie opgeslagen: ${saved.name}`);
+  if (!saved.id) toast.success(get(_)("docs.downloaded", { values: { name: saved.name } }));
+  else if (stillOpen) toast.success(get(_)("docs.savedIn", { values: { name: saved.name } }));
+  else toast.success(get(_)("docs.copySaved", { values: { name: saved.name } }));
 }
 
 export async function fileSaveAs() {
@@ -197,12 +197,12 @@ export async function fileSaveAs() {
       reportHostSave(token, saved);
       return true;
     } catch (error) {
-      toast.error(`Docs Opslaan als mislukt: ${error?.message || error}`);
+      toast.error(get(_)("docs.saveAsFailed", { values: { error: error?.message || String(error) } }));
       return false;
     }
   }
   if (!isTauri) {
-    toast.error("Projecten opslaan is in deze browser alleen via de SuperCloud Docs-koppeling beschikbaar");
+    toast.error(get(_)("docs.saveBrowserOnly"));
     return false;
   }
   const { save } = await getDialogs();

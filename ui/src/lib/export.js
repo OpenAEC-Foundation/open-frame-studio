@@ -251,11 +251,11 @@ export async function exportManufacturerHandoff() {
   if (!p?.kozijnen?.length) return;
   if (ifcRefused(ifcPreflight(p.kozijnen, "200"))) return;
   const { open } = await getOpenDialog();
-  const parent = await open({ directory: true, multiple: false, title: "Kies map voor producentenoverdracht" });
+  const parent = await open({ directory: true, multiple: false, title: get(_)("export.handoffFolder") });
   if (!parent) return;
   const result = await api("export_manufacturer_handoff", { outputDir: parent });
   if (exportUnavailable(result)) return;
-  toast.success(`Indicatieve producentenoverdracht gemaakt: ${result}`);
+  toast.success(get(_)("export.handoffDone", { values: { result: String(result) } }));
 }
 
 // ── IFC Import & Compare ───────────────────────────────────
@@ -286,7 +286,7 @@ export async function importIfcFile() {
   const result = await api("import_ifc_file", { filePath: path });
   if (importUnavailable(result)) return;
   const parsed = typeof result === "string" ? JSON.parse(result) : result;
-  toast.success("IFC gelezen. Kozijnen en bijbehorende onderdelen worden samengevoegd.");
+  toast.success(get(_)("export.ifcReadMerged"));
   return {...parsed,filePath:path};
 }
 
@@ -295,7 +295,7 @@ export async function restoreOwnIfcProject() {
   const path = await open({
     filters: [{ name: "IFC", extensions: ["ifc"] }],
     multiple: false,
-    title: "Kies een OFS-onderdelen-IFC",
+    title: get(_)("export.chooseOwnIfc"),
   });
   if (!path) return;
   const restored = await api("restore_own_ifc_project", { filePath: path });
@@ -303,7 +303,7 @@ export async function restoreOwnIfcProject() {
   await refreshProject();
   if (restored.kozijnen?.length) await selectKozijn(restored.kozijnen[0].id);
   markDirty();
-  toast.warning("IFC-basisproject hersteld. Controleer profielen, verbindingen en glasopbouw voordat je calculeert of produceert.");
+  toast.warning(get(_)("export.ifcRestored"));
 }
 
 function toastIfcDiffSummary(result) {

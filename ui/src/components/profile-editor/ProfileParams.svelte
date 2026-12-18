@@ -91,16 +91,16 @@
   }
 
   const applicableTypes = [
-    { key: "frame", label: "Kozijn" },
-    { key: "sash", label: "Draairaam" },
-    { key: "divider", label: "Verdeler" },
-    { key: "sill", label: "Dorpel" },
-    { key: "kozijn_stijl", label: "Kozijnstijl" },
-    { key: "bovendorpel", label: "Bovendorpel" },
-    { key: "onderdorpel", label: "Onderdorpel" },
-    { key: "tussenstijl", label: "Tussenstijl" },
+    { key: "frame", labelKey: "profileEditor.applies.frame" },
+    { key: "sash", labelKey: "profileEditor.applies.sash" },
+    { key: "divider", labelKey: "profileEditor.applies.divider" },
+    { key: "sill", labelKey: "profileEditor.applies.sill" },
+    { key: "kozijn_stijl", labelKey: "profileEditor.applies.kozijnStijl" },
+    { key: "bovendorpel", labelKey: "profileEditor.applies.bovendorpel" },
+    { key: "onderdorpel", labelKey: "profileEditor.applies.onderdorpel" },
+    { key: "tussenstijl", labelKey: "profileEditor.applies.tussenstijl" },
     // a batten for the side of a frame: it can then be picked under Randen
-    { key: "spouwlat", label: "Spouwlat / lat" },
+    { key: "spouwlat", labelKey: "profileEditor.applies.spouwlat" },
   ];
 </script>
 
@@ -117,15 +117,15 @@
       <label class="field">
         <span class="label">{$_("profileEditor.material") || "Materiaal"}</span>
         <select value={profile.material} onchange={updateMaterial}>
-          <option value="wood">Hout</option>
-          <option value="aluminum">Aluminium</option>
-          <option value="pvc">Kunststof</option>
-          <option value="wood_aluminum">Hout-Alu</option>
+          <option value="wood">{$_("material.wood")}</option>
+          <option value="aluminum">{$_("material.aluminum")}</option>
+          <option value="pvc">{$_("frameMaterial.pvcShort")}</option>
+          <option value="wood_aluminum">{$_("status.woodAlu")}</option>
         </select>
       </label>
       <label class="field">
         <span class="label">{$_("profileEditor.series") || "Serie"}</span>
-        <input type="text" value={profile.series || ""} oninput={updateSeries} placeholder="bijv. 67mm" />
+        <input type="text" value={profile.series || ""} oninput={updateSeries} placeholder={$_("profileEditor.seriesPlaceholder")} />
       </label>
     </div>
   </div>
@@ -209,7 +209,7 @@
           <input type="checkbox"
             checked={(profile.applicableAs || []).includes(t.key)}
             onchange={() => toggleApplicable(t.key)} />
-          <span>{t.label}</span>
+          <span>{$_(t.labelKey)}</span>
         </label>
       {/each}
     </div>
@@ -230,9 +230,9 @@
   </div>
 
   <div class="section vertices-info">
-    <div class="section-header">Geometrie</div>
+    <div class="section-header">{$_("profileEditor.geometry")}</div>
     <span class="meta">{$editorBounds.width ? `${Math.round(bounds.width)}×${Math.round(bounds.height)}mm` : "—"}</span>
-    <span class="meta">{$editorProfile ? `${($editorProfile.crossSection || []).length || bounds.width ? "✓" : "—"} vertices` : "—"}</span>
+    <span class="meta">{$editorProfile ? `${($editorProfile.crossSection || []).length || bounds.width ? "✓" : "—"} ${$_("profileEditor.vertices")}` : "—"}</span>
   </div>
 </div>
 {/if}

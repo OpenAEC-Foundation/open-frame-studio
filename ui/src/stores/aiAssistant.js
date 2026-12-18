@@ -1,3 +1,4 @@
+import { _ } from "svelte-i18n";
 /**
  * AI Configurator Assistant store.
  * Beheert chat state, API communicatie en tool call execution.
@@ -18,6 +19,7 @@ import {
   currentKozijn,
 } from "./kozijn.js";
 import { toast } from "./toast.js";
+import { tr } from "../lib/tr.js";
 
 export const aiMessages = writable([]);
 export const aiLoading = writable(false);
@@ -58,7 +60,7 @@ export async function sendMessage(text) {
   const model = get(aiModel);
 
   if (!endpoint) {
-    toast.warning("Configureer eerst de AI API instellingen.");
+    toast.warning(get(_)("ai.configureFirst"));
     return;
   }
 
@@ -95,14 +97,14 @@ export async function sendMessage(text) {
 
     if (!response.ok) {
       const errText = await response.text();
-      throw new Error(`API fout ${response.status}: ${errText}`);
+      throw new Error(tr("ai.err.api", `API fout ${response.status}: ${errText}`, { status: response.status, text: errText }));
     }
 
     const data = await response.json();
     const choice = data.choices?.[0];
 
     if (!choice) {
-      throw new Error("Geen antwoord van de AI.");
+      throw new Error(tr("ai.err.noAnswer", "Geen antwoord van de AI."));
     }
 
     const message = choice.message;
@@ -176,7 +178,7 @@ export async function sendMessage(text) {
   } catch (e) {
     console.error("AI fout:", e);
     const endpoint = get(aiEndpoint);
-    let errorMsg = `Fout: ${e.message}`;
+    let errorMsg = tr("ai.err.generic", `Fout: ${e.message}`, { message: e.message });
     if (e.message.includes("Failed to fetch") || e.message.includes("NetworkError") || e.message.includes("fetch")) {
       errorMsg = `Kan geen verbinding maken met ${endpoint}.\n\n` +
         `Mogelijke oplossingen:\n` +
@@ -246,56 +248,56 @@ async function executeToolCall(name, args) {
         height || 1400,
         sjabloon || "standaard-67-meranti"
       );
-      toast.success(`Kozijn aangemaakt: ${width}×${height}mm`);
+      toast.success(get(_)("ai.created", { values: { width, height } }));
       return k;
     }
 
     case "update_dimensions": {
       const { width, height } = args;
       await updateDimensions(width, height);
-      toast.success(`Afmetingen gewijzigd: ${width}×${height}mm`);
+      toast.success(get(_)("ai.resized", { values: { width, height } }));
       return { width, height };
     }
 
     case "add_column": {
       const { position } = args;
       await addColumn(position);
-      toast.success(`Kolom toegevoegd op ${position}mm`);
+      toast.success(get(_)("ai.columnAdded", { values: { position } }));
       return { position };
     }
 
     case "add_row": {
       const { position } = args;
       await addRow(position);
-      toast.success(`Rij toegevoegd op ${position}mm`);
+      toast.success(get(_)("ai.rowAdded", { values: { position } }));
       return { position };
     }
 
     case "set_cell_type": {
       const { cell_index, panel_type, direction } = args;
       await updateCellType(cell_index, panel_type, direction || null);
-      toast.success(`Vak ${cell_index} ingesteld als ${panel_type}`);
+      toast.success(get(_)("ai.cellSet", { values: { cell: cell_index, type: panel_type } }));
       return { cell_index, panel_type, direction };
     }
 
     case "set_colors": {
       const { color_inside, color_outside } = args;
       await updateFrameColors(color_inside, color_outside);
-      toast.success(`Kleuren: binnen ${color_inside}, buiten ${color_outside}`);
+      toast.success(get(_)("ai.colors", { values: { inside: color_inside, outside: color_outside } }));
       return { color_inside, color_outside };
     }
 
     case "duplicate_kozijn": {
       const { new_mark } = args;
       const dup = await duplicateKozijn(new_mark);
-      toast.success(`Kozijn gedupliceerd als ${new_mark}`);
+      toast.success(get(_)("ai.duplicated", { values: { mark: new_mark } }));
       return dup;
     }
 
     case "calculate_thermal": {
       const result = await calculateThermal();
       if (result) {
-        toast.info(`Uw-waarde: ${result.uwValue} W/m²K (${result.rating})`);
+        toast.info(get(_)("ai.uw", { values: { uw: result.uwValue, rating: result.rating } }));
       }
       return result;
     }

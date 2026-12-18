@@ -3,6 +3,7 @@ import { invoke } from "../lib/tauri.js";
 import { refreshProject, markDirty, projectSaveToken, kozijnen } from "./project.js";
 import { pushSnapshot, clearHistory } from "./history.js";
 import { selectedJoints } from "../lib/dividerJoinery.js";
+import { tr } from "../lib/tr.js";
 
 export const currentKozijn = writable(null);
 export const selectedCellIndex = writable(null);
@@ -450,7 +451,7 @@ export async function updateCarvings(carvings) {
   if (!k) return;
   const plain = JSON.parse(JSON.stringify(carvings));
   const updated = await invoke("update_carvings", { id: k.id, carvingsJson: JSON.stringify(plain) });
-  if (!updated?.id) throw new Error("Snijwerk is niet opgeslagen");
+  if (!updated?.id) throw new Error(tr("app.err.carvingsNotSaved", "Snijwerk is niet opgeslagen"));
   pushSnapshot();
   currentKozijn.set(updated);
   await refreshProject();
@@ -467,7 +468,7 @@ export async function updateCellRoeden(cellIndex, roeden) {
   const k = get(currentKozijn);
   if (!k) return;
   const updated = await invoke("update_cell_roeden", { id: k.id, cellIndex, roedenJson: JSON.stringify(roeden ?? null) });
-  if (!updated?.id) throw new Error("Roeden zijn niet opgeslagen");
+  if (!updated?.id) throw new Error(tr("app.err.roedenNotSaved", "Roeden zijn niet opgeslagen"));
   pushSnapshot();
   currentKozijn.set(updated);
   await refreshProject();
@@ -485,7 +486,7 @@ export async function updateTrimParts(trimParts) {
   if (!k) return;
   const plain = JSON.parse(JSON.stringify(trimParts));
   const updated = await invoke("update_trim_parts", { id: k.id, trimPartsJson: JSON.stringify(plain) });
-  if (!updated?.id) throw new Error("Sierdelen zijn niet opgeslagen");
+  if (!updated?.id) throw new Error(tr("app.err.trimNotSaved", "Sierdelen zijn niet opgeslagen"));
   pushSnapshot();
   currentKozijn.set(updated);
   await refreshProject();

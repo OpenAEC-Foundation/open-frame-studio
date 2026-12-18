@@ -1,3 +1,4 @@
+import { tr } from "./tr.js";
 /** OpenAEC SuperCloud Docs bridge for the browser build.
  *
  * The host owns permissions, version conflicts, and storage. OFS only handles
@@ -16,7 +17,7 @@ export function getOpenAecHost(target = globalThis.window) {
 
 export function ensureOfsName(name) {
   const trimmed = String(name || "").trim();
-  if (!trimmed) throw new Error("Geef een naam voor het .ofs-project op");
+  if (!trimmed) throw new Error(tr("docs.err.nameRequired", "Geef een naam voor het .ofs-project op"));
   return /\.ofs$/i.test(trimmed) ? trimmed : `${trimmed}.ofs`;
 }
 
@@ -25,12 +26,12 @@ export function decodeOfsBytes(bytes) {
   if (ArrayBuffer.isView(bytes)) {
     return decoder.decode(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   }
-  throw new Error("Docs leverde geen leesbare .ofs-bestandsinhoud");
+  throw new Error(tr("docs.err.unreadable", "Docs leverde geen leesbare .ofs-bestandsinhoud"));
 }
 
 function fileRef(value, readOnly = false) {
   if (!value || typeof value.id !== "string" || !value.id || typeof value.name !== "string" || !value.name) {
-    throw new Error("Docs leverde geen geldig bestandskenmerk");
+    throw new Error(tr("docs.err.badId", "Docs leverde geen geldig bestandskenmerk"));
   }
   return { id: value.id, name: value.name, version: value.version, readOnly: !!readOnly };
 }
@@ -38,7 +39,7 @@ function fileRef(value, readOnly = false) {
 export async function readHostProject(host, id, version) {
   const file = await host.open(id, version);
   const ref = fileRef(file, file?.readOnly);
-  if (!/\.ofs$/i.test(ref.name)) throw new Error("Alleen .ofs-projecten kunnen worden geopend");
+  if (!/\.ofs$/i.test(ref.name)) throw new Error(tr("docs.err.onlyOfs", "Alleen .ofs-projecten kunnen worden geopend"));
   return { json: decodeOfsBytes(file.bytes), ref };
 }
 
@@ -52,17 +53,17 @@ export async function openHostProjectIfCurrent(host, id, version, { captureState
 }
 
 export async function listHostProjects(host) {
-  if (typeof host.list !== "function") throw new Error("Docs ondersteunt de bestandslijst niet");
+  if (typeof host.list !== "function") throw new Error(tr("docs.err.noList", "Docs ondersteunt de bestandslijst niet"));
   const files = await host.list();
-  if (!Array.isArray(files)) throw new Error("Docs leverde geen geldige bestandslijst");
+  if (!Array.isArray(files)) throw new Error(tr("docs.err.badList", "Docs leverde geen geldige bestandslijst"));
   return files.filter((file) => typeof file?.id === "string" && file.id && typeof file.name === "string" && /\.ofs$/i.test(file.name));
 }
 
 export async function writeHostProject(host, json, { current = null, name = null } = {}) {
-  if (typeof json !== "string") throw new Error("Projectinhoud ontbreekt");
-  if (current?.readOnly && !name) throw new Error("Deze projectversie is alleen-lezen. Gebruik Opslaan als.");
+  if (typeof json !== "string") throw new Error(tr("docs.err.noContent", "Projectinhoud ontbreekt"));
+  if (current?.readOnly && !name) throw new Error(tr("docs.err.readOnlyVersion", "Deze projectversie is alleen-lezen. Gebruik Opslaan als."));
   if (current && !name && (current.version === undefined || current.version === null)) {
-    throw new Error("Docs leverde geen versie voor veilig opslaan; gebruik Opslaan als");
+    throw new Error(tr("docs.err.noVersion", "Docs leverde geen versie voor veilig opslaan; gebruik Opslaan als"));
   }
   const options = name
     ? { name: ensureOfsName(name) }

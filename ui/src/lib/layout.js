@@ -14,6 +14,9 @@
  * ofs-core mirrors it for the backend/production once the wasm bundle is rebuilt.
  */
 
+import { get } from "svelte/store";
+import { _ } from "svelte-i18n";
+
 // Node ids persist through the Rust roundtrip and into .ofs files, so a bare
 // sequential counter would collide with ids loaded from an earlier session
 // (every session would regenerate n1, n2, ...). A session-unique prefix keeps
@@ -66,11 +69,23 @@ const child = (size, node) => ({ size, node });
 const splitRow = (...children) => ({ id: nid(), kind: "split", direction: "row", children });
 const splitCol = (...children) => ({ id: nid(), kind: "split", direction: "column", children });
 
+// Translated labels; the Dutch maps above are the fallback (e.g. in tests,
+// where no locale is loaded).
+function tr(key, fallback) {
+  try {
+    return get(_)(key, { default: fallback }) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+export const raamOpenTypeLabel = (k) => tr(`layout.raam.${k}`, RAAM_OPENTYPES[k]);
+export const deurSoortLabel = (k) => tr(`layout.deur.${k}`, DEUR_SOORTEN[k]);
+
 export function vullingLabel(v) {
   if (!v) return "—";
-  if (v.type === "raam") return RAAM_OPENTYPES[v.openType] || "Raam";
-  if (v.type === "deur") return DEUR_SOORTEN[v.doorKind] || "Deur";
-  return VULLING_LABELS[v.type] || v.type;
+  if (v.type === "raam") return RAAM_OPENTYPES[v.openType] ? raamOpenTypeLabel(v.openType) : tr("filling.window", "Raam");
+  if (v.type === "deur") return DEUR_SOORTEN[v.doorKind] ? deurSoortLabel(v.doorKind) : tr("panel.door", "Deur");
+  return VULLING_LABELS[v.type] ? tr(`layout.vulling.${v.type}`, VULLING_LABELS[v.type]) : v.type;
 }
 
 // ── Templates ────────────────────────────────────────────────────

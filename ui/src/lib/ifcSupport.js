@@ -8,14 +8,27 @@
  * actually run into so the app can explain them or pick a workable LOD.
  */
 
+import { get } from "svelte/store";
+import { _ } from "svelte-i18n";
+
+// Translated message; the Dutch text is the fallback when no locale is loaded
+// (e.g. in the node tests).
+function tr(key, fallback, values) {
+  try {
+    return get(_)(key, { default: fallback, values }) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /** Structural reason a kozijn can never be exported to IFC (any LOD), or null. */
 export function ifcStructuralBlocker(k) {
   if (!k) return null;
   if (k.layout) {
-    return "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren";
+    return tr("ifc.freeLayout", "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren");
   }
   if (Array.isArray(k.extensions) && k.extensions.length) {
-    return "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd";
+    return tr("ifc.extensions", "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd");
   }
   return null;
 }
@@ -37,7 +50,7 @@ export function ifcPreflight(kozijnen, lod) {
       ok: false,
       lod: String(lod),
       downgraded: false,
-      message: `IFC-export niet mogelijk — ${lines.join("; ")}.`,
+      message: tr("ifc.blocked", `IFC-export niet mogelijk — ${lines.join("; ")}.`, { lines: lines.join("; ") }),
     };
   }
   return {ok:true,lod:String(lod),downgraded:false,message:null};

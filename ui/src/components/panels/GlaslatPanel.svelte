@@ -10,8 +10,8 @@
   let { visible = true } = $props();
 
   const POSITIONS = [
-    { value: "binnen", label: "Binnen" },
-    { value: "buiten", label: "Buiten" },
+    { value: "binnen", labelKey: "profileEditor.inside" },
+    { value: "buiten", labelKey: "profileEditor.outside" },
   ];
 
   const DEFAULT_GLASLAT = {
@@ -67,29 +67,29 @@
   <div class="glaslat-panel">
     <button class="collapse-header" onclick={() => (collapsed = !collapsed)}>
       <span class="collapse-icon" class:open={!collapsed}>&#9656;</span>
-      <h3>Glaslat</h3>
+      <h3>{$_("shapeManager.validation.glazingBead")}</h3>
     </button>
 
     {#if !collapsed}
       <div class="section">
         <div class="field-row">
           <div class="field">
-            <label>Positie</label>
+            <label>{$_("profileEditor.position")}</label>
             <select value={gl.position} onchange={(e) => update({ position: e.target.value })}>
               {#each POSITIONS as p}
-                <option value={p.value}>{p.label}</option>
+                <option value={p.value}>{$_(p.labelKey)}</option>
               {/each}
             </select>
           </div>
           <div class="field">
-            <label>Materiaal</label>
+            <label>{$_("props.material")}</label>
             <input value={gl.material} onchange={(e) => update({ material: e.target.value })} />
           </div>
         </div>
 
         <div class="field-row">
           <div class="field">
-            <label>Breedte (mm)</label>
+            <label>{$_("props.width")}</label>
             <input
               type="number"
               min={timber ? 10 : 0.1} step="any"
@@ -98,7 +98,7 @@
             />
           </div>
           <div class="field">
-            <label>Hoogte (mm)</label>
+            <label>{$_("props.height")}</label>
             <input
               type="number"
               min={timber ? 10 : 0.1} step="any"
@@ -114,7 +114,7 @@
             checked={gl.mitered}
             onchange={(e) => update({ mitered: e.target.checked })}
           />
-          Verstek (45°) hoeken
+          {$_("glazing.beadMitred")}
         </label>
 
         {#if timber && gl.heightMm + 0.0001 < minHeight}

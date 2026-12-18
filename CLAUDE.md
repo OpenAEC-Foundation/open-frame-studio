@@ -35,7 +35,7 @@ ui/                Svelte frontend (desktop + web)
   src/components/  UI components (shell, editor, panels, profile-editor, viewer3d, project)
   src/stores/      Svelte stores (kozijn, project, profiles, vliesgevel, production, history, ui, ...)
   src/lib/tauri.js Backend abstraction — Tauri IPC in the app, ofs-wasm in the browser
-  src/locales/     svelte-i18n translations (nl, en, de)
+  src/locales/     svelte-i18n translations (nl, en, de, tr, fi)
   src/styles/      CSS tokens + app styles (OpenAEC Design System)
 profiles/          Kozijnprofiel JSON data (wood, pvc, aluminum, wood-aluminum)
 ```
