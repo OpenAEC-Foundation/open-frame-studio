@@ -1,6 +1,8 @@
-# Open Frame Studio v2026.51.19
+# Open Frame Studio v2026.51.20
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.51.20** · [Wandlagen en draaiproeven](docs/projectregie.md) met voegmaten over de kozijndiepte, CSV per wandlaag, vleugelkeuze en meerdere obstakels.
 
 **Nieuw in 2026.51.19** · [Projectregie](docs/projectregie.md) met sparingcontrole, maatvarianten, montage, revisievergelijking en overdracht naar Open BIM Suite.
 

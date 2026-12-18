@@ -77,3 +77,17 @@ test("Escaped ERP, customer scope and matching response",()=>{
  assert.equal(response(raw,"id").name,"A");
  assert.throws(()=>response(raw,"other"));
 });
+
+test("Only contiguous wall openings within the frame depth control the gaps",()=>{
+ const fit=holes=>fitOpening({placement:{x:0,y:0,z:0,orientation:0},guid:"a"},k.frame,holes);
+ const hole=(id,y,end,top,bottom)=>({id,wall:id+10,points:[[0,y,-bottom],[900,end,2200+top]]});
+ const a=hole(1,-44,87,16,46),b=hole(2,87,187,14,20),c=hole(3,-184,-84,0,0);
+ const result=fit([b,c,a]);
+ assert.deepEqual(result.active,[1,2]);
+ assert.deepEqual(result.gaps,[0,0,14,20]);
+ assert.deepEqual(result.options.map(o=>o.overlap),[13,0,87]);
+ assert.equal(fit([a,hole(2,88,187,14,20)]).gaps,undefined);
+ assert.equal(fit([a,hole(2,86,187,14,20)]).gaps,undefined);
+ assert.equal(fit([a,{...b,wall:a.wall}]).gaps,undefined);
+ assert.equal(fit([a,{...b,guid:"a"}]).id,2);
+});

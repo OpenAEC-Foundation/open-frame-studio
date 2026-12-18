@@ -28,7 +28,11 @@ export function openings(api,model,types){
     }finally{g.delete()}
    }
   }finally{mesh.delete?.()}
-  if(points.length)result.push({id,guid:fills.get(id),wall:walls.get(id),points});
+  if(points.length){
+   const wall=walls.get(id);
+   const name=wall?api.GetLine(model,wall)?.Name?.value:null;
+   result.push({id,guid:fills.get(id),wall,wallName:typeof name==="string"?name:"",points});
+  }
  }
  return result;
 }
@@ -49,11 +53,23 @@ export function fitOpening(instance,frame,holes){
   const gaps=[-l,r-w,t-h,-b];
   if(!gaps.every(Number.isFinite)||r-l<1||t-b<1)continue;
   if(!linked&&(Math.max(...gaps.map(Math.abs))>250||min>d+100||max< -100))continue;
-  candidates.push({id:hole.id,wall:hole.wall,linked,gaps:gaps.map(v=>Math.round(v)),depth:Math.round(max-min),front:Math.round(-min),back:Math.round(max-d)});
+  const overlap=Math.max(0,Math.min(max,d)-Math.max(min,0));
+  candidates.push({id:hole.id,wall:hole.wall,wallName:hole.wallName,linked,overlap:Math.round(overlap),start:min,end:max,gaps:gaps.map(v=>Math.round(v)||0),depth:Math.round(max-min),front:Math.round(-min),back:Math.round(max-d)});
  }
  const explicit=candidates.filter(r=>r.linked);
  const possible=explicit.length?explicit:candidates;
  if(possible.length>1&&possible.every(o=>o.gaps.every((g,i)=>g===possible[0].gaps[i])))
   return {gaps:possible[0].gaps,options:possible,shared:true};
+ // Only combine distinct walls that tile the whole frame depth.
+ // Oversized overlapping void solids are insufficient evidence of separate layers.
+ if(!explicit.length&&possible.length>1&&d>0){
+  const layers=possible.filter(o=>o.end>0.01&&o.start<d-0.01).sort((a,b)=>a.start-b.start);
+  const complete=layers.length&&layers[0].start<=0.01&&layers.at(-1).end>=d-0.01;
+  if(complete&&layers.every((o,i)=>o.wall&&o.end>o.start&&(!i||Math.abs(o.start-layers[i-1].end)<=0.01))
+     &&new Set(layers.map(o=>o.wall)).size===layers.length){
+   return {layered:true,options:possible,active:layers.map(o=>o.id),
+    gaps:layers[0].gaps.map((_,j)=>Math.min(...layers.map(o=>o.gaps[j])))};
+  }
+ }
  return possible.length===1?possible[0]:{options:possible,issue:possible.length?"Meerdere mogelijke sparingen":"Geen eenduidige sparing"};
 }

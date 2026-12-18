@@ -4,22 +4,23 @@
  import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
  import {onMount} from "svelte";
  import {ralToHex} from "../../lib/ral-colors.js";
- export let frame,parts,angle,hinge,wood;
+ export let frame,parts,angle,hinge,wood,leafIndex=0;
  let host,scene,renderer,cam,controls,group,leaf,texture,warning="";
  function render(){if(renderer&&scene)renderer.render(scene,cam)}
  function clear(){
   group?.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
   if(group)scene.remove(group)
  }
- function build(data,f,right,natural){
+ function build(data,f,right,natural,index){
   clear();group=new T.Group();scene.add(group);leaf=new T.Group();
   const w=f.outerWidth,h=f.outerHeight;
   group.position.set(-w/2,h/2,0);
-  const pivot=data.find(p=>["Sash","DoorLeaf"].includes(p.role));
+  const pivot=data.filter(p=>["Sash","DoorLeaf"].includes(p.role))[index];
   let bounds;
   if(pivot){
    bounds=new T.Box2().setFromPoints(pivot.path.map(([x,y])=>new T.Vector2(x,y)));
    leaf.position.x=right?bounds.max.x:bounds.min.x;
+   leaf.position.z=-pivot.offset-pivot.depth/2;
    group.add(leaf);
   }
   for(const p of data){
@@ -32,13 +33,13 @@
      new T.MeshStandardMaterial({color:natural?0xd4a374:ralToHex(f.colorOutside)||"#e7e2d6",map:natural?texture:null,roughness:.48});
    const obj=new T.Mesh(geo,mat);obj.position.z=-p.offset-p.depth;
    if(p===pivot||bounds&&["Glazing","Panel","GlazingBar"].includes(p.role)&&p.path.every(([x,y])=>bounds.containsPoint(new T.Vector2(x,y)))){
-    obj.position.x-=leaf.position.x;leaf.add(obj)
+    obj.position.x-=leaf.position.x;obj.position.z-=leaf.position.z;leaf.add(obj)
    }else group.add(obj);
   }
   const size=Math.max(w,h);
   cam.position.set(size*.64,size*.28,size*1.9);controls.target.set(0,0,0);controls.update();render()
  }
- $: if(scene&&controls)build(parts,frame,hinge==="rechts",wood);
+ $: if(scene&&controls)build(parts,frame,hinge==="rechts",wood,leafIndex);
  $: if(leaf){leaf.rotation.y=(hinge==="rechts"?1:-1)*angle*Math.PI/180;render()}
  onMount(()=>{
   try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch{warning="WebGL is niet beschikbaar";return}

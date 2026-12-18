@@ -34,6 +34,7 @@
  let cfg={units:{},fits:{},opts:{},catalog:[],machines:{},revisions:[],stock:6000,kerf:4,remnants:[],rack:{width:3500,height:2600,depth:1200,kg:1500,spacing:30},quotes:[],suppliers:[],budget:0,margin:0,threshold:5,glass:{},passport:{},...copy($project.workshop?.operations??{})};
  let tab=0,busy=false,message="",fault="",worker,disposed=false,request=0,loaded=false;
  let code="",key="",picked=$currentKozijn?.id,rows=[],plan=null,estimates=[],parts=[],cache={};
+ let leafIndex=0,thickness=50,moreObstacles=[];
  let family="",angle=45,hinge="links",wood=false,weight=0,obstacle={x:400,y:400,r:65},kind="deur",leafW=0,leafH=0;
  let fitChoice="",saved="",lastKey="",lastId="",note="",unitsDraft={},optsDraft={},glassDraft={},passDraft={},dims=Array(8).fill(null),openingsInfo={};
  let description="",bid={supplier:"",price:0,freight:0},fixture={kind:"deur",name:"",source:"",security:"",minW:0,maxW:1000,minH:0,maxH:2400,maxKg:80,price:0};
@@ -61,18 +62,35 @@
  $: baseline=cfg.revisions[rev];
  $: prior=baseline?.lines.find(r=>r.id===k?.id);
  $: changes=baseline&&loaded?changeOrder(baseline.lines,totals.map(r=>({...r,design:cache["hash"+r.id]}))):[];
- $: swingData=attempt(()=>swing({leaf:leafW,hinge,angle,obstacles:[obstacle],thickness:50}),leafW,hinge,angle,obstacle);
+ $: leaves=parts.filter(p=>p.role==="Sash"||p.role==="DoorLeaf");
+ $: obstacles=[obstacle,...moreObstacles];
+ $: swingData=attempt(()=>swing({leaf:leafW,hinge,angle,obstacles,thickness}),leafW,hinge,angle,obstacles,thickness);
  $: matches=hardware(cfg.catalog,kind,leafW,leafH,weight,security);
  $: measured=renovation(dims);
  $: stored=cfg.fits[unit?.key];
  $: fit=unit&&stored?.geometry===geometryKey(unit)?stored:null;
  $: selectedFit=fit?.options?.find(o=>String(o.id)===String(fitChoice))??fit;
  $: gaps=measured&&k?[(measured.width-k.frame.outerWidth)/2,(measured.width-k.frame.outerWidth)/2,measured.height-k.frame.outerHeight,0]:selectedFit?.gaps;
+ $: box=k&&gaps?openingBox(unit,gaps,k.frame.frameWidth):null;
+ function openingBox(i,g,frameWidth){
+  const scale=Math.min(360/(i.width+Math.abs(g[0])+Math.abs(g[1])),225/(i.height+Math.abs(g[2])+Math.abs(g[3])));
+  const w=i.width*scale,h=i.height*scale,x=200-w/2,y=130-h/2;
+  return {x,y,w,h,left:x-g[0]*scale,top:y-g[2]*scale,width:Math.max(0,w+(g[0]+g[1])*scale),height:Math.max(0,h+(g[2]+g[3])*scale),stroke:Math.max(1,Math.min(w/3,h/3,frameWidth*scale))};
+ }
+ function exportLayers(){
+  const lines=items.flatMap(i=>{
+   const a=cfg.fits[i.key];if(a?.geometry!==geometryKey(i))return [];
+   return (a.options??[a]).map(o=>[i.mark,i.key,o.wall,o.wallName,o.id,o.overlap,...o.gaps,
+    cfg.units[i.key]?.opening?String(o.id)===cfg.units[i.key].opening?"Gekozen":"Alternatief":
+    a.layered?a.active.includes(o.id)?"Meetellend":"Buiten diepte":a.shared?"Gelijke maat":o.linked?"IFC":"Kandidaat"]);
+  });
+  csv("wandlagen",["Merk","GUID","Wand","Naam","Sparing","Overlap mm","Links","Rechts","Boven","Onder","Status"],lines)
+ }
  $: glassRows=rows.flatMap(({k,production})=>(production.glassList??[]).map(g=>({...g,k,n:g.quantity*count(k),spec:cfg.glass[k.id]})));
 
  function attempt(fn,...deps){try{return fn()}catch(e){return {error:textError(e)}}}
  function chooseFrame(a){
-  const f=a.frame;
+  const f=a.frame;leafIndex=0;thickness=50;moreObstacles=[];obstacle={x:400,y:400,r:65};
   optsDraft=copy(cfg.opts[a.id]??{option:"",extra:0});
   passDraft=copy(cfg.passport[a.id]??{origin:"",certificate:"",epd:"",carbon:null});
   glassDraft=copy(cfg.glass[a.id]??{supplier:"",safety:"",confirmed:false});
@@ -84,10 +102,10 @@
   if(cache[a.id])measureLeaf(cache[a.id])
  }
  function measureLeaf(list){
-  const p=list.find(p=>p.role==="Sash"||p.role==="DoorLeaf");
+  const p=list.filter(p=>p.role==="Sash"||p.role==="DoorLeaf")[leafIndex];
   if(!p)return;
   const span=i=>{const values=p.path.map(q=>q[i]);return mm(Math.max(...values)-Math.min(...values))};
-  leafW=span(0);leafH=span(1)
+  leafW=span(0);leafH=span(1);thickness=mm(p.depth);kind=p.role==="Sash"?"raam":"deur"
  }
  function chooseUnit(i){
   unitsDraft=copy(cfg.units[i.key]??{house:"",face:"",mass:null,sequence:null,spent:0,checks:[]});
@@ -235,21 +253,30 @@
 <p>Vergelijk met het IFC-bestand in hetzelfde coördinatenstelsel. Maten betreffen de rechthoekige begrenzing. De diepte van een sparingsvolume kan afwijken van de wanddikte.</p>
 {#if stored&&!fit}<p>Maat of positie gewijzigd. Lees het IFC-bestand opnieuw in.</p>{/if}
 {#if fit}
-<p>{fit.shared?"Gelijke voegmaten bij meerdere sparingen":fit.issue??(fit.linked?"IFC-koppeling":"Geometrische kandidaat")}</p>
-{#if fit.options?.length}<select aria-label="Sparing" bind:value={fitChoice}><option value="">Kies wand</option>{#each fit.options as o}<option value={String(o.id)}>Wand #{o.wall} · sparing #{o.id} · {o.gaps.join(" / ")} mm</option>{/each}</select>{/if}
+<p>{fit.layered?"Aansluitende sparingen over de volle kozijndiepte":fit.shared?"Gelijke voegmaten bij meerdere sparingen":fit.issue??(fit.linked?"IFC-koppeling":"Geometrische kandidaat")}</p>
+{#if fit.options?.length}<select aria-label="Sparing" bind:value={fitChoice}><option value="">{fit.layered?"Kleinste voeg per zijde":"Kies wand"}</option>{#each fit.options as o}<option value={String(o.id)}>Wand #{o.wall} · sparing #{o.id} · {o.gaps.join(" / ")} mm</option>{/each}</select>
+{#if fit.layered}<p>De gecombineerde maat gebruikt alleen sparingen die de kozijndiepte raken. Controleer de laagmaten vóór vrijgave.</p>{/if}
+<table aria-label="Wandlagen"><thead><tr><th>Wand</th><th>Overlap</th><th>Links</th><th>Rechts</th><th>Boven</th><th>Onder</th></tr></thead>
+<tbody>{#each fit.options as o}
+<tr class:chosen={fitChoice?String(o.id)===String(fitChoice):fit.active?.includes(o.id)}>
+<td><button on:click={()=>fitChoice=String(o.id)}>#{o.wall??"?"}</button></td><td>{o.overlap??"—"} mm</td>
+{#each o.gaps as g}<td>{g}</td>{/each}</tr>
+{#if o.wallName}<tr><td colspan="6" style="overflow-wrap:anywhere">{o.wallName}</td></tr>{/if}
+{/each}</tbody></table>
 {/if}
-{#if gaps}
+{/if}
+{#if gaps&&box}
 <svg class="detail" viewBox="-80 -65 560 390">
- <rect x="0" y="0" width="400" height="260" fill="#ccc5b4"/>
- <rect x="32" y="27" width="336" height="206" fill="#fff"/>
- <path d="M56 46H344V214H56Z M72 62H328V198H72Z" fill="#a76b36" fill-rule="evenodd"/>
- <rect x="72" y="62" width="256" height="136" fill="#bcdae6"/>
+ <rect x="-15" y="-10" width="430" height="280" fill="#ccc5b4"/>
+ <rect x={box.left} y={box.top} width={box.width} height={box.height} fill="#fff"/>
+ <rect x={box.x+box.stroke/2} y={box.y+box.stroke/2} width={box.w-box.stroke} height={box.h-box.stroke} fill="#bcdae6" stroke="#996236" stroke-width={box.stroke}/>
  {#each gaps as gap,j}<text x={[-40,440,200,200][j]} y={[135,135,-17,292][j]} text-anchor="middle" fill={(!Number.isFinite(cfg.threshold)||gap<cfg.threshold)?"#b42318":"#164e43"}>{gap} mm</text>{/each}
 </svg>
 <p>Principe buitenaanzicht · {measured?"inmeting, gecentreerd op de onderkant":"IFC"} · {gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?"voeg controleren":"binnen gekozen minimum"}</p>
 {:else}<p>Geen betrouwbare voegmaten voor deze positie.</p>{/if}
 <label>Gewenste minimumvoeg in mm <input type="number" min="0" bind:value={cfg.threshold}/></label>
-<button on:click={()=>csv("sparingen",["Merk","GUID","Sparing","Wand","Links","Rechts","Boven","Onder","Status"],items.map(i=>{const a=cfg.fits[i.key]?.geometry===geometryKey(i)?cfg.fits[i.key]:null,o=a?.options?.find(v=>String(v.id)===cfg.units[i.key]?.opening)??a;return [i.mark,i.key,o?.id,o?.wall,...(o?.gaps??["","","",""]),!o?.gaps?"Onzeker":o.gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?"Controle":o.shared?"Wand kiezen":"Vergelijking"]}))}>Sparingen-CSV</button>
+<button on:click={()=>csv("sparingen",["Merk","GUID","Sparing","Wand","Links","Rechts","Boven","Onder","Status"],items.map(i=>{const a=cfg.fits[i.key]?.geometry===geometryKey(i)?cfg.fits[i.key]:null,o=a?.options?.find(v=>String(v.id)===cfg.units[i.key]?.opening)??a;return [i.mark,i.key,o?.id??o?.active?.join(" / "),o?.wall??o?.options?.filter(v=>o.active?.includes(v.id)).map(v=>v.wall).join(" / "),...(o?.gaps??["","","",""]),!o?.gaps?"Onzeker":o.gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?o.layered?"Laagminimum controleren":"Controle":o.layered?"Laagminimum":o.shared?"Wand kiezen":"Vergelijking"]}))}>Sparingen-CSV</button>
+<button on:click={exportLayers}>Wandlagen-CSV</button>
 </article><article>
 <h3>Renovatie · inmeting in mm</h3>
 {#each ["Breedte boven","Breedte midden","Breedte onder","Hoogte links","Hoogte midden","Hoogte rechts","Diagonaal ↘","Diagonaal ↗"] as label,i}
@@ -278,8 +305,10 @@
 </article>
 {:else if tab===2}
 <div class="grid"><article>
-<h3>Materiaalstudie · eerste vleugel</h3>
-{#if parts.length}<MaterialScene frame={k.frame} {parts} {angle} {hinge} {wood}/>{:else}Contour ontbreekt{/if}
+<h3>Materiaalstudie · {leaves.length?"vleugel "+(leafIndex+1):"vast model"}</h3>
+{#if leaves.length>1}<select aria-label="Vleugel" value={leafIndex} on:change={e=>{leafIndex=Number(e.currentTarget.value);measureLeaf(parts);weight=0;angle=0}}>
+{#each leaves as l,i}<option value={i}>{l.role==="Sash"?"Raam":"Deur"} {i+1} · {mm(l.depth)} mm</option>{/each}</select>{/if}
+{#if parts.length}<MaterialScene frame={k.frame} {parts} {angle} {hinge} {wood} {leafIndex}/>{:else}Contour ontbreekt{/if}
 <label><input type="checkbox" bind:checked={wood}/> Houtnerf als afwerking</label>
 <label>Draaihoek {angle}° <input type="range" min="0" max="170" bind:value={angle}/></label>
 <select aria-label="Scharnierkant" bind:value={hinge}><option>links</option><option>rechts</option></select>
@@ -287,16 +316,28 @@
 </article><article>
 <h3>Draaicirkel en obstakel · mm</h3>
 <label>Vleugelbreedte<input type="number" bind:value={leafW}/></label><label>Hoogte<input type="number" bind:value={leafH}/></label>
+<label>Bladdikte<input type="number" min="1" bind:value={thickness}/></label>
+<p>Meet X vanaf de linkerzijde van de gesloten vleugel en Y in de openingsrichting. Het model draait om de halve bladdikte. Handmatige maatwijzigingen gelden voor de draaiproef in bovenaanzicht.</p>
 <label>Obstakel X<input type="number" bind:value={obstacle.x}/></label>
 <label>Y<input type="number" bind:value={obstacle.y}/></label>
 <label>Straal<input min="0" type="number" bind:value={obstacle.r}/></label>
-{#if !swingData.error&&obstacle.r>=0}
+{#each moreObstacles as o,i}
+<h4>Obstakel {i+2}</h4>
+<label>X<input type="number" bind:value={o.x}/></label><label>Y<input type="number" bind:value={o.y}/></label>
+<label>Straal<input min="0" type="number" bind:value={o.r}/></label>
+<button on:click={()=>moreObstacles=moreObstacles.filter((_,j)=>i!==j)}>Verwijder obstakel {i+2}</button>
+{/each}
+<button on:click={()=>moreObstacles=[...moreObstacles,{x:200,y:300,r:40}]}>Obstakel toevoegen</button>
+{#if swingData.error}<p>{swingData.error}</p>{:else}
 <svg class="arc" viewBox={[-leafW*.7,-100,leafW*2.4,leafW*1.35+100].join(" ")}>
  <path d={"M0 0H"+leafW} stroke="#98abb4" stroke-width="24"/>
- <path d={"M"+swingData.origin+" 0L"+swingData.end.join(" ")} stroke="#085d65" stroke-width="50"/>
- <circle cx={obstacle.x} cy={obstacle.y} r={obstacle.r} fill={swingData.clashes.length?"#c03224":"#da992e"}/>
+ <path d={"M"+swingData.origin+" 0L"+swingData.end.join(" ")} stroke="#085d65" stroke-width={thickness} stroke-linecap="round"/>
+ {#each obstacles as o,i}
+ <circle cx={o.x} cy={o.y} r={o.r} fill={swingData.clashes.includes(o)?"#c03224":"#da992e"}/>
+ <text x={o.x} y={o.y} text-anchor="middle" fill="#121619" font-size="44">{i+1}</text>
+ {/each}
 </svg>
-<p>{swingData.clashes.length?"Botsing tijdens openen":"Vrij van dit obstakel"} · rekenblad 50 mm dik, bovenaanzicht</p>{/if}
+<p>{swingData.clashes.length?"Botsing met obstakel "+obstacles.flatMap((o,i)=>swingData.clashes.includes(o)?[i+1]:[]).join(", "):"Vrij van opgegeven obstakels"} · rekenblad {thickness} mm dik, bovenaanzicht</p>{/if}
 <h3>Beslagselectie</h3><label>Vereiste klasse volgens bron<input bind:value={security}/></label>
 <select bind:value={kind}><option>deur</option><option>raam</option></select>
 <label>Vleugelmassa kg<input type="number" min="0" bind:value={weight}/></label>
@@ -433,6 +474,7 @@
 </div>
 <style>
 .ops{flex:1;min-width:0;height:100%;overflow:auto;background:var(--oa-docbar);color:var(--text-primary);padding:16px;box-sizing:border-box;font:13px/1.5 system-ui}
+tr.chosen{color:var(--amber);font-weight:bold}
 header,nav,.stats{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 strong{font-size:18px;margin-right:10px}fieldset{border:none;margin:0;padding:0;min-width:0}
 .stats{justify-content:space-between;border-left:4px solid var(--amber);padding:10px;background:var(--bg-surface)}
