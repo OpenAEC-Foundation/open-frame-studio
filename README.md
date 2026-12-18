@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.12
+# Open Frame Studio v2026.51.13
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,10 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.13 (2026-12-18)
+
+Met [Bestand → API / MCP](docs/API-MCP.md) verbind je een lokale assistent of script met het geopende project. De koppeling gebruikt een tijdelijke sleutel. Schakel naar keuze 2D/3D-bediening, aanmaken en wijzigen van merken of IFC-onderdelenexport in. Standaard is alleen lezen toegestaan na het starten.
 
 ## Changelog v2026.51.12 (2026-12-18)
 

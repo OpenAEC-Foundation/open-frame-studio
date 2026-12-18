@@ -1,6 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
+  import LiveApi from "./LiveApi.svelte";
   import WindowsUpdate from "./WindowsUpdate.svelte";
   import BlueprintIcon from "./BlueprintIcon.svelte";
   import { showSettings, showFeedback } from "../../stores/ui.js";
@@ -58,6 +59,7 @@
   </div>
 
   <div class="utilities">
+    {#if isTauri}<LiveApi />{/if}
     {#if isTauri && platform === "windows"}<WindowsUpdate />{/if}
     {#if !isPlatformBuild}
       <button class="action feedback" title={$_('feedback.title')} onclick={() => showFeedback.set(true)}>

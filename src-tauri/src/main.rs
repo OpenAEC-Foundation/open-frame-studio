@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod live_api;
+mod live_actions;
 mod commands;
 mod state;
 mod blender;
@@ -26,7 +28,9 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_shell::init())
         .manage(AppState::new())
+        .manage(live_api::Server::default())
         .invoke_handler(tauri::generate_handler![
+            live_api::live_apply, live_api::live_start, live_api::live_stop, live_api::live_reply,
             // Project commands
             commands::project::new_project,
             commands::project::open_project,

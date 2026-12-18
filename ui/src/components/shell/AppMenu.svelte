@@ -88,6 +88,7 @@
         </div>
       {/if}
       <div class="group tools">
+        {#if isTauri}<button class="nav-item" onclick={()=>{showAppMenu.set(false);window.dispatchEvent(new Event("ofs-api"))}}><BlueprintIcon name="ui.settings"/>API / MCP</button>{/if}
         <button class="nav-item" onclick={openSettings}><BlueprintIcon name="ui.settings" />{$_('settings.title')}</button>
         {#if isTauri}<button class="nav-item" onclick={closeApplication}><BlueprintIcon name="ui.close" />{$_('shell.exit')}</button>{/if}
       </div>
