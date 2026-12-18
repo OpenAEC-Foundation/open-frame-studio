@@ -13,5 +13,5 @@ export function encodeLabel(code, mm=68) {
 }
 export function labelRows(rows,parts) {
   return rows.flatMap(({k,production})=>(parts?production?.cutList||[]:[{pieceId:k.mark,quantity:1}])
-    .map(p=>({code:p.pieceId,title:parts?k.mark+" · "+p.profileName:k.name,copies:p.quantity})));
+    .map(p=>({code:p.pieceId,title:parts?k.mark+" · "+p.profileName:k.name,copies:p.quantity*(k.studio?.ifcInstances?.length||1)})));
 }

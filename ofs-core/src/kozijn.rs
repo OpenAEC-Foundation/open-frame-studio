@@ -489,7 +489,12 @@ pub enum ExtensionType {
 }
 
 impl Kozijn {
-    fn legacy_part_id(&self, ordinal: u128) -> Uuid {
+    pub(crate) fn legacy_part_id(&self, ordinal: u128) -> Uuid {
+        // Revit instances may have consecutive GlobalIds. Adding part numbers would
+        // then assign the same identity to parts of different assemblies.
+        if self.studio.get("ifcInstances").is_some() || self.studio["scopedPartIds"] == true {
+            return Uuid::new_v5(&self.id, &ordinal.to_be_bytes());
+        }
         Uuid::from_u128(
             (self.id.as_u128() ^ 0x4f46535f50415254535f474c4f42414c_u128).wrapping_add(ordinal),
         )
@@ -733,9 +738,16 @@ impl Kozijn {
     }
 
     /// Duplicate this kozijn with a new mark and UUID
+    pub(crate) fn at_instance(&self,id:Uuid,placement:Placement)->Self {
+        let mut k=self.clone();
+        if id!=k.id { k.id=id; k.part_ids=PartIds::default(); }
+        k.placement=placement;
+        k
+    }
     pub fn duplicate(&self, new_mark: &str) -> Self {
         let mut clone = self.clone();
         clone.id = Uuid::new_v4();
+        if let Some(obj)=clone.studio.as_object_mut(){obj.remove("ifcInstances");obj.remove("ifcSource");}
         clone.mark = new_mark.to_string();
         clone.name = format!("{} (kopie)", self.name);
         clone.part_ids = PartIds::new(clone.grid.columns.len(), clone.grid.rows.len());

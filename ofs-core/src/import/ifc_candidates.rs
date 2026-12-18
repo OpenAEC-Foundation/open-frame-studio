@@ -3,6 +3,10 @@
 #[serde(rename_all = "camelCase")]
 pub struct IfcCandidate {
     #[serde(default)]
+    pub express_id: u32,
+    #[serde(default)]
+    pub children: Vec<u32>,
+    #[serde(default)]
     pub operation: String,
     #[serde(default)]
     pub interior: bool,
@@ -20,6 +24,7 @@ pub struct IfcCandidate {
 }
 #[derive(Default)]
 struct Relations {
+    children: HashMap<u32, Vec<u32>>,
     openings: HashMap<u32, u32>,
     walls: HashMap<u32, u32>,
     types: HashMap<u32, u32>,
@@ -64,6 +69,15 @@ impl Relations {
                 continue;
             }
             let dest = match e.class.as_str() {
+                "IFCRELAGGREGATES" | "IFCRELNESTS" => {
+                    if let Some(parent) = link(e, 4) {
+                        r.children
+                            .entry(parent)
+                            .or_default()
+                            .extend(entity_refs(&e.attrs[5]));
+                    }
+                    continue;
+                }
                 "IFCRELFILLSELEMENT" | "IFCRELVOIDSELEMENT" => {
                     if let (Some(a), Some(b)) = (link(e, 4), link(e, 5)) {
                         if e.class == "IFCRELFILLSELEMENT" {
@@ -139,8 +153,19 @@ impl Relations {
             }
         }
         IfcCandidate {
-            operation: e.attrs.get(11).filter(|s|s.starts_with('.')).or_else(||typ.and_then(|id|map.get(id)).and_then(|ty|ty.attrs.get(10))).map(|s|s.trim_matches('.').to_string()).unwrap_or_default(),
-            interior:false,
+            express_id: id,
+            children: self.children.get(&id).cloned().unwrap_or_default(),
+            operation: e
+                .attrs
+                .get(11)
+                .filter(|s| s.starts_with('.'))
+                .or_else(|| {
+                    typ.and_then(|id| map.get(id))
+                        .and_then(|ty| ty.attrs.get(10))
+                })
+                .map(|s| s.trim_matches('.').to_string())
+                .unwrap_or_default(),
+            interior: false,
             guid: attr_string(e, 0).unwrap_or_default(),
             name: attr_string(e, 2).unwrap_or_default(),
             tag: attr_string(e, 7).unwrap_or_default(),
@@ -161,8 +186,8 @@ impl Relations {
                 .filter(|m| m.class == "IFCMATERIAL")
                 .and_then(|m| attr_string(m, 0))
                 .unwrap_or_default(),
-            width: attr_length(e, 9, scale),
-            height: attr_length(e, 8, scale),
+            width: attr_length(e, 9, scale).map(f64::round),
+            height: attr_length(e, 8, scale).map(f64::round),
             placement: pos,
             layers,
         }
@@ -200,11 +225,15 @@ impl IfcCandidate {
             .placement
             .clone()
             .ok_or("Geen rechtopstaande IFC-plaatsing")?;
-        k.interior=self.interior;
-        k.studio=serde_json::json!({"ifcLevel":self.level,"ifcOperation":self.operation});
+        k.interior = self.interior;
+        k.studio = serde_json::json!({"ifcLevel":self.level,"ifcOperation":self.operation});
         if self.kind == "Deur" {
-            if let Some(side)=match self.operation.as_str(){"SINGLE_SWING_LEFT"=>Some("left"),"SINGLE_SWING_RIGHT"=>Some("right"),_=>None}{
-                k.studio["cells"]=serde_json::json!({"0":{"hinge":side}});
+            if let Some(side) = match self.operation.as_str() {
+                "SINGLE_SWING_LEFT" => Some("left"),
+                "SINGLE_SWING_RIGHT" => Some("right"),
+                _ => None,
+            } {
+                k.studio["cells"] = serde_json::json!({"0":{"hinge":side}});
             }
             k.cells[0].change_panel_type(crate::kozijn::PanelType::Door, &k.frame);
         }

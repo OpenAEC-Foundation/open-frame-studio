@@ -116,6 +116,12 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
         let name = attr_string(entity, 2).unwrap_or_default();
         let object_props = properties.get(&id).cloned().unwrap_or_default();
         match entity.class.as_str() {
+            "IFCCURTAINWALL" if index.children.contains_key(&id) || link(entity,6).is_some() => {
+                let mut c=index.candidate(id,&entities,length_to_mm,false);
+                c.kind="Vliesgevel".into();
+                c.width=None; c.height=None;
+                result.candidates.push(c);
+            }
             "IFCWINDOW" | "IFCWINDOWSTANDARDCASE"
                 if object_props.get("CPset_31.Onderdeel").map(String::as_str) != Some("Ruit") =>
             {
@@ -626,6 +632,11 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
                 .iter()
                 .position(|name| *name == role);
             if let Some(index) = frame_index {
+                if !frame_seen.iter().any(|seen| *seen)
+                    && part_id == uuid::Uuid::new_v5(&k.id, &(index as u128 + 1).to_be_bytes())
+                {
+                    k.studio["scopedPartIds"] = serde_json::json!(true);
+                }
                 if part.entity_type != "IFCMEMBER"
                     || frame_seen[index]
                     || part_id != k.frame_part_id(index)

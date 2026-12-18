@@ -85,9 +85,13 @@ export async function setHingeRouting(job) {
   await refreshProject();
 }
 
+let choosing=0;
 export async function selectKozijn(id) {
+  const request=++choosing, epoch=projectSaveToken().epoch;
   clearHistory();
   const k = await invoke("get_kozijn", { id });
+  if(request!==choosing||epoch!==projectSaveToken().epoch)return;
+  currentGeometry.set(null);
   currentKozijn.set(k);
   selectedCellIndex.set(null);
   selectedLayoutLeafId.set(null);

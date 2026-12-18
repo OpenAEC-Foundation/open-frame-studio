@@ -1,3 +1,6 @@
+import {ifcScene} from "./ifcSession.js";
+import {activeWorkspaceView,activeRibbonTab} from "../stores/ui.js";
+import {clearVliesgevelSelection,vliesgevels} from "../stores/vliesgevel.js";
 /**
  * Project file actions — New, Open, Save, Save As.
  * Includes unsaved changes protection.
@@ -38,43 +41,46 @@ async function getDialogs() {
  * Check for unsaved changes and prompt user.
  * Returns true if it's safe to proceed, false if user cancelled.
  */
-export async function confirmUnsavedChanges() {
-  if (!get(isDirty)) return true;
-
-  if (isTauri) {
-    try {
-      const { ask } = await import("@tauri-apps/plugin-dialog");
-      const save = await ask(
-        get(_)("dialog.unsavedMessage"),
-        {
-          title: get(_)("dialog.unsavedTitle"),
-          kind: "warning",
-          okLabel: get(_)("dialog.save"),
-          cancelLabel: get(_)("dialog.discard"),
-        }
-      );
-      if (save) {
-        return (await fileSave()) && !get(isDirty);
+let confirming;
+export async function confirmUnsavedChanges(){
+  if(!get(isDirty))return true;
+  if(confirming)return false;
+  confirming=true;
+  try {
+    const action=await new Promise(resolve=>{
+      const dialog=document.createElement("dialog");
+      dialog.style.cssText="margin:auto;border:1px solid #888;border-radius:8px;padding:24px;color:var(--text-primary,CanvasText);background:var(--bg-surface,Canvas);max-width:460px";
+      const title=document.createElement("h3");
+      title.textContent="Niet-opgeslagen wijzigingen";
+      const message=document.createElement("p");
+      message.textContent="Wil je het huidige project eerst opslaan?";
+      dialog.append(title,message);
+      for(const [label,value] of [["Opslaan","save"],["Niet opslaan","discard"],["Annuleren","cancel"]]){
+        const b=document.createElement("button");
+        b.textContent=label;b.style.cssText="margin:18px 6px 0 0;padding:8px 12px;border:1px solid #d97706;border-radius:4px;color:inherit";
+        b.onclick=()=>dialog.close(value);dialog.append(b);
       }
-      return true; // user chose discard
-    } catch {
-      // fallback to confirm
-    }
-  }
-
-  const save = confirm(get(_)("dialog.unsavedMessage"));
-  if (save) {
-    return (await fileSave()) && !get(isDirty);
-  }
-  return true;
+      dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue)};
+      document.body.append(dialog);dialog.showModal();
+    });
+    return action==="discard"||action==="save"&&await fileSave()&&!get(isDirty);
+  } finally {confirming=false}
 }
 
-export async function fileNew() {
-  if (!(await confirmUnsavedChanges())) return false;
-  await newProject("New", "");
-  clearHistory();
-  clearKozijnSelection();
-  return true;
+let creating=false;
+export async function fileNew(){
+  if(creating)return false;
+  creating=true;
+  try{
+    if(!(await confirmUnsavedChanges()))return false;
+    await newProject("Nieuw project","");
+    clearHistory();clearKozijnSelection();
+    ifcScene.set(null);clearVliesgevelSelection();vliesgevels.set([]);
+    activeWorkspaceView.set("editor");activeRibbonTab.set("home");
+    window.dispatchEvent(new Event("ofs-project-reset"));
+    return true;
+  }catch(e){toast.error("Nieuw project mislukt. "+String(e));return false}
+  finally{creating=false}
 }
 
 export async function fileOpen() {

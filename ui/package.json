@@ -1,7 +1,7 @@
 {
   "name": "open-frame-studio-ui",
   "private": true,
-  "version": "2026.51.11",
+  "version": "2026.51.12",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -29,7 +29,8 @@
     "three": "^0.183.2",
     "three-bvh-csg": "^0.0.18",
     "three-csg-ts": "^3.2.0",
-    "three-mesh-bvh": "0.9.8"
+    "three-mesh-bvh": "0.9.8",
+    "web-ifc": "0.0.81"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",

@@ -151,7 +151,15 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
         add("Divider", trim(r), vec![], d, 0.)
     }
     for c in &g.cell_rects {
-        let cell = k.cells.get(c.cell_index).ok_or("Onbekend vak")?;
+        let mut layout_cell;
+        let cell = if let Some(v)=&c.vulling {
+            layout_cell=crate::kozijn::Cell::default();
+            let kind=match v.type_str() {
+                "deur"=>PanelType::Door,"raam"=>PanelType::Turn,"paneel"=>PanelType::Panel,"rooster"=>PanelType::Ventilation,_=>PanelType::FixedGlass
+            };
+            layout_cell.change_panel_type(kind,f);
+            &layout_cell
+        }else{k.cells.get(c.cell_index).ok_or("Onbekend vak")?};
         let mut pane = c
             .opening_contour
             .as_ref()

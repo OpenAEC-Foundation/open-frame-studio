@@ -231,17 +231,17 @@ export async function exportIfcLibrary() {
   toast.success(get(_)("alert.exportSuccess", { values: { type: "IFC typebibliotheek", path } }));
 }
 
-export async function exportIfcPartsProject() {
+export async function exportIfcPartsProject(ids=null) {
   const p = get(project);
   if (!p?.kozijnen?.length) return;
-  if (ifcRefused(ifcPreflight(p.kozijnen, "200"))) return;
+  if(!Array.isArray(ids))ids=null;
   const { save } = await getSaveDialog();
   const path = await save({
     filters: [{ name: "IFC", extensions: ["ifc"] }],
     defaultPath: "project_onderdelen.ifc",
   });
   if (!path) return;
-  const result = await api("export_ifc_parts_project", { outputPath: path });
+  const result = await api("export_ifc_parts_project", { outputPath: path, ids });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: "IFC onderdelenmodel", path } }));
 }

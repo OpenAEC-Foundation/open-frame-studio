@@ -35,6 +35,8 @@
 
   let showShapeManager = $state(false);
   import IfcSet from "./IfcSet.svelte";
+  import FrameSheets from "../project/FrameSheets.svelte";
+  let sheets=$state(false);
   let workset=$state(false);
   let ifcLod = $state("300");
 
@@ -178,7 +180,9 @@
     });
   });
 </script>
-{#if workset}<IfcSet close={()=>workset=false} lod={ifcLod}/>{/if}
+<svelte:window onofs-ifc-marks={()=>workset="marks"} onofs-project-reset={()=>workset=false}/>
+{#if sheets}<FrameSheets frames={$project.kozijnen} close={()=>sheets=false}/>{/if}
+{#if workset}<IfcSet close={()=>workset=false} mode={workset}/>{/if}
 
 <RibbonLayout>
   {#if $activeRibbonTab === "home"}
@@ -376,7 +380,7 @@
 
     <RibbonGroup id="ifcImport" icon="ifc.import">
       <div class="group-buttons">
-        <button class="ribbon-btn" onclick={()=>workset=true}>IFC-selectie</button>
+        <button class="ribbon-btn" onclick={()=>workset="import"}><BlueprintIcon name="ifc.import" size={24}/><span>IFC-selectie</span></button>
         <button class="ribbon-btn" onclick={importIfcFile}>
           <BlueprintIcon name="ifc.import" size={24} />
           <span>IFC Inspectie</span>
@@ -411,7 +415,7 @@
 
     <RibbonGroup id="exportProject" icon="file.export">
       <div class="group-buttons">
-        <button class="ribbon-btn" onclick={() => exportKozijnstaat("pdf")}>
+        <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>sheets=true}>
           <BlueprintIcon name="file.export" size={24} />
           <span>{$_('ribbon.kozijnstaatPdf')}</span>
         </button>

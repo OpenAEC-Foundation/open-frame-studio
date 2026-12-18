@@ -2920,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "ofs-cloud"
-version = "2026.51.11"
+version = "2026.51.12"
 dependencies = [
  "axum",
  "chrono",
@@ -2935,7 +2935,7 @@ dependencies = [
 
 [[package]]
 name = "ofs-core"
-version = "2026.51.11"
+version = "2026.51.12"
 dependencies = [
  "calamine",
  "chrono",
@@ -2951,14 +2951,14 @@ dependencies = [
 
 [[package]]
 name = "ofs-sdk"
-version = "2026.51.11"
+version = "2026.51.12"
 dependencies = [
  "ofs-core",
 ]
 
 [[package]]
 name = "ofs-wasm"
-version = "2026.51.11"
+version = "2026.51.12"
 dependencies = [
  "getrandom 0.2.17",
  "ofs-core",
@@ -2988,7 +2988,7 @@ dependencies = [
 
 [[package]]
 name = "open-frame-studio"
-version = "2026.51.11"
+version = "2026.51.12"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4305,6 +4305,12 @@ checksum = "b4eceb519ec34d8290aaf6e46f435102f2bfa63f22b05a144fb16ab266d3b198"
 dependencies = [
  "stable_deref_trait",
 ]
+
+[[package]]
+name = "sha1_smol"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
 
 [[package]]
 name = "sha2"
@@ -5670,6 +5676,7 @@ dependencies = [
  "getrandom 0.4.2",
  "js-sys",
  "serde_core",
+ "sha1_smol",
  "wasm-bindgen",
 ]
 

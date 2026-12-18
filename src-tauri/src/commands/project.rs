@@ -17,7 +17,7 @@ pub fn get_container_startup() -> Option<serde_json::Value> {
 }
 
 #[tauri::command]
-pub fn new_project(
+pub async fn new_project(
     state: State<'_, AppState>,
     name: String,
     number: String,

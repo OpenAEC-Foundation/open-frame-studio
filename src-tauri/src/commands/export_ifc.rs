@@ -63,10 +63,18 @@ pub async fn export_ifc_library(
 
 #[tauri::command]
 pub async fn export_ifc_parts_project(
+    ids: Option<Vec<String>>,
     state: State<'_, AppState>,
     output_path: String,
 ) -> Result<String, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    let mut project=project;
+    if let Some(selected)=ids {
+        project.kozijnen.retain(|k|selected.contains(&k.id.to_string()));
+        if project.kozijnen.len()!=selected.len(){return Err("IFC-selectie is gewijzigd".into())}
+        project.combinations.clear();project.vliesgevels.clear();
+    }
+    if project.kozijnen.iter().any(|k|k.studio["ifcSource"].as_str().is_some_and(|s|s.eq_ignore_ascii_case(&output_path))){return Err("Kies een nieuw bestand voor het kozijnmodel".into())}
     ofs_core::export::ifc::generate_ifc_parts_project(&project, &output_path)?;
     Ok(output_path)
 }

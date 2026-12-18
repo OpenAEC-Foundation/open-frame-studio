@@ -67,7 +67,8 @@ pub fn generate_project_ifc_with_lod(
             "IFC-projectexport ondersteunt nog geen vliesgevels of kozijncombinaties".into(),
         );
     }
-    let kozijnen: Vec<&Kozijn> = project.kozijnen.iter().collect();
+    let expanded = crate::ifc_marks::expand(&project.kozijnen)?;
+    let kozijnen: Vec<&Kozijn> = expanded.iter().collect();
     generate_ifc_collection(
         &kozijnen,
         &project.project_info.name,
@@ -88,7 +89,8 @@ pub fn generate_ifc_parts_project(project: &Project, output_path: &str) -> Resul
     if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
         return Err("IFC-onderdelenexport ondersteunt nog geen vliesgevels of kozijncombinaties".into());
     }
-    let kozijnen: Vec<&Kozijn> = project.kozijnen.iter().collect();
+    let expanded = crate::ifc_marks::expand(&project.kozijnen)?;
+    let kozijnen: Vec<&Kozijn> = expanded.iter().collect();
     generate_ifc_collection(
         &kozijnen,
         &project.project_info.name,
@@ -256,11 +258,18 @@ fn generate_ifc_collection(
         if !ids.insert(kozijn.id) {
             return Err(format!("IFC-export: dubbel kozijn-ID bij {}", kozijn.mark));
         }
-        validate_ifc_export(kozijn, lod)
+        if parts && kozijn.layout.is_some() && kozijn.extensions.is_empty() {
+            if !kozijn.placement.x.is_finite()||!kozijn.placement.y.is_finite()||!kozijn.placement.z.is_finite(){return Err("Ongeldige positie".into())}
+            super::outline::parts(kozijn)?;
+        } else { validate_ifc_export(kozijn, lod)
             .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
+        }
         if parts {
-            if super::outline::special(kozijn)||kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass){
-                return Err("IFC-onderdelen vereisen rechthoekige kozijnen met vaste beglazing. Gebruik de modeluitvoer voor andere vormen.".into());
+            if outlined(kozijn) {
+                for (i,_) in super::outline::parts(kozijn)?.iter().enumerate(){
+                    if !ids.insert(kozijn.legacy_part_id(10000+i as u128)){return Err("Dubbel onderdeel-ID".into())}
+                }
+                continue;
             }
             validate_parts_calculation(kozijn)
                 .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
@@ -659,6 +668,9 @@ fn add_lod300_body_representation(
     ))
 }
 
+fn outlined(k:&Kozijn)->bool{
+    k.layout.is_some()||super::outline::special(k)||k.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())
+}
 fn add_parts_assembly(
     ifc: &mut IfcWriter,
     owner_history: &str,
@@ -685,6 +697,22 @@ fn add_parts_assembly(
     let height_m = kozijn.frame.outer_height / 1000.0;
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let geometry = compute_2d_geometry(kozijn);
+    if outlined(kozijn) {
+        let mut children=Vec::new();
+        for (i,part) in super::outline::parts(kozijn).expect("preflight").iter().enumerate(){
+            let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
+            let solid=add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role);
+            let (class,role)=match part.role {
+                "Glazing"=>("IFCPLATE","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
+                "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
+                "Divider"=>("IFCMEMBER","Tussenhout"),"GlazingBar"=>("IFCMEMBER","Roede"),_=>("IFCMEMBER",part.role)
+            };
+            children.push(add_parts_element(ifc,owner_history,body_context,kozijn,&part_placement,class,role,
+                1+i as u128,kozijn.legacy_part_id(10000+i as u128),&solid,None));
+        }
+        ifc.add_rel_aggregates(owner_history,"Kozijnonderdelen",&assembly,&children);
+        return assembly;
+    }
     let roles = ["Bovenregel", "Onderregel", "Linkerstijl", "Rechterstijl"];
     let mut members = Vec::new();
     let mut plates = Vec::new();
@@ -2777,10 +2805,11 @@ mod tests {
         project.kozijnen.push(Kozijn::new("Goed", "K-01", 900.0, 1200.0));
         let mut bad = Kozijn::new("Draaideel", "K-02", 900.0, 1200.0);
         bad.cells[0].panel_type = PanelType::Door;
+        bad.frame.outer_width = -1.;
         project.kozijnen.push(bad);
         let path = std::env::temp_dir().join(format!("ofs_parts_rejected_{}.ifc", project.id));
         let error = generate_ifc_parts_project(&project, &path.to_string_lossy()).unwrap_err();
-        assert!(error.contains("vaste beglazing"));
+        assert!(error.contains("K-02"));
         assert!(!path.exists());
         // De glasmaat volgt de sponningregel (dagmaat + 2×(sponning − speling)) en
         // is dus altijd positief; de oude "te klein kozijn → negatieve ruit"-

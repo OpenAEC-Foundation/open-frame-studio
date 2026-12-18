@@ -1,6 +1,8 @@
 <script>
   import BarcodePrint from "./BarcodePrint.svelte";
-  let labelsOpen=false;
+  import FrameSheets from "./FrameSheets.svelte";
+  import {amount} from "../../lib/ifcSession.js";
+  let sheets=false,labelsOpen=false;
   import { _, locale } from "svelte-i18n";
   import { kozijnen, project } from "../../stores/project.js";
   import Workshop from "./Workshop.svelte";
@@ -32,19 +34,19 @@
   $: columns = ["kozijnstaat.mark", "kozijnstaat.name", "schedule.check", "kozijnstaat.material",
     "kozijnstaat.width", "kozijnstaat.height", "kozijnstaat.cells", "schedule.panes",
     "schedule.area", "schedule.panels", "schedule.cuts", "kozijnstaat.panelTypes",
-    "schedule.fill", "kozijnstaat.ugValue", "kozijnstaat.columns", "kozijnstaat.rows"].map(key => $_(key));
+    "schedule.fill", "kozijnstaat.ugValue", "kozijnstaat.columns", "kozijnstaat.rows"].map(key => $_(key)).concat("Aantal");
   $: decimal = new Intl.NumberFormat($locale || "nl", {useGrouping:false, minimumFractionDigits:2, maximumFractionDigits:2});
   function values(r, format) {
     const { k } = r;
-    return [k.mark, k.name, r.issues.join(" · "), r.material, k.frame.outerWidth, k.frame.outerHeight,
+    return [k.mark, k.name, r.issues.join(" · "), r.material, Math.round(k.frame.outerWidth), Math.round(k.frame.outerHeight),
       r.cells, r.panes, r.area == null ? null : format.format(r.area), r.panels, r.cuts, r.summary, r.fillings,
       r.ug.map(value => format.format(value)).join(" / "),
-      k.layout ? $_("schedule.free") : k.grid.columns.length, k.layout ? "—" : k.grid.rows.length];
+      k.layout ? $_("schedule.free") : k.grid.columns.length, k.layout ? "—" : k.grid.rows.length, amount(k)];
   }
   const metrics = ["cells","panes","area","panels","cuts"];
   function total(list, key, format) {
     if (list.some(r => r[key] == null)) return "—";
-    const sum = list.reduce((n,r) => n + r[key], 0);
+    const sum = list.reduce((n,r) => n + r[key]*amount(r.k), 0);
     return key === "area" ? format.format(sum) : sum;
   }
   async function edit(id) {
@@ -90,6 +92,8 @@
       {#if data && rows.some(r => !r.production)}
         <button onclick={() => load($kozijnen)}>{$_("schedule.retry")}</button>
       {/if}
+      <button disabled={!visible.length} onclick={()=>sheets=true}>Grafische kozijnstaat</button>
+      {#if sheets}<FrameSheets frames={visible.map(r=>r.k)} close={()=>sheets=false}/>{/if}
       <button disabled={!visible.length} onclick={()=>labelsOpen=true}>Barcodes</button>
       {#if labelsOpen}<BarcodePrint rows={visible} close={()=>labelsOpen=false}/>{/if}
       <button class="export" disabled={!data || !visible.length} onclick={download}>{$_("schedule.export")} · {visible.length}</button>
@@ -142,7 +146,7 @@
             <td colspan="2">{$_("kozijnstaat.total", { values: { count: visible.length } })}</td>
             <td colspan="4">{$_("schedule.review")} · {visible.filter(r => r.issues.length).length}</td>
             {#each metrics as key}<td class="num">{total(visible,key,decimal)}</td>{/each}
-            <td colspan="5"></td>
+            <td colspan="5"></td><td>{visible.reduce((n,r)=>n+amount(r.k),0)}</td>
           </tr></tfoot>
         {/if}
       </table>
