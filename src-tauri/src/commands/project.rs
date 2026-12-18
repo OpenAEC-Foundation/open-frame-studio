@@ -17,7 +17,7 @@ pub fn get_container_startup() -> Option<serde_json::Value> {
 }
 
 #[tauri::command]
-pub fn new_project(
+pub async fn new_project(
     state: State<'_, AppState>,
     name: String,
     number: String,
@@ -28,6 +28,12 @@ pub fn new_project(
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
     *path = None;
     Ok(project)
+}
+
+#[tauri::command]
+pub fn update_workshop(state: State<'_, AppState>, project_id: String, payload: String) -> Result<(), String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    project.update_workshop(&project_id, &payload)
 }
 
 #[tauri::command]
@@ -60,7 +66,7 @@ pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<(),
 
 /// Write beside the target, then replace it. A failed write leaves the
 /// previously saved .ofs file intact instead of truncating it first.
-fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
+pub(crate) fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

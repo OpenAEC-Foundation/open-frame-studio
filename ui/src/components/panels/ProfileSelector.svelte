@@ -3,9 +3,12 @@
   import { allProfiles } from "../../stores/profiles.js";
   import { resolveProfileSnapshot } from "../../lib/profileSnapshot.js";
 
-  let { value = null, filter = "", material = null, systemProfile = null, inwardWindow = false, label = "Profiel", onchange = null } = $props();
+  let { interior = null, value = null, filter = "", material = null, systemProfile = null, inwardWindow = false, label = "Profiel", onchange = null } = $props();
 
   let filteredProfiles = $derived(($allProfiles || []).filter(p => {
+    if(p.supplierSection && p.id!==value?.id && (interior==null || interior!==p.id.startsWith("berdu-")))return false;
+    if (p.id !== value?.id && ((p.id==="ofs-binnen-56" && interior!==true) ||
+      (p.id==="ofs-vast-stijl" && interior!==false) || (p.id==="ofs-vast-voet" && interior===true))) return false;
     if (material && p.material !== material) return false;
     if (!filter) return true;
     if (p.inwardWindowFrame && (!inwardWindow || p.inwardWindowFrame !== systemProfile?.id)) return false;

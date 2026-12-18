@@ -1,7 +1,7 @@
 {
   "name": "open-frame-studio-ui",
   "private": true,
-  "version": "2026.51.5",
+  "version": "2026.51.20",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,13 +13,24 @@
     "dev:web": "npm run build:wasm && vite"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.10.1",
+    "@mlightcad/libredwg-web": "0.9.12",
+    "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-dialog": "^2.7.0",
     "@tauri-apps/plugin-fs": "^2.5.0",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-shell": "^2.3.5",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "dxf-parser": "1.1.2",
+    "fflate": "0.8.2",
+    "jsbarcode": "^3.12.3",
+    "qrcode-generator": "1.4.4",
+    "replicad-opencascadejs": "1.2.1",
     "svelte-i18n": "^4.0.1",
-    "three": "^0.183.2"
+    "three": "^0.183.2",
+    "three-bvh-csg": "^0.0.18",
+    "three-csg-ts": "^3.2.0",
+    "three-mesh-bvh": "0.9.8",
+    "web-ifc": "0.0.81"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",

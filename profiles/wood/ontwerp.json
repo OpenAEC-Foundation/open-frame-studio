@@ -1,0 +1,342 @@
+[
+  {
+    "id": "ofs-vast-stijl",
+    "name": "Stijl · vast glas 67×114 (principe 14.01)",
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 51,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        64,
+        0
+      ],
+      [
+        66.12,
+        0.88
+      ],
+      [
+        67,
+        3
+      ],
+      [
+        67,
+        62
+      ],
+      [
+        66,
+        63
+      ],
+      [
+        50,
+        63
+      ],
+      [
+        50,
+        111
+      ],
+      [
+        49.12,
+        113.12
+      ],
+      [
+        47,
+        114
+      ],
+      [
+        0,
+        114
+      ]
+    ],
+    "ufValue": 1.8,
+    "applicableAs": [
+      "frame"
+    ],
+    "sponning": {
+      "width": 51,
+      "depth": 17,
+      "type": "binnensponning"
+    },
+    "aanslagSponning": {
+      "depth": 29,
+      "clearance": 6
+    },
+    "glaslatWidth": 15,
+    "glaslatHeight": 17,
+    "achterhout": 13,
+    "sources": [
+      "https://kvt-online.nl/wp-content/uploads/2024/09/14.01.svg"
+    ],
+    "unverifiedFields": [
+      "ufValue",
+      "crossSection"
+    ],
+    "dataNotes": [
+      "Ontwerpprofiel voor vast glas. Afrondingen en waterhol zijn benaderingen. Controleer de freesmal."
+    ],
+    "maxGlassThickness": 24
+  },
+  {
+    "id": "ofs-vast-kop",
+    "name": "Bovendorpel met waterhol · vast glas 67×114 (principe 14.01)",
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 51,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        64,
+        0
+      ],
+      [
+        66.12,
+        0.88
+      ],
+      [
+        67,
+        3
+      ],
+      [
+        67,
+        6
+      ],
+      [
+        62,
+        8
+      ],
+      [
+        62,
+        16
+      ],
+      [
+        67,
+        16
+      ],
+      [
+        67,
+        62
+      ],
+      [
+        66,
+        63
+      ],
+      [
+        50,
+        63
+      ],
+      [
+        50,
+        111
+      ],
+      [
+        49.12,
+        113.12
+      ],
+      [
+        47,
+        114
+      ],
+      [
+        0,
+        114
+      ]
+    ],
+    "ufValue": 1.8,
+    "applicableAs": [
+      "bovendorpel"
+    ],
+    "sponning": {
+      "width": 51,
+      "depth": 17,
+      "type": "binnensponning"
+    },
+    "aanslagSponning": {
+      "depth": 29,
+      "clearance": 6
+    },
+    "glaslatWidth": 15,
+    "glaslatHeight": 17,
+    "achterhout": 13,
+    "sources": [
+      "https://kvt-online.nl/wp-content/uploads/2024/09/14.01.svg"
+    ],
+    "unverifiedFields": [
+      "ufValue",
+      "crossSection"
+    ],
+    "dataNotes": [
+      "Ontwerpprofiel voor vast glas. Afrondingen en waterhol zijn benaderingen. Controleer de freesmal."
+    ],
+    "waterhol": true,
+    "maxGlassThickness": 24
+  },
+  {
+    "id": "ofs-vast-voet",
+    "name": "Onderregel met afschot · vast glas 67×114 (principe 14.01)",
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "width": 67,
+    "depth": 114,
+    "sightline": 50,
+    "glazingRebate": 51,
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        29,
+        0
+      ],
+      [
+        30.8,
+        1
+      ],
+      [
+        31.84,
+        3
+      ],
+      [
+        50,
+        106
+      ],
+      [
+        66,
+        106
+      ],
+      [
+        67,
+        107
+      ],
+      [
+        67,
+        111
+      ],
+      [
+        66.12,
+        113.12
+      ],
+      [
+        64,
+        114
+      ],
+      [
+        0,
+        114
+      ]
+    ],
+    "ufValue": 1.8,
+    "applicableAs": [
+      "sill"
+    ],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 51,
+      "depth": 17,
+      "slopeDegrees": 10
+    },
+    "aanslagSponning": {
+      "depth": 29,
+      "clearance": 6
+    },
+    "glaslatWidth": 15,
+    "glaslatHeight": 17,
+    "achterhout": 13,
+    "sources": [
+      "https://kvt-online.nl/wp-content/uploads/2024/09/14.01.svg"
+    ],
+    "unverifiedFields": [
+      "ufValue",
+      "crossSection"
+    ],
+    "dataNotes": [
+      "Ontwerpprofiel voor vast glas. Afrondingen en waterhol zijn benaderingen. Controleer de freesmal.",
+      "Ontwerpvariant. Afschot doorlopend tot de 8 mm brede binnenopstand. Bestemd voor 24 mm glas, twee rubbers van 2 mm en een glaslat van 15 mm."
+    ],
+    "maxGlassThickness": 24
+  },
+  {
+    "id": "ofs-binnen-56",
+    "name": "Binnenkozijn stomp 56×90 · schematisch",
+    "width": 56,
+    "depth": 90,
+    "sightline": 44,
+    "glazingRebate": 0,
+    "material": "wood",
+    "materialSubtype": "meranti",
+    "applicableAs": [
+      "frame"
+    ],
+    "crossSection": [
+      [
+        0,
+        0
+      ],
+      [
+        56,
+        0
+      ],
+      [
+        56,
+        48
+      ],
+      [
+        44,
+        48
+      ],
+      [
+        44,
+        90
+      ],
+      [
+        0,
+        90
+      ],
+      [
+        0,
+        80
+      ],
+      [
+        10,
+        80
+      ],
+      [
+        10,
+        10
+      ],
+      [
+        0,
+        10
+      ]
+    ],
+    "sponning": {
+      "type": "binnensponning",
+      "width": 42,
+      "depth": 12
+    },
+    "ufValue": 0,
+    "sources": [
+      "https://www.greenbasic.nl/wp-content/uploads/2023/08/Handleiding-kozijn-56x90-muurdikte-70-stomp.pdf"
+    ],
+    "dataNotes": [
+      "Wand 70 mm. Deuraanslag 42 × 12 en wandgroef 10 mm zijn ontwerpkeuzes. Geen glasprofiel."
+    ],
+    "unverifiedFields": [
+      "crossSection",
+      "sponning",
+      "ufValue"
+    ]
+  }
+]

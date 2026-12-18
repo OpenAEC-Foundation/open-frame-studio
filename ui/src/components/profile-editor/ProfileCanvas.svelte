@@ -114,7 +114,7 @@
     const rect = containerEl.getBoundingClientRect();
     return {
       x: (clientX - rect.left - pan.x) / zoom,
-      y: (clientY - rect.top - pan.y) / zoom,
+      y: $editorBounds.minY+$editorBounds.maxY-(clientY - rect.top - pan.y) / zoom,
     };
   }
 
@@ -282,6 +282,7 @@
       <line x1="0" y1="-2000" x2="0" y2="2000"
         stroke="var(--text-muted)" stroke-width={0.8 / zoom} opacity="0.4" stroke-dasharray="{4 / zoom} {3 / zoom}" />
 
+      <g transform={"translate(0 "+($editorBounds.minY+$editorBounds.maxY)+") scale(1 -1)"}>
       <!-- Profile polygon -->
       {#if $editorVertices.length >= 3}
         {#if solids}
@@ -332,12 +333,14 @@
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <line class="plane-hit" x1={b.minX - 4 * invZ} y1={shown} x2={b.maxX + 4 * invZ} y2={shown}
               stroke="transparent" stroke-width={8 * invZ} onmousedown={(e) => startPlaneDrag(e, index)} />
-            <text x={b.minX - 6 * invZ} y={shown} text-anchor="end" dominant-baseline="middle" font-size={9 * invZ} font-family="Inter, sans-serif"
+            <!-- the canvas is drawn Y-up; flip the label back so it reads upright -->
+            <text transform="translate(0 {2 * shown}) scale(1 -1)" x={b.minX - 6 * invZ} y={shown} text-anchor="end" dominant-baseline="middle" font-size={9 * invZ} font-family="Inter, sans-serif"
               fill="#a855f7" pointer-events="none">{Math.round(shown * 100) / 100}</text>
           {/each}
         </g>
       {/if}
 
+      </g>
       <!-- Dimension labels -->
       {#if $editorVertices.length >= 3}
         <!-- Width -->
@@ -370,11 +373,15 @@
       {/if}
 
       <!-- Edge hit areas (for adding points) -->
+      <g transform={"translate(0 "+($editorBounds.minY+$editorBounds.maxY)+") scale(1 -1)"}>
       <EdgeSegments {zoom} {screenToModel} />
 
       <!-- Vertex handles -->
       <VertexHandles {zoom} {screenToModel} />
+      </g>
     </g>
+    <text x="50%" y="62" text-anchor="middle" fill="var(--text-primary)" font-size="12">BINNEN</text>
+    <text x="50%" y="97%" text-anchor="middle" fill="var(--text-primary)" font-size="12">BUITEN</text>
   </svg>
 
   <!-- Zoom indicator -->

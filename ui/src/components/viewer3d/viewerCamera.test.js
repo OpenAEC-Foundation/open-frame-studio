@@ -74,3 +74,13 @@ test('home frames all corners of a wide model even in a narrow pane', () => {
     }
   }
 });
+
+test("orthographic close-up does not clip the cut near the top jamb",()=>{
+  const camera=new OrthographicCamera();
+  const orientation=orbitOrientation(anglesForDirection([0,-1,-1e-12]));
+  applyViewerCamera(camera,orientation,[0,1095,0],80,1,1600);
+  for(const height of [0,245,1945,2190]){
+    const p=new Vector3(12,height,-15).project(camera);
+    assert.ok(p.x<0&&p.y>0&&Math.abs(p.z)<1);
+  }
+});

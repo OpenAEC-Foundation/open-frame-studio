@@ -1,0 +1,7 @@
+{
+  "identifier": "windows-update",
+  "description": "Check and install signed Windows releases from the main window.",
+  "platforms": ["windows"],
+  "windows": ["main"],
+  "permissions": ["updater:default"]
+}

@@ -124,36 +124,12 @@ function withRealSection(p) {
 }
 
 function getEmbeddedProfiles() {
-  const systemFiles = import.meta.glob("../../../profiles/{pvc,aluminum}/*.json", { eager: true, import: "default" });
-  const systems = profileIndex.categories.filter(c => c.id === "pvc" || c.id === "aluminum");
-  return [
-    {
-      id: "wood",
-      label: "Hout",
-      profiles: [
-        { id: "wood-meranti-67x114", name: "Meranti 67x114mm", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, ufValue: 1.8, applicableAs: ["frame", "sash", "divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "wood-meranti-67x150", name: "Meranti 67x114mm (onderdorpel)", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 67, depth: 114, sightline: 50, glazingRebate: 53, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, waterhol: true, ufValue: 1.8, applicableAs: ["sill"], sponning: { width: 53, depth: 17, position: "binnen", type: "binnensponning", slopeDegrees: 10 } },
-        { id: "wood-meranti-67x139-dorpel", name: "Meranti 67x139mm (onderdorpel zwaar)", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 67, depth: 139, sightline: 50, glazingRebate: 53, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, waterhol: true, ufValue: 1.7, applicableAs: ["sill"], sponning: { width: 53, depth: 17, position: "binnen", type: "binnensponning", slopeDegrees: 10 } },
-        { id: "wood-meranti-90x114-tussenstijl", name: "Meranti 90x114mm (tussenstijl)", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 90, depth: 114, sightline: 73, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, ufValue: 1.8, applicableAs: ["divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" } },
-        { id: "wood-accoya-67x114", name: "Accoya 67x114mm", manufacturer: "Generiek", series: "Accoya", material: "wood", materialSubtype: "accoya", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, ufValue: 1.5, applicableAs: ["frame", "sash", "divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "naaldhout-67x114", name: "Naaldhout (vuren/grenen) 67x114mm", manufacturer: "Generiek", series: "Naaldhout", material: "wood", materialSubtype: "naaldhout", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, ufValue: 1.8, applicableAs: ["frame", "sash", "divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "fsc-hardhout-67x114", name: "FSC Hardhout 67x114mm", manufacturer: "Generiek", series: "FSC Duurzaam", material: "wood", materialSubtype: "fsc_hardhout", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, ufValue: 1.6, applicableAs: ["frame", "sash", "divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "wood-meranti-67x114-bovendorpel", name: "Meranti 67x114mm (bovendorpel, waterhol)", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, waterhol: true, ufValue: 1.8, applicableAs: ["frame"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "wood-meranti-67x114-tussendorpel", name: "Meranti 67x114mm (tussendorpel/kalf)", manufacturer: "Generiek", series: "Standaard", material: "wood", materialSubtype: "meranti", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, waterhol: true, ufValue: 1.8, applicableAs: ["divider"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" } },
-        { id: "wood-meranti-glasroede-32x12", name: "Meranti glasroede 32x12mm (opgelegd)", manufacturer: "Generiek", series: "Roede", material: "wood", materialSubtype: "meranti", width: 32, depth: 12, sightline: 32, glazingRebate: 0, ufValue: 0, applicableAs: ["divider"] },
-      ].map(withRealSection),
-    },
-    ...systems.map(({ id, label, files }) => ({
-      id, label, profiles: files.flatMap(file => systemFiles[`../../../profiles/${file}`]),
-    })),
-    {
-      id: "wood-aluminum",
-      label: "Hout-Aluminium",
-      profiles: [
-        { id: "hout-alu-67x114", name: "Hout-Aluminium 67x114mm", manufacturer: "Generiek", series: "Combi", material: "wood_aluminum", materialSubtype: "meranti_alu", width: 67, depth: 114, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, aluCapDepth: 25, ufValue: 1.5, applicableAs: ["frame", "sash"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-        { id: "hout-alu-67x130", name: "Hout-Aluminium 67x130mm (zwaar)", manufacturer: "Generiek", series: "Combi", material: "wood_aluminum", materialSubtype: "meranti_alu", width: 67, depth: 130, sightline: 50, glazingRebate: 51, glaslatWidth: 17, glaslatHeight: 17, achterhout: 13, aluCapDepth: 25, ufValue: 1.4, applicableAs: ["frame", "sash"], sponning: { width: 51, depth: 17, position: "binnen", type: "binnensponning" }, aanslagSponning: { depth: 29, clearance: 6 } },
-      ].map(withRealSection),
-    },
+  const filesByPath = import.meta.glob("../../../profiles/*/*.json", { eager:true, import:"default" });
+  const catalog=profileIndex.categories.map(({id,label,files})=>({
+    id,label,profiles:files.flatMap(file=>filesByPath[`../../../profiles/${file}`])
+  }));
+  const known=new Set(catalog.flatMap(c=>c.profiles.map(p=>p.id)));
+  const extra=[
     {
       id: "raamhout",
       label: "Raamhout (draaidelen)",
@@ -199,4 +175,5 @@ function getEmbeddedProfiles() {
       ].map(withRealSection),
     },
   ];
+  return [...catalog,...extra.map(c=>({...c,profiles:c.profiles.filter(p=>!known.has(p.id))})).filter(c=>c.profiles.length)];
 }

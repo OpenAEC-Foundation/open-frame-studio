@@ -73,6 +73,7 @@ export function registerShortcuts({ onDuplicate, onNew, onOpen, onSave, onSaveAs
   document.addEventListener("contextmenu", (e) => e.preventDefault());
 
   document.addEventListener("keydown", (e) => {
+    if (document.querySelector("dialog[open]") || e.repeat && (e.ctrlKey || e.metaKey)) return;
     const tag = e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 

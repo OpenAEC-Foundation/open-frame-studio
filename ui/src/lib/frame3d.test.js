@@ -367,7 +367,7 @@ test("round stock has a radial pocket, glazing heel, bevelled bead and compressi
     assert.equal(probe("bead",431), undefined);
   }
   assert.equal(hit(byRole(meshes,"wall"),500,500), undefined);
-  close(hit(byRole(meshes,"wall"),75,75), -57);
+  close(hit(byRole(meshes,"wall"),75,75,false), -57);
   assert.equal(hit(byRole(meshes,"frame-member"),75,75), undefined);
 });
 
@@ -395,7 +395,7 @@ test("segmental head and offset mullion form separate pockets for opposite glazi
   }
   close(hit(timber,634,120),57);
   assert.equal(hit(byRole(meshes,"glass"),634,120), undefined);
-  close(hit(byRole(meshes,"wall"),925,45), -57);
+  close(hit(byRole(meshes,"wall"),925,45,false), -57);
 });
 
 test("the offset mullion ends at the frame day through the core and both rebates", () => {

@@ -15,7 +15,9 @@
         "wood/meranti.json",
         "wood/accoya.json",
         "wood/hardhout-fsc.json",
-        "wood/naaldhout.json"
+        "wood/naaldhout.json",
+        "wood/ontwerp.json",
+        "wood/leveranciers.json"
       ]
     },
     {

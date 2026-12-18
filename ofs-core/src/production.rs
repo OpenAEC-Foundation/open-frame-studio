@@ -24,6 +24,10 @@ const GASKET_OVERLAP_MM: f64 = 20.0; // gasket overlap at corners
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProductionData {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub hs_installation:Option<crate::hs_study::Study>,
+    #[serde(default)]
+    pub kozijn_id: uuid::Uuid,
     pub kozijn_mark: String,
     pub kozijn_name: String,
     pub cut_list: Vec<CutListItem>,
@@ -1590,6 +1594,10 @@ fn rectangular_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Vec<CutListIte
             let own_profile = own_profile.as_ref().or(sill);
             let profile_name = if frame.material.is_profile_system() {
                 system_stock_name(frame, mat, own_profile)
+            } else if let Some(p) = own_profile.filter(|p| !p.name.is_empty()) {
+                p.name.clone()
+            } else if frame.profile.id.starts_with("berdu-") || frame.profile.id.starts_with("provix-") {
+                frame.profile.name.clone()
             } else if !frame.material.is_profile_system()
                 && member_type == MemberType::FrameBottom
                 && frame.sill_profile.is_some()
@@ -1695,6 +1703,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let inner_h = kozijn.inner_height();
 
     let geometry = crate::geometry::compute_2d_geometry(kozijn);
+    let hs_installation=geometry.hs_study.as_ref().filter(|h|h.input.mount.is_some()).cloned();
+    let mounted=hs_installation.as_ref().and_then(|h|h.installed.as_ref());
     let mut cut_list = if geometry.curved_frame.is_some() {
         let mut pieces = curved_frame_cuts(kozijn, &geometry);
         pieces.extend(curved_divider_cuts(kozijn, &geometry));
@@ -1702,6 +1712,20 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     } else {
         rectangular_frame_cuts(kozijn, &profile_name)
     };
+    if kozijn.berdu_open_base() || kozijn.interior_threshold().is_some() {
+        cut_list.retain(|c| c.member_type != MemberType::FrameBottom);
+        // A three-sided frame has only a head joint on each jamb. Use the same
+        // physical spans as the viewer, with the shop's usual blank allowance.
+        for c in &mut cut_list {
+            let i=match c.member_type {
+                MemberType::FrameLeft=>2, MemberType::FrameRight=>3,
+                MemberType::FrameTop=>0, _=>continue,
+            };
+            let bar=&geometry.frame_rects[i];
+            c.net_length_mm=if i==0 {bar.width} else {bar.height};
+            c.gross_length_mm=c.net_length_mm+SAW_KERF_MM+if i==0 {0.} else {WOOD_PEN_ALLOWANCE_MM};
+        }
+    }
     if let Some(stop) = &geometry.perimeter_stop {
         cut_list.extend(stop.cuts(mark, &mat_name, SAW_KERF_MM));
     }
@@ -1709,6 +1733,17 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let arch_joints = arch_joints(&geometry, &cut_list);
     let mut glass_list = Vec::new();
     let mut hardware_list = Vec::new();
+    if kozijn.studio_door(){
+        let opdek=kozijn.studio["doorFit"]=="opdek";
+        for (i,c) in kozijn.cells.iter().enumerate(){
+            if c.panel_type==PanelType::Door {
+                hardware_list.push(HardwareListItem{cell_index:i,piece_id:None,
+                    component:if opdek{"Paumelle"}else{"Bladscharnier"}.into(),
+                    description:"Ontwerp · controleer draagvermogen, posities en leveranciersmal".into(),
+                    quantity:kozijn.studio["hingeCount"].as_u64().unwrap_or(3).clamp(2,4) as u32});
+            }
+        }
+    }
     let mut gasket_list = Vec::new();
     let mut panel_list = Vec::new();
     let mut glaslat_list = Vec::new();
@@ -1972,7 +2007,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             .enumerate()
             .filter(|_| geometry.curved_frame.is_none())
         {
-            if i > 0 && (is_system || col.divider_profile.is_some()) {
+            if i > 0 && (is_system || col.divider_profile.is_some() || geometry.dts.as_ref().is_some_and(|d| d.issue.is_none())) {
                 let div_net = inner_h;
                 cut_list.push(CutListItem {
                     piece_id: format!("{}-TS{}", mark, i),
@@ -2103,7 +2138,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             }
 
             // Hardware list from HardwareSet
-            if let Some(hw) = cell.hardware_set.as_ref().filter(|_| !is_system) {
+            if let Some(hw) = cell.hardware_set.as_ref().filter(|_| !is_system && !mounted.is_some_and(|m|m.cell==i)) {
                 if let Some(ref hinges) = hw.hinges {
                     hardware_list.push(HardwareListItem {
                         piece_id: None,
@@ -2147,9 +2182,32 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // Read the same per-leaf fit as the drawing, including both halves of a stolp.
 
     let default_glazing = crate::kozijn::Glazing::default();
+    if kozijn.studio_door(){
+        let opdek=kozijn.studio["doorFit"]=="opdek";
+        let overlap=if opdek {16.5} else {14.};
+        let gap=kozijn.studio["gap"].as_f64().unwrap_or(if opdek {20.} else {22.});
+        panel_list.clear();
+        let width_mm=geometry.inner_rect.width+2.*overlap;
+        let height_mm=geometry.inner_rect.height+overlap-gap;
+        if height_mm>0.{
+            panel_list.push(PanelListItem {
+                piece_id:format!("{mark}-V1"),cell_index:0,width_mm,height_mm,quantity:1,
+                panel_type:format!("Ontwerp {} 40 mm · onderruimte {gap} mm · controleer bestelmaat",if opdek{"opdek (smalle zijde)"}else{"stomp"})
+            });
+        }
+        cut_list.retain(|c|!matches!(c.member_type,MemberType::SashTop|MemberType::SashBottom|MemberType::SashLeft|MemberType::SashRight));
+    }
+    if let Some((width_mm,height_mm,thickness,gap))=kozijn.berdu_leaf(){
+        panel_list.push(PanelListItem {
+            piece_id:format!("{mark}-V1"),cell_index:0,width_mm,height_mm,quantity:1,
+            panel_type:format!("Berdu RZ 200 · stomp {thickness} mm · onderruimte {gap} mm")
+        });
+    }
     for cr in &geometry.cell_rects {
+        // The supplier door is ordered as one leaf. Never cut a glazed sash for it.
+        if kozijn.studio_door() || kozijn.berdu_open_base() || kozijn.provix_door_study(){continue;}
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
-        if is_system {
+        if is_system && !mounted.is_some_and(|m|m.cell==cr.cell_index) {
             system::hardware(cr, cell, mark, &mut hardware_list);
         }
         let glazing = cell.map(|c| &c.glazing).unwrap_or(&default_glazing);
@@ -2295,6 +2353,28 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     contour_runs.len() as u32,
                 )
             };
+            let details=&kozijn.studio["details"];
+            let special_beads=details.as_array().is_some_and(|s|s.iter().any(|e|e["bead"].as_str().is_some_and(|b|!b.is_empty())));
+            if special_beads && !kozijn.frame.material.is_profile_system() && contour_runs.is_empty() && !cell.is_some_and(|c|c.panel_filling.is_some()){
+                static MODELS:std::sync::OnceLock<serde_json::Value>=std::sync::OnceLock::new();
+                let models=MODELS.get_or_init(||serde_json::from_str(include_str!("../../ui/src/lib/beadModels.json")).unwrap());
+                let model=|i:usize|&models[details[i]["bead"].as_str().unwrap_or("")];
+                let height=|i|model(i)["height"].as_f64().unwrap_or(fit.bead_height);
+                let gap=if model(3)["rise"].is_number(){4.+model(3)["rise"].as_f64().unwrap_or_default()}else{0.};
+                for (i,side) in ["links","rechts","boven","onder"].iter().enumerate(){
+                    let m=model(i);
+                    let length=if i<2{fit.rebate.height-height(2)-height(3)-gap}else{fit.rebate.width};
+                    glaslat_list.push(GlaslatListItem{
+                        piece_id:format!("{piece_id}-{}",i+1),cell_index:cr.cell_index,
+                        position:format!("{} · {side}",fit.bead_position.label_nl()),
+                        material:format!("{} · {}",fit.bead_material,m["label"].as_str().unwrap_or("volgens profiel")),
+                        width_mm:m["width"].as_f64().unwrap_or(fit.bead_width),height_mm:height(i),
+                        total_length_mm:length.max(0.),mitered:false,quantity:1,
+                        production_issue:Some(production_issue.clone().unwrap_or_else(||"Ontwerpmaat · controleer aansluiting, afkorting en beluchting.".into())),
+                        contour_runs:vec![]
+                    });
+                }
+            }else{
             glaslat_list.push(GlaslatListItem {
                 piece_id,
                 cell_index: cr.cell_index,
@@ -2308,11 +2388,12 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 production_issue,
                 contour_runs,
             });
+            }
         }
     }
 
-    // Frame seal gasket (around the full inner perimeter)
-    if !is_system {
+    // The RZ seal is optional and its order length is not the four-sided perimeter.
+    if !is_system && !kozijn.studio_door() && !kozijn.berdu_open_base() && !kozijn.provix_door_study() {
         let frame_perimeter = geometry
             .curved_frame
             .as_ref()
@@ -2392,11 +2473,91 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         .collect();
 
     // ── Connection to the wall ─────────────────────────────────
-    let aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+    let mut aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+    if let Some(h)=kozijn.interior_threshold(){
+        let wet=kozijn.studio["base"]=="wet";
+        if h>0. || kozijn.studio["batten"]!=false {
+            aansluiting_list.push(crate::edge::AansluitingItem{
+                piece_id:format!("{}-{}",mark,if h==0.{"STEL"}else{"DOR"}),
+                side:"Onder".into(),category:"Los hout".into(),
+                description:if h==0.{"Tijdelijke stellat · verwijderen na stellen"}else if wet{"Natte-celdorpel"}else{"Stofdorpel"}.into(),
+                material:if h==0.{"Vuren"}else if wet{"Composiet"}else{"Hardhout"}.into(),
+                width_mm:if h==0.{44.}else{kozijn.frame.frame_depth},thickness_mm:if h==0.{18.}else{h},
+                length_mm:geometry.inner_rect.width,quantity:1,delivery:"Af fabriek".into()
+            });
+        }
+    }
 
+    if let Some(h)=&hs_installation {
+        if let Some(m)=&h.installed {
+            hardware_list.push(HardwareListItem{cell_index:m.cell,piece_id:Some(m.member.clone()),
+                component:"Hefschuifbeslag / controle".into(),description:format!("{} / {}",h.title,h.rows[0]),quantity:1});
+        }
+    }
     // ── BOM (aggregate) ────────────────────────────────────────
 
     let mut bom = Vec::new();
+    if let Some(msg)=hs_installation.as_ref().and_then(|h|h.issue.as_ref()){
+        bom.push(BomItem{category:"Hefschuifbeslag".into(),description:msg.clone(),unit:"controle".into(),quantity:1.});
+    }
+    if let Some(d) = &geometry.dts {
+        let mut item = |description:String, quantity:usize| bom.push(BomItem{
+            category:d.supplier.clone(),description,unit:"st".into(),quantity:quantity as f64
+        });
+        if let Some(issue)=&d.issue {
+            item(format!("GEBLOKKEERD {} - {}",d.article,issue),1);
+        }else{
+            let stock=d.hardware.as_ref().map_or(d.length,|h|h.sill);
+            item(format!("{} {} - {} mm",d.supplier,d.article,stock),1);
+            if let Some(h)=&d.hardware{
+                for part in &h.items {item(part.clone(),1);}
+            }else{
+            let mut counts=std::collections::BTreeMap::new();
+            for b in &d.blocks { *counts.entry((&b.article,b.width as u32)).or_insert(0)+=1; }
+            for ((id,width),n) in counts {item(format!("Neut {id} / {width}"),n);}
+            let axes:usize=d.blocks.iter().map(|b|b.axes.len()).sum();
+            if !d.backing.is_empty(){item(format!("Achterhout hybride / {} mm (controlemaat)",d.length),1);}
+            if let Some(t)=&d.track{
+                item(format!("{} / looprail {} mm indicatief / {}",t.direction,t.span[1]-t.span[0],t.source),1);
+                item(format!("HS-beslag volgens order / {}",t.fixing),1);
+            }
+            if d.supplier=="DTS" && d.lift {
+                item("HS-montageas / bevestiging volgens order".into(),axes);
+            }else if d.supplier=="DTS" {
+                item("Torx bout 464440".into(),axes);
+                item("Plug 464441".into(),axes);
+            }else{
+                if let Some(detail)=&d.isostone{
+                    if d.lift {item(format!("Vulstrip {}x4 / alleen bij DPS201R",if d.depth==139. {45} else {42}),1);}
+                    item("50.04.228 QuickConnect 14-6 / 14x52".into(),axes);
+                    item("50.04.380 T25 schotelkop 6x100".into(),axes);
+                    item(format!("{} neutschroef (controleer voormontage)",detail.neut_screw),d.blocks.len());
+                    if let Some(article)=&detail.end_set {item(format!("{} PE35 L50 set {}",article,d.article),1);}else{item(format!("PE35 L50 set {} (nummer controleren)",d.article),1);}
+                    if d.blocks.len()>2{item("50.04.215 Stopdop 19x17".into(),2*(d.blocks.len()-2));}
+                }else if axes>0{item(d.fixing.clone(),axes);}else{item(format!("{} / aantal volgens boormal",d.fixing),1);}
+            }
+            item("Dichting neut".into(),d.blocks.len());
+            item(match d.supplier.as_str(){"Holonite"=>"Kozijnbeugel","BUVA IsoStone"=>"Bevestiging spouwlat",_=>"Ankerpositie (type projectafhankelijk)"}.into(),d.anchors.len());
+            }
+            let mut vi=geometry.v_dividers.iter();
+            for cut in &mut cut_list {
+                match cut.member_type {
+                    MemberType::FrameBottom=>{
+                        cut.profile_name=format!("{} {}",d.supplier,d.article);
+                        cut.material=d.supplier.clone();
+                        cut.net_length_mm=stock;
+                        cut.gross_length_mm=stock;
+                    }
+                    MemberType::FrameLeft|MemberType::FrameRight|MemberType::DividerV=>{
+                        if cut.member_type==MemberType::DividerV && !vi.next().is_some_and(|r|d.blocks.iter().any(|b|(b.x-r.x).abs()<1e-5)){continue;}
+                        cut.net_length_mm-=d.timber_start-fw;
+                        cut.gross_length_mm-=d.timber_start-fw+WOOD_PEN_ALLOWANCE_MM;
+                    }
+                    _=>{}
+                }
+            }
+        }
+    }
     // Lengths by the metre and pieces by the piece, the same thing on one line.
     let mut connection = std::collections::BTreeMap::<(String, String, &str), f64>::new();
     for item in &aansluiting_list {
@@ -2431,10 +2592,28 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    // Apply the order minimum before calculating material totals. Never fill
+    // an unresolved cut or shorten a larger allowance from the joint model.
+    if matches!(mat, Material::Wood(_)) {
+        for cut in &mut cut_list {
+            let Some(min) = kozijn.stock_minima.get(&cut.piece_id) else { continue };
+            if cut.arc.is_none() && !cut.requires_head_drawing()
+                && cut.miter_left_deg == 90.0 && cut.miter_right_deg == 90.0
+                && cut.profile_name == min.profile_name && cut.material == min.material
+                && (cut.net_length_mm - min.net_length_mm).abs() < 1e-6
+                && cut.gross_length_mm > 0.0 && min.gross_length_mm.is_finite()
+                && min.gross_length_mm > cut.gross_length_mm
+            {
+                cut.gross_length_mm = min.gross_length_mm;
+            }
+        }
+    }
+
     // Formed leaves and dividers with a selected profile have their own stock.
     let mut frame_stock_mm = 0.0;
     let mut other_stock_mm = std::collections::BTreeMap::<(&str, &str), f64>::new();
     for cut in &cut_list {
+        if cut.member_type==MemberType::FrameBottom && geometry.dts.as_ref().is_some_and(|d|d.issue.is_none()) {continue;}
         if cut.requires_head_drawing() || arch_joints
             .iter()
             .any(|j| j.piece_id == cut.piece_id && j.joint.issue.is_some())
@@ -2572,6 +2751,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     }
 
     ProductionData {
+        hs_installation,
+        kozijn_id: kozijn.id,
         kozijn_mark: kozijn.mark.clone(),
         kozijn_name: kozijn.name.clone(),
         cut_list,
@@ -2884,6 +3065,29 @@ mod tests {
             e,
             crate::validation::ValidationError::IncompatibleSashSystem(1, _, _)
         )));
+    }
+
+    #[test]
+    fn stock_minimum_only_extends_matching_stock_and_survives_reload() {
+        let mut k = Kozijn::new("Correctie", "PC", 900.0, 1400.0);
+        let before = compute_production_data(&k);
+        let cut = &before.cut_list[0];
+        let id = cut.piece_id.clone();
+        k.stock_minima.insert(id.clone(), crate::kozijn::StockMinimum {
+            profile_name: cut.profile_name.clone(),
+            material: cut.material.clone(),
+            net_length_mm: cut.net_length_mm,
+            gross_length_mm: cut.gross_length_mm + 16.0,
+        });
+        let mut restored: Kozijn = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
+        let after = compute_production_data(&restored);
+        assert_eq!(after.cut_list[0].gross_length_mm, cut.gross_length_mm + 16.0);
+        assert_eq!(after.cut_list[1].gross_length_mm, before.cut_list[1].gross_length_mm);
+        assert!(after.bom.iter().zip(&before.bom).any(|(a,b)| (a.quantity-b.quantity-0.016).abs()<1e-6));
+        restored.stock_minima.get_mut(&id).unwrap().net_length_mm += 1.0;
+        assert_eq!(compute_production_data(&restored).cut_list[0].gross_length_mm, cut.gross_length_mm);
+        k.stock_minima.get_mut(&id).unwrap().gross_length_mm = 1.0;
+        assert_eq!(compute_production_data(&k).cut_list[0].gross_length_mm, cut.gross_length_mm);
     }
 
     #[test]

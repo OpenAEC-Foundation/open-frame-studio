@@ -7,6 +7,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IfcImportResult {
+    #[serde(default)]
+    pub candidates: Vec<IfcCandidate>,
     pub windows: Vec<ImportedWindow>,
     pub doors: Vec<ImportedDoor>,
     pub openings: Vec<ImportedOpening>,
@@ -78,19 +80,26 @@ pub fn parse_ifc_file(filepath: &str) -> Result<IfcImportResult, String> {
 }
 
 /// Unknown dimensions are None, never invented fallback values.
-pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
+fn check_header(content:&str)->Result<(),String>{
     let schema = content
         .split("FILE_SCHEMA")
         .nth(1)
         .and_then(|rest| rest.split(';').next())
         .unwrap_or("");
-    if !content.contains("ISO-10303-21;") || !schema.contains("'IFC4'") {
-        return Err("IFC-import ondersteunt momenteel alleen IFC4 STEP-bestanden".into());
+    if !content.contains("ISO-10303-21;") || !["'IFC4'", "'IFC4X3'", "'IFC4X3_ADD2'"].iter().any(|name| schema.contains(name)) {
+        return Err("IFC-import ondersteunt momenteel IFC4 en IFC4X3 STEP-bestanden".into());
     }
+    Ok(())
+}
+
+pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
+    check_header(content)?;
     let entities = parse_entities(content)?;
     let length_to_mm = length_unit_to_mm(&entities)?;
     let properties = collect_properties(&entities);
+    let index=Relations::read(&entities);
     let mut result = IfcImportResult {
+        candidates:Vec::new(),
         windows: Vec::new(),
         doors: Vec::new(),
         openings: Vec::new(),
@@ -107,9 +116,16 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
         let name = attr_string(entity, 2).unwrap_or_default();
         let object_props = properties.get(&id).cloned().unwrap_or_default();
         match entity.class.as_str() {
+            "IFCCURTAINWALL" if index.children.contains_key(&id) || link(entity,6).is_some() => {
+                let mut c=index.candidate(id,&entities,length_to_mm,false);
+                c.kind="Vliesgevel".into();
+                c.width=None; c.height=None;
+                result.candidates.push(c);
+            }
             "IFCWINDOW" | "IFCWINDOWSTANDARDCASE"
                 if object_props.get("CPset_31.Onderdeel").map(String::as_str) != Some("Ruit") =>
             {
+                result.candidates.push(index.candidate(id,&entities,length_to_mm,false));
                 result.windows.push(ImportedWindow {
                 guid,
                 name,
@@ -118,18 +134,22 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
                 properties: object_props,
                 })
             }
-            "IFCDOOR" | "IFCDOORSTANDARDCASE" => result.doors.push(ImportedDoor {
+            "IFCDOOR" | "IFCDOORSTANDARDCASE" => {
+                let mut candidate=index.candidate(id,&entities,length_to_mm,true);
+                candidate.interior=object_props.get("Pset_DoorCommon.IsExternal").is_some_and(|s|s==".F.");
+                result.candidates.push(candidate);
+                result.doors.push(ImportedDoor {
                 guid,
                 name,
                 height_mm: attr_length(entity, 8, length_to_mm),
                 width_mm: attr_length(entity, 9, length_to_mm),
                 properties: object_props,
-            }),
+            });},
             "IFCOPENINGELEMENT" => result.openings.push(ImportedOpening {
                 guid,
                 width_mm: None,
                 height_mm: None,
-                wall_guid: None,
+                wall_guid:index.walls.get(&id).and_then(|i|entities.get(i)).and_then(|w|attr_string(w,0)),
             }),
             "IFCELEMENTASSEMBLY" => result.assemblies.push(ImportedAssembly {
                 guid,
@@ -165,6 +185,7 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
             return Err("IFC-import: dubbel GlobalId bij kozijn of onderdeel".into());
         }
     }
+    link_frame_components(&mut result.candidates, &entities);
     Ok(result)
 }
 
@@ -612,6 +633,11 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
                 .iter()
                 .position(|name| *name == role);
             if let Some(index) = frame_index {
+                if !frame_seen.iter().any(|seen| *seen)
+                    && part_id == uuid::Uuid::new_v5(&k.id, &(index as u128 + 1).to_be_bytes())
+                {
+                    k.studio["scopedPartIds"] = serde_json::json!(true);
+                }
                 if part.entity_type != "IFCMEMBER"
                     || frame_seen[index]
                     || part_id != k.frame_part_id(index)
@@ -705,6 +731,9 @@ fn own_placement(
     if local.attrs.first().map(String::as_str) != Some("$") {
         return Err("IFC-herstel: geneste plaatsing wordt niet ondersteund".into());
     }
+    axis_placement(local,entities,to_mm)
+}
+fn axis_placement(local:&StepEntity,entities:&HashMap<u32,StepEntity>,to_mm:f64)->Result<crate::kozijn::Placement,String>{
     let axis_id = local
         .attrs
         .get(1)
@@ -1009,3 +1038,8 @@ mod tests {
             .contains("dubbel GlobalId"));
     }
 }
+
+include!("ifc_candidates.rs");
+#[path="ifc_return.rs"]
+mod model_return;
+pub use model_return::return_ifc_model;

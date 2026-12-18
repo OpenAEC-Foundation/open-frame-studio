@@ -22,7 +22,7 @@ export function setHostReadOnly(value) {
 function allowedForReadOnlyProject(cmd) {
   return cmd === "open_project" || cmd === "new_project" || cmd === "save_project"
     || cmd === "load_settings" || cmd === "save_settings" || cmd === "get_platform"
-    || cmd === "generate_dop_for_kozijn"
+    || cmd === "preview_parts" || cmd === "generate_dop_for_kozijn"
     || /^(get_|calculate_|check_|validate_|compare_|optimize_)/.test(cmd);
 }
 
@@ -184,6 +184,7 @@ function wasmCommand(cmd, args) {
   try {
     switch (cmd) {
       case "get_project": return J(wasm.get_project());
+      case "update_workshop": return wasm.update_workshop(args.projectId, args.payload);
       case "new_project": return J(wasm.new_project(args?.name || "New", args?.number || ""));
       case "open_project": return J(wasm.open_project_json(args?.json || "{}"));
       case "save_project": return wasm.save_project_json();
@@ -200,6 +201,8 @@ function wasmCommand(cmd, args) {
       case "remove_kozijn": return wasm.remove_kozijn(args?.id);
       case "duplicate_kozijn": return J(wasm.duplicate_kozijn(args?.id, args?.newMark || "K01"));
 
+      case "set_hinge_routing": return J(wasm.set_hinge_routing(args.id,args.jobJson));
+      case "set_frame_identity": return J(wasm.set_frame_identity(args.id,args.name,args.mark,args.interior));
       case "update_kozijn_dimensions": return J(wasm.update_kozijn_dimensions(args?.id, args?.width, args?.height));
       case "update_cell_type": return J(wasm.update_cell_type(args?.id, args?.cellIndex, args?.panelType, args?.openingDirection));
       case "update_cell_panel_filling":
@@ -262,6 +265,11 @@ function wasmCommand(cmd, args) {
       case "update_trim_parts":
         if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
         return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
+      case "profile_example": return J(wasm.profile_example());
+      case "make_series": return wasm.make_series(args.source,args.data);
+      case "preview_parts": return wasm.preview_parts(args.data);
+      case "preview_frame": return J(wasm.preview_frame(args.data));
+      case "edit_frames": return wasm.edit_frames(args.data);
       case "update_kozijn_layout":
         return typeof wasm.update_kozijn_layout === "function"
           ? J(wasm.update_kozijn_layout(args?.id, args?.layoutJson))
@@ -352,9 +360,10 @@ function wasmCommand(cmd, args) {
         if (isPlatformBuild) return unavailableInWeb(cmd);
         console.warn(`[web] vliesgevel command not available in web mode: ${cmd}`);
         return null;
-      case "get_cost_estimate":
       case "get_cost_estimate_project":
-        return unavailableInWeb(cmd);
+        if(args?.priceTableJson) return unavailableInWeb(cmd);
+        return J(wasm.project_costs());
+      case "get_cost_estimate": return unavailableInWeb(cmd);
       case "get_pricing_config": return defaultPricingConfig();
       case "update_pricing_config": return unavailableInWeb(cmd);
 
@@ -380,7 +389,7 @@ function wasmCommand(cmd, args) {
       case "update_quotation_status":
       case "create_quotation_revision":
         return unavailableInWeb(cmd);
-      case "get_production_plan": return { jobs: [], totalHours: 0, estimatedDays: 0, deliveryDate: "" };
+      case "get_production_plan": return J(wasm.project_phases(args?.hoursPerDay??8,args?.workers??2));
       case "get_project_energy":
         return typeof wasm.get_project_energy === "function"
           ? J(wasm.get_project_energy(args?.maxUw ?? 1.65))
@@ -449,6 +458,7 @@ function wasmCommand(cmd, args) {
 
 function browserFallback(cmd, args) {
   switch (cmd) {
+    case "update_workshop": return unavailableInWeb(cmd);
     case "get_project":
       return {
         formatVersion: "1.3",

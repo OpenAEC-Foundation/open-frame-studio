@@ -1,5 +1,5 @@
 #[tauri::command]
-pub fn import_ifc_file(file_path: String) -> Result<String, String> {
+pub async fn import_ifc_file(file_path: String) -> Result<String, String> {
     let result = ofs_core::import::ifc_import::parse_ifc_file(&file_path)?;
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
@@ -19,9 +19,52 @@ pub fn restore_own_ifc_project(
         || !current.custom_sjablonen.is_empty()
         || path.is_some()
     {
-        return Err("Maak eerst een nieuw leeg project om een IFC-basisproject te herstellen".into());
+        return Err(
+            "Maak eerst een nieuw leeg project om een IFC-basisproject te herstellen".into(),
+        );
     }
     *current = restored.clone();
     *path = None;
     Ok(restored)
+}
+
+#[tauri::command]
+pub async fn add_ifc_frames(
+    state: tauri::State<'_, crate::state::AppState>,
+    file_path: String,
+    selection: Vec<(String, i8)>,
+    measures: Option<std::collections::HashMap<String, ofs_core::ifc_marks::Measure>>,
+) -> Result<String, String> {
+    if selection.is_empty() || selection.len() > 2000 {
+        return Err("Selecteer 1 tot 2000 kozijnen".into());
+    }
+    let parsed = ofs_core::import::ifc_import::parse_ifc_file(&file_path)?;
+    let by_id: std::collections::HashMap<_, _> = parsed
+        .candidates
+        .iter()
+        .map(|c| (c.guid.as_str(), c))
+        .collect();
+    if by_id.len() != parsed.candidates.len() {
+        return Err("Dubbele GlobalId in IFC-bron".into());
+    }
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    ofs_core::ifc_marks::import(
+        &mut project,
+        &parsed.candidates,
+        &selection,
+        &measures.unwrap_or_default(),
+        &file_path,
+    )
+    .map(|id| id.to_string())
+}
+
+#[tauri::command]
+pub fn detach_ifc_frame(
+    state: tauri::State<'_, crate::state::AppState>,
+    id: uuid::Uuid,
+    which: uuid::Uuid,
+    mark: String,
+) -> Result<String, String> {
+    let mut p = state.project.lock().map_err(|e| e.to_string())?;
+    ofs_core::ifc_marks::detach(&mut p, id, which, &mark).map(|id| id.to_string())
 }

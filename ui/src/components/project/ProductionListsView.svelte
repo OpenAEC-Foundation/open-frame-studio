@@ -147,6 +147,9 @@
 
   <div class="table-container">
     {#if activeTab === "kortlijst"}
+      {#each allConnection.filter(x=>x.pieceId?.endsWith("-STEL")||x.pieceId?.endsWith("-DOR")) as piece}
+       <p class="cut-reference">{piece.pieceId} · {piece.description} · {piece.material} · {piece.widthMm} × {piece.thicknessMm} · lengte {piece.lengthMm} mm</p>
+      {/each}
       {#if hasTimberArcs}
         <p class="cut-reference">{$_("production.arcReference")}</p>
       {/if}

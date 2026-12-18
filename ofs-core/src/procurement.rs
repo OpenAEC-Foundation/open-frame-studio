@@ -62,7 +62,7 @@ pub fn generate_purchase_proposals(
                 continue;
             }
             glas_items.push(PurchaseItem {
-                description: format!("{} {}mm", glass.glass_type, glass.thickness_mm),
+                description: format!("{} · {} × {} × {} mm · {} · {}",glass.glass_type,glass.width_mm,glass.height_mm,glass.thickness_mm,glass.shape_label_nl(),glass.piece_id),
                 article_number: None,
                 quantity: glass.quantity as f64,
                 unit: "stuk".into(),

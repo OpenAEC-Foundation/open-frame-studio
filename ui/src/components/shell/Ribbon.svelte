@@ -2,7 +2,7 @@
   import { activeRibbonTab, activeWorkspaceView, zoom, setTheme, theme, THEMES } from "../../stores/ui.js";
   import { undo, redo, canUndo, canRedo } from "../../stores/history.js";
   import {
-    createKozijn,
+    createKozijn, setFrameIdentity,
     createFromTemplate,
     currentKozijn,
     selectedCellIndex,
@@ -34,6 +34,10 @@
   import { project } from "../../stores/project.js";
 
   let showShapeManager = $state(false);
+  import IfcSet from "./IfcSet.svelte";
+  import FrameSheets from "../project/FrameSheets.svelte";
+  let sheets=$state(false);
+  let workset=$state(false);
   let ifcLod = $state("300");
 
   const BUILTIN_SJABLONEN = [
@@ -123,8 +127,14 @@
     stolp: [1800, 1500],
   };
 
+  async function createInterior(){
+    await createKozijn("Binnenkozijn");
+    await setFrameIdentity({interior:true});
+    activeWorkspaceView.set("editor");
+  }
   async function handleNewKozijn() {
-    await createKozijn(get(_)('ribbon.newKozijn'));
+    await createKozijn("Buitenkozijn");
+    activeWorkspaceView.set("editor");
   }
 
   async function handleTemplate(template) {
@@ -170,6 +180,9 @@
     });
   });
 </script>
+<svelte:window onofs-ifc-marks={()=>workset="marks"} onofs-project-reset={()=>workset=false}/>
+{#if sheets}<FrameSheets frames={$project.kozijnen} close={()=>sheets=false}/>{/if}
+{#if workset}<IfcSet close={()=>workset=false} mode={workset}/>{/if}
 
 <RibbonLayout>
   {#if $activeRibbonTab === "home"}
@@ -195,8 +208,12 @@
       <div class="group-buttons">
         <button class="ribbon-btn" onclick={handleNewKozijn}>
           <BlueprintIcon name="frame.new" size={24} />
-          <span>{$_('ribbon.empty')}</span>
+          <span>Buitenkozijn</span>
         </button>
+        <button class="ribbon-btn" onclick={createInterior}>
+          <BlueprintIcon name="frame.new" size={24} /><span>Binnenkozijn</span>
+        </button>
+
         <button class="ribbon-btn" onclick={() => handleTemplate("single_turn_tilt")}>
           <BlueprintIcon name="frame.new-turn-tilt" size={24} />
           <span>{$_('ribbon.turnTilt')}</span>
@@ -363,6 +380,7 @@
 
     <RibbonGroup id="ifcImport" icon="ifc.import">
       <div class="group-buttons">
+        <button class="ribbon-btn" onclick={()=>workset="import"}><BlueprintIcon name="ifc.import" size={24}/><span>IFC-selectie</span></button>
         <button class="ribbon-btn" onclick={importIfcFile}>
           <BlueprintIcon name="ifc.import" size={24} />
           <span>IFC Inspectie</span>
@@ -397,7 +415,7 @@
 
     <RibbonGroup id="exportProject" icon="file.export">
       <div class="group-buttons">
-        <button class="ribbon-btn" onclick={() => exportKozijnstaat("pdf")}>
+        <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>sheets=true}>
           <BlueprintIcon name="file.export" size={24} />
           <span>{$_('ribbon.kozijnstaatPdf')}</span>
         </button>
@@ -462,6 +480,9 @@
         <button class="ribbon-btn" disabled title="G-code is niet vrijgegeven zonder gevalideerde producent- en machineconfiguratie">
           <BlueprintIcon name="frame.cnc" size={24} />
           <span>G-code niet vrijgegeven</span>
+        </button>
+        <button class="ribbon-btn" disabled={!$project?.kozijnen?.length} onclick={()=>{activeWorkspaceView.set("kozijnstaat");setTimeout(()=>window.dispatchEvent(new Event("ofs-labels")),0)}}>
+          <BlueprintIcon name="frame.schedule" size={24} /><span>Barcodes</span>
         </button>
         <button class="ribbon-btn" onclick={exportLabels}>
           <BlueprintIcon name="file.export" size={24} />

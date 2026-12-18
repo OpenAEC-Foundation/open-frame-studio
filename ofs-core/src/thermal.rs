@@ -1,6 +1,6 @@
-use serde::{Deserialize, Serialize};
 use crate::kozijn::Kozijn;
 use crate::profile::ProfileDefinition;
+use serde::{Deserialize, Serialize};
 
 /// Thermal performance result per EN ISO 10077-1
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,7 +63,8 @@ pub fn calculate_uw(kozijn: &Kozijn, profiles: &[ProfileDefinition]) -> ThermalR
     };
 
     let divider_area = (num_v_dividers as f64 * frame_w * inner_h
-        + num_h_dividers as f64 * frame_w * inner_w) / 1_000_000.0;
+        + num_h_dividers as f64 * frame_w * inner_w)
+        / 1_000_000.0;
 
     let area_frame = area_total - area_inner + divider_area;
     let area_glass = area_total - area_frame;
@@ -97,6 +98,39 @@ pub fn calculate_uw(kozijn: &Kozijn, profiles: &[ProfileDefinition]) -> ThermalR
             let h = row.size - frame_w;
             if w > 0.0 && h > 0.0 {
                 glass_perimeter += 2.0 * (w + h) / 1000.0; // mm to m
+            }
+        }
+    }
+
+    // A linked single lift-slide bay has two glazed fields. The generic grid
+    // perimeter would omit both stiles at the meeting line. Use visible day
+    // sizes here, not the larger rebate-to-rebate glass purchase sizes.
+    let mut area_frame = area_frame;
+    let mut area_glass = area_glass;
+    if kozijn.cells.len() == 1
+        && kozijn
+            .frame
+            .edges
+            .get(3)
+            .is_some_and(|e| e.hs_study.as_ref().is_some_and(|h| h.mount.is_some()))
+    {
+        let geometry = crate::geometry::compute_2d_geometry(kozijn);
+        if geometry
+            .hs_study
+            .as_ref()
+            .is_some_and(|h| h.installed.is_some())
+            && geometry.cell_rects.len() == 1
+        {
+            let cr = &geometry.cell_rects[0];
+            if let (Some(a), Some(b)) = (&cr.fit, &cr.second_fit) {
+                let days = [&a.day, &b.day];
+                let visible = days.iter().map(|d| d.width * d.height).sum::<f64>() / 1e6;
+                if visible > 0. && visible < area_total {
+                    area_glass = visible;
+                    area_frame = area_total - visible;
+                    glass_perimeter =
+                        days.iter().map(|d| 2. * (d.width + d.height)).sum::<f64>() / 1000.;
+                }
             }
         }
     }
@@ -157,6 +191,19 @@ mod door_panel_tests {
     use super::*;
     use crate::kozijn::PanelType;
     use crate::panel_filling::{FillingType, PanelFilling};
+
+    #[test]
+    fn lift_slide_counts_both_daylight_openings() {
+        let p: crate::kozijn::Project =
+            serde_json::from_str(include_str!("../../docs/Profielcontrole/Wagenmallen.ofs"))
+                .unwrap();
+        for k in &p.kozijnen[..2] {
+            let result = calculate_uw(k, &[]);
+            assert_eq!(result.area_glass_m2, 5.432);
+            assert_eq!(result.area_frame_m2, 1.928);
+            assert_eq!(result.glass_perimeter_m, 13.43);
+        }
+    }
 
     fn door(panel_u: Option<f64>) -> Kozijn {
         let mut k = Kozijn::new("Deur", "D01", 1000.0, 2300.0);

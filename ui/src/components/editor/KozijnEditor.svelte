@@ -1,5 +1,5 @@
 <script>
-  import { createKozijn, currentKozijn, currentGeometry, selectedCellIndex, updateGridSizes, addColumn, addRow, setKozijnLayout } from "../../stores/kozijn.js";
+  import { setFrameIdentity, createKozijn, currentKozijn, currentGeometry, selectedCellIndex, updateGridSizes, addColumn, addRow, setKozijnLayout } from "../../stores/kozijn.js";
   import { fileOpen } from "../../lib/project-actions.js";
   import { hostFileRef } from "../../stores/project.js";
   import BlueprintIcon from "../shell/BlueprintIcon.svelte";
@@ -7,6 +7,7 @@
   import { _ } from "svelte-i18n";
   import KozijnCanvas from "./KozijnCanvas.svelte";
   import GridHandles from "./GridHandles.svelte";
+  import Quick from "./Quick.svelte";
   import CellContextMenu from "./CellContextMenu.svelte";
   import { get } from "svelte/store";
   import { layoutToRects, splitLeafAt, ensureIds } from "../../lib/layout.js";
@@ -123,10 +124,10 @@
       });
     }
 
-    // Show split preview when Ctrl is held
+    // Show split preview when Alt is held
     const k = get(currentKozijn);
     const geom = get(currentGeometry);
-    if (k && geom && containerEl && e.ctrlKey) {
+    if (k && geom && containerEl && e.altKey) {
       const rect = containerEl.getBoundingClientRect();
       const z = get(zoom);
       const pan = get(editorPan);
@@ -137,13 +138,13 @@
       const oh = k.frame.outerHeight;
 
       if (inDay(mx, my, k.frame)) {
-        // Op een vrije-indeling-kozijn splitst Ctrl+klik alleen het vak onder de
+        // Op een vrije-indeling-kozijn splitst Alt+klik alleen het vak onder de
         // cursor — clamp de preview-lijn dan ook op dat vak i.p.v. de hele dag.
         const hit = layoutLeafAt(k, geom, mx, my);
         const b = hit ? hit.leaf.rect : { x: fw, y: fw, width: ow - 2 * fw, height: oh - 2 * fw };
         if (k.layout && !hit) {
           splitPreview = null;
-        } else if (e.altKey) {
+        } else if (e.shiftKey) {
           // Horizontal split preview
           splitPreview = { type: "h", y: my, x1: b.x, x2: b.x + b.width };
         } else {
@@ -153,7 +154,7 @@
       } else {
         splitPreview = null;
       }
-    } else if (!e.ctrlKey) {
+    } else if (!e.altKey) {
       splitPreview = null;
     }
   }
@@ -174,13 +175,13 @@
     contextMenu = { ...contextMenu, visible: false };
   }
 
-  // Ctrl+click on canvas to add a column or row at click position
+  // Alt+click on canvas to add a column or row at click position
   function handleCanvasClick(e) {
-    if (e.ctrlKey && !e.altKey) {
-      // Ctrl+Click = add vertical column
+    if (e.altKey && !e.shiftKey) {
+      // Alt+Click = add vertical column
       addDividerAtMouse(e, false);
-    } else if (e.ctrlKey && e.altKey) {
-      // Ctrl+Alt+Click = add horizontal row
+    } else if (e.altKey && e.shiftKey) {
+      // Alt+Shift+Click = add horizontal row
       addDividerAtMouse(e, true);
     }
   }
@@ -220,7 +221,7 @@
   // divider at the cursor — surprising when the user just meant to select a vak,
   // and in vrije-indeling mode it mutated the hidden grid (not the visible
   // split-tree), so "nothing" happened visibly while state/history churned.
-  // Dividers are added deliberately via Ctrl+click / Ctrl+Alt+click, or via the
+  // Dividers are added deliberately via Alt+click / Alt+Shift+click, or via the
   // split buttons on a selected vak.
   function handleCanvasDblClick() {}
 
@@ -242,6 +243,7 @@
 >
   {#if $currentKozijn && $currentGeometry}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <span class="reference-side">{$currentKozijn.interior?"Binnenkozijn · zijde A":"Buitenaanzicht"}</span>
     <svg class="canvas" xmlns="http://www.w3.org/2000/svg" ondblclick={handleCanvasDblClick} onclick={handleCanvasClick}>
       <g transform="translate({$editorPan.x}, {$editorPan.y}) scale({$zoom})">
         <KozijnCanvas geometry={$currentGeometry} kozijn={$currentKozijn} zoom={$zoom} oncellcontextmenu={handleCellContextMenu} dividerClipId={dayClipId + "-dividers"} />
@@ -258,7 +260,7 @@
           </g>
         {/if}
 
-        <!-- Split preview line (Ctrl+hover) -->
+        <!-- Split preview line (Alt+hover) -->
         {#if splitPreview}
           {#if splitPreview.type === "v"}
             <line
@@ -292,6 +294,7 @@
         </g>
       </g>
     </svg>
+    <Quick/>
     <CellContextMenu
       visible={contextMenu.visible}
       cellIndex={contextMenu.cellIndex}
@@ -303,8 +306,11 @@
     <div class="empty-state">
       <h2>{$_("workspace.emptySelection")}</h2>
       <div class="empty-actions">
-        <button class="primary" disabled={$hostFileRef?.readOnly} onclick={() => createKozijn($_("ribbon.newKozijn"))}>
-          <BlueprintIcon name="frame.new" />{$_("ribbon.newKozijn")}
+        <button class="primary" disabled={$hostFileRef?.readOnly} onclick={() => createKozijn("Buitenkozijn")}>
+          <BlueprintIcon name="frame.new" />Buitenkozijn
+        </button>
+        <button disabled={$hostFileRef?.readOnly} onclick={async()=>{await createKozijn("Binnenkozijn");await setFrameIdentity({interior:true})}}>
+          <BlueprintIcon name="frame.new" />Binnenkozijn
         </button>
         <button onclick={fileOpen}><BlueprintIcon name="file.open" />{$_("backstage.open")}</button>
       </div>
@@ -313,6 +319,7 @@
 </div>
 
 <style>
+  .reference-side{position:absolute;z-index:1;left:10px;bottom:8px;pointer-events:none;color:var(--text-secondary);font-size:11px}
   .editor {
     flex: 1 1 0;
     min-width: 0;
