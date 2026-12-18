@@ -899,6 +899,11 @@ pub fn profile_example() -> ofs_core::kozijn::Kozijn {
 }
 
 #[tauri::command]
+pub fn make_series(state: State<'_,AppState>,source:String,data:String)->Result<String,String>{
+    state.project.lock().map_err(|e|e.to_string())?.make_series(&source,&data)
+}
+
+#[tauri::command]
 pub fn preview_parts(data: String) -> Result<String, String> {
     ofs_core::export::preview_parts(&data)
 }

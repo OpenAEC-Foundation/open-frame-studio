@@ -8,6 +8,8 @@ use uuid::Uuid;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Workshop {
+    #[serde(default, skip_serializing_if="serde_json::Value::is_null")]
+    pub operations: serde_json::Value,
     pub version: u32,
     pub revisions: Vec<Revision>,
     pub batches: Vec<Batch>,

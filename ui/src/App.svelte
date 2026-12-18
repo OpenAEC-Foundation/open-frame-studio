@@ -39,7 +39,7 @@
   import ProcurementView from "./components/project/ProcurementView.svelte";
   import CncView from "./components/project/CncView.svelte";
   import AiAssistant from "./components/panels/AiAssistant.svelte";
-  import { loadProject } from "./stores/project.js";
+  import { project, loadProject } from "./stores/project.js";
   import { loadProfiles } from "./stores/profiles.js";
   import { registerUndoRedoShortcuts } from "./stores/history.js";
   import { activeWorkspaceView, showAppMenu, showSettings, setTheme, theme, THEMES } from "./stores/ui.js";
@@ -52,6 +52,7 @@
   import { toast } from "./stores/toast.js";
 
   // OpenAEC's Frame profile uses a wrapping workspace strip and independent side panels.
+  import ProjectOps from "./components/project/ProjectOps.svelte";
   import ContourDesk from "./components/project/ContourDesk.svelte";
   const views = [
     { id: "editor", icon: "frame.editor" },
@@ -62,6 +63,7 @@
     { id: "dashboard", icon: "field.dashboard", component: DashboardView },
 
     { id: "profiles", icon: "profile.editor", component: ProfileEditorView },
+    { id: "operations", icon: "frame.schedule" },
     { id: "contours", icon: "frame.schedule", component: ContourDesk },
     { id: "planning", icon: "planning.production", component: PlanningView },
     { id: "energy", icon: "frame.energy", component: EnergyView },
@@ -238,6 +240,8 @@
         <PropertiesPanel />
       {/if}
     </WorkspacePanel>
+  {:else if selectedView?.id==="operations" && $project}
+    {#key $project.id}<ProjectOps />{/key}
   {:else if selectedView?.component}
     <svelte:component this={selectedView.component} />
   {/if}

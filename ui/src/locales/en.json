@@ -293,6 +293,7 @@
   "tabs.dashboard": "Analytics",
   "tabs.layoutProto": "Layout (proto)",
   "tabs.profiles": "Profile editor",
+  "tabs.operations": "Project operations",
   "tabs.contours": "Contour review",
   "tabs.planning": "Production plan",
   "tabs.energy": "Energy",

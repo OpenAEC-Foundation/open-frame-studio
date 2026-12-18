@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod live_api;
+mod bim_link;
 mod codex_link;
 mod live_actions;
 mod commands;
@@ -55,6 +56,8 @@ fn main() {
             commands::kozijn::profile_example,
             commands::kozijn::preview_frame,
             commands::kozijn::preview_parts,
+            commands::kozijn::make_series,
+            bim_link::send_to_bim,
             commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,

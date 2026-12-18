@@ -48,3 +48,4 @@ pub mod cnc;
 pub mod combination;
 pub mod ifc_roundtrip;
 pub mod workshop;
+mod series;

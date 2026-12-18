@@ -263,6 +263,7 @@ function wasmCommand(cmd, args) {
         if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
         return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
       case "profile_example": return J(wasm.profile_example());
+      case "make_series": return wasm.make_series(args.source,args.data);
       case "preview_parts": return wasm.preview_parts(args.data);
       case "preview_frame": return J(wasm.preview_frame(args.data));
       case "edit_frames": return wasm.edit_frames(args.data);
@@ -356,9 +357,10 @@ function wasmCommand(cmd, args) {
         if (isPlatformBuild) return unavailableInWeb(cmd);
         console.warn(`[web] vliesgevel command not available in web mode: ${cmd}`);
         return null;
-      case "get_cost_estimate":
       case "get_cost_estimate_project":
-        return unavailableInWeb(cmd);
+        if(args?.priceTableJson) return unavailableInWeb(cmd);
+        return J(wasm.project_costs());
+      case "get_cost_estimate": return unavailableInWeb(cmd);
       case "get_pricing_config": return defaultPricingConfig();
       case "update_pricing_config": return unavailableInWeb(cmd);
 
@@ -384,7 +386,7 @@ function wasmCommand(cmd, args) {
       case "update_quotation_status":
       case "create_quotation_revision":
         return unavailableInWeb(cmd);
-      case "get_production_plan": return { jobs: [], totalHours: 0, estimatedDays: 0, deliveryDate: "" };
+      case "get_production_plan": return J(wasm.project_phases(args?.hoursPerDay??8,args?.workers??2));
       case "get_project_energy":
         return typeof wasm.get_project_energy === "function"
           ? J(wasm.get_project_energy(args?.maxUw ?? 1.65))
