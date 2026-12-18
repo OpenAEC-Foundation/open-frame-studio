@@ -1393,6 +1393,17 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
                 props.push(ifc.add_prop_label(&format!("Cel_{}_Draairichting", i + 1), ils_dir));
             }
 
+            if cell.panel_type.is_operable() {
+                if let Some(side) = kozijn.studio["cells"][i.to_string()]["hinge"].as_str() {
+                    if matches!(side, "left" | "right") {
+                        props.push(ifc.add_prop_label(
+                            &format!("Cel_{}_Scharnierzijde", i + 1),
+                            if side == "left" { "links" } else { "rechts" },
+                        ));
+                    }
+                }
+            }
+
             // glazing bars over the glass of the cell (#17)
             if let Some(roeden) = cell.roeden.as_ref().filter(|r| r.check().is_ok()) {
                 let n = i + 1;

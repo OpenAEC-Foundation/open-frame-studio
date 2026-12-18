@@ -92,6 +92,7 @@
  <label class:on={ids.includes(id)}><input type="checkbox" disabled={tab==="import"&&!valid(c)} checked={ids.includes(id)} onchange={()=>toggle(id)}/>
  {#if tab==="import"}
  <b>{c.tag||c.name} · {c.label}</b> {c.interior?"binnen":""} · {c.width||"?"} × {c.height||"?"} mm
+ {#if c.movements.length}<small>{c.movements.join(" · ")}</small>{/if}
  {#if c.tags.length}<small>Inbegrepen in dit merk · {c.tags.join(", ")}</small>{/if}
  <small>{c.level} · {c.typeName||c.name} · {c.operation}</small>
  <small>{c.m?"Geometrie · "+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>

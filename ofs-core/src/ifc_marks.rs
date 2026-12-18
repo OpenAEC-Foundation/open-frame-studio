@@ -27,6 +27,8 @@ pub struct Measure {
     pub face: Option<f64>,
     pub offset: [f64; 3],
     pub columns: Vec<f64>,
+    pub column_widths: Vec<f64>,
+    pub component_ids: Vec<u32>,
     pub rows: Vec<f64>,
     pub panels: Vec<String>,
     pub signature: String,
@@ -123,11 +125,29 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     }
     for (horizontal, bars) in [(false, &m.columns), (true, &m.rows)] {
         for &pos in bars {
-            k.add_divider_in_elevation(horizontal, pos.round())
+            k.add_divider_in_elevation(horizontal, pos)
         }
     }
     if k.cells.len() != (m.rows.len() + 1) * (m.columns.len() + 1) {
         return Err(format!("{}: controleer vakmaten", c.tag));
+    }
+    if !m.column_widths.is_empty() {
+        if m.column_widths.len()!=m.columns.len() {
+            return Err("Aantal stijlen klopt niet".into());
+        }
+        let mut start = k.frame.frame_width;
+        for (index, (&center, &width)) in m.columns.iter().zip(&m.column_widths).enumerate() {
+            let span = center - width / 2. - start;
+            if !(20.0..=200.).contains(&width) || !span.is_finite() || span <= 0. {
+                return Err("Ongeldige stijlbreedte of vakmaat".into());
+            }
+            k.grid.columns[index].size = span;
+            k.grid.columns[index+1].divider_width = Some(width);
+            start = center + width / 2.;
+        }
+        let span = k.frame.outer_width - k.frame.frame_width - start;
+        if span <= 0. { return Err("Onvoldoende ruimte naast de stijl".into()); }
+        k.grid.columns.last_mut().unwrap().size = span;
     }
     if !m.panels.is_empty() {
         if k.cells.len() != m.panels.len() {
@@ -144,16 +164,18 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
                 "panel" => PanelType::Panel,
                 _ => PanelType::FixedGlass,
             };
-            cell.change_panel_type(t, &k.frame);
+            let direction = if code.ends_with(":outward") {
+                Some(crate::kozijn::OpeningDirection::Outward)
+            } else if code.ends_with(":inward") {
+                Some(crate::kozijn::OpeningDirection::Inward)
+            } else { cell.opening_direction };
+            cell.change_panel_opening(t, direction, &k.frame);
             if let Some(side) = code
                 .split(':')
                 .nth(1)
                 .filter(|v| matches!(*v, "left" | "right"))
             {
                 k.studio["cells"][j.to_string()] = json!({"hinge":side});
-            }
-            if code.ends_with(":outward") {
-                cell.opening_direction = Some(crate::kozijn::OpeningDirection::Outward)
             }
         }
     }
@@ -190,7 +212,7 @@ pub fn import(
     let selected: std::collections::HashSet<_> = selection.iter().map(|(g,_)| g).collect();
     let included: std::collections::HashSet<_> = candidates.iter()
         .filter(|c| selected.contains(&c.guid) && measures.contains_key(&c.guid))
-        .flat_map(|c| c.children.iter().copied()).collect();
+        .flat_map(|c| c.children.iter().chain(&measures[&c.guid].component_ids).copied()).collect();
     for (guid, order) in selection {
         let c = candidates
             .iter()

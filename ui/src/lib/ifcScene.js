@@ -1,3 +1,4 @@
+import {isDirection,linkLoose} from "./ifcLoose.js";
 // web-ifc uses metres, Y up. OFS uses the original (unrounded) STEP origin and X/Z elevation.
 const empty=()=>[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
 function include(b,x,y,z){
@@ -112,7 +113,19 @@ export function analyse(c,parts){
  }
  // A T junction cannot be represented by a full rectangular grid. Do not invent extra openings.
  const layout=uncertain&&panels.length<201?branches(panels):null;
- const note=layout?'Vrije vakken · controleer aansluitingen en draairichting':uncertain?'Verspringende vakken · handmatig indelen':codes.some(s=>/^(door|turn|turn_tilt):$/.test(s))?'Scharnierzijde controleren':!panels.length?'Vakindeling controleren':'';
+ // A curtain panel often only identifies the leaf. Its host supplies
+ // the swing direction. Do not copy handedness to both leaves of a pair.
+ const host=(c.name+" "+c.typeName).toLowerCase();
+ const doors=codes.filter(code=>code.startsWith("door:")).length;
+ for(const [i,code] of codes.entries()){
+  if(!curtain||!code.startsWith("door:")&&!code.startsWith("turn"))continue;
+  const [kind,hinge,motion]=code.split(":");
+  const side=hinge||(kind==="door"&&doors===1?panel(host,"").split(":")[1]:"");
+  const direction=motion||(/buitenopengaand|buitendraai/.test(host)?"outward":
+   /binnenopengaand|binnendraai/.test(host)?"inward":"");
+  codes[i]=kind+":"+side+(direction?":"+direction:"");
+ }
+ const note=layout?'Vrije vakken · controleer aansluitingen en draairichting':uncertain?'Verspringende vakken · handmatig indelen':codes.some(s=>/^(door|turn|turn_tilt):(:|$)/.test(s))?'Scharnierzijde controleren':!panels.length?'Vakindeling controleren':'';
  const face=members.map(({b})=>mm(Math.min(b[3]-b[0],b[5]-b[2]))).filter(v=>v>=20&&v<=140).sort((a,b)=>a-b)[0];
  const signature=JSON.stringify(components.map(({b,idx,fill,name,op})=>[fill?panel(name,op):'',mm(b[0]-x),mm(b[1]-y),mm(b[2]-z),mm(b[3]-x),mm(b[4]-y),mm(b[5]-z),idx.length]).sort());
  return {width,height,depth,face,orientation,layout,offset:[x,Y,z],columns:uncertain?[]:columns,rows:uncertain?[]:lines,panels:uncertain?[]:codes,signature,note};
@@ -129,8 +142,9 @@ export function assemblyOwners(rows){
 export function selectionRows(rows,valid,parts=[]){
  const fills=new Map();
  for(const p of parts)if(p.fill&&p.tag)fills.set(p.id,p.tag);
+ rows=rows.map(c=>c.m?.componentIds?{...c,children:c.m.componentIds}:c);
  const byId=new Map(rows.map(c=>[c.expressId,c]));
- const roots=rows.filter(c=>c.kind!=="Vliesgevel"||c.m);
+ const roots=rows.filter(c=>!isDirection(c)&&(c.kind!=="Vliesgevel"||c.m));
  const owners=assemblyOwners(roots.filter(valid));
  return roots.filter(c=>!owners.has(c.expressId)||owners.get(c.expressId)===c).map(c=>{
   const members=c.children.map(id=>byId.get(id)).filter(Boolean);
@@ -138,9 +152,16 @@ export function selectionRows(rows,valid,parts=[]){
   const codes=c.m?.panels||[];
   const door=c.kind==="Deur"||codes.some(v=>v.startsWith("door:"))||members.some(v=>v.kind==="Deur");
   const sash=codes.some(v=>/^(turn|turn_tilt|tilt|sliding):/.test(v));
+  const movements=codes.flatMap(code=>{
+   const [kind,side,motion]=code.split(":");
+   const type=({door:"Deur",tilt:"Kantelraam",turn_tilt:"Draaikiepraam",turn:"Draairaam"})[kind];
+   if(!type)return [];
+   return [[type,side==="left"?"links":side==="right"?"rechts":"",
+    motion==="outward"?"naar buiten":motion==="inward"?"naar binnen":""].filter(Boolean).join(" ")];
+  });
   const label=door&&sash?"Kozijn met raam en deur":door?"Kozijn met deur":sash?"Kozijn met raam":
     c.kind==="Raam"?"Raamkozijn":codes.length&&codes.every(v=>v.startsWith("fixed:"))?"Kozijn met vast glas":"Kozijn";
-  return {...c,tags,label};
+  return {...c,tags,label,movements};
  });
 }
 export function readScene(api,m,rows){
@@ -170,10 +191,32 @@ export function readScene(api,m,rows){
    }finally{g.delete()}
   }
  });
+ const groups=linkLoose(rows,byId);
+ const sourceById=new Map(rows.map(c=>[c.expressId,c]));
+ const included=new Set([...groups.values()].flatMap(g=>g.componentIds));
+ rows=rows.map(c=>groups.has(c.expressId)?{...c,children:groups.get(c.expressId).componentIds}:c);
  for(const c of rows){
+  if(included.has(c.expressId)||isDirection(c))continue;
   const subset=[c.expressId,...c.children].flatMap(id=>byId.get(id)||[]);
   const measure=analyse(c,subset.map(p=>p.id===c.expressId?{...p,fill:false}:p));
-  if(measure)measures[c.guid]=measure;
+  if(measure){
+   const group=groups.get(c.expressId);
+   if(group){
+    const note=c.interior&&/exterieur/i.test(c.name)?"Controleer binnen/buiten · IFC IsExternal is onwaar, familienaam noemt exterieur":"";
+    Object.assign(measure,group,{layout:null,rows:[],note});
+    measure.signature+=JSON.stringify([group.panels,group.columnWidths]);
+   }
+   if(c.kind==="Vliesgevel"&&measure.panels.filter(code=>code.startsWith("door:")).length===1){
+    const symbols=c.children.map(id=>sourceById.get(id)).filter(v=>v&&!byId.has(v.expressId));
+    const i=measure.panels.findIndex(code=>code.startsWith("door:"));
+    const [,side,motion]=measure.panels[i].split(":");
+    if(side&&symbols.some(v=>panel(v.name,v.operation).startsWith("door:"+(side==="left"?"right":"left")))){
+     measure.panels[i]="door:"+(motion?":"+motion:"");
+     measure.note="Scharnierzijde controleren · kozijn en deursymbool vermelden tegengestelde zijden";
+    }
+   }
+   measures[c.guid]=measure;
+  }
  }
  // If an entire facade is too large to import, keep its individual windows selectable.
  const eligible=assemblyOwners(rows.filter(c=>measures[c.guid]&&!unsupported(c)&&
