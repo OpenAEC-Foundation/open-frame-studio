@@ -1,5 +1,28 @@
 <script>
-  import { historicalForms, historicalContour } from "../../lib/historicalContours.js";
+  async function editIdentity(event,key) {
+    const field=event.currentTarget;
+    const value=key==="interior"?field.value==="inside":field.value.trim();
+    try { await setFrameIdentity({[key]:value}); }
+    catch (e) { toast.error(String(e)); }
+    if ($currentKozijn) field.value=key==="interior"?($currentKozijn.interior?"inside":"outside"):$currentKozijn[key];
+  }
+  import {readLibrary,applySet,clone as copyDesign,commit as saveDesign} from "../../lib/editFrames.js";
+  async function chooseDesign(set){
+    try{
+      const k=copyDesign($currentKozijn);
+      applySet(k,set,$allProfiles);
+      await saveDesign([k]);
+    }catch(error){toast.error(String(error))}
+  }
+  import InsideDoor from "./InsideDoor.svelte";
+  import FinishPanel from "./FinishPanel.svelte";
+  import EdgeSets from "./EdgeSets.svelte";
+  let page="Basis";
+  $: timberOnly=!!$currentKozijn?.frame.material?.wood;
+  $: pages=["Basis","Randen",...(timberOnly?["Dorpel","Sierdelen","Verbinding"]:[])];
+  $: if(!pages.includes(page))page="Basis";
+  import PhotoTrace from "./PhotoTrace.svelte";
+  import { historicalForms, historicalContour, curveForms } from "../../lib/historicalContours.js";
   import { historicalHead } from "../../lib/ornamentDesign.js";
   import { _, locale } from "svelte-i18n";
   import { invoke } from "../../lib/tauri.js";
@@ -11,6 +34,7 @@
     selectedTimberJoints,
     selectedLayoutLeafId,
     setKozijnLayout,
+    setFrameIdentity,
     updateDimensions,
     updateCellType,
     updateCellEscape,
@@ -49,6 +73,7 @@
   import OrnamentLibraryPanel from "./OrnamentLibraryPanel.svelte";
   import GlaslatPanel from "./GlaslatPanel.svelte";
   import RoedenPanel from "./RoedenPanel.svelte";
+  import SupplierRouting from "./SupplierRouting.svelte";
   import ProfileSelector from "./ProfileSelector.svelte";
   import PerimeterStopPanel from "./PerimeterStopPanel.svelte";
   import ProfileCrossSection from "./ProfileCrossSection.svelte";
@@ -63,6 +88,8 @@
   const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
   let contourText = "";
   let formPreset = "basket";
+  let risePct = 44;
+  $: curvePreview=$currentKozijn&&historicalContour(formPreset,$currentKozijn.frame,$currentKozijn.frame.outerHeight*risePct/100);
 
   $: if ($currentKozijn) {
     editWidth = $currentKozijn.frame.outerWidth;
@@ -298,15 +325,47 @@
 
 <div class="panel">
   {#if $currentKozijn}
+    <nav class="props-tabs" aria-label="Kozijneigenschappen">
+      {#each pages as tab}<button class:chosen={page===tab} onclick={()=>page=tab}>{tab}</button>{/each}
+    </nav>
+    {#if page==="Sierdelen"&&timberOnly}
+      <div class="inset">
+        <FrameOrnamentPanel kozijn={$currentKozijn}/>
+        <TrimPartsPanel kozijn={$currentKozijn}/>
+        <CarvingPanel kozijn={$currentKozijn}/>
+        <OrnamentLibraryPanel kozijn={$currentKozijn}/>
+      </div>
+    {:else if page==="Randen"}
+      <EdgeSets/>
+      <EdgePanel kozijn={$currentKozijn}/>
+    {:else if page==="Dorpel"&&timberOnly}
+      {#if $currentKozijn.interior}<div class="section"><InsideDoor/></div>{/if}
+      {#if !$currentKozijn.interior||!["wet","dust","open"].includes($currentKozijn.studio?.base)}
+      <div class="section"><h3>Onderdorpel en neuten</h3>
+        <ProfileSelector label={$_('props.sillProfile')} interior={!!$currentKozijn.interior} filter="sill" material="wood" value={$currentKozijn.frame.sillProfile} onchange={(detail)=>updateSillProfile(detail.id,detail.name)}/>
+        <small>Leveranciersprofielen en bijbehorende neuten staan bij de onderste rand. Een gekozen leveranciersartikel heeft voorrang.</small>
+      </div>
+      <EdgePanel kozijn={$currentKozijn} initialSide={3}/>{/if}
+    {:else if page==="Verbinding"&&timberOnly}
+      <JointPanel/>
+      <div class="section">Deuvelposities en boordieptes volgen de werkplaatsmal. Geen automatische boorvrijgave.</div>
+    {:else}
     <div class="section">
       <h3>{$_('props.kozijn')}</h3>
       <div class="field">
         <label>{$_('props.name')}</label>
-        <input type="text" value={$currentKozijn.name} disabled />
+        <input type="text" aria-label={$_("props.name")} value={$currentKozijn.name} onchange={(e)=>editIdentity(e,"name")} onkeydown={(e)=>{if(e.key==="Enter")e.currentTarget.blur()}} />
       </div>
       <div class="field">
         <label>{$_('props.mark')}</label>
-        <input type="text" value={$currentKozijn.mark} disabled />
+        <input type="text" aria-label={$_("props.mark")} value={$currentKozijn.mark} onchange={(e)=>editIdentity(e,"mark")} onkeydown={(e)=>{if(e.key==="Enter")e.currentTarget.blur()}} />
+      </div>
+      <div class="field">
+        <label for="frame-use">Kozijntype</label>
+        <select id="frame-use" value={$currentKozijn.interior?"inside":"outside"} onchange={(e)=>editIdentity(e,"interior")}>
+          <option value="outside">Buitenkozijn</option><option value="inside">Binnenkozijn</option>
+        </select>
+        <small>{$currentKozijn.interior?"Aanzicht vanaf zijde A · controleer wanddikte en aanslag.":"Aanzicht vanaf de buitenzijde van het gebouw."}</small>
       </div>
       <div class="field-row">
         {#if $currentKozijn.frame.shape?.shapeType === "round"}
@@ -369,6 +428,7 @@
     </div>
 
     <div class="section">
+      {#if $currentKozijn.interior&&timberOnly}<InsideDoor/>{/if}
       <h3>{$_('props.colors')}</h3>
       <div class="field">
         <label>{$_('props.inside')}</label>
@@ -398,6 +458,7 @@
           </select>
         </div>
       </div>
+      <FinishPanel/>
     </div>
 
     <div class="section">
@@ -405,19 +466,38 @@
       {#if $profileSetsEnabled && $currentKozijn.frame.profileSet}
         <p class="hint-text">{$_('props.profileSet')}: {$currentKozijn.frame.profileSet.name}</p>
       {/if}
+      <details><summary>Profielset toepassen</summary>
+      {#each readLibrary("profileSets") as set}
+      <button onclick={()=>chooseDesign(set)}>{set.name}</button>
+      {:else}Maak een set in Ontwerp → Profiel editor → Samenstelling.{/each}
+      </details>
+      {#if woodBased}
+        <small>{$currentKozijn.interior?"Berkvens Berdu RZ 200 · kies eerst één deurvak. De set heeft een open onderzijde.":"Provix bu · kies één vast glasvak of één deurvak. De set vervangt de stijlen en bepaalt de bovendorpel."}</small>
+      {/if}
+      {#if woodBased && !/^(berdu-|provix-)/.test($currentKozijn.frame.profile.id)}
+        <small>{$currentKozijn.interior?"Binnenkozijn stomp 56×90 · wand 70 · aanslag 42×12 indicatief.":"Stijl vast glas 67×114 · principe 14.01 met waterhol en afschot voor 24 mm glas en 15 mm glaslat."} Deze profielset vervangt de vier randprofielen. Controleer de werkelijke freesmal.</small>
+        {#if $currentKozijn.interior && $currentKozijn.frame.sillProfile}
+          <p>Controleer de onderdorpel. De profielkeuze blijft behouden bij een typewijziging.</p>
+        {/if}
+      {/if}
       <ProfileSelector
+        interior={!!$currentKozijn.interior}
         label={$_('props.frameProfile')}
         filter="frame"
         value={$currentKozijn.frame.profile}
-        onchange={(p) => updateFrameProfile(p.id, p.name, p.width, p.depth, p.snapshot, p.material, p.materialSubtype)}
+        onchange={(p) => updateFrameProfile(p.id, p.name, p.width, p.depth, p.snapshot, p.material, p.materialSubtype).catch(e=>toast.error(String(e)))}
       />
+      {#key JSON.stringify([$currentKozijn.id,$currentKozijn.frame.profile.id,$currentKozijn.hingeRouting])}
+        <SupplierRouting k={$currentKozijn}/>
+      {/key}
       {#if $currentKozijn.frame.shape?.shapeType === "round"}
         <ProfileSelector label={$_('member.lowerArc')} filter="frame"
           value={$currentKozijn.frame.bottomProfile || $currentKozijn.frame.profile}
           onchange={(p) => updateMemberProfile("frame_bottom", null, p.id, p.name, p.width, p.depth)} />
-      {:else}
+      {:else if !$currentKozijn.frame.profile.id.startsWith("berdu-rz200-")}
         <ProfileSelector
           label={$_('props.sillProfile')}
+          interior={!!$currentKozijn.interior}
           filter="sill"
           systemProfile={systemMaterial ? $currentKozijn.frame.profile : null}
           value={$currentKozijn.frame.sillProfile}
@@ -447,11 +527,22 @@
           <label>{$_('contour.title')}</label>
           <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(false)}>{$_('contour.whiplash')}</button>
           <button type="button" class="convert-btn" onclick={() => setArtNouveauContour(true)}>{$_('contour.whiplashMirrored')}</button>
+          {#key $currentKozijn.id}
+            <PhotoTrace frame={$currentKozijn.frame} apply={points=>updateFrameShape("polygon",null,null,null,null,points)}/>
+          {/key}
           <label for="historic-contour">{$_('contour.historic')}</label>
           <select id="historic-contour" bind:value={formPreset}>
             {#each historicalForms as [value]}<option {value}>{$_('contour.form.' + value)}</option>{/each}
+            {#each curveForms as [value,name]}<option {value}>{name}</option>{/each}
           </select>
-          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, historicalContour(formPreset, $currentKozijn.frame))}>{$_('contour.apply')}</button>
+          {#if curveForms.some(c=>c[0]===formPreset)}
+            <label for="curve-rise">Booghoogte {Math.round($currentKozijn.frame.outerHeight*risePct/100)} mm</label>
+            <input id="curve-rise" type="range" min="10" max="90" bind:value={risePct}/>
+          {/if}
+          <svg viewBox={"0 0 "+$currentKozijn.frame.outerWidth+" "+$currentKozijn.frame.outerHeight} width="100%" height="125" aria-label="Buitencontour">
+            <polygon points={curvePreview.map(p=>p.join(",")).join(" ")} fill="#18837b22" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="2"/>
+          </svg>
+          <button type="button" class="convert-btn" onclick={() => updateFrameShape("polygon", null, null, null, null, curvePreview)}>{$_('contour.apply')}</button>
           <p class="hint-text">{$_('contour.pointsHint')}</p>
           <textarea rows="7" value={contourText} onblur={applyContourText} spellcheck="false" aria-label={$_('contour.pointsLabel')}></textarea>
         </div>
@@ -503,11 +594,6 @@
              ofs-core geometry.rs). -->
       {/if}
     </div>
-
-    {#if woodBased}<FrameOrnamentPanel kozijn={$currentKozijn} />{/if}
-    {#if woodBased || $currentKozijn.trimParts?.length}<TrimPartsPanel kozijn={$currentKozijn} />{/if}
-    {#if woodBased || $currentKozijn.carvings?.length}<CarvingPanel kozijn={$currentKozijn} />{/if}
-    {#if woodBased}<OrnamentLibraryPanel kozijn={$currentKozijn} />{/if}
 
     {#if $currentKozijn.layout}
       <div class="section">
@@ -839,10 +925,7 @@
         <PerimeterStopPanel frame={$currentKozijn.frame} geometry={$currentGeometry?.perimeterStop} supported={supportsStop} />
       {/key}
     {/if}
-    {#if !systemMaterial || $currentKozijn.frame.edges?.length}
-    <EdgePanel kozijn={$currentKozijn} />
 
-    {/if}
     <div class="section">
       <h3>{$_('props.extensions')}</h3>
       {#if ($currentKozijn.extensions || []).length > 0}
@@ -883,6 +966,7 @@
         {$_('props.extensionAdd')}
       </button>
     </div>
+    {/if}
   {:else}
     <div class="empty">
       <p>{$_('props.empty')}</p>
@@ -891,6 +975,17 @@
 </div>
 
 <style>
+  .props-tabs{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:4px;padding:8px;background:var(--bg-surface);border-bottom:1px solid var(--border-color)}
+  .props-tabs button{font:inherit;font-size:12px;padding:6px 8px;border-radius:4px;cursor:pointer;background:var(--bg-panel);color:var(--text-secondary)}
+  .props-tabs .chosen{color:var(--text-primary);background:var(--oa-docbar);box-shadow:inset 0 -3px var(--amber);font-weight:600}
+  .inset{padding:10px 12px;line-height:1.55}
+  .panel :global(input:not([type=checkbox])),.panel :global(select){min-width:0;box-sizing:border-box;max-width:100%;min-height:28px}
+  .panel :global(button){white-space:normal;overflow-wrap:anywhere;max-width:100%}
+  .panel :global(small){display:block;line-height:1.45;margin:4px 0}
+  .panel :global(.field-row > *){min-width:0}
+  .panel > :global(*){flex-shrink:0;min-width:0}
+  .panel :global(.side){padding-inline:10px;box-sizing:border-box}.panel{scrollbar-gutter:stable;overflow-wrap:anywhere}
+
   .joint-key { margin: 6px 0; font-size: 11px; color: var(--text-secondary); }
   .panel {
     width: 100%;

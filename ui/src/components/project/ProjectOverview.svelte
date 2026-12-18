@@ -1,4 +1,5 @@
 <script>
+  import {amount,occurrences} from "../../lib/ifcSession.js";
   import { _ } from "svelte-i18n";
   import BlueprintIcon from "../shell/BlueprintIcon.svelte";
   import { onMount } from "svelte";
@@ -74,9 +75,12 @@
   {:else}
     <div class="list">
       {#each $kozijnen as kozijn (kozijn.id)}
-        {@render projectItem(kozijn.mark, kozijn.name, kozijn.frame.outerWidth, kozijn.frame.outerHeight,
-          cellSummary(kozijn), !$currentVliesgevel && $currentKozijn?.id === kozijn.id,
+        {@render projectItem(kozijn.mark, kozijn.name, Math.round(kozijn.frame.outerWidth), Math.round(kozijn.frame.outerHeight),
+          (amount(kozijn)>1?amount(kozijn)+"× · ":"")+cellSummary(kozijn), !$currentVliesgevel && $currentKozijn?.id === kozijn.id,
           () => openKozijn(kozijn.id), () => removeKozijn(kozijn.id))}
+      {#if occurrences(kozijn).length && $currentKozijn?.id===kozijn.id}
+        <button style="padding:6px;color:inherit;border:1px solid #d97706" onclick={()=>window.dispatchEvent(new Event("ofs-ifc-marks"))}>In gebouw · {amount(kozijn)}×</button>
+      {/if}
       {/each}
     </div>
   {/if}

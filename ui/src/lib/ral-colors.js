@@ -25,6 +25,7 @@ export const RAL_COLORS = [
 ];
 
 export function ralToHex(code) {
-  const color = RAL_COLORS.find(c => c.code === code);
+  if(/^#[0-9a-f]{6}$/i.test(code))return code;
+  const color = RAL_COLORS.find(c => c.code === String(code).toUpperCase().replaceAll(" ",""));
   return color ? color.hex : "#CCCCCC";
 }

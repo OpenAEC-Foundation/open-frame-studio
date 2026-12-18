@@ -1,0 +1,1683 @@
+{
+  "id": "0b410689-6c92-46a8-b998-0cd9d5db7769",
+  "formatVersion": "1.3",
+  "projectInfo": {
+    "name": "Hefschuifpuien / voorbeeldmaten",
+    "number": "HS-03",
+    "client": "",
+    "address": "",
+    "series": []
+  },
+  "kozijnen": [
+    {
+      "id": "e70b152c-29e4-44fb-aba7-ad172988190e",
+      "name": "GU L - proefmaten",
+      "mark": "P1",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-56x170",
+          "name": "Proefprofiel 56 x 170"
+        },
+        "sillProfile": {
+          "id": "wood-custom-56x170",
+          "name": "Proefprofiel 56 x 170"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 56,
+        "frameDepth": 170,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "gu",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 5,
+              "mount": {
+                "datum": 25,
+                "spindle": 45,
+                "gu_slot": [
+                  22,
+                  230,
+                  60,
+                  -10
+                ],
+                "roller_slot": null
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3088,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2188,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "wood-custom-90x68",
+            "name": "Proefvleugel 90 x 68"
+          },
+          "sashWidth": 90,
+          "sashDepth": 68,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "3d38884a-3644-4a7f-91ec-15b58f530644"
+        ],
+        "rows": [
+          "412f0fb2-641c-47a1-94cd-e5a7dcd3a378"
+        ],
+        "cells": [
+          "ff62d9b1-542b-4656-8f78-7082a92b6fac"
+        ]
+      }
+    },
+    {
+      "id": "1ebcbe90-580d-440d-a36f-d6a68c5aa9f8",
+      "name": "GU R - proefmaten",
+      "mark": "P2",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-56x170",
+          "name": "Proefprofiel 56 x 170"
+        },
+        "sillProfile": {
+          "id": "wood-custom-56x170",
+          "name": "Proefprofiel 56 x 170"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 56,
+        "frameDepth": 170,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "gu",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 5,
+              "mount": {
+                "datum": 25,
+                "spindle": 45,
+                "gu_slot": [
+                  22,
+                  230,
+                  60,
+                  -10
+                ],
+                "roller_slot": null
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3088,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2188,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "wood-custom-90x68",
+            "name": "Proefvleugel 90 x 68"
+          },
+          "sashWidth": 90,
+          "sashDepth": 68,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "3d38884a-3644-4a7f-91ec-15b58f530644"
+        ],
+        "rows": [
+          "412f0fb2-641c-47a1-94cd-e5a7dcd3a378"
+        ],
+        "cells": [
+          "ff62d9b1-542b-4656-8f78-7082a92b6fac"
+        ]
+      }
+    },
+    {
+      "id": "0355a610-fc59-432b-8278-bda972f2b953",
+      "name": "SIEGENIA L - proefmaten",
+      "mark": "P3",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-56x214",
+          "name": "Proefprofiel 56 x 214"
+        },
+        "sillProfile": {
+          "id": "wood-custom-56x214",
+          "name": "Proefprofiel 56 x 214"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 56,
+        "frameDepth": 214,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "si",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 5,
+              "mount": {
+                "datum": 0,
+                "spindle": 45.5,
+                "gu_slot": null,
+                "roller_slot": null
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3088,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2188,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "wood-custom-90x92",
+            "name": "Proefvleugel 90 x 92"
+          },
+          "sashWidth": 90,
+          "sashDepth": 92,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "8035695f-02e2-41e5-971e-a7fe51aab427"
+        ],
+        "rows": [
+          "638d065d-2a9e-453f-b1e0-2c1e93360d47"
+        ],
+        "cells": [
+          "3e21eeff-f9e3-4337-866e-e462b43b3169"
+        ]
+      }
+    },
+    {
+      "id": "df8c5475-7a92-4d13-b9e2-c34617b31636",
+      "name": "SIEGENIA R - proefmaten",
+      "mark": "P4",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": {
+          "wood": "meranti"
+        },
+        "profile": {
+          "id": "wood-custom-56x214",
+          "name": "Proefprofiel 56 x 214"
+        },
+        "sillProfile": {
+          "id": "wood-custom-56x214",
+          "name": "Proefprofiel 56 x 214"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 56,
+        "frameDepth": 214,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "si",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 5,
+              "mount": {
+                "datum": 0,
+                "spindle": 45.5,
+                "gu_slot": null,
+                "roller_slot": null
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3088,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2188,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "wood-custom-90x92",
+            "name": "Proefvleugel 90 x 92"
+          },
+          "sashWidth": 90,
+          "sashDepth": 92,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "8035695f-02e2-41e5-971e-a7fe51aab427"
+        ],
+        "rows": [
+          "638d065d-2a9e-453f-b1e0-2c1e93360d47"
+        ],
+        "cells": [
+          "3e21eeff-f9e3-4337-866e-e462b43b3169"
+        ]
+      }
+    },
+    {
+      "id": "f8e404e5-f69b-40dd-b0d0-fcca280d8833",
+      "name": "Roto L - proefmaten",
+      "mark": "P5",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": "pvc",
+        "profile": {
+          "id": "pvc-custom-70x180",
+          "name": "Proefprofiel 70 x 180"
+        },
+        "sillProfile": {
+          "id": "pvc-custom-70x180",
+          "name": "Proefprofiel 70 x 180"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 70,
+        "frameDepth": 180,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": true,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "ro",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 7.5,
+              "mount": {
+                "datum": 20,
+                "spindle": 42,
+                "gu_slot": null,
+                "roller_slot": [
+                  22,
+                  36
+                ]
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3060,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2160,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "pvc-custom-90x76",
+            "name": "Proefvleugel 90 x 76"
+          },
+          "sashWidth": 90,
+          "sashDepth": 76,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "2f484004-fa67-439b-a037-965d2d88d0e7"
+        ],
+        "rows": [
+          "1bf3dd66-5bd5-4bd4-be05-2a620c8fed7a"
+        ],
+        "cells": [
+          "f57cdb43-897a-4031-a1ef-107393e5b024"
+        ]
+      }
+    },
+    {
+      "id": "7edacd42-9087-4e62-85be-30c076f2b64c",
+      "name": "Roto R - proefmaten",
+      "mark": "P6",
+      "frame": {
+        "outerWidth": 3200,
+        "outerHeight": 2300,
+        "material": "pvc",
+        "profile": {
+          "id": "pvc-custom-70x180",
+          "name": "Proefprofiel 70 x 180"
+        },
+        "sillProfile": {
+          "id": "pvc-custom-70x180",
+          "name": "Proefprofiel 70 x 180"
+        },
+        "colorInside": "RAL9010",
+        "colorOutside": "RAL9010",
+        "frameWidth": 70,
+        "frameDepth": 180,
+        "sill": null,
+        "topProfile": null,
+        "bottomProfile": null,
+        "leftProfile": null,
+        "rightProfile": null,
+        "shape": {
+          "shapeType": "rectangular",
+          "archRadius": null,
+          "archHeight": null,
+          "topWidth": null,
+          "leftAngle": null,
+          "rightAngle": null,
+          "ellipseRx": null,
+          "ellipseRy": null,
+          "polygonPoints": null,
+          "apexOffset": null
+        },
+        "topMaterial": null,
+        "bottomMaterial": null,
+        "leftMaterial": null,
+        "rightMaterial": null,
+        "cornerJoints": [
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          },
+          {
+            "jointType": "pen_slis",
+            "throughMember": "stijl",
+            "angle": 90,
+            "penLength": 20
+          }
+        ],
+        "jointsConfigured": false,
+        "edges": [
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "dampremmend",
+            "folieBuiten": "dampopen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700
+          },
+          {
+            "randsponningType": "vlak",
+            "randsponningDepth": 5,
+            "randsponningWidth": 46,
+            "customRebate": false,
+            "dtsArticle": null,
+            "water": {
+              "material": "dpc",
+              "widthMm": 150,
+              "fixing": "geniet"
+            },
+            "seals": {
+              "buiten": "compriband",
+              "midden": "geen",
+              "binnen": "geen"
+            },
+            "folieBinnen": "geen",
+            "folieBuiten": "geen",
+            "stelruimteMm": 5,
+            "anchorSpacingMm": 700,
+            "slideLeft": false,
+            "extraLocks": false,
+            "hsStudy": {
+              "system": "ro",
+              "fb": 1500,
+              "fh": 2100,
+              "groove": 20,
+              "packer": 7.5,
+              "mount": {
+                "datum": 20,
+                "spindle": 42,
+                "gu_slot": null,
+                "roller_slot": [
+                  22,
+                  36
+                ]
+              }
+            }
+          }
+        ],
+        "aansluiting": {
+          "wall": {
+            "build": "nieuwbouw",
+            "innerLeaf": "steen"
+          },
+          "supply": {
+            "drager": "fabriek",
+            "folie": "fabriek",
+            "afdichting": "derden",
+            "ankers": "derden",
+            "waterslag": "derden",
+            "lood": "derden"
+          }
+        }
+      },
+      "grid": {
+        "columns": [
+          {
+            "size": 3060,
+            "dividerProfile": null
+          }
+        ],
+        "rows": [
+          {
+            "size": 2160,
+            "dividerProfile": null
+          }
+        ]
+      },
+      "cells": [
+        {
+          "panelType": "lift_slide",
+          "openingDirection": "outward",
+          "glazing": {
+            "glassType": "HR++",
+            "thicknessMm": 24,
+            "ugValue": 1,
+            "panes": [
+              {
+                "thicknessMm": 4,
+                "paneType": "float"
+              },
+              {
+                "thicknessMm": 4,
+                "paneType": "low-e"
+              }
+            ],
+            "spacerType": "warm-edge"
+          },
+          "hardware": [],
+          "hardwareSet": {
+            "hinges": {
+              "hingeType": "opleg",
+              "count": 4,
+              "loadCapacityKg": 212.214,
+              "side": "left"
+            },
+            "handle": {
+              "handleType": "kruk_kruk",
+              "side": "right",
+              "heightMm": 1050,
+              "lockable": true
+            },
+            "locking": {
+              "lockType": "multi_point",
+              "lockingPoints": 16,
+              "camType": "rol_nok",
+              "cylinder": "euro_profile"
+            },
+            "ventilation": null,
+            "closer": null,
+            "securityClass": "none",
+            "autoSelected": true
+          },
+          "sashProfile": {
+            "id": "pvc-custom-90x76",
+            "name": "Proefvleugel 90 x 76"
+          },
+          "sashWidth": 90,
+          "sashDepth": 76,
+          "panelFilling": null,
+          "glaslat": null,
+          "isEscape": false
+        }
+      ],
+      "placement": {
+        "wallId": null,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "orientation": 0
+      },
+      "seriesId": null,
+      "extensions": [],
+      "layout": null,
+      "partIds": {
+        "columns": [
+          "2f484004-fa67-439b-a037-965d2d88d0e7"
+        ],
+        "rows": [
+          "1bf3dd66-5bd5-4bd4-be05-2a620c8fed7a"
+        ],
+        "cells": [
+          "f57cdb43-897a-4031-a1ef-107393e5b024"
+        ]
+      }
+    }
+  ],
+  "vliesgevels": [],
+  "customProfiles": [],
+  "customSjablonen": [],
+  "ifcGuidMap": {},
+  "pricingConfig": null,
+  "bcfTopics": [],
+  "quotations": [],
+  "combinations": []
+}

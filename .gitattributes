@@ -1,0 +1,5 @@
+# Preserve supplier and fixture bytes used in CAD source digests.
+*.dxf -text
+*.dwg -text
+*.step -text
+*.stp -text

@@ -1,6 +1,12 @@
-# Open Frame Studio v2026.51.5
+# Open Frame Studio v2026.51.20
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.51.20** · [Wandlagen en draaiproeven](docs/projectregie.md) met voegmaten over de kozijndiepte, CSV per wandlaag, vleugelkeuze en meerdere obstakels.
+
+**Nieuw in 2026.51.19** · [Projectregie](docs/projectregie.md) met sparingcontrole, maatvarianten, montage, revisievergelijking en overdracht naar Open BIM Suite.
+
+**Nieuw in 2026.51.18** · [Contourcontrole, CAD-invoer en IFC-revisies](docs/contourcontrole.md) onder Project en in de profieleditor.
 
 Built by the [OpenAEC Foundation](https://github.com/OpenAEC-Foundation) — accessible, professional-grade tools for Architecture, Engineering & Construction.
 
@@ -48,6 +54,75 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.17 (2026-12-18)
+
+- IFC-selectie koppelt losse glasvlakken, ramen, deuren en draairichtingssymbolen aan passende rechthoekige kozijnopeningen. Tussenstijlbreedtes en vakmaten volgen de geometrie. De lijst toont draairichtingen en de IFC-export vermeldt de bekende scharnierzijde.
+
+## Changelog v2026.51.16 (2026-12-18)
+
+- Eén IFC-selectieregel per kozijn met bijbehorende ramen en deuren. Zoek ook op de nummers van de onderdelen. De import herkent gekoppelde plaatsingen en unieke symbolische deurverwijzingen zonder eigen geometrie.
+
+## Changelog v2026.51.15 (2026-12-18)
+
+- In de IFC-selectie vormen kozijn, raam en glas één klikbare eenheid. Profielranden en diepte blijven zichtbaar. De import volgt ook geneste IFC-onderdelen.
+
+## Changelog v2026.51.14 (2026-12-18)
+
+- Windows kan één lokaal project en de gekozen Codex-rechten onthouden. De MCP-koppeling gebruikt automatisch de nieuwe sessiesleutel na een herstart. Zie [API en MCP](docs/API-MCP.md).
+
+## Changelog v2026.51.13 (2026-12-18)
+
+Met [Bestand → API / MCP](docs/API-MCP.md) verbind je een lokale assistent of script met het geopende project. De koppeling gebruikt een tijdelijke sleutel. Schakel naar keuze 2D/3D-bediening, aanmaken en wijzigen van merken of IFC-onderdelenexport in. Standaard is alleen lezen toegestaan na het starten.
+
+## Changelog v2026.51.12 (2026-12-18)
+
+- **IFC / Export → IFC-selectie** meet het kozijn in hele millimeters, herkent samengestelde vliesgevels en toont een klikbaar gebouwmodel. Controleer de indeling en draairichting waar de bron onvoldoende informatie bevat.
+- **Merken** groepeert gelijke exemplaren bij overname. Een exemplaar kun je loskoppelen. Via **Kozijnmodel** lever je de gekozen merken met losse onderdelen op hun oorspronkelijke plaatsen. Het brongebouw blijft buiten de levering.
+- **Grafische kozijnstaat** biedt buitenaanzichten, aantallen, A3/A4, bladstand, één tot twaalf merken per blad en een instelbare onderhoek. Een vraagteken wijst op een ontbrekende scharnierzijde.
+- Bij **Nieuw project** kun je wijzigingen opslaan, verwerpen of annuleren. De app voorkomt dat twee nieuw-opdrachten tegelijk starten.
+
+## Changelog v2026.51.11 (2026-12-17)
+
+- De 3D-sectionbox heeft zes sleepgrepen, een middengreep en maatvelden. Shift met een greep verplaatst de box langs één as. Raam- en deurhout kun je tijdelijk uitlichten.
+- In de profieleditor stel je de afstanden tot beide spouwbladen en de isolatie per zijde in. De isolatie volgt de dragers. Voeg aftimmerlatten, dagkantbekleding en vensterbanken toe in [Wand en voegen en Aftimmering](docs/Profielset-wandaansluiting.md).
+- Afzonderlijke deurhoutmaten en [raamhoutstudies voor draaikiep en buitendraaiend](docs/Raamhout-en-sectionbox.md). Bij een bovenlicht kiest de doorsnede eerst het bewegende vak.
+
+## Changelog v2026.51.10 (2026-12-17)
+
+- Via **IFC-selectie → Naar export → Terugplaatsen in gebouwkopie** kun je gewijzigde kozijnen in een kopie van het hele IFC-model bewaren. Unieke Revit-typen met ondersteunde Brep-geometrie behouden hun IFC-koppeling. Zie de [retourproef en beperkingen](docs/IFC-retourproef-3032.md).
+- IFC4X3_ADD2, verbeterde import van binnenkozijnen en export van bijzondere kozijnvormen.
+- Uitgebreide raamhout- en glaslatvarianten en bediening voor spouwlatten en folies in de profieleditor.
+
+## Changelog v2026.51.9 (2026-12-17)
+
+- De werkruimten zijn gegroepeerd. De 2D-editor en 3D-viewer blijven direct bereikbaar. Het contrast van de bediening in de donkere modus is verbeterd en het programma heeft een nieuw icoon.
+- Onder Productie kun je barcode-etiketten voor A4 en rollen indelen, vooraf bekijken en als sjabloon bewaren.
+- Kies binnen- en buitenkleuren per onderdeel en pas een opgeslagen kleurcombinatie toe op meerdere kozijnen. Het aanzicht toont standaard de buitenzijde.
+- Klik in de 2D-editor op een vak voor vrije indeling, vulling, glas en draairichting, op het hout voor profielkeuze en op een hoek voor de verbinding. Gebruik Ctrl+klik voor meerdere vakken en Ctrl+C en Ctrl+V om eigenschappen ook tussen compatibele kozijnen in hetzelfde project over te nemen.
+- Voor een rechthoekig binnenkozijn met één deur zijn stomp en opdek beschikbaar, met onder meer een stofdorpel of een open onderzijde met tijdelijke stellat voor productie.
+- De profieleditor toont buiten onderaan. Kies een sponningvorm en controleer de combinatie van kozijn, raam of deur, beglazing, latten en afdichting in de doorsnede. Stel de wandlagen, negge, spouwlatten en folies in en bewaar de samenstelling als profielset.
+- Sjablonen en sets blijven lokaal op het apparaat. Toegepaste kozijninstellingen worden in het project opgeslagen. Sponningvoorbeelden en schematisch beslag zijn ontwerphulpen. Controleer leveranciersmaten en boormallen vóór productie.
+
+## Changelog v2026.51.8 (2026-12-17)
+
+- Basis, Randen en voor hout ook Dorpel, Sierdelen en Verbinding. Nieuwe rechthoekige houtkozijnen gebruiken standaard contramal met deuvels. Controleer de boormal apart.
+- Binnen- en buitenkeuze bij nieuw kozijn. Randsets in de profieleditor, dragerdiepte, folies, gekoppelde DTS-neutsets. KVT 12.2 controle van oplegging en achterhout in de aansluitdetails. Geen productievrijgave.
+- Inkoop toont glasmaten, een lokale productbibliotheek en filters. Barcodes staan bij Nieuw kozijn en de Kozijnstaat.
+- 3D met zichtfilters en sectionbox. Detailboek met tijdelijke sneden per viewersessie, één per liggend A4. Print op 100%. De box begrenst de weergave, de snede gebruikt het volledige zichtbare model.
+- Desktop IFC-selectie leest IFC4-ramen en deuren met maat en rechtopstaande lokale plaatsing. Controleer buitenblad, negge, beglazing en vakken voor verdere uitwerking. Export van alle projectkozijnen of een selectie behoudt projectposities, zonder de oorspronkelijke gebouwonderlegger.
+
+## Changelog v2026.51.7 (2026-12-16)
+
+- Bewerkbare merken, binnenkozijnen, aanzicht vanaf buiten, 3D-doorsneden en barcodeafdrukken.
+- Leveranciersprofielen, gekoppelde scharnier- en slotbewerkingen en werkplaatstekeningen met maatcontrole.
+- [Nemef 4119/17 en 4139/17](docs/Nemef-maatproef.md) met montagebladkeuze, EAN-, partij- en revisiecontrole en CAD-metingen. Alleen voor proef en maatcontrole. Geen CNC-vrijgave.
+
+## Changelog v2026.51.6 (2026-12-16)
+
+- Windows x64 controleert na het starten automatisch op een nieuwe versie. Via **Updates** in de titelbalk kun je ook handmatig controleren. Sla eerst je werk op. De app installeert na bevestiging een ondertekende update voor je eigen installatievariant.
+- Gebruik voor de eerste overstap vanaf 2026.51.5 of ouder de [Windows-installer](https://github.com/OpenAEC-Foundation/open-frame-studio/releases/latest) voor dezelfde gebruiker of het hele systeem.
+- Nieuwe werkplaatsdetails, historische contouren, dorpelprofielen, CAD-import en controles op verbindingen en brandveiligheid. De [orderproeven](docs/Orderproeven/Leeswijzer.md) vereisen aanvullende project- en machinevalidatie.
 
 ## Changelog v2026.51.5 (2026-12-16)
 

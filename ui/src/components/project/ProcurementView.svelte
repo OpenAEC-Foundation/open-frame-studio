@@ -10,8 +10,37 @@
   let ordersGenerated = false;
   let mode = "proposals"; // "proposals" | "orders"
 
-  $: grandTotal = proposals.reduce((sum, p) => sum + (p.totalExclBtw || 0), 0);
-  $: ordersGrandTotal = orders.reduce((sum, o) => sum + (o.totalInclBtw || 0), 0);
+  const key="ofs.inkoop.v1";
+  let library=[],category="",supplier="",kind="Glas",product="",vendor="",sku="";
+  try{library=JSON.parse(localStorage.getItem(key)||"[]")}catch{toast.error("Bibliotheek onleesbaar")}
+  function save(list){
+    try{localStorage.setItem(key,JSON.stringify(list));library=list}
+    catch{toast.error("Lokale opslag mislukt")}
+  }
+  function lookup(type,description,list){
+    return list.find(x=>x.type===type&&x.product===description.split(" · ")[0].trim());
+  }
+  function register(){
+    const row={type:kind,product:product.trim(),vendor:vendor.trim(),sku:sku.trim()};
+    save([...library.filter(x=>x.type!==kind||x.product!==row.product),row]);
+  }
+  function prepare(type,description){
+    kind=type;product=description.split(" · ")[0].trim();
+    const p=lookup(kind,description,library);vendor=p?.vendor||"";sku=p?.sku||"";
+    document.querySelector("#ofs-products").open=true;
+  }
+  $: mapped=proposals.map(p=>({...p,items:p.items.map(i=>{
+    const ref=lookup(p.category,i.description,library);
+    return {...i,articleNumber:ref?.sku||i.articleNumber,vendor:ref?.vendor||"Onverdeeld"};
+  })}));
+  $: vendors=[...new Set([...mapped.flatMap(p=>p.items.map(i=>i.vendor)),...orders.map(o=>o.supplierName),...library.map(x=>x.vendor)])];
+  $: shown=mapped.filter(p=>!category||p.category===category).map(p=>{
+    const items=p.items.filter(i=>!supplier||i.vendor===supplier);
+    return {...p,items,totalExclBtw:items.reduce((a,i)=>a+i.total,0)}
+  }).filter(p=>p.items.length);
+  $: filteredOrders=orders.filter(o=>(!category||o.category===category)&&(!supplier||o.supplierName===supplier));
+  $: grandTotal = shown.reduce((sum, p) => sum + (p.totalExclBtw || 0), 0);
+  $: ordersGrandTotal = filteredOrders.reduce((sum, o) => sum + (o.totalInclBtw || 0), 0);
   $: unresolved = [...new Set((mode === "orders" ? orders : proposals).flatMap(p => p.unresolvedPieceIds ?? []))];
   $: blocked = [...new Set([...proposals, ...orders].flatMap(p => p.blockedPieceIds ?? []))];
 
@@ -88,6 +117,20 @@
     </div>
   </div>
 
+  <div class="catalog">
+    <select aria-label="Producttype" bind:value={category}><option value="">Alle producttypen</option>{#each ["Glas","Hout","Beslag"] as type}<option>{type}</option>{/each}</select>
+    <select aria-label="Leverancier" bind:value={supplier}><option value="">Alle leveranciers</option>{#each vendors as v}<option>{v}</option>{/each}</select>
+    <details id="ofs-products"><summary>Productbibliotheek ({library.length})</summary>
+      <p>Lokale koppeling per product voor voorstellen. Bestellingen houden hun eigen orderleverancier en prijzen.</p>
+      <select aria-label="Artikelgroep" bind:value={kind}><option>Glas</option><option>Hout</option><option>Beslag</option></select>
+      <input placeholder="Productnaam" bind:value={product}/><input placeholder="Artikelnummer" bind:value={sku}/><input placeholder="Leverancier" bind:value={vendor}/>
+      <button onclick={register} disabled={!vendor.trim()||!product.trim()||!sku.trim()}>Bewaar koppeling</button>
+      {#each library.filter(x=>(!category||x.type===category)&&(!supplier||x.vendor===supplier)) as x}
+        <div>{x.type} · {x.product} · {x.sku} · {x.vendor}
+        <button onclick={()=>prepare(x.type,x.product)}>Wijzig</button><button onclick={()=>save(library.filter(y=>y!==x))}>Verwijder</button></div>
+      {/each}
+    </details>
+  </div>
   {#if !loading && unresolved.length}
     <p class="hint">{$_("archJoint.unresolvedPieces")} · {unresolved.join(", ")}</p>
   {/if}
@@ -103,7 +146,7 @@
     <p class="hint">{$_("procurement.noResults")}</p>
     {:else}
     <div class="table-container">
-      {#each proposals as proposal (proposal.id)}
+      {#each shown as proposal (proposal.id)}
         <div class="group">
           <div class="group-header">
             <span class="cat-badge {categoryClass(proposal.category)}">{proposal.category}</span>
@@ -127,7 +170,7 @@
               {#each proposal.items as item}
                 <tr>
                   <td>{item.description}</td>
-                  <td>{item.articleNumber || "—"}</td>
+                  <td>{item.articleNumber || "—"} <button onclick={()=>prepare(proposal.category,item.description)}>{item.vendor} · koppel</button></td>
                   <td class="num">{fmtQty(item.quantity)}</td>
                   <td>{item.unit}</td>
                   <td class="num">{fmtEur(item.unitPrice)}</td>
@@ -154,7 +197,7 @@
     {:else}
     <div class="table-container">
       <p class="hint export-note">{$_("procurement.orderExportHint")}</p>
-      {#each orders as order (order.orderNumber)}
+      {#each filteredOrders as order (order.orderNumber)}
         <div class="order-doc">
           <div class="order-head">
             <div class="order-id">
@@ -210,6 +253,7 @@
 </div>
 
 <style>
+ .catalog{padding:8px;max-height:30vh;overflow:auto;flex-shrink:0}.catalog select,.catalog input,.catalog button{padding:4px;margin:3px}.catalog summary{cursor:pointer}
   .view { flex: 1; display: flex; flex-direction: column; padding: var(--sp-4); overflow: hidden; }
   .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3); }
   .toolbar h2 { font-size: 16px; color: var(--text-primary); margin: 0; }

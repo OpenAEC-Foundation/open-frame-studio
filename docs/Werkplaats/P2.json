@@ -1,0 +1,669 @@
+{
+  "frame": "1ebcbe90-580d-440d-a36f-d6a68c5aa9f8",
+  "mark": "P2",
+  "count": 1,
+  "cuts": [
+    {
+      "pieceId": "P2-SL",
+      "memberType": "frame_left",
+      "profileName": "56x170",
+      "material": "Meranti",
+      "netLengthMm": 2188,
+      "grossLengthMm": 2248,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-SR",
+      "memberType": "frame_right",
+      "profileName": "56x170",
+      "material": "Meranti",
+      "netLengthMm": 2188,
+      "grossLengthMm": 2248,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-DB",
+      "memberType": "frame_top",
+      "profileName": "56x170",
+      "material": "Meranti",
+      "netLengthMm": 3200,
+      "grossLengthMm": 3244,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-DO",
+      "memberType": "frame_bottom",
+      "profileName": "Dorpel 56x170",
+      "material": "Meranti",
+      "netLengthMm": 3200,
+      "grossLengthMm": 3244,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-L-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-L-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-L-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1418,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-L-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1418,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-R-RSL",
+      "memberType": "sash_left",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-R-RSR",
+      "memberType": "sash_right",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 2180,
+      "grossLengthMm": 2224,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-R-RDB",
+      "memberType": "sash_top",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1402,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    },
+    {
+      "pieceId": "P2-V1-R-RDO",
+      "memberType": "sash_bottom",
+      "profileName": "Proefvleugel 90 x 68",
+      "material": "Meranti",
+      "netLengthMm": 1358,
+      "grossLengthMm": 1402,
+      "miterLeftDeg": 90,
+      "miterRightDeg": 90,
+      "quantity": 1,
+      "mark": "P2",
+      "mortises": []
+    }
+  ],
+  "parts": [
+    {
+      "suffix": "SL",
+      "start": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2180,
+        68
+      ],
+      "net": 2180,
+      "id": "P2-V1-R-RSL",
+      "ops": [
+        {
+          "kind": "groove",
+          "origin": [
+            36,
+            0,
+            34
+          ],
+          "width": 22,
+          "length": 350,
+          "depth": 32,
+          "openStart": false,
+          "openEnd": false
+        }
+      ]
+    },
+    {
+      "suffix": "SR",
+      "start": [
+        1448,
+        0,
+        0
+      ],
+      "size": [
+        90,
+        2180,
+        68
+      ],
+      "net": 2180,
+      "id": "P2-V1-R-RSR",
+      "ops": [
+        {
+          "kind": "lock",
+          "side": -1,
+          "origin": [
+            90,
+            993,
+            34
+          ],
+          "width": 22,
+          "length": 226,
+          "depth": 62
+        },
+        {
+          "kind": "groove",
+          "origin": [
+            -296,
+            0,
+            34
+          ],
+          "width": 22,
+          "length": 350,
+          "depth": 32,
+          "openStart": false,
+          "openEnd": false
+        }
+      ]
+    },
+    {
+      "suffix": "DO",
+      "start": [
+        90,
+        0,
+        0
+      ],
+      "size": [
+        1358,
+        90,
+        68
+      ],
+      "net": 1358,
+      "id": "P2-V1-R-RDO",
+      "ops": [
+        {
+          "kind": "groove",
+          "origin": [
+            1062,
+            0,
+            34
+          ],
+          "width": 22,
+          "length": 350,
+          "depth": 32,
+          "openStart": false,
+          "openEnd": false
+        },
+        {
+          "kind": "groove",
+          "origin": [
+            -54,
+            0,
+            34
+          ],
+          "width": 22,
+          "length": 350,
+          "depth": 32,
+          "openStart": false,
+          "openEnd": false
+        },
+        {
+          "kind": "pilot",
+          "origin": [
+            1337,
+            0,
+            34
+          ],
+          "diameter": 4,
+          "depth": 48
+        },
+        {
+          "kind": "pilot",
+          "origin": [
+            1233,
+            0,
+            34
+          ],
+          "diameter": 4,
+          "depth": 48
+        },
+        {
+          "kind": "pilot",
+          "origin": [
+            1153,
+            0,
+            34
+          ],
+          "diameter": 4,
+          "depth": 48
+        },
+        {
+          "kind": "pilot",
+          "origin": [
+            228,
+            0,
+            34
+          ],
+          "diameter": 4,
+          "depth": 48
+        },
+        {
+          "kind": "pilot",
+          "origin": [
+            8,
+            0,
+            34
+          ],
+          "diameter": 4,
+          "depth": 48
+        },
+        {
+          "kind": "polygon",
+          "points": [
+            [
+              948,
+              0,
+              19
+            ],
+            [
+              868,
+              0,
+              19
+            ],
+            [
+              858,
+              0,
+              29
+            ],
+            [
+              858,
+              0,
+              50
+            ],
+            [
+              889,
+              0,
+              50
+            ],
+            [
+              889,
+              0,
+              40
+            ],
+            [
+              948,
+              0,
+              40
+            ]
+          ],
+          "origin": [
+            948,
+            0,
+            19
+          ],
+          "depth": 14
+        }
+      ]
+    },
+    {
+      "suffix": "DB",
+      "start": [
+        90,
+        2090,
+        0
+      ],
+      "size": [
+        1358,
+        90,
+        68
+      ],
+      "net": 1358,
+      "id": "P2-V1-R-RDB",
+      "ops": []
+    }
+  ],
+  "stock": {
+    "bars": [
+      {
+        "profile": "56x170",
+        "left": 504.8000000000002,
+        "items": [
+          {
+            "id": "P2-DB",
+            "length": 3244,
+            "profile": "56x170"
+          },
+          {
+            "id": "P2-SL",
+            "length": 2248,
+            "profile": "56x170"
+          }
+        ]
+      },
+      {
+        "profile": "56x170",
+        "left": 3752,
+        "items": [
+          {
+            "id": "P2-SR",
+            "length": 2248,
+            "profile": "56x170"
+          }
+        ]
+      },
+      {
+        "profile": "Dorpel 56x170",
+        "left": 2756,
+        "items": [
+          {
+            "id": "P2-DO",
+            "length": 3244,
+            "profile": "Dorpel 56x170"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 68",
+        "left": 127.60000000000014,
+        "items": [
+          {
+            "id": "P2-V1-L-RSL",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 68"
+          },
+          {
+            "id": "P2-V1-L-RSR",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 68"
+          },
+          {
+            "id": "P2-V1-L-RDB",
+            "length": 1418,
+            "profile": "Proefvleugel 90 x 68"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 68",
+        "left": 127.60000000000014,
+        "items": [
+          {
+            "id": "P2-V1-R-RSL",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 68"
+          },
+          {
+            "id": "P2-V1-R-RSR",
+            "length": 2224,
+            "profile": "Proefvleugel 90 x 68"
+          },
+          {
+            "id": "P2-V1-L-RDO",
+            "length": 1418,
+            "profile": "Proefvleugel 90 x 68"
+          }
+        ]
+      },
+      {
+        "profile": "Proefvleugel 90 x 68",
+        "left": 3192.8,
+        "items": [
+          {
+            "id": "P2-V1-R-RDB",
+            "length": 1402,
+            "profile": "Proefvleugel 90 x 68"
+          },
+          {
+            "id": "P2-V1-R-RDO",
+            "length": 1402,
+            "profile": "Proefvleugel 90 x 68"
+          }
+        ]
+      }
+    ],
+    "material": 306,
+    "labour": 64.8,
+    "total": 370.8,
+    "excluded": [],
+    "pieces": 12
+  },
+  "mass": 113.92920000000001,
+  "metrics": {
+    "uw": 1.28,
+    "day": 5.432,
+    "vent": null
+  },
+  "library": {
+    "process": {
+      "source": "Montage.dxf",
+      "digest": "5aabdaca711837fee1f1b25e89327f955c8bb1deb504f5be2db4cac869f06a74",
+      "stock": 6000,
+      "kerf": 3.2,
+      "price": 8.5,
+      "hourly": 54,
+      "minutes": 6,
+      "maxUw": 1.4,
+      "minDay": 5,
+      "minVent": 8,
+      "maxMass": 170,
+      "glassMass": 25,
+      "otherMass": 44,
+      "hs": {
+        "system": "gu",
+        "fb": 1538,
+        "fh": 2180,
+        "groove": 20,
+        "packer": 5,
+        "mount": {
+          "clearance": 28,
+          "jig": {
+            "contours": [
+              {
+                "points": [
+                  [
+                    500,
+                    -15
+                  ],
+                  [
+                    580,
+                    -15
+                  ],
+                  [
+                    590,
+                    -5
+                  ],
+                  [
+                    590,
+                    16
+                  ],
+                  [
+                    559,
+                    16
+                  ],
+                  [
+                    559,
+                    6
+                  ],
+                  [
+                    500,
+                    6
+                  ]
+                ],
+                "depth": 14
+              }
+            ],
+            "reference": "Montage.dxf #5aabdaca711837fe",
+            "fb": 1538,
+            "system": "gu",
+            "depth": 68,
+            "stile": 90,
+            "axes": [
+              125,
+              265,
+              1273,
+              1413
+            ],
+            "pockets": [
+              [
+                36,
+                350,
+                22,
+                32
+              ],
+              [
+                1152,
+                350,
+                22,
+                32
+              ]
+            ],
+            "drills": [
+              [
+                111,
+                0,
+                4,
+                48
+              ],
+              [
+                215,
+                0,
+                4,
+                48
+              ],
+              [
+                295,
+                0,
+                4,
+                48
+              ],
+              [
+                1220,
+                0,
+                4,
+                48
+              ],
+              [
+                1440,
+                0,
+                4,
+                48
+              ]
+            ]
+          },
+          "datum": 25,
+          "spindle": 45,
+          "gu_slot": [
+            22,
+            226,
+            62,
+            -12
+          ],
+          "roller_slot": null
+        }
+      }
+    },
+    "id": "0af17f3e-bdb2-423c-9376-82a1a2fb1714",
+    "supplier": "OpenAEC proefset",
+    "version": "R01",
+    "material": "{\"wood\":\"meranti\"}",
+    "profile": "wood-custom-56x170",
+    "hardware": "",
+    "machining": "Proefbewerking",
+    "limit": 6000,
+    "curved": false
+  },
+  "shape": {
+    "shapeType": "rectangular",
+    "archRadius": null,
+    "archHeight": null,
+    "topWidth": null,
+    "leftAngle": null,
+    "rightAngle": null,
+    "ellipseRx": null,
+    "ellipseRy": null,
+    "polygonPoints": null,
+    "apexOffset": null
+  },
+  "outer": [
+    3200,
+    2300
+  ],
+  "warnings": [
+    "Wagenfreesdiepte 56 alleen volgens reparatieblad, breedte en lengte open.",
+    "Kast uitsluitend uit orderinvoer. GU boormal ontbreekt.",
+    "Neutrale houtbladen 0-48511-FJ, 0-48512-FJ en 0-48567-FJ ontbreken.",
+    "Orderinvoer niet onafhankelijk geverifieerd. Controleer proefstuk en mal.",
+    "FERCO 05.1.7 / 6-30021-24: greephoogte 1005.00 mm, referentie 1010 mm. Controleer nulpunt en order.",
+    "Ventilatie · geen toetsbare gegevens."
+  ],
+  "release": false,
+  "units": "mm",
+  "datum": "Per deel vanaf links onder buitenzijde, X rechts, Y omhoog, Z naar binnen. Doorlopende groeven afkappen op deelgrenzen."
+}

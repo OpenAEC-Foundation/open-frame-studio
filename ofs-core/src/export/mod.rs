@@ -1,6 +1,25 @@
 //! Export modules — replaces Python sidecar for file generation.
 
 pub mod gltf;
+mod outline;
+
+/// Same elevation contours as the shaped IFC assembly. No project mutation.
+pub fn preview_parts(data: &str) -> Result<String, String> {
+    let mut k: crate::kozijn::Kozijn = serde_json::from_str(data).map_err(|e| e.to_string())?;
+    if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty()
+        || (k.layout.is_none() && k.grid.columns.len() * k.grid.rows.len() != k.cells.len())
+        || k.frame.frame_width <= 0. || k.frame.frame_depth <= 0.
+        || k.inner_width() <= 0. || k.inner_height() <= 0.
+    {
+        return Err("Controleer de profielen, vakken en dagmaten".into());
+    }
+    k.resolve_missing_sashes();
+    let parts = outline::parts(&k)?;
+    if parts.is_empty() {
+        return Err("Geen exporteerbare onderdelen".into());
+    }
+    serde_json::to_string(&parts).map_err(|e| e.to_string())
+}
 pub mod dxf;
 pub mod ifc;
 pub mod csv_production;

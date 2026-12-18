@@ -34,6 +34,11 @@ fn find_kozijn(project: &Project, id: &str) -> Result<usize, String> {
 // ── Project commands ───────────────────────────────────────────
 
 #[wasm_bindgen]
+pub fn update_workshop(project_id: &str, payload: &str) -> Result<(), String> {
+    with_project(|p| p.update_workshop(project_id, payload))?
+}
+
+#[wasm_bindgen]
 pub fn get_project() -> Result<String, String> {
     with_project(|p| serde_json::to_string(p).unwrap())
 }
@@ -148,6 +153,24 @@ pub fn duplicate_kozijn(id: &str, new_mark: &str) -> Result<String, String> {
 }
 
 // ── Kozijn mutations ───────────────────────────────────────────
+
+#[wasm_bindgen]
+pub fn set_hinge_routing(id:&str, job_json:&str) -> Result<String,String> {
+    with_project(|p| {
+        let idx=find_kozijn(p,id)?;
+        p.kozijnen[idx].set_hinge_routing(job_json)?;
+        serde_json::to_string(&p.kozijnen[idx]).map_err(|e|e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
+pub fn set_frame_identity(id: &str, name: &str, mark: &str, interior: bool) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let k = p.set_frame_identity(p.kozijnen[idx].id, name, mark, interior)?;
+        serde_json::to_string(&k).map_err(|e| e.to_string())
+    })?
+}
 
 #[wasm_bindgen]
 pub fn update_kozijn_dimensions(id: &str, width: f64, height: f64) -> Result<String, String> {
@@ -282,6 +305,11 @@ pub fn update_cell_glaslat(
         }
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
+}
+
+#[wasm_bindgen]
+pub fn edit_frames(data:&str)->Result<(), String>{
+    with_project(|p|p.edit_frames(data))?
 }
 
 #[wasm_bindgen]
@@ -683,6 +711,22 @@ pub fn get_kozijn_geometry(id: &str) -> Result<String, String> {
 // ── Production ─────────────────────────────────────────────────
 
 #[wasm_bindgen]
+pub fn project_costs() -> Result<String, String> {
+    with_project(|p| {
+        let prices = ofs_core::calculation::PriceTable::default();
+        let costs: Vec<_> = p.kozijnen.iter().map(|k| ofs_core::calculation::estimate_cost(k, &prices)).collect();
+        serde_json::to_string(&costs).map_err(|e|e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
+pub fn project_phases(hours: f64, workers: u32) -> Result<String, String> {
+    with_project(|p| {
+        serde_json::to_string(&ofs_core::planning::generate_production_plan(p, hours, workers)).map_err(|e|e.to_string())
+    })?
+}
+
+#[wasm_bindgen]
 pub fn get_production_data_project() -> Result<String, String> {
     with_project(|p| {
         let data: Vec<_> = p
@@ -884,4 +928,27 @@ mod tests {
         assert_ne!(original["partIds"], duplicate["partIds"]);
         assert_eq!(duplicate["mark"], "K02");
     }
+}
+
+#[wasm_bindgen]
+pub fn profile_example()->Result<String,String>{
+    serde_json::to_string(&ofs_core::kozijn::Kozijn::new("Proefkozijn","Proef",1200.,1500.)).map_err(|e|e.to_string())
+}
+
+#[wasm_bindgen]
+pub fn make_series(source:&str,data:&str)->Result<String,String>{
+    with_project(|p|p.make_series(source,data))?
+}
+
+#[wasm_bindgen]
+pub fn preview_parts(data: &str) -> Result<String, String> {
+    ofs_core::export::preview_parts(data)
+}
+
+#[wasm_bindgen]
+pub fn preview_frame(data:&str)->Result<String,String>{
+    let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    k.resolve_missing_sashes();
+    if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
+    serde_json::to_string(&ofs_core::geometry::compute_2d_geometry(&k)).map_err(|e|e.to_string())
 }

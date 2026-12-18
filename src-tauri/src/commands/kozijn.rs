@@ -373,6 +373,21 @@ pub fn update_kozijn_layout(
 }
 
 #[tauri::command]
+pub fn set_hinge_routing(state:State<'_,AppState>, id:String, job_json:String) -> Result<Kozijn,String> {
+    let id=uuid::Uuid::parse_str(&id).map_err(|e|e.to_string())?;
+    let mut p=state.project.lock().map_err(|e|e.to_string())?;
+    let k=p.kozijnen.iter_mut().find(|k|k.id==id).ok_or("Kozijn niet gevonden")?;
+    k.set_hinge_routing(&job_json)?;
+    Ok(k.clone())
+}
+
+#[tauri::command]
+pub fn set_frame_identity(state: State<'_, AppState>, id: String, name: String, mark: String, interior: bool) -> Result<Kozijn, String> {
+    let id = uuid::Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    state.project.lock().map_err(|e| e.to_string())?.set_frame_identity(id, &name, &mark, interior)
+}
+
+#[tauri::command]
 pub fn update_kozijn_dimensions(
     state: State<'_, AppState>,
     id: String,
@@ -942,4 +957,32 @@ pub fn calculate_thermal(
 
     let profiles = &project.custom_profiles;
     Ok(thermal::calculate_uw(kozijn, profiles))
+}
+
+#[tauri::command]
+pub fn edit_frames(state:tauri::State<'_,crate::state::AppState>, data:String)->Result<(),String>{
+    state.project.lock().map_err(|e|e.to_string())?.edit_frames(&data)
+}
+
+#[tauri::command]
+pub fn profile_example() -> ofs_core::kozijn::Kozijn {
+    ofs_core::kozijn::Kozijn::new("Proefkozijn", "Proef", 1200., 1500.)
+}
+
+#[tauri::command]
+pub fn make_series(state: State<'_,AppState>,source:String,data:String)->Result<String,String>{
+    state.project.lock().map_err(|e|e.to_string())?.make_series(&source,&data)
+}
+
+#[tauri::command]
+pub fn preview_parts(data: String) -> Result<String, String> {
+    ofs_core::export::preview_parts(&data)
+}
+
+#[tauri::command]
+pub fn preview_frame(data: String) -> Result<ofs_core::geometry::KozijnGeometry2D, String> {
+    let mut k:ofs_core::kozijn::Kozijn=serde_json::from_str(&data).map_err(|e|e.to_string())?;
+    k.resolve_missing_sashes();
+    if k.cells.is_empty() || k.grid.columns.is_empty() || k.grid.rows.is_empty(){return Err("Lege vakindeling".into())}
+    Ok(ofs_core::geometry::compute_2d_geometry(&k))
 }

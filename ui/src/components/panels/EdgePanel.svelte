@@ -1,7 +1,9 @@
 <script>
   import { _ } from "svelte-i18n";
   import { aansluitingFindings, updateAansluiting, updateEdgeConfig } from "../../stores/kozijn.js";
+  import CoreDoorsnede from "./CoreDoorsnede.svelte";
   import AansluitDoorsnede from "./AansluitDoorsnede.svelte";
+  import { memberOutline, rebateSize, withWallSide } from "../../lib/aansluitDoorsnede.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
   import {
@@ -11,10 +13,10 @@
     nameForWidth, overigOf, withProfile,
   } from "../../lib/edgeLatten.js";
 
-  let { kozijn } = $props();
+  let { kozijn, initialSide=null } = $props();
 
   const SIDES = ["left", "right", "top", "bottom"];
-  let open = $state(null);
+  let open = $state(initialSide);
   let wallOpen = $state(false);
   let findings = $state([]);
   let sections = $derived(latProfiles($allProfiles));
@@ -32,6 +34,15 @@
   });
 
   const failed = (error) => toast.warning($_("edge.notSaved", { values: { reason: String(error?.message || error) } }));
+  function resize(side, size, change) {
+    const points = memberOutline(kozijn, side, $allProfiles).points;
+    const next = { customRebate: true, randsponningWidth: size.width, randsponningDepth: size.depth, ...change };
+    if (withWallSide(points, edges[side].randsponningType, next) === points) {
+      toast.warning($_("edge.sectionNote.rebateConflict"));
+      return;
+    }
+    save(side, next);
+  }
   async function save(side, changes) {
     try {
       // the forms of older projects are let go once a side is written again
@@ -77,7 +88,11 @@
 
   async function copyToAll(from) {
     for (const side of [0, 1, 2, 3].filter((s) => s !== from)) {
-      await save(side, copyOfSide(edges[from]));
+      const copy=copyOfSide(edges[from]);
+      delete copy.dtsArticle;
+      delete copy.sillFastener;
+      if(copy.timberDetail) copy.timberDetail.measuredGaps=edges[side]?.timberDetail?.measuredGaps ?? {};
+      await save(side, copy);
     }
   }
 
@@ -94,7 +109,7 @@
 <div class="section">
   <h3>{$_("edge.title")}</h3>
 
-  <div class="side">
+  <div class="side" hidden={initialSide===3}>
     <button class="side-head" type="button" onclick={() => (wallOpen = !wallOpen)}>
       <span class="collapse-icon" class:open={wallOpen}>&#9656;</span>
       <strong>{$_("edge.wall")}</strong>
@@ -115,7 +130,7 @@
       </div>
       <div class="field-row">
         <label>{$_("edge.negge")}
-          <input type="number" min="0" value={wall.neggeMm ?? ""} onchange={(e) => saveWhole({ wall: { neggeMm: optional(e) } })} /></label>
+          <input type="number" min="-2000" value={wall.neggeMm ?? ""} onchange={(e) => saveWhole({ wall: { neggeMm: optional(e) } })} /></label>
         <label>{$_("edge.cavity")}
           <input type="number" min="0" value={wall.cavityMm ?? ""} onchange={(e) => saveWhole({ wall: { cavityMm: optional(e) } })} /></label>
         <label>{$_("edge.insulation")}
@@ -203,7 +218,7 @@
     {@const carrier = carrierOf(edge)}
     {@const overig = overigOf(edge)}
     {@const parts = edge?.parts || []}
-    <div class="side">
+    <div class="side" hidden={initialSide===3 && side!==3}>
       <button class="side-head" type="button" onclick={() => (open = open === side ? null : side)}>
         <span class="collapse-icon" class:open={open === side}>&#9656;</span>
         <strong>{$_("edge.side." + name)}</strong>
@@ -211,6 +226,7 @@
       </button>
 
       {#if open === side}
+        {#if initialSide===3 && side===3}<AansluitDoorsnede {kozijn} {side}/>{/if}
         <p class="sub">{$_("edge.carrier")}</p>
         <div class="field-row">
           <label>{$_("edge.carrierKind")}
@@ -232,6 +248,14 @@
           {/if}
         </div>
         {#if carrier}
+          <label>Dieptepositie drager vanaf buitenvlak (mm)
+            <input type="number" step="0.1" min="-1000" max="1000" value={carrier.offsetMm??0} onchange={e=>patchCarrier(side,{offsetMm:number(e)})}/>
+          </label>
+          {@const bridge=(wall.outerLeafMm??0)+(wall.cavityMm??0)-(wall.neggeMm??0)-(carrier.offsetMm??0)}
+          {#if bridge>0&&bridge<=1000&&wall.innerLeafMm}
+            <button type="button" onclick={()=>patchCarrier(side,{width:bridge})}>Tot binnenblad · {+bridge.toFixed(2)} mm</button>
+            <small>Overlap binnenblad {+(carrier.width-bridge).toFixed(2)} mm · controleer oplegging</small>
+          {/if}
           <div class="field-row">
             <label>{$_("edge.width")}
               <input type="number" min="1" value={carrier.width} onchange={(e) => patchCarrier(side, { width: number(e) })} /></label>
@@ -259,7 +283,7 @@
         {/if}
         <div class="field-row">
           <label>{$_("edge.sponning")}
-            <select value={edge?.randsponningType || "vlak"} onchange={(e) => save(side, { randsponningType: e.currentTarget.value })}>
+            <select value={edge?.randsponningType || "vlak"} onchange={(e) => save(side, { randsponningType: e.currentTarget.value, customRebate: false })}>
               {#each SPONNINGEN as type}<option value={type}>{$_("edge.sponning." + type)}</option>{/each}
             </select>
           </label>
@@ -269,6 +293,17 @@
             <input type="number" min="0" value={edge?.anchorSpacingMm ?? 700} onchange={(e) => save(side, { anchorSpacingMm: number(e) })} /></label>
         </div>
 
+        {#if ["kalksponning","renovatie"].includes(edge?.randsponningType)}
+          {@const size = rebateSize(memberOutline(kozijn,side,$allProfiles).points, edge.randsponningType, edge)}
+          <div class="field-row">
+            <label>{$_("edge.width")}<input type="number" min="0.1" step="0.1" value={size.width}
+              onchange={e => { resize(side,size,{randsponningWidth:number(e)}); e.currentTarget.value = size.width; }} /></label>
+            <label>{$_("edge.cutDepth")}<input type="number" min="0.1" step="0.1" value={size.depth}
+              onchange={e => { resize(side,size,{randsponningDepth:number(e)}); e.currentTarget.value = size.depth; }} /></label>
+            <button type="button" disabled={!edge.customRebate} onclick={() => save(side,{customRebate:false})}>{$_("edge.standard")}</button>
+          </div>
+          <p class="hint-text">{$_("edge.lip")} · {edge.randsponningType === "kalksponning" ? "2 × " : ""}{size.margin} mm</p>
+        {/if}
         <p class="sub">{$_("edge.water")}</p>
         <div class="field-row">
           <label>{$_("edge.waterMaterial")}
@@ -351,7 +386,10 @@
             <button class="remove-btn" type="button" title={$_("edge.remove")} onclick={() => saveOverig(side, overig.filter((_, i) => i !== index))}>&times;</button>
           </div>
         {/each}
-        <AansluitDoorsnede {kozijn} {side} />
+        <CoreDoorsnede {kozijn} {side} />
+        {#if side!==3 || initialSide!==3}<details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
+          <AansluitDoorsnede {kozijn} {side} />
+        </details>{/if}
         <div class="field-row buttons">
           {#if parts.length < MAX_PARTS}
             <button class="convert-btn" type="button" onclick={() => save(side, { parts: [...parts, defaultPart(side === 3 ? "waterslag" : side === 2 ? "lood" : "overig")] })}>+ {$_("edge.addPart")}</button>

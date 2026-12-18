@@ -29,7 +29,7 @@
       const dx = (me.clientX - startX) / zoom;
       const dy = (me.clientY - startY) / zoom;
       let nx = origVert.x + dx;
-      let ny = origVert.y + dy;
+      let ny = origVert.y - dy;
 
       if (snap) {
         nx = Math.round(nx);
@@ -67,7 +67,7 @@
   {#if $editorSelectedVertex === i}
     <text
       x={vert.x}
-      y={vert.y - 8 / zoom}
+      transform="scale(1 -1)" y={-vert.y - 8 / zoom}
       text-anchor="middle"
       fill="var(--amber, #D97706)"
       font-size={10 / zoom}

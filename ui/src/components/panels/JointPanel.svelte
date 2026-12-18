@@ -14,7 +14,7 @@
   const JOINT_TYPES = [
     { value: "pen_slis", label: "Pen/slis" },
     { value: "verstek", label: "Verstek (45°)" },
-    { value: "contramal", label: "Contramal" },
+    { value: "contramal", label: "Contramal met deuvels" },
     { value: "stomp", label: "Stomp" },
   ];
 
@@ -103,6 +103,7 @@
     <!-- Quick apply buttons -->
     <div class="quick-apply">
       <span class="label">Alle hoeken:</span>
+      {#if !system}<button class="chip" onclick={() => applyToAll("contramal")}>Contramal met deuvels</button>{/if}
       {#if !system}<button class="chip" onclick={() => applyToAll("pen_slis")}>Pen/slis</button>{/if}
       <button class="chip" onclick={() => applyToAll("verstek")}>Verstek</button>
       <button class="chip" onclick={() => applyToAll("stomp")}>Stomp</button>

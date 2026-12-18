@@ -2,7 +2,7 @@
   import { _ } from "svelte-i18n";
   import { cubeSurfaces, projectViewCube } from "./viewCubeGeometry.js";
 
-  let { orientation, onselect, onorbit, onhome, orthographic = false, ontoggleprojection } = $props();
+  let { interior=false, orientation, onselect, onorbit, onhome, orthographic = false, ontoggleprojection } = $props();
   const groups = ["faces", "edges", "corners"].map((name, index) => ({
     name, entries: cubeSurfaces.filter(entry => entry.labels.length === index + 1),
   }));
@@ -45,6 +45,10 @@
   function choose(event) {
     if (event.currentTarget.value) onselect(event.currentTarget.value.split(",").map(Number));
   }
+  function viewLabel(label){
+    if(interior && (label==="outside"||label==="inside"))return label==="outside"?"Zijde A":"Zijde B";
+    return $_("viewer3d.cube."+label);
+  }
 </script>
 
 <div class="view-cube" role="group" aria-label={$_("viewer3d.cube.title")}>
@@ -54,13 +58,13 @@
     onpointercancel={event => end(event, true)} onlostpointercapture={event => end(event, true)}>
     {#each visible as surface (surface.key)}
       <g>
-        <title>{surface.labels.map(label => $_("viewer3d.cube." + label)).join(" · ")}</title>
+        <title>{surface.labels.map(label => viewLabel(label)).join(" · ")}</title>
         <polygon data-view={surface.key} points={surface.points} class:aligned={surface.aligned}
           class:side={surface.direction[0] !== 0} class:cap={surface.direction[1] !== 0}
           class:bevel={surface.labels.length > 1} />
         {#if surface.textTransform}
           <text transform={surface.textTransform} text-anchor="middle" dominant-baseline="central">
-            {$_("viewer3d.cube." + surface.labels[0])}
+            {viewLabel(surface.labels[0])}
           </text>
         {/if}
       </g>
@@ -78,7 +82,7 @@
         {#each groups as group (group.name)}
           <optgroup label={$_("viewer3d.cube." + group.name)}>
             {#each group.entries as entry (entry.key)}
-              <option value={entry.key}>{entry.labels.map(label => $_("viewer3d.cube." + label)).join(" · ")}</option>
+              <option value={entry.key}>{entry.labels.map(label => viewLabel(label)).join(" · ")}</option>
             {/each}
           </optgroup>
         {/each}

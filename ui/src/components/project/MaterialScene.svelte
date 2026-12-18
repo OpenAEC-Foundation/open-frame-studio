@@ -1,0 +1,61 @@
+<script>
+ import * as T from "three";
+ import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+ import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+ import {onMount} from "svelte";
+ import {ralToHex} from "../../lib/ral-colors.js";
+ export let frame,parts,angle,hinge,wood,leafIndex=0;
+ let host,scene,renderer,cam,controls,group,leaf,texture,warning="";
+ function render(){if(renderer&&scene)renderer.render(scene,cam)}
+ function clear(){
+  group?.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});
+  if(group)scene.remove(group)
+ }
+ function build(data,f,right,natural,index){
+  clear();group=new T.Group();scene.add(group);leaf=new T.Group();
+  const w=f.outerWidth,h=f.outerHeight;
+  group.position.set(-w/2,h/2,0);
+  const pivot=data.filter(p=>["Sash","DoorLeaf"].includes(p.role))[index];
+  let bounds;
+  if(pivot){
+   bounds=new T.Box2().setFromPoints(pivot.path.map(([x,y])=>new T.Vector2(x,y)));
+   leaf.position.x=right?bounds.max.x:bounds.min.x;
+   leaf.position.z=-pivot.offset-pivot.depth/2;
+   group.add(leaf);
+  }
+  for(const p of data){
+   const pts=path=>path.map(([x,y])=>new T.Vector2(x,-y));
+   const shape=new T.Shape(pts(p.path));
+   if(p.hole.length)shape.holes.push(new T.Path(pts(p.hole)));
+   const geo=new T.ExtrudeGeometry(shape,{depth:p.depth,bevelEnabled:false});
+   const glass=p.role==="Glazing";
+   const mat=glass?new T.MeshPhysicalMaterial({color:0x9ac4d3,roughness:.08,transparent:true,opacity:.48,metalness:.18,clearcoat:1,depthWrite:false}):
+     new T.MeshStandardMaterial({color:natural?0xd4a374:ralToHex(f.colorOutside)||"#e7e2d6",map:natural?texture:null,roughness:.48});
+   const obj=new T.Mesh(geo,mat);obj.position.z=-p.offset-p.depth;
+   if(p===pivot||bounds&&["Glazing","Panel","GlazingBar"].includes(p.role)&&p.path.every(([x,y])=>bounds.containsPoint(new T.Vector2(x,y)))){
+    obj.position.x-=leaf.position.x;obj.position.z-=leaf.position.z;leaf.add(obj)
+   }else group.add(obj);
+  }
+  const size=Math.max(w,h);
+  cam.position.set(size*.64,size*.28,size*1.9);controls.target.set(0,0,0);controls.update();render()
+ }
+ $: if(scene&&controls)build(parts,frame,hinge==="rechts",wood,leafIndex);
+ $: if(leaf){leaf.rotation.y=(hinge==="rechts"?1:-1)*angle*Math.PI/180;render()}
+ onMount(()=>{
+  try{renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch{warning="WebGL is niet beschikbaar";return}
+  host.append(renderer.domElement);scene=new T.Scene();renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.8;scene.environmentIntensity=.75;scene.background=new T.Color(0xe4e9ec);
+  cam=new T.PerspectiveCamera(42,1,1,100000);controls=new OrbitControls(cam,renderer.domElement);controls.addEventListener("change",render);
+  const pm=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pm.fromScene(room);
+  scene.environment=env.texture;room.dispose();pm.dispose();
+  const c=document.createElement("canvas");c.width=512;c.height=512;const ctx=c.getContext("2d");
+  ctx.fillStyle="#f5eee4";ctx.fillRect(0,0,512,512);
+  for(let i=0;i<512;i++){ctx.strokeStyle="rgba(88,46,16,"+(.07+.07*Math.sin(i*3.1)) +")";ctx.beginPath();
+   for(let j=0;j<=512;j+=4)ctx.lineTo(i+4*Math.sin(j*Math.PI/256+i*.08)+2*Math.sin(j*Math.PI/64),j);ctx.stroke()}
+  texture=new T.CanvasTexture(c);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(.003,.001);texture.colorSpace=T.SRGBColorSpace;
+  const observer=new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();render()});
+  observer.observe(host);
+  return ()=>{observer.disconnect();controls.dispose();clear();texture.dispose();env.dispose();renderer.dispose()}
+ });
+</script>
+<div bind:this={host}>{warning}</div>
+<style>div{height:380px;width:100%;overflow:hidden;border-radius:6px}</style>

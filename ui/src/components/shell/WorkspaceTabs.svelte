@@ -1,68 +1,27 @@
 <script>
-  import { _ } from "svelte-i18n";
-  import { activeWorkspaceView } from "../../stores/ui.js";
-  import BlueprintIcon from "./BlueprintIcon.svelte";
-
-  let { views } = $props();
-
-  function navigate(event, index) {
-    let next;
-    switch (event.key) {
-      case "ArrowLeft": next = (index + views.length - 1) % views.length; break;
-      case "ArrowRight": next = (index + 1) % views.length; break;
-      case "Home": next = 0; break;
-      case "End": next = views.length - 1; break;
-      default: return;
-    }
-    event.preventDefault();
-    activeWorkspaceView.set(views[next].id);
-    event.currentTarget.parentElement.children[next].focus();
-  }
+ import {_} from "svelte-i18n";
+ import {activeWorkspaceView} from "../../stores/ui.js";
+ import BlueprintIcon from "./BlueprintIcon.svelte";
+ let {views}=$props();
+ const groups=[
+ ["Ontwerp",["profiles","combination"]],
+ ["Project",["kozijnstaat","operations","contours","dashboard","planning"]],
+ ["Kosten",["calculation","quotation","procurement"]],
+ ["Productie",["production","optimization","cnc"]],
+ ["Toetsing",["energy","circularity","plausibility","certification"]],
+ ["BIM",["bcf","ids"]]];
 </script>
-
-<div class="workspace-tabs" role="tablist" aria-label={$_("workspace.views")}>
-  {#each views as view, index (view.id)}
-    <button type="button" role="tab" class="ws-tab" class:active={$activeWorkspaceView === view.id}
-      id={"tab-" + view.id} aria-controls="workspace-panel" aria-selected={$activeWorkspaceView === view.id}
-      tabindex={$activeWorkspaceView === view.id ? 0 : -1}
-      onclick={() => activeWorkspaceView.set(view.id)} onkeydown={(event) => navigate(event, index)}>
-      <BlueprintIcon name={view.icon} />
-      {$_("tabs." + view.id)}
-    </button>
-  {/each}
-</div>
-
-<style>
-  .workspace-tabs {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    gap: 0 2px;
-    max-height: min(24vh, 150px);
-    overflow-y: auto;
-    padding: 0 var(--oa-space-sm);
-    background: var(--oa-docbar);
-    border-bottom: 1px solid var(--oa-border);
-  }
-
-  .ws-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 0 10px;
-    border-bottom: 2px solid transparent;
-    color: var(--oa-text-secondary);
-    font-size: var(--oa-size-body);
-    font-weight: var(--oa-weight-medium);
-    white-space: nowrap;
-  }
-
-  .ws-tab:hover { background: var(--oa-hover); color: var(--oa-text); }
-  .ws-tab.active {
-    background: var(--oa-panel);
-    color: var(--oa-text);
-    border-bottom-color: var(--oa-selected-bar);
-  }
-  .ws-tab:focus-visible { outline-offset: -3px; }
-</style>
+<nav aria-label={$_("workspace.views")}>
+ {#each views.slice(0,2) as v}
+ <button class:chosen={$activeWorkspaceView===v.id} onclick={()=>activeWorkspaceView.set(v.id)}><BlueprintIcon name={v.icon}/>{$_("tabs."+v.id)}</button>
+ {/each}
+ {#each groups as [name,ids]}
+ <select aria-label={name} class:chosen={ids.includes($activeWorkspaceView)} value={ids.includes($activeWorkspaceView)?$activeWorkspaceView:""} onchange={e=>activeWorkspaceView.set(e.currentTarget.value)}>
+ <option disabled value="">{name}</option>
+ {#each ids as id}<option value={id}>{$_("tabs."+id)}</option>{/each}
+ </select>
+ {/each}
+</nav>
+<style>nav{display:flex;flex-wrap:wrap;background:var(--oa-docbar);border-bottom:1px solid var(--border-color);flex:none}
+button,select{display:flex;gap:6px;align-items:center;font:inherit;font-size:12px;padding:8px 7px;background:var(--bg-surface);color:var(--text-primary);border:none;border-bottom:3px solid transparent;cursor:pointer;flex:1 1 98px;min-width:94px;width:98px}
+.chosen,button:hover,select:hover{border-color:var(--amber);background:var(--oa-docbar)}select.chosen{flex-basis:144px}option{background:var(--bg-surface);color:var(--text-primary)}</style>

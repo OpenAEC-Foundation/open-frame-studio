@@ -346,6 +346,21 @@ function createProfileEditorStore() {
       });
     },
 
+    applyRebate(kind,width,depth,lip) {
+      const current=get({subscribe});
+      const spec=woodSpec(current),w=spec.width,d=spec.depth;
+      const tracks=kind==="schuif"||kind==="hefschuif";
+      const position=kind==="buiten"?"buiten":tracks||kind==="dubbel"?"dubbel":"binnen";
+      const sponning=profileRebate({position,width,depth,opdekWidth:kind==="draaikiep"?lip:0,
+        sponningType:kind==="draaikiep"?kind:position==="buiten"?"buitensponning":position==="dubbel"?"dubbele_sponning":"binnensponning"});
+      if(!(width>0&&depth>0&&depth<w&&width<d&&lip>=0)|| (tracks?width*2>=d:!woodSectionFits({...spec,sponning})))return false;
+      const a=(d-2*width)/3;
+      const points=tracks?[[0,0],[w,0],[w,a],[w-depth,a],[w-depth,a+width],[w,a+width],[w,2*a+width],[w-depth,2*a+width],[w-depth,d-a],[w,d-a],[w,d],[0,d]]:woodCrossSection({...spec,sponning});
+      pushUndo();
+      update(s=>({...s,profile:byHand(s.profile),sponning,vertices:verticesOf(points),innerWalls:[],selectedVertex:-1,isDirty:true}));
+      return true;
+    },
+
     updateSponning(sponning) {
       const current = get({ subscribe });
       if (isGeneratedWood(current) && !woodSectionFits({ ...woodSpec(current), sponning })) return false;

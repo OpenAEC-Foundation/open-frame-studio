@@ -1,3 +1,12 @@
+import {renovationStock,sideContour,stockJoint} from "../../lib/renovationSash.js";
+import {wallStrips,wallBands} from "../../lib/wallReturn.js";
+import {beadModel} from "../../lib/woodGlazing.js";
+import {aansluitDoorsnede} from "../../lib/aansluitDoorsnede.js";
+import {paintMeshes} from "./paintMeshes.js";
+import {routingCheck,berduLeaf,provixDoorStudy} from "../../lib/supplierSections.js";
+import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
+import {routeJamb,machineDoor} from "./jambRouting.js";
+import {hsBlanks} from "../../lib/hsBlanks.js";
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
 import { trimRects } from "../../lib/trimParts.js";
 
@@ -67,7 +76,7 @@ function getMaterialKey(material) {
 function getFrameColor(kozijn) {
   // #8: prefer the chosen RAL colour so the picked colour shows in 3D too;
   // fall back to the material's natural tint when no RAL is set.
-  const ral = kozijn?.frame?.colorInside;
+  const ral = kozijn?.frame?.colorOutside;
   if (ral) {
     const hex = ralToHex(ral);
     if (typeof hex === "string" && hex[0] === "#") return parseInt(hex.slice(1), 16);
@@ -121,7 +130,9 @@ function resolveProfileSection(ref, profiles) {
   return { id: def.id, def, pts, minU, minV, w, d, innerWalls, solids: systemProfileSolids(def) };
 }
 
-export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
+import { machineMember, fittedHandle } from "./hsStudy.js";
+import { addDts, ttTimber } from "./dts.js";
+export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStock=false) {
   const kozijnGroup = new THREE.Group();
   const frameColor = getFrameColor(kozijn);
   const frameDepth = kozijn.frame?.frameDepth || 114;
@@ -364,6 +375,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
         const {vertical,sourceIndex,pieceIndex} = footprint.member;
         mesh.userData.divider = {vertical,sourceIndex,pieceIndex};
       }
+      if (section.def?.supplierSection && role==="frame-member") {
+        if (route && opts.side===route.side && section.def.id===route.profileId)
+          mesh=routeJamb(THREE,mesh,f,route);
+        if(route?.nemef?.strike&&opts.side===(route.side==="left"?"right":"left")&&section.def.id===route.profileId)
+          mesh=strikePocket(THREE,mesh,f,route);
+        mesh.userData.profileId=section.def.id;
+      }
       if (kind) mesh.userData.sectionMaterial = kind;
       if (section.def?.dividerFrame) mesh.userData.profileId = section.def.id;
       kozijnGroup.add(tag(mesh,role));
@@ -386,6 +404,33 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
 
   const f = kozijn.frame || {};
   const fw = f.frameWidth || 67;
+  const {route}=routingCheck(kozijn);
+  if(route?.nemef?.fit){
+    const l=route.nemef,closingRight=route.side==="left";
+    for(const [i,b] of l.bolts.entries()){
+      const z=(route.outside?-1:1)*(f.frameDepth/2-l.axis);
+      const mat=new THREE.MeshStandardMaterial({color:l.fit[i].free?0x38738d:0xc43e22});
+      let bolt;
+      if(l.outlines){
+        const points=l.outlines[i].map(([px,py])=>new THREE.Vector2(px-b.centre,py));
+        const geo=new THREE.ExtrudeGeometry(new THREE.Shape(points),{depth:b.throwMm,bevelEnabled:false});
+        // Plate X goes down the door, Y across the edge, extrusion towards the strike.
+        const dir=closingRight?1:-1;
+        geo.applyMatrix4(new THREE.Matrix4().set(0,0,dir,0,-1,0,0,0,0,-dir,0,0,0,0,0,1));
+        bolt=new THREE.Mesh(geo,mat);
+        bolt.position.set(closingRight?f.outerWidth-53:53,-l.top-l.plateTop-b.centre,z);
+      }else bolt=makeBox({x:closingRight?f.outerWidth-53:53-b.throwMm,
+        y:l.top+l.plateTop+b.centre-b.height/2,width:b.throwMm,height:b.height},
+        b.width,mat,z);
+      bolt.userData.boltFit=l.fit[i];
+      kozijnGroup.add(tag(bolt,"hardware"));
+    }
+  }
+  if(route?.ivana?.receiverDepth)for(const y of route.centres)
+    kozijnGroup.add(tag(securityPin(THREE,f,route,y),"hardware"));
+  const insideDoor=kozijn.interior&&!kozijn.layout&&kozijn.cells?.length===1&&kozijn.cells[0].panelType==="door"&&f.shape?.shapeType==="rectangular"?kozijn.studio:null;
+  const doorDetail=insideDoor?.doorFit;
+  const berdu=berduLeaf(kozijn),provix=provixDoorStudy(kozijn);
   const baseMat = matKey.startsWith("wood(") ? "wood" : matKey; // wood|pvc|aluminum|wood_aluminum
   const miterCorners = baseMat === "aluminum" || baseMat === "pvc";
   const layoutTree = kozijn.layout || null;
@@ -469,7 +514,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
 
   function orientPocket(section, outside) {
-    if (outside == null) return section;
+    // The sill drains outward even when the glazing beads are indoors.
+    if (outside == null || section.def?.sponning?.slopeDegrees) return section;
     const channel = preferredChannel(section, Math.min(2, section.w / 4), outside);
     if (!channel) return section;
     const opensOutside = channel[0] < 0.01, opensInside = channel[1] > section.d - 0.01;
@@ -480,8 +526,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   function findSashSection(cell, isDoor) {
     const selected = getSection(cell?.sashProfile);
     if (selected) return selected;
-    const preferred = isDoor ? ["deur-meranti-67x114", "deurhout-54x118"]
-      : ["raam-meranti-69x90", "raamhout-69x90", "raamhout-54x78"];
+    const preferred = isDoor ? ["deurhout-studie-114x67","deur-meranti-67x114", "deurhout-54x118"]
+      : ["raamhout-69x90", "raamhout-rsx-54x78"];
     for (const id of timber ? preferred : []) {
       const section = getSection({ id });
       if (section) return section;
@@ -503,7 +549,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const fits = cellFits(cr, cell, f, geometry);
     const fit = fits[0];
     const source = operable ? findSashSection(cell, door) : defaultSection;
-    const snap = operable ? cell?.sashProfileSnapshot || f.profileSnapshot : f.profileSnapshot;
+    const snap = operable ? cell?.sashProfileSnapshot || (timber ? null : f.profileSnapshot) : f.profileSnapshot;
     const side = v?.glaslat || cell?.glaslat?.position || snap?.beadPosition;
     const sourceChannel = source && preferredChannel(source, 4, false);
     const outside = side ? side === "buiten" : sourceChannel
@@ -574,7 +620,18 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
         systemFit.bySide = new Map();
       }
     }
-    return { rect: cr.rect, opening: cr.openingContour, fits, cellIndex: cr.cellIndex, cell, v, type, door, sash, outside, opensOut,
+    const studyMode=!fit?.contours&&fits.length===1&&sash&&renovationStock(sash.def,opensOut,outside,w,sash.d);
+    const joint=studyMode&&stockJoint(studyMode,fw,frameDepth,cr.rect.x-fit.sashOuter.x,0);
+    const studySides=new Map();
+    if(joint){
+      sashInner=joint.z+sash.d-frameInner;
+      const hinge=kozijn.studio?.cells?.[cr.cellIndex]?.hinge??v?.hingeSide??cell?.hardwareSet?.hinges?.side??cell?.openingDirection;
+      ["left","right","top","bottom"].forEach((side,i)=>{
+        const pts=sideContour(sash.def,studyMode,i,hinge);
+        studySides.set(side,{parts:[{...sash,id:sash.id+"|"+side+"|"+hinge,pts}]});
+      });
+    }
+    return { studyMode:joint?studyMode:null,joint,studySides,rect: cr.rect, opening: cr.openingContour, fits, cellIndex: cr.cellIndex, cell, v, type, door, sash, outside, opensOut,
       sashInner, sashParts, lip, lipContact, seatStop, clearance, seats: [], systemFit, hardwareLeaves:cr.hardwareLeaves };
   });
 
@@ -594,6 +651,12 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       top: job.rect.y - outer.y,
       bottom: outer.y + outer.height - job.rect.y - job.rect.height,
     }[side];
+    const study=job.studyMode&&stockJoint(job.studyMode,section.w,section.d,overlap,side==="bottom"?3:0);
+    if(study&&section.minU===0&&section.minV===0){
+      const shape=sectionFromPoints([section.id,job.studyMode,side,overlap].join("|"),
+        [[0,0],...study.stop,[0,section.d]]);
+      return [{...shape,def:section.def}];
+    }
     const stock = fixedOrientation ? section : orientPocket(section, job.opensOut);
     const material = stock.def?.material || baseMat;
     if (material !== "wood") {
@@ -653,11 +716,45 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     return machineRebate(stock, cutHeight, v, job.opensOut);
   }
 
+  const dts=geometry.dts?.blocks?.length ? geometry.dts : null;
+  if(dts) addDts(THREE,kozijnGroup,dts,f.outerHeight);
+  function trimForNeut(rect){
+    return dts && Math.abs(rect.y+rect.height-f.outerHeight+dts.height)<1e-5
+      ? {...rect,height:rect.height-dts.timberStart+dts.height} : rect;
+  }
   function addMember(rect, side, base, opts = {}, half = false) {
+    if(!half && dts && side==="bottom") return;
+    if(!half && insideDoor && ["open","dust","wet"].includes(insideDoor.base)&&side==="bottom"){
+      if(rect.height>0)kozijnGroup.add(tag(makeBox({...rect,x:f.frameWidth,width:f.outerWidth-2*f.frameWidth},frameDepth,frameMat,0),"frame-member"));
+      return;
+    }
+    if(!half&&doorDetail&&side!=="bottom"){
+      const outside=kozijn.cells[0].openingDirection==="outward";
+      const [rise,seat]=doorDetail==="opdek"?[19.5,25.5]:[17,45];
+      const isHead=side==="top";
+      const back={...rect};
+      if(isHead)back.height-=rise;
+      else{back.width-=rise;if(side==="right")back.x+=rise}
+      if(back.width>0&&back.height>0&&frameDepth>seat){
+        kozijnGroup.add(tag(makeBox(back,seat,frameMat,(outside?-1:1)*(frameDepth-seat)/2),"frame-member"));
+        kozijnGroup.add(tag(makeBox(rect,frameDepth-seat,frameMat,(outside?1:-1)*seat/2),"frame-member"));
+        return
+      }
+    }
+    if(!half && (side==="left"||side==="right")) rect=trimForNeut(rect);
     const { orientation, mirrored } = memberDefaults[side];
     const vertical = orientation === "v";
     const width = vertical ? rect.width : rect.height;
     if (!(width > 0) || !(vertical ? rect.height : rect.width)) return;
+    // Factory sections already include the stop, wall groove and any seal kerf.
+    // Re-cutting a generic pocket here would destroy the article geometry.
+    if(!half && base?.def?.supplierSection && base.w===width && base.d===frameDepth){
+      for(const run of memberRuns(rect,side,cells)){
+        if(run.cell && !run.cell.sash)run.cell.seats.push({section:base,side});
+      }
+      addExtrudedMember(rect,base,frameMat,orientation,mirrored,{...opts,side},"frame-member");
+      return;
+    }
     const runs = memberRuns(rect, side, cells);
     for (const [i, run] of runs.entries()) {
       const stock = fitSection(base, width, undefined, !run.cell?.sash && run.cell?.fits[0]);
@@ -691,6 +788,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
 
   function addDivider(rect, vertical, division, footprint) {
+    if(vertical) rect=trimForNeut(rect);
     const width = vertical ? rect.width : rect.height;
     const selected = getSection(footprint?.member.profile ?? division?.dividerProfile);
     const sides = vertical ? ["left","right"] : ["top","bottom"];
@@ -1068,6 +1166,24 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     return sectionFromPoints(["ring", w, d, b, outside].join("|"), pts);
   }
 
+  function addTimberBeads(r,base,foot,contact,outside){
+    const models=[0,1,2,3].map(i=>beadModel(kozijn,i));
+    const gap=outside&&models[3]?.label.startsWith("Neuslat")?4:0;
+    const top=models[2]?.height??base.w, bottom=models[3]?models[3].height+(models[3].rise||0):base.w;
+    for(const [i,side] of ["left","right","top","bottom"].entries()){
+      const model=models[i];
+      const section=model?sectionFromPoints(["lat",model.label,outside].join("|"),
+        model.points.map(([u,v])=>[u,outside?-v:v])):base;
+      const start=model?Math.min(...model.points.map(p=>p[0])):0;
+      const length=r.height-top-bottom-gap;
+      const rect=i<2?{x:i===0?r.x+start:r.x+r.width-section.w-start,y:r.y+top,width:section.w,height:length}
+        :{x:r.x,y:i===2?r.y+start:r.y+r.height-section.w-start,width:r.width,height:section.w};
+      const {orientation,mirrored}=memberDefaults[side];
+      const zInner=contact+(outside?0:model?section.d:foot);
+      addExtrudedMember(rect,section,beadMat,orientation,mirrored,{side,zInner},"bead");
+    }
+  }
+
   function addGlazing(job, fit) {
     const { day, glass, rebate } = fit;
     if (!(glass?.width > 0 && glass.height > 0 && day?.width > 0 && day.height > 0)) return;
@@ -1113,6 +1229,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       const clipped = !paths && !outside && systemBeadSection(seats, hostInner, beadFace + sealDepth,
         (rebate.width - day.width) / 2, beadHeight, foot, sealHeight, (rebate.width - glass.width) / 2);
       if (paths) addSweep(contourPoints(paths.rebate), contourPoints(paths.beadInner), [bead], z, beadMat, "bead");
+      else if (!filling&&[0,1,2,3].some(i=>beadModel(kozijn,i))) addTimberBeads(rebate,bead,foot,beadFace+dir*sealDepth,outside);
       else if (clipped) addRing(insetRectBy(rebate, clipped.section.minU), clipped.section,
         clipped.zInner, beadMat, "bead", fit.beadMitered ?? true);
       else addRing(rebate, bead, z, beadMat, "bead", fit.beadMitered ?? true);
@@ -1200,7 +1317,111 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     }
   }
 
+  // The HS opening has two leaves on separate tracks. Keep any transom above it.
+  const study=geometry.hsStudy;
+  const mount=study?.installed;
+  const isLiftBay=job=>mount?.cell===job.cellIndex || dts?.track && Math.abs(job.rect.y+job.rect.height-f.outerHeight+dts.height)<1e-4;
   for (const job of cells) {
+    if(doorDetail){
+      const o=doorDetail==="opdek",r=job.rect,rise=(o?19.5:17)-3;
+      const gap=insideDoor.gap??(o?20:22);
+      const leaf={x:r.x-rise,y:r.y-rise,width:r.width+2*rise,height:r.height+rise-gap};
+      const sign=kozijn.cells[0].openingDirection==="outward"?-1:1;
+      const seat=o?25.5:45,thick=o?23:40;
+      if(leaf.height>0){
+        kozijnGroup.add(tag(makeBox(leaf,thick,doorMat,sign*(frameInner-seat+2+thick/2)),"door"));
+        if(o)kozijnGroup.add(tag(makeBox({x:leaf.x-10,y:leaf.y-10,width:leaf.width+20,height:leaf.height+10},17,doorMat,sign*(frameInner-seat+2+thick+8.5)),"door"));
+        const count=insideDoor.hingeCount||3,right=(insideDoor.cells?.[0]?.hinge||kozijn.cells[0].openingDirection)==="right";
+        for(let i=0;i<count;i++){
+          const barrel=new THREE.Mesh(new THREE.CylinderGeometry(o?7:5,o?7:5,o?65:76,16),new THREE.MeshStandardMaterial({color:0x939698,metalness:.65}));
+          barrel.position.set(right?leaf.x+leaf.width:leaf.x,-leaf.y-160-(leaf.height-320)*i/(count-1),sign*(frameInner+(o?16:4)));
+          kozijnGroup.add(tag(barrel,"hardware"));
+        }
+      }
+      continue
+    }
+    if(provix){
+      // Clearance model only. Detail 6 supplies no leaf order or sill dimensions.
+      for(const [x,v,d] of [[53,0,64],[75,64,15]]){
+        const width=f.outerWidth-2*x,height=job.rect.height-6;
+        if(width>0&&height>0){
+          const slab=makeBox({x,y:job.rect.y+3,width,height},d,doorMat,-frameInner+v+d/2);
+          kozijnGroup.add(tag(v===0?machineDoor(THREE,slab,f,route):innerBores(THREE,slab,f,route),"door"));
+        }
+      }
+      continue;
+    }
+    if(berdu){
+      if(berdu.standard){
+        let door=makeBox({x:53,y:53,width:berdu.width,height:berdu.height},berdu.thickness,
+          doorMat,frameInner-berdu.thickness/2);
+        door=machineDoor(THREE,door,f,route);
+        kozijnGroup.add(tag(door,"door"));
+      }
+      continue;
+    }
+    if(mount && mount.cell===job.cellIndex){
+      for(const moving of [false,true]){
+        const {x,y,width:w,height:h}=moving?mount.moving:mount.fixed;
+        const s=mount.stile,z=(moving?mount.axis:mount.fixed_axis)-frameDepth/2;
+        const role=moving?"hs-sliding":"hs-fixed";
+        for(const {suffix,start:[u,v],size:[width,height],outline} of hsBlanks(w,h,s,mount.depth,study.input.system==="ro")){
+          const part=tag(makeBox({x:x+u,y:y+h-v-height,width,height},mount.depth,sashMat,z),role);
+          if(outline){
+            const shape=new THREE.Shape(outline.map(([a,b])=>new THREE.Vector2(a-width/2,b-height/2)));
+            part.geometry.dispose();
+            part.geometry=new THREE.ExtrudeGeometry(shape,{depth:mount.depth,bevelEnabled:false}).translate(0,0,-mount.depth/2);
+          }
+          if(moving){
+            part.userData.hsPiece=mount.member.slice(0,-2)+suffix;
+            if(suffix!=="DB")machineMember(part,study,part.userData.hsPiece===mount.member);
+          }
+          kozijnGroup.add(part);
+        }
+        const fit=job.fits[moving===mount.left?0:1];
+        kozijnGroup.add(tag(makeBox({x:x+s,y:y+s,width:w-2*s,height:h-2*s},fit?.glassThickness||24,glassMat,z),"glass"));
+      }
+      fittedHandle(kozijnGroup,study,frameDepth);
+      continue;
+    }
+    if(isLiftBay(job)){
+      const t=dts.track;
+      const metal=new THREE.MeshStandardMaterial({color:0x637383,metalness:.28,roughness:.36});
+      for(const moving of [false,true]){
+        const [lo,hi]=moving?t.sliding:t.fixed;
+        const hw=dts.hardware;
+        const axis=hw?(moving?130:34):moving?t.axis:Math.min(33.5,t.axis/3);
+        const z=axis-frameDepth/2;
+        const thick=hw?68:Math.min(56,(t.axis-10)/2+20,2*axis-4,2*(dts.depth-axis)-2);
+        const top=hw?f.outerHeight-hw.fh-50:job.rect.y+4;
+        const bottom=f.outerHeight-(hw?50:moving?t.crest+29:dts.height+4);
+        const w=hi-lo-(hw?0:6),h=bottom-top;
+        if(w<=2||h<=2)continue;
+        const stile=hw?92:Math.min(67,w/4,h/4);
+        const x=hw?lo:lo+3;
+        const role=moving?"hs-sliding":"hs-fixed";
+        const box=(x,y,width,height,depth,material,centre,part)=>kozijnGroup.add(tag(makeBox({x,y,width,height},depth,material,centre),part));
+        for(const u of [x,x+w-stile]){
+          box(u,top,stile,h,thick,sashMat,z,role);
+          if(hw&&moving)ttTimber(THREE,kozijnGroup.children.at(-1),dts,true,(u===x)===dts.slideLeft);
+        }
+        for(const v of [top,bottom-stile]){
+          box(x+stile,v,w-2*stile,stile,thick,sashMat,z,role);
+          if(hw&&moving&&v!==top)ttTimber(THREE,kozijnGroup.children.at(-1),dts,false,false);
+        }
+        box(x+stile,top+stile,w-2*stile,h-2*stile,Math.min(thick-2,job.cell?.glazing?.thicknessMm||24),glassMat,z,"glass");
+        if(moving&&!hw){
+          const u=x+(dts.slideLeft?stile/2:w-stile/2);
+          const mid=top+h/2;
+          const face=z+thick/2;
+          const len=Math.min(190,h*.35);
+          box(u-12,mid-len/2,24,len,6,metal,face+3,"hs-lock");
+          box(u-6,mid-len*.38,12,14,39,metal,face+24,"hs-lever");
+          box(u-7,mid-len*.38,14,len*.8,14,metal,face+42,"hs-lever");
+        }
+      }
+      continue;
+    }
     if (job.opening && !job.opening.segments.length) continue;
     if (polygonDay && job.fits.length) {
       // Clip each leaf and pane separately so a divided sash keeps its centre stile.
@@ -1220,6 +1441,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
       const outer = job.fits[0].sashOuter;
       const overlap = job.fits[0].contours?.sashOverlap ?? (outer && job.rect.x - outer.x);
       if (job.systemFit) addSystemSeals(job);
+      else if(job.joint){
+        const [u,z,v,end]=job.joint.seal;
+        addRing(insetRectBy(outer,u-fw+overlap),ringSection(v-u,end-z),end-frameInner,sealMat,"sash-seal");
+      }
       else if (job.sash && overlap > 1) {
         const contact = job.seatStop != null ? job.seatStop + (job.opensOut ? -SEAL_MM : SEAL_MM) :
           job.lipContact ?? (job.opensOut ? job.sashInner : job.sashInner - job.sash.d);
@@ -1236,7 +1461,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
         if (job.sash && fit.sashOuter) {
           if (fit.contours) addCurvedSash(job, fit);
           else addRing(fit.sashOuter, job.sash, job.sashInner, sashMat, "sash", miterCorners, true,
-            { pocket: fit.rebate, profiles: job.sashParts, bySide:job.systemFit?.bySide,
+            { pocket: fit.rebate, profiles: job.sashParts, bySide:job.joint?job.studySides:job.systemFit?.bySide,
               meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null });
         }
         addGlazing(job, fit);
@@ -1263,7 +1488,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const panel = polygonDay ? clipToRect(polygonDay, r) : job.opening && insetPolygon(contourPoints(job.opening), 4);
     if (panel) addSlab(panel, [], z-thickness/2, thickness, mat, "panel");
     else kozijnGroup.add(tag(makeBox(r, thickness, mat, z), "panel"));
-    if (filling?.composition) addPanelDetail(THREE, kozijnGroup, panelDetailPaths(job.rect, filling.composition), z + thickness/2 + .3);
+    if (filling?.composition) addPanelDetail(THREE, kozijnGroup, panelDetailPaths(job.rect, filling.composition), z - thickness/2 - .3);
     if (ventilation) {
       const slats = Math.max(2, Math.min(8, Math.floor(r.height / 90)));
       const slatMat = new THREE.MeshStandardMaterial({ color: 0x6B7178, roughness: 0.5, metalness: 0.3 });
@@ -1271,15 +1496,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
         const top = r.y + i*r.height/(slats+1)-4;
         if (panel) {
           const strip = clipByLine(clipByLine(insetPolygon(panel, 6), 0,-1,-top),0,1,top+8);
-          addSlab(strip, [], z+thickness/2, 6, slatMat, "panel");
+          addSlab(strip, [], z-thickness/2-6, 6, slatMat, "panel");
         } else kozijnGroup.add(tag(makeBox({ x: r.x+6, y: top, width: Math.max(1,r.width-12), height: 8 },
-          6, slatMat, z + thickness/2 + 3), "panel"));
+          6, slatMat, z - thickness/2 - 3), "panel"));
       }
     }
   }
 
   if (typeof f.material === "object" || f.material === "wood_aluminum") {
-    for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, frameDepth - frameInner + .5);
+    for (const ornament of kozijn.ornaments || []) addOrnament(THREE, kozijnGroup, ornament, -frameInner - .5);
   }
   // Roeden (#17): each bar a strip on the glass, stretch by stretch along
   // its centre line; it stands out a little on both faces of the pane.
@@ -1302,7 +1527,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   }
 
   // Ornamental parts (#17): each a block on the face of the frame that the
-  // ornaments are on (+Z, in front of the wall), standing out from it by its
+  // ornaments are on (−Z, in front of the wall), standing out from it by its
   // thickness. A part that lies wholly beside the frame (a cap above, an apron
   // below) reaches back to the wall, so it does not float in front of it.
   for (const part of kozijn.trimParts || []) {
@@ -1311,8 +1536,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     for (const r of trimRects(part, f)) {
       if (!(r.width > 0 && r.height > 0)) continue;
       const beside = r.x + r.width <= 0 || r.x >= f.outerWidth || r.y + r.height <= 0 || r.y >= f.outerHeight;
-      const depth = beside ? frameDepth + t : t;
-      kozijnGroup.add(tag(makeBox(r, depth, frameMat, frameInner + t - depth / 2), "trim-part"));
+      const depth = beside && kozijn.interior && f.profile?.id==="ofs-binnen-56" ? t+10 : t;
+      kozijnGroup.add(tag(makeBox(r, depth, frameMat, -frameInner - t + depth / 2), "trim-part"));
     }
   }
   // Snijwerk (#17): the lines of each motif just in front of the face it is
@@ -1320,7 +1545,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   for (const carved of geometry.carvings || []) {
     const carving = kozijn.carvings?.[carved.index];
     const part = carving?.on === "trim" ? kozijn.trimParts?.[carving.index] : null;
-    const z = frameInner + (part?.thicknessMm || 0) + 0.6;
+    const z = -frameInner - (part?.thicknessMm || 0) - 0.6;
     const points = [];
     for (const line of carved.lines) {
       for (let i = 1; i < line.length; i++) {
@@ -1333,7 +1558,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
     const material = new THREE.LineBasicMaterial({ color: carved.technique === "cut_out" ? 0x2b2418 : 0x6b5a3a });
     kozijnGroup.add(tag(new THREE.LineSegments(lines, material), "carving"));
   }
-  addHardware(THREE,kozijnGroup,cells,frameInner,frameDepth);
+  if(!doorDetail&&!berdu&&!provix) addHardware(THREE,kozijnGroup,cells.filter(job=>!isLiftBay(job)),frameInner,frameDepth);
   const stop = geometry.perimeterStop;
   if (stop?.thicknessMm > 0) {
     addSlab(contourPoints(stop.outer), [contourPoints(stop.inner)],
@@ -1343,17 +1568,63 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles) {
   // Four wall returns leave a real opening, also when orbiting to the exterior.
   const wallMat = new THREE.MeshStandardMaterial({ color: 0xd0c8b8, roughness: 0.9 });
   const outer = geometry.outerRect || { x: 0, y: 0, width: f.outerWidth, height: f.outerHeight };
-  const wallDepth = 300;
-  const strips = [
-    { x: outer.x-300, y: outer.y-200, width: outer.width+600, height: 200 },
-    { x: outer.x-300, y: outer.y+outer.height, width: outer.width+600, height: 200 },
-    { x: outer.x-300, y: outer.y, width: 300, height: outer.height },
-    { x: outer.x+outer.width, y: outer.y, width: 300, height: outer.height },
-  ];
+  const wallDepth = kozijn.interior ? (berdu?80:f.profile?.id==="ofs-binnen-56"?70:frameDepth) : 300;
+  const wallStart = kozijn.interior ? -wallDepth/2 : -frameInner;
+  const wall=f.aansluiting?.wall;
+  const wallEdges=[];
+  if(!curve&&!polygonDay){
+    for(let i=0;i<4;i++){
+      const section=aansluitDoorsnede(kozijn,i,{profiles:profileList});
+      wallEdges.push(section);
+      const shapes=section.shapes.filter(p=>["carrier","lat","folie","finish"].includes(p.kind));
+      for(const sh of shapes){
+        const foil=sh.kind==="folie";
+        const mat=new THREE.MeshStandardMaterial({color:foil?0xba4330:sh.kind==="finish"?0x81b8a7:0xc8995a});
+        const a=sh.points.map(([x,y])=>[[x,y],[-x,y],[y,x],[-y,x]][i]);
+        const pieces=foil?a.slice(1).map((p,j)=>[a[j],p]):[a];
+        for(const points of pieces){
+          const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+          const u=Math.min(...xs),v=Math.min(...zs),t=Math.max(.6,Math.max(...xs)-u),d=Math.max(.6,Math.max(...zs)-v);
+          const rect=i<2?{x:i?outer.width-u-t:u,y:0,width:t,height:outer.height}:{x:0,y:i===2?u:outer.height-u-t,width:outer.width,height:t};
+          kozijnGroup.add(tag(makeBox(rect,d,mat,v+d/2-frameInner),foil?"folie":sh.kind==="finish"?"finish":"carrier"));
+        }
+      }
+    }
+  }
+  const layers=[];
+  if(wall?.outerLeafMm>0 || wall?.innerLeafMm>0 || wall?.insulationMm>0){
+    const start=-frameInner-(wall.neggeMm||0);
+    const inner=start+(wall.outerLeafMm||0)+(wall.cavityMm||0);
+    const insulation=Math.min(wall.insulationMm||0,wall.cavityMm||0);
+    if(wall.outerLeafMm>0)layers.push([start,wall.outerLeafMm,wallMat,"outerLeaf"]);
+    if(wall.innerLeafMm>0)layers.push([inner,wall.innerLeafMm,new THREE.MeshStandardMaterial({color:0xbac2ca}),"innerLeaf"]);
+    if(insulation>0) layers.push([inner-insulation,insulation,new THREE.MeshStandardMaterial({color:0xe7c779}),"insulation"]);
+  }else layers.push([wallStart,wallDepth,wallMat]);
+  for(const [z0,d,mat,kind] of layers){
   if (curve || polygonDay) {
     const x0 = outer.x-300, x1 = outer.x+outer.width+300, y0 = outer.y-200, y1 = outer.y+outer.height+200;
-    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], -wallDepth-frameInner, wallDepth, wallMat, "wall");
-  } else for (const strip of strips) kozijnGroup.add(tag(makeBox(strip, wallDepth, wallMat, -wallDepth/2-frameInner), "wall"));
+    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], z0,d,mat,"wall");
+  } else {
+    const start=z0+frameInner;
+    const edges=wallEdges.map(s=>s.bands?.[kind]||wallBands(start,d,s.gaps?.innerLeaf||0));
+    for(const part of wallStrips(outer,edges,start,start+d)){
+      kozijnGroup.add(tag(makeBox(part.rect,part.d,mat,part.z-frameInner+part.d/2),"wall"));
+    }
+  }
+  }
 
+  paintMeshes(THREE,kozijnGroup,kozijn,cells);
+  if(highlightStock){
+    const accents=new Map();
+    kozijnGroup.traverse(mesh=>{
+      const role=mesh.userData.role;
+      if(!mesh.isMesh||!["sash","door","bead"].includes(role))return;
+      if(!accents.has(role)){
+        const color=role==="bead"?0xffde89:0xe98b38;
+        accents.set(role,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:0.36,roughness:.65}));
+      }
+      mesh.material=accents.get(role);
+    });
+  }
   return kozijnGroup;
 }

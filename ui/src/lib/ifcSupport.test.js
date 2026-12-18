@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ifcPreflight, ifcStructuralBlocker, needsLod200 } from "./ifcSupport.js";
+import { ifcPreflight, ifcStructuralBlocker } from "./ifcSupport.js";
 
 const fixed = { mark: "K01", frame: { shape: { shapeType: "rectangular" } }, cells: [{ panelType: "fixed_glass" }] };
 const turn = { mark: "K02", frame: { shape: { shapeType: "rectangular" } }, cells: [{ panelType: "turn_tilt" }] };
@@ -19,24 +19,12 @@ test("vrije indeling is blocked before the dialog and names the way out", () => 
   assert.match(r.message, /Terug naar raster/);
 });
 
-test("non-rectangular shape is blocked", () => {
-  assert.ok(ifcStructuralBlocker(arched));
-  assert.equal(ifcPreflight([arched], "200").ok, false);
+test("modeluitvoer behoudt de boog en LOD 300 bij draaiende delen",()=>{
+  assert.equal(ifcStructuralBlocker(arched),null);
+  for (const shapeType of ["arched","round","elliptical","polygon","triangle","trapezoid","arched_trapezoid"]){
+    const r=ifcPreflight([{...arched,frame:{shape:{shapeType}}},turn,{...turn,cells:[{panelType:"door"}]}],"300");
+    assert.deepEqual([r.ok,r.lod,r.downgraded],[true,"300",false]);
+  }
 });
-
-test("LOD 300 with operable parts falls back to 200 with a notice when allowed", () => {
-  assert.ok(needsLod200(turn));
-  const r = ifcPreflight([turn], "300", { allowLodFallback: true });
-  assert.deepEqual([r.ok, r.lod, r.downgraded], [true, "200", true]);
-  assert.match(r.message, /LOD 200/);
-});
-
-test("LOD 300 with operable parts is refused with advice when fallback is off", () => {
-  const r = ifcPreflight([turn], "300");
-  assert.equal(r.ok, false);
-  assert.match(r.message, /kies LOD 200/);
-});
-
-test("LOD 200 never needs a fallback", () => {
-  assert.equal(ifcPreflight([turn], "200").downgraded, false);
-});
+test("een aanbouw blijft geblokkeerd",()=>assert.equal(ifcPreflight([{...fixed,extensions:[{}]}],"300").ok,false));
+test("LOD 200 blijft beschikbaar",()=>assert.equal(ifcPreflight([turn],"200").lod,"200"));

@@ -1,0 +1,327 @@
+//! An IFC mark owns one editable design and one or more immutable source references.
+use crate::{
+    import::ifc_import::IfcCandidate,
+    kozijn::{Kozijn, PanelType, Placement, Project},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use uuid::Uuid;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Instance {
+    pub id: Uuid,
+    pub guid: String,
+    pub tag: String,
+    pub level: String,
+    pub placement: Placement,
+    pub origin: Placement,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Measure {
+    pub width: f64,
+    pub height: f64,
+    pub depth: f64,
+    pub layout: Option<crate::layout::VakNode>,
+    pub orientation: Option<f64>,
+    pub face: Option<f64>,
+    pub offset: [f64; 3],
+    pub columns: Vec<f64>,
+    pub column_widths: Vec<f64>,
+    pub component_ids: Vec<u32>,
+    pub rows: Vec<f64>,
+    pub panels: Vec<String>,
+    pub signature: String,
+    pub note: String,
+}
+pub fn instances(k: &Kozijn) -> Result<Vec<Instance>, String> {
+    let Some(raw) = k.studio.get("ifcInstances") else {
+        return Ok(vec![]);
+    };
+    let a: Vec<Instance> = serde_json::from_value(raw.clone()).map_err(|e| e.to_string())?;
+    if a.is_empty()
+        || a[0].id != k.id
+        || a.iter()
+            .any(|i| crate::ifc_guid::uuid_to_ifc_guid(&i.id) != i.guid)
+    {
+        return Err("Ongeldige IFC-merkkoppeling".into());
+    }
+    Ok(a)
+}
+pub fn count(k: &Kozijn) -> usize {
+    k.studio["ifcInstances"]
+        .as_array()
+        .map_or(1, |a| a.len().max(1))
+}
+pub fn expand(frames: &[Kozijn]) -> Result<Vec<Kozijn>, String> {
+    let mut out = vec![];
+    for k in frames {
+        let a = instances(k)?;
+        if a.is_empty() {
+            out.push(k.clone());
+            continue;
+        }
+        for i in a {
+            let mut copy = k.at_instance(i.id, i.placement.clone());
+            copy.studio["ifcInstances"] = json!([i]);
+            out.push(copy)
+        }
+    }
+    Ok(out)
+}
+pub fn detach(p: &mut Project, id: Uuid, which: Uuid, mark: &str) -> Result<Uuid, String> {
+    let mark = mark.trim();
+    if mark.is_empty() || p.kozijnen.iter().any(|k| k.mark.eq_ignore_ascii_case(mark)) {
+        return Err("Kies een nieuw, uniek merk".into());
+    }
+    let k = p
+        .kozijnen
+        .iter_mut()
+        .find(|k| k.id == id)
+        .ok_or("Merk ontbreekt")?;
+    let mut list = instances(k)?;
+    if list.len() < 2 {
+        return Err("Laatste exemplaar kan niet worden losgekoppeld".into());
+    }
+    let i = list.remove(
+        list.iter()
+            .position(|v| v.id == which)
+            .ok_or("Exemplaar ontbreekt")?,
+    );
+    let mut n = k.at_instance(i.id, i.placement.clone());
+    n.mark = mark.to_owned();
+    n.studio["ifcInstances"] = json!([i]);
+    *k = k.at_instance(list[0].id, list[0].placement.clone());
+    k.studio["ifcInstances"] = json!(list);
+    p.kozijnen.push(n);
+    Ok(which)
+}
+fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance), String> {
+    let mut source = c.clone();
+    let measured = m.width > 0. && m.height > 0.;
+    if measured {
+        source.width = Some(m.width.round());
+        source.height = Some(m.height.round());
+    }
+    let mut k = source.to_kozijn(order)?;
+    let origin = k.placement.clone();
+    if measured {
+        let [x, y, z] = m.offset;
+        k.placement.orientation = m.orientation.unwrap_or(origin.orientation);
+        if let Some(face) = m.face.filter(|v| (20.0..=140.).contains(v)) {
+            k.frame.frame_width = face.round();
+            k.fit_grid_to_frame();
+        }
+        let (s, co) = k.placement.orientation.to_radians().sin_cos();
+        k.placement.x += co * x - s * y;
+        k.placement.y += s * x + co * y;
+        k.placement.z += z;
+        if (30.0..=500.).contains(&m.depth) {
+            k.frame.frame_depth = m.depth.round()
+        }
+    }
+    if m.rows.len() > 20 || m.columns.len() > 20 {
+        return Err("Te veel vakken".into());
+    }
+    for (horizontal, bars) in [(false, &m.columns), (true, &m.rows)] {
+        for &pos in bars {
+            k.add_divider_in_elevation(horizontal, pos)
+        }
+    }
+    if k.cells.len() != (m.rows.len() + 1) * (m.columns.len() + 1) {
+        return Err(format!("{}: controleer vakmaten", c.tag));
+    }
+    if !m.column_widths.is_empty() {
+        if m.column_widths.len()!=m.columns.len() {
+            return Err("Aantal stijlen klopt niet".into());
+        }
+        let mut start = k.frame.frame_width;
+        for (index, (&center, &width)) in m.columns.iter().zip(&m.column_widths).enumerate() {
+            let span = center - width / 2. - start;
+            if !(20.0..=200.).contains(&width) || !span.is_finite() || span <= 0. {
+                return Err("Ongeldige stijlbreedte of vakmaat".into());
+            }
+            k.grid.columns[index].size = span;
+            k.grid.columns[index+1].divider_width = Some(width);
+            start = center + width / 2.;
+        }
+        let span = k.frame.outer_width - k.frame.frame_width - start;
+        if span <= 0. { return Err("Onvoldoende ruimte naast de stijl".into()); }
+        k.grid.columns.last_mut().unwrap().size = span;
+    }
+    if !m.panels.is_empty() {
+        if k.cells.len() != m.panels.len() {
+            return Err("Vakverdeling is gewijzigd".into());
+        }
+        k.studio["cells"] = json!({});
+        for (j, (cell, code)) in k.cells.iter_mut().zip(&m.panels).enumerate() {
+            let t = match code.split(':').next().unwrap_or("") {
+                "door" => PanelType::Door,
+                "turn" => PanelType::Turn,
+                "turn_tilt" => PanelType::TurnTilt,
+                "tilt" => PanelType::Tilt,
+                "sliding" => PanelType::Sliding,
+                "panel" => PanelType::Panel,
+                _ => PanelType::FixedGlass,
+            };
+            let direction = if code.ends_with(":outward") {
+                Some(crate::kozijn::OpeningDirection::Outward)
+            } else if code.ends_with(":inward") {
+                Some(crate::kozijn::OpeningDirection::Inward)
+            } else { cell.opening_direction };
+            cell.change_panel_opening(t, direction, &k.frame);
+            if let Some(side) = code
+                .split(':')
+                .nth(1)
+                .filter(|v| matches!(*v, "left" | "right"))
+            {
+                k.studio["cells"][j.to_string()] = json!({"hinge":side});
+            }
+        }
+    }
+    k.recovered_from_ifc = true;
+    k.layout = m.layout.clone();
+    k.studio["ifcReview"] = json!(m.note);
+    let i = Instance {
+        id: k.id,
+        guid: c.guid.clone(),
+        tag: c.tag.clone(),
+        level: c.level.clone(),
+        placement: k.placement.clone(),
+        origin,
+    };
+    Ok((k, i))
+}
+pub fn import(
+    p: &mut Project,
+    candidates: &[IfcCandidate],
+    selection: &[(String, i8)],
+    measures: &std::collections::HashMap<String, Measure>,
+    path: &str,
+) -> Result<Uuid, String> {
+    let mut seen = std::collections::HashSet::new();
+    for k in &p.kozijnen {
+        seen.insert(k.id);
+        for i in instances(k)? {
+            seen.insert(i.id);
+        }
+    }
+    let mut groups = Vec::<(Value, Kozijn, Vec<Instance>)>::new();
+    // A selected assembly owns its nested windows and doors, even if a
+    // client submitted the individual rows before the assembly.
+    let selected: std::collections::HashSet<_> = selection.iter().map(|(g,_)| g).collect();
+    let included: std::collections::HashSet<_> = candidates.iter()
+        .filter(|c| selected.contains(&c.guid) && measures.contains_key(&c.guid))
+        .flat_map(|c| c.children.iter().chain(&measures[&c.guid].component_ids).copied()).collect();
+    for (guid, order) in selection {
+        let c = candidates
+            .iter()
+            .find(|c| &c.guid == guid)
+            .ok_or("Selectie ontbreekt in IFC")?;
+        if included.contains(&c.express_id) { continue; }
+        let m = measures.get(guid).cloned().unwrap_or_default();
+        let (k, i) = build(c, *order, &m)?;
+        if !seen.insert(k.id) {
+            return Err("Dubbel GlobalId in project".into());
+        }
+        let key = json!([
+            c.kind,
+            c.type_name,
+            c.material,
+            c.interior,
+            c.operation,
+            k.frame.outer_width,
+            k.frame.outer_height,
+            m.depth,
+            m.columns,
+            m.rows,
+            m.panels,
+            m.signature,
+            if *order != 0 { Some(&c.layers) } else { None },
+            order
+        ]);
+        if !m.signature.is_empty() {
+            if let Some(g) = groups.iter_mut().find(|g| g.0 == key) {
+                g.2.push(i);
+                continue;
+            }
+        }
+        groups.push((key, k, vec![i]))
+    }
+    let first = groups.first().ok_or("Geen selectie")?.1.id;
+    for (_, mut k, list) in groups {
+        if list.len() > 1 && !k.name.is_empty() {
+            k.name = k.name.trim_end_matches(&format!(":{}", k.mark)).to_owned()
+        }
+        k.studio["ifcSource"] = json!(path);
+        k.studio["ifcInstances"] = json!(list);
+        p.add_new_kozijn(k);
+    }
+    Ok(first)
+}
+
+#[test]
+fn import_edit_and_split_preserve_references() {
+    let mut p = Project::new("Test", "P");
+    let mut rows = vec![];
+    let mut sel = vec![];
+    let mut measures = std::collections::HashMap::new();
+    for (index, side) in ["left", "left", "right"].iter().enumerate() {
+        let guid = crate::ifc_guid::uuid_to_ifc_guid(&Uuid::from_u128(0x1234+index as u128));
+        let c = IfcCandidate {
+            express_id: index as u32 + 1,
+            children: vec![],
+            guid: guid.clone(),
+            name: "Deur".into(),
+            kind: "Deur".into(),
+            tag: format!("D{index}"),
+            type_name: "D".into(),
+            operation: String::new(),
+            material: String::new(),
+            interior: true,
+            level: String::new(),
+            width: Some(1000.),
+            height: Some(2510.),
+            layers: vec![],
+            placement: Some(Placement {
+                x: 1300. * index as f64,
+                z: -130.,
+                ..Default::default()
+            }),
+        };
+        rows.push(c);
+        sel.push((guid.clone(), 0));
+        measures.insert(
+            guid,
+            Measure {
+                signature: "a".into(),
+                width: 988.1,
+                height: 2379.9,
+                panels: vec![format!("door:{side}")],
+                offset: [0., 0., 130.],
+                ..Default::default()
+            },
+        );
+    }
+    let first = import(&mut p, &rows, &sel, &measures, "test.ifc").unwrap();
+    assert_eq!(p.kozijnen.len(), 2);
+    assert_eq!(count(&p.kozijnen[0]), 2);
+    assert_eq!(p.kozijnen[0].frame.outer_height, 2380.);
+    p.kozijnen[0].frame.color_outside = "RAL6009".into();
+    assert!(detach(&mut p, first, first, "D2").is_err());
+    detach(&mut p, first, first, "Solo").unwrap();
+    let mut out = expand(&p.kozijnen).unwrap();
+    out.sort_by_key(|k| k.placement.x as i32);
+    assert_eq!(out.len(), 3);
+    let mut parts = std::collections::HashSet::new();
+    for k in &out {
+        for i in 0..10 { assert!(parts.insert(k.legacy_part_id(i))); }
+    }
+    for (k, c) in out.iter().zip(&rows) {
+        assert_eq!(crate::ifc_guid::uuid_to_ifc_guid(&k.id), c.guid);
+        assert_eq!(k.placement.z, 0.);
+    }
+    assert_eq!(out[0].mark, "Solo");
+    assert_eq!(out[1].frame.color_outside, "RAL6009");
+    assert!(import(&mut p, &rows, &sel, &measures, "test.ifc").is_err());
+}

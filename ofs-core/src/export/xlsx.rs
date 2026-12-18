@@ -59,6 +59,7 @@ pub fn generate_kozijnstaat_xlsx(project: &Project, output_path: &str) -> Result
         "Beglazing",
         "Kleur binnen",
         "Kleur buiten",
+        "Aantal",
     ];
 
     for (col, header) in headers.iter().enumerate() {
@@ -124,12 +125,13 @@ pub fn generate_kozijnstaat_xlsx(project: &Project, output_path: &str) -> Result
             .map_err(|e| e.to_string())?;
         ws.write_string_with_format(row, 10, &frame.color_inside, &dfmt)
             .map_err(|e| e.to_string())?;
+        ws.write_number_with_format(row,12,crate::ifc_marks::count(kozijn) as f64,&dfmt_c).map_err(|e|e.to_string())?;
         ws.write_string_with_format(row, 11, &frame.color_outside, &dfmt)
             .map_err(|e| e.to_string())?;
     }
 
     // Set column widths
-    let widths = [10.0, 15.0, 12.0, 12.0, 15.0, 10.0, 10.0, 10.0, 25.0, 15.0, 12.0, 12.0];
+    let widths = [10.0, 15.0, 12.0, 12.0, 15.0, 10.0, 10.0, 10.0, 25.0, 15.0, 12.0, 12.0, 10.0];
     for (col, w) in widths.iter().enumerate() {
         ws.set_column_width(col as u16, *w)
             .map_err(|e| e.to_string())?;
