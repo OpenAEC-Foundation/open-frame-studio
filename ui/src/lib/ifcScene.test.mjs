@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyse, assemblyOwners } from "./ifcScene.js";
+import { analyse, assemblyOwners, selectionRows } from "./ifcScene.js";
 import { labelRows } from "./barcode.js";
 const c={placement:{x:0,y:0,z:-130,orientation:0},kind:"Deur",operation:"SINGLE_SWING_LEFT"};
 const box=(id,x,z,X,Z,extra={})=>({id,xyz:[x/1000,z/1000,0,X/1000,Z/1000,.114],idx:[],...extra});
@@ -36,4 +36,19 @@ test("Nested sash and glass share the frame selection, adjacent frames stay sepa
   for(const id of [1,2,3,4])assert.equal(owners.get(id),frame);
   assert.equal(owners.get(5),neighbour);
  }
+});
+
+test("IFC selection has one searchable row per assembly, with fallback for an invalid parent",()=>{
+ const frame={expressId:1,tag:"K",kind:"Vliesgevel",children:[2,3],m:{panels:["door:left"]}};
+ const leaf={expressId:2,tag:"D",kind:"Deur",children:[3]};
+ const symbol={expressId:3,tag:"S",kind:"Raam",children:[]};
+ const neighbour={expressId:4,tag:"N",kind:"Raam",children:[]};
+ const rows=selectionRows([symbol,leaf,frame,neighbour],()=>true);
+ assert.deepEqual(rows.map(r=>r.tag),["K","N"]);
+ assert.deepEqual(rows[0].tags,["D","S"]);
+ assert.equal(rows[0].label,"Kozijn met deur");
+ const sash=selectionRows([{...frame,children:[9],m:{panels:["turn_tilt:"]}}],()=>true,[{id:9,tag:"T",fill:true}]);
+ assert.deepEqual(sash[0].tags,["T"]);
+ assert.equal(sash[0].label,"Kozijn met raam");
+ assert.deepEqual(selectionRows([{...frame,m:null},leaf,symbol],()=>true).map(r=>r.tag),["D"]);
 });

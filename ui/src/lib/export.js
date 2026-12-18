@@ -286,9 +286,7 @@ export async function importIfcFile() {
   const result = await api("import_ifc_file", { filePath: path });
   if (importUnavailable(result)) return;
   const parsed = typeof result === "string" ? JSON.parse(result) : result;
-  const assemblies = parsed.assemblies?.length ?? 0;
-  const parts = parsed.assemblies?.reduce((sum, assembly) => sum + (assembly.parts?.length ?? 0), 0) ?? 0;
-  toast.success(`IFC gelezen: ${parsed.windows?.length ?? 0} ramen, ${parsed.doors?.length ?? 0} deuren, ${assemblies} samenstellingen, ${parts} onderdelen.`);
+  toast.success("IFC gelezen. Kozijnen en bijbehorende onderdelen worden samengevoegd.");
   return {...parsed,filePath:path};
 }
 

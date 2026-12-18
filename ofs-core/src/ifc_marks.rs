@@ -185,11 +185,18 @@ pub fn import(
         }
     }
     let mut groups = Vec::<(Value, Kozijn, Vec<Instance>)>::new();
+    // A selected assembly owns its nested windows and doors, even if a
+    // client submitted the individual rows before the assembly.
+    let selected: std::collections::HashSet<_> = selection.iter().map(|(g,_)| g).collect();
+    let included: std::collections::HashSet<_> = candidates.iter()
+        .filter(|c| selected.contains(&c.guid) && measures.contains_key(&c.guid))
+        .flat_map(|c| c.children.iter().copied()).collect();
     for (guid, order) in selection {
         let c = candidates
             .iter()
             .find(|c| &c.guid == guid)
             .ok_or("Selectie ontbreekt in IFC")?;
+        if included.contains(&c.express_id) { continue; }
         let m = measures.get(guid).cloned().unwrap_or_default();
         let (k, i) = build(c, *order, &m)?;
         if !seen.insert(k.id) {

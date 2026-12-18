@@ -211,6 +211,61 @@ impl Relations {
         }
     }
 }
+// Some Revit exporters place a symbolic opening next to the physical leaf
+// instead of nesting it. Only bind an unrepresented symbol to one unique leaf.
+fn link_frame_components(rows: &mut [IfcCandidate], entities: &HashMap<u32, StepEntity>) {
+    let mut owners = HashMap::new();
+    for row in rows.iter() {
+        if let Some(place) = entities.get(&row.express_id).and_then(|e| link(e, 5)) {
+            owners.entry(place).and_modify(|id| *id = None).or_insert(Some(row.express_id));
+        }
+    }
+    let mut links = HashMap::<u32, Vec<u32>>::new();
+    let nested: std::collections::HashSet<_> = rows.iter().flat_map(|r| r.children.iter().copied()).collect();
+    for child in rows.iter().filter(|r| r.kind != "Vliesgevel" && !nested.contains(&r.express_id)) {
+        let Some(entity) = entities.get(&child.express_id) else { continue };
+        let parent = link(entity, 5).and_then(|p| entities.get(&p))
+            .filter(|p| p.class == "IFCLOCALPLACEMENT")
+            .and_then(|p| link(p, 0)).and_then(|p| owners.get(&p)).copied().flatten();
+        if let Some(id) = parent.filter(|id| *id != child.express_id && !child.children.contains(id)) {
+            links.entry(id).or_default().push(child.express_id);
+            continue;
+        }
+        if entity.attrs.get(6).map(String::as_str) != Some("$") || !child.children.is_empty() {
+            continue;
+        }
+        let Some(p) = child.placement.as_ref() else { continue };
+        let Some(w) = child.width else { continue };
+        let name = format!("{} {}", child.name, child.type_name).to_lowercase();
+        let kind = if name.contains("deur") || name.contains("door") { "Deur" }
+            else if name.contains("raam") || name.contains("window") { "Raam" }
+            else { continue };
+        let mut matches = rows.iter().filter(|leaf| {
+            if leaf.kind != kind || leaf.express_id == child.express_id
+                || leaf.width.is_none_or(|v| (v-w).abs()>1.)
+                || entities.get(&leaf.express_id).and_then(|e| link(e,6)).is_none() {
+                return false;
+            }
+            let Some(q) = &leaf.placement else { return false };
+            let (s,c) = q.orientation.to_radians().sin_cos();
+            let (x,y) = (p.x-q.x,p.y-q.y);
+            (p.orientation-q.orientation).to_radians().cos() > 0.99999
+                && (p.z-q.z).abs() <= 2. && (c*x+s*y).abs() <= 2. && (c*y-s*x).abs() <= 25.
+        });
+        if let (Some(leaf), None) = (matches.next(), matches.next()) {
+            links.entry(leaf.express_id).or_default().push(child.express_id);
+        }
+    }
+    if links.is_empty() { return; }
+    let mut tree = Relations::default();
+    for r in rows.iter() {
+        let mut children = r.children.clone();
+        children.extend(links.remove(&r.express_id).unwrap_or_default());
+        tree.children.insert(r.express_id, children);
+    }
+    for r in rows { r.children = tree.descendants(r.express_id); }
+}
+
 impl IfcCandidate {
     pub fn to_kozijn(&self, wall_order: i8) -> Result<crate::kozijn::Kozijn, String> {
         let id = crate::ifc_guid::ifc_guid_to_uuid(&self.guid).ok_or("Ongeldig GlobalId")?;
@@ -328,4 +383,27 @@ fn nested_sash_includes_glass_once_even_with_a_cyclic_reference() {
     relations.children.insert(2, vec![3, 4]);
     relations.children.insert(3, vec![1]);
     assert_eq!(relations.descendants(1), vec![2, 4, 3]);
+}
+
+#[test]
+fn symbolic_door_in_window_category_belongs_to_one_physical_frame() {
+    let source = "ISO-10303-21;HEADER;FILE_SCHEMA(('IFC4'));ENDSEC;DATA;
+ #1=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);
+ #2=IFCCURTAINWALL('A',$,'Kozijn',$,$,#6,$,'K',.NOTDEFINED.);
+ #3=IFCCARTESIANPOINT((0.,0.,0.));
+ #5=IFCAXIS2PLACEMENT3D(#3,$,$);
+ #6=IFCLOCALPLACEMENT($,#5);
+ #7=IFCDOOR('D',$,'Deur',$,$,#6,#20,'D',2212.,814.,$,$,$);
+ #8=IFCRELAGGREGATES('R',$,$,$,#2,(#7));
+ #9=IFCCARTESIANPOINT((0.,12.,0.));
+ #10=IFCAXIS2PLACEMENT3D(#9,$,$);
+ #11=IFCLOCALPLACEMENT($,#10);
+ #12=IFCWINDOW('S',$,'BU deur 90gr rechts',$,$,#11,$,'S',868.,814.,$,$,$);
+ #20=IFCPRODUCTDEFINITIONSHAPE($,$,());
+ ENDSEC;END-ISO-10303-21;";
+    let children = |s: &str| parse_ifc_text(s).unwrap().candidates.remove(0).children;
+    assert_eq!(children(source), vec![7,12]);
+    assert_eq!(children(&source.replace("0.,12.,0.", "500.,12.,0.")), vec![7]);
+    assert_eq!(children(&source.replace("#11,$,", "#11,#20,")), vec![7]);
+    assert_eq!(children(&source.replace("868.,814.", "868.,714.")), vec![7]);
 }

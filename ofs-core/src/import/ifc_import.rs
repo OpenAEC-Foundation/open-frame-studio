@@ -185,6 +185,7 @@ pub fn parse_ifc_text(content: &str) -> Result<IfcImportResult, String> {
             return Err("IFC-import: dubbel GlobalId bij kozijn of onderdeel".into());
         }
     }
+    link_frame_components(&mut result.candidates, &entities);
     Ok(result)
 }
 

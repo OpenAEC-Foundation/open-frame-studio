@@ -7,7 +7,7 @@
  import {invoke} from "../../lib/tauri.js";
  import {importIfcFile,exportIfcPartsProject} from "../../lib/export.js";
  import {makeScene,ifcScene,occurrences,amount} from "../../lib/ifcSession.js";
- import {unsupported} from "../../lib/ifcScene.js";
+ import {unsupported,selectionRows} from "../../lib/ifcScene.js";
  import IfcModel from "./IfcModel.svelte";
  export let close,mode="import";
  let dialog,tab=mode,query="",ids=[],order=0,busy=false,error="",chosen="",newMark="",request=new AbortController();
@@ -17,7 +17,7 @@
  $: frames=$project?.kozijnen||[];
  $: source=$ifcScene?.projectId===$project?.id?$ifcScene:null;
  $: rows=tab==="import"?source?.rows||[]:frames;
- $: visible=rows.filter(c=>[c.name,c.kind,c.interior?"binnenkozijn":"",c.operation,c.typeName,c.tag,c.mark,c.material,c.level,...occurrences(c).map(i=>i.tag)].join(" ").toLowerCase().includes(query.toLowerCase()));
+ $: visible=rows.filter(c=>[c.name,c.kind,c.label,...(c.tags||[]),c.interior?"binnenkozijn":"",c.operation,c.typeName,c.tag,c.mark,c.material,c.level,...occurrences(c).map(i=>i.tag)].join(" ").toLowerCase().includes(query.toLowerCase()));
  $: picked=frames.filter(k=>ids.includes(k.id));
  $: marks=tab==="import"?ids:tab==="marks"?guid($currentKozijn):picked.flatMap(guid);
  $: allowed=tab==="import"?visible.filter(valid).map(c=>c.guid):frames.flatMap(guid);
@@ -37,8 +37,7 @@
     const m=scene.measures[c.guid];
     return {...c,width:Math.round(m?.width??c.width),height:Math.round(m?.height??c.height),m}
   });
-  const children=new Set(rows.filter(c=>c.m&&valid(c)).flatMap(c=>c.children));
-  ifcScene.set({...scene,projectId:$project.id,path:parsed.filePath,rows:rows.filter(c=>!children.has(c.expressId)&&(c.kind!=="Vliesgevel"||c.m))});
+  ifcScene.set({...scene,projectId:$project.id,path:parsed.filePath,rows:selectionRows(rows,valid,scene.parts)});
   ids=[];query="";
  }
  function toggle(id){ids=ids.includes(id)?ids.filter(i=>i!==id):[...ids,id]}
@@ -75,7 +74,7 @@
  {#if tab==="import"}
   <button onclick={()=>run(load)}>IFC openen</button>
   <select bind:value={order} aria-label="Wandlagen"><option value={0}>Geen wandlagen overnemen</option><option value={1}>Eerste laag buitenblad</option><option value={-1}>Laatste laag buitenblad</option></select>
-  <p>Klik in het model of vink de lijst aan. Controleer vakken, scharnierzijde en laagvolgorde.</p>
+  <p>Selecteer het hele kozijn inclusief ramen en deuren. Controleer vakken, scharnierzijde en laagvolgorde.</p>
  {:else if tab==="marks"}
   <p>Alle exemplaren van het gekozen merk lichten op in het bronmodel. Bewerk het merk in de 2D-editor.</p>
  {:else}
@@ -92,7 +91,8 @@
  {@const id=tab==="import"?c.guid:c.id}
  <label class:on={ids.includes(id)}><input type="checkbox" disabled={tab==="import"&&!valid(c)} checked={ids.includes(id)} onchange={()=>toggle(id)}/>
  {#if tab==="import"}
- <b>{c.tag||c.name} · {c.kind}</b> {c.interior?"binnen":""} · {c.width||"?"} × {c.height||"?"} mm
+ <b>{c.tag||c.name} · {c.label}</b> {c.interior?"binnen":""} · {c.width||"?"} × {c.height||"?"} mm
+ {#if c.tags.length}<small>Inbegrepen in dit merk · {c.tags.join(", ")}</small>{/if}
  <small>{c.level} · {c.typeName||c.name} · {c.operation}</small>
  <small>{c.m?"Geometrie · "+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>
  {#if c.layers.length}<small>{c.layers.map(([n,d])=>n+" "+Math.round(d)+" mm").join(" / ")}</small>{/if}

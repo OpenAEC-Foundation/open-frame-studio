@@ -1,4 +1,4 @@
-# Open Frame Studio v2026.51.15
+# Open Frame Studio v2026.51.16
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
@@ -48,6 +48,10 @@ Open Frame Studio is een desktopapp voor het tekenen, documenteren en uitwissele
 | **Hout-Aluminium** | Combinatieprofielen |
 
 ---
+
+## Changelog v2026.51.16 (2026-12-18)
+
+- Eén IFC-selectieregel per kozijn met bijbehorende ramen en deuren. Zoek ook op de nummers van de onderdelen. De import herkent gekoppelde plaatsingen en unieke symbolische deurverwijzingen zonder eigen geometrie.
 
 ## Changelog v2026.51.15 (2026-12-18)
 

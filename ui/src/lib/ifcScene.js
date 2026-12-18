@@ -126,6 +126,23 @@ export function assemblyOwners(rows){
  }
  return owner;
 }
+export function selectionRows(rows,valid,parts=[]){
+ const fills=new Map();
+ for(const p of parts)if(p.fill&&p.tag)fills.set(p.id,p.tag);
+ const byId=new Map(rows.map(c=>[c.expressId,c]));
+ const roots=rows.filter(c=>c.kind!=="Vliesgevel"||c.m);
+ const owners=assemblyOwners(roots.filter(valid));
+ return roots.filter(c=>!owners.has(c.expressId)||owners.get(c.expressId)===c).map(c=>{
+  const members=c.children.map(id=>byId.get(id)).filter(Boolean);
+  const tags=[...new Set(c.children.map(id=>byId.get(id)?.tag||fills.get(id)).filter(Boolean))];
+  const codes=c.m?.panels||[];
+  const door=c.kind==="Deur"||codes.some(v=>v.startsWith("door:"))||members.some(v=>v.kind==="Deur");
+  const sash=codes.some(v=>/^(turn|turn_tilt|tilt|sliding):/.test(v));
+  const label=door&&sash?"Kozijn met raam en deur":door?"Kozijn met deur":sash?"Kozijn met raam":
+    c.kind==="Raam"?"Raamkozijn":codes.length&&codes.every(v=>v.startsWith("fixed:"))?"Kozijn met vast glas":"Kozijn";
+  return {...c,tags,label};
+ });
+}
 export function readScene(api,m,rows){
  const owner=assemblyOwners(rows),parts=[],byId=new Map(),measures={};
  let bytes=0;
@@ -143,6 +160,7 @@ export function readScene(api,m,rows){
     for(let j=0,k=0;j<v.length;j+=6)for(let a=0;a<3;a++)xyz[k++]=t[a]*v[j]+t[a+4]*v[j+1]+t[a+8]*v[j+2]+t[a+12];
     const part={id,xyz,idx,guid:c?.guid,member:kind==='ifcmember',fill:/ifc(plate|window|door)/.test(kind)&&id!==c?.expressId,name:line?.Name?.value||'',op:line?.OperationType?.value||''};
     if(c){
+     if(part.fill)part.tag=line?.Tag?.value||"";
      const namedGlass=/glas|glazing|glass/i.test(part.name);
      part.role=part.member?'frame':(ref.color?.w<.8||namedGlass&&mesh.geometries.size()===1)?'glass':
        part.fill?'sash':'frame';
