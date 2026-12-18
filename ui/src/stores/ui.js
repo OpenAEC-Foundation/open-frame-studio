@@ -33,6 +33,15 @@ const savedTheme = getSetting("theme") || "light";
 applyTheme(savedTheme);
 export const theme = writable(savedTheme);
 
+// Profile sets (profielsets) are opt-in: off, a sjabloon only fills in the
+// profiles of a new kozijn, as before.
+export const profileSetsEnabled = writable(getSetting("profile_sets_enabled") === true);
+
+export function setProfileSetsEnabled(on) {
+  profileSetsEnabled.set(on);
+  saveSetting("profile_sets_enabled", on);
+}
+
 export function setTheme(id) {
   theme.set(id);
   applyTheme(id);

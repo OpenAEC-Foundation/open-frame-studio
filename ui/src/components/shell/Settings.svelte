@@ -1,7 +1,7 @@
 <script>
   import { _, locale, locales } from "svelte-i18n";
   import BlueprintIcon from "./BlueprintIcon.svelte";
-  import { showSettings, theme, setTheme, THEMES } from "../../stores/ui.js";
+  import { showSettings, theme, setTheme, THEMES, profileSetsEnabled, setProfileSetsEnabled } from "../../stores/ui.js";
   import { APP_VERSION } from "../../lib/version.js";
   import { isPlatformBuild } from "../../lib/tauri.js";
   import { openProjectLink } from "../../lib/shell-actions.js";
@@ -92,6 +92,12 @@
               {/each}
             </select>
           </label>
+          <label class="check">
+            <input type="checkbox" checked={$profileSetsEnabled}
+              onchange={(event) => setProfileSetsEnabled(event.currentTarget.checked)} />
+            <span>{$_('settings.profileSets')}</span>
+          </label>
+          <p class="setting-hint">{$_('settings.profileSetsHint')}</p>
         {:else if activePage.id === "appearance"}
           <label>
             <span>{$_('settings.theme')}</span>
@@ -141,6 +147,8 @@
   section { min-width: 0; padding: 20px; }
   h2 { margin-bottom: 16px; }
   label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 12px; }
+  label.check { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .setting-hint { margin: 4px 0 0; font-size: 11px; color: var(--text-muted); line-height: 1.4; }
   select { width: 100%; max-width: 240px; height: 32px; padding: 0 8px; border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); background: var(--bg-app); font-size: 12px; }
   .about { display: flex; align-items: center; gap: 12px; }
   .about strong { font: 600 14px var(--font-heading); }

@@ -4,6 +4,12 @@ use crate::profile::ProfileRef;
 
 /// A kozijn sjabloon (template) that defines all profiles for a complete frame.
 /// Equivalent to MatrixKozijn's "Merk Sjabloon" — one click assigns all profiles.
+///
+/// It is also the kozijn's profile set (profielset): a profile per member
+/// role — frame head / stiles / sill, mullion and transom, sash head / stiles
+/// / bottom rail. `Kozijn::apply_profile_set` assigns every role, and a
+/// kozijn that carries its set gives new dividers and sashes the set's
+/// profiles.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KozijnSjabloon {
@@ -30,6 +36,17 @@ pub struct KozijnSjabloon {
     pub raamhout_profile: ProfileRef,
     /// Deurhout (door wood, typically heavier)
     pub deurhout_profile: ProfileRef,
+
+    /// Sash head rail (bovenregel). `None` = the sash side profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raamhout_top_profile: Option<ProfileRef>,
+    /// Sash bottom rail (onderregel, e.g. with a water nose). `None` = the
+    /// sash side profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raamhout_bottom_profile: Option<ProfileRef>,
+    /// Door leaf bottom rail. `None` = the door side profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deurhout_bottom_profile: Option<ProfileRef>,
 
     // Accessories
     /// Glaslat (glass bead)
@@ -93,6 +110,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x17".into(), name: "Glaslat 17x17mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x100".into(), name: "Spouwlat 22x100mm".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset::default(),
             color_inside: "RAL9010".into(),
             color_outside: "RAL9010".into(),
@@ -116,6 +136,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x17".into(), name: "Glaslat 17x17mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x100".into(), name: "Spouwlat 22x100mm".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset::default(),
             color_inside: "RAL9010".into(),
             color_outside: "RAL9010".into(),
@@ -139,6 +162,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-17x28".into(), name: "Glaslat 17x28mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x120".into(), name: "Spouwlat 22x120mm".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset {
                 glass_type: "HR+++".into(),
                 thickness_mm: 36.0,
@@ -167,6 +193,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "deurhout-studie-114x67".into(), name: "Deurhout 114 × 67 mm (studie)".into() },
             glaslat_profile: ProfileRef { id: "glaslat-20x34-5".into(), name: "Glaslat 20x34,5mm".into() },
             spouwlat_profile: ProfileRef { id: "spouwlat-22x140".into(), name: "Spouwlat 22x140mm".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset {
                 glass_type: "Triple".into(),
                 thickness_mm: 44.0,
@@ -197,6 +226,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "veka-softline82".into(), name: "VEKA Softline 82 MD (deur)".into() },
             glaslat_profile: ProfileRef { id: "veka-softline82".into(), name: "VEKA glaslat (clip)".into() },
             spouwlat_profile: ProfileRef { id: "veka-softline82".into(), name: "n.v.t. (kunststof)".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset::default(),
             color_inside: "RAL9016".into(),
             color_outside: "RAL9016".into(),
@@ -220,6 +252,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "kommerling-88md".into(), name: "Kömmerling 88 MD (deur)".into() },
             glaslat_profile: ProfileRef { id: "kommerling-88md".into(), name: "Kömmerling glaslat (clip)".into() },
             spouwlat_profile: ProfileRef { id: "kommerling-88md".into(), name: "n.v.t. (kunststof)".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset {
                 glass_type: "Triple".into(),
                 thickness_mm: 44.0,
@@ -250,6 +285,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "reynaers-cs77-standard".into(), name: "Reynaers CS 77 (deur)".into() },
             glaslat_profile: ProfileRef { id: "reynaers-cs77-standard".into(), name: "Reynaers glaslat (klik)".into() },
             spouwlat_profile: ProfileRef { id: "reynaers-cs77-standard".into(), name: "n.v.t. (aluminium)".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset::default(),
             color_inside: "RAL9005".into(),
             color_outside: "RAL9005".into(),
@@ -273,6 +311,9 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
             deurhout_profile: ProfileRef { id: "schuco-aws75si-plus".into(), name: "Schüco AWS 75.SI+ (deur)".into() },
             glaslat_profile: ProfileRef { id: "schuco-aws75si-plus".into(), name: "Schüco glaslat (klik)".into() },
             spouwlat_profile: ProfileRef { id: "schuco-aws75si-plus".into(), name: "n.v.t. (aluminium)".into() },
+            raamhout_top_profile: None,
+            raamhout_bottom_profile: None,
+            deurhout_bottom_profile: None,
             default_glazing: GlazingPreset {
                 glass_type: "Triple".into(),
                 thickness_mm: 44.0,
@@ -289,6 +330,23 @@ pub fn builtin_sjablonen() -> Vec<KozijnSjabloon> {
     ]
 }
 
+impl KozijnSjabloon {
+    /// Head and bottom rail profiles the set gives a sash (`None` = the
+    /// sash's side profile).
+    pub fn sash_rail_profiles(&self, door: bool) -> (Option<&ProfileRef>, Option<&ProfileRef>) {
+        if door {
+            (None, self.deurhout_bottom_profile.as_ref())
+        } else {
+            (self.raamhout_top_profile.as_ref(), self.raamhout_bottom_profile.as_ref())
+        }
+    }
+}
+
+/// A built-in sjabloon by id, `None` when there is no such sjabloon.
+pub fn find_builtin_sjabloon(id: &str) -> Option<KozijnSjabloon> {
+    builtin_sjablonen().into_iter().find(|s| s.id == id)
+}
+
 /// Get a sjabloon by id, falling back to the default (standaard 67mm)
 pub fn get_sjabloon(id: &str) -> KozijnSjabloon {
     builtin_sjablonen()
@@ -300,4 +358,168 @@ pub fn get_sjabloon(id: &str) -> KozijnSjabloon {
 /// Get the default sjabloon
 pub fn default_sjabloon() -> KozijnSjabloon {
     get_sjabloon("standaard-67-meranti")
+}
+
+#[cfg(test)]
+mod profile_set_tests {
+    use super::*;
+    use crate::kozijn::{Kozijn, PanelType};
+    use crate::production::{compute_production_data, MemberType};
+    use crate::validation::{validate, ValidationError};
+
+    fn pr(id: &str) -> ProfileRef {
+        ProfileRef { id: id.into(), name: format!("{id} naam") }
+    }
+
+    /// A timber set whose frame sill and sash bottom rail differ from the
+    /// sides, like WinMaster's profile sets.
+    fn set_with_rails() -> KozijnSjabloon {
+        let mut set = default_sjabloon();
+        set.id = "custom-mser".into();
+        set.name = "MSER".into();
+        set.stijl_profile = pr("karmi-sivu");
+        set.bovendorpel_profile = pr("karmi-yla");
+        set.onderdorpel_profile = pr("karmi-ala");
+        set.tussenstijl_profile = pr("valikarmi-pysty");
+        set.tussendorpel_profile = pr("valikarmi-vaaka");
+        set.raamhout_profile = pr("puite-sivu");
+        set.raamhout_top_profile = Some(pr("puite-yla"));
+        set.raamhout_bottom_profile = Some(pr("puite-ala"));
+        set
+    }
+
+    fn two_lights() -> Kozijn {
+        let mut k = Kozijn::new("K", "K01", 1600.0, 1400.0);
+        k.add_column(800.0);
+        let frame = k.frame.clone();
+        k.cells[0].change_panel_type(PanelType::TurnTilt, &frame);
+        k
+    }
+
+    #[test]
+    fn a_sjabloon_alone_does_not_bind_the_kozijn_to_a_set() {
+        // Profile sets are opt-in: a kozijn built from a sjabloon keeps no
+        // set, so new dividers and sashes behave as before.
+        let mut k = Kozijn::new_with_sjabloon("K", "K01", 1600.0, 1400.0, &set_with_rails());
+        assert!(k.frame.profile_set.is_none());
+        k.add_column(800.0);
+        assert_eq!(k.grid.columns[1].divider_profile.as_ref().unwrap().id, ProfileRef::default_divider().id);
+        assert!(validate(&k).iter().all(|e| !matches!(e, ValidationError::ProfileNotInSet { .. })));
+    }
+
+    #[test]
+    fn applying_a_set_gives_every_role_its_profile() {
+        let mut k = two_lights();
+        let set = set_with_rails();
+        k.apply_profile_set(&set).unwrap();
+
+        assert_eq!(k.frame.profile.id, "karmi-sivu");
+        assert_eq!(k.frame.top_profile.as_ref().unwrap().id, "karmi-yla");
+        assert_eq!(k.frame.bottom_profile.as_ref().unwrap().id, "karmi-ala");
+        assert_eq!(k.frame.sill_profile.as_ref().unwrap().id, "karmi-ala");
+        assert_eq!(k.frame.left_profile.as_ref().unwrap().id, "karmi-sivu");
+        assert_eq!(k.frame.right_profile.as_ref().unwrap().id, "karmi-sivu");
+        assert_eq!(k.grid.columns[1].divider_profile.as_ref().unwrap().id, "valikarmi-pysty");
+        let sash = &k.cells[0];
+        assert_eq!(sash.sash_profile.as_ref().unwrap().id, "puite-sivu");
+        assert_eq!(sash.sash_top_profile.as_ref().unwrap().id, "puite-yla");
+        assert_eq!(sash.sash_bottom_profile.as_ref().unwrap().id, "puite-ala");
+        assert!(k.cells[1].sash_profile.is_none(), "a fixed light gets no sash");
+        assert_eq!(k.frame.profile_set.as_ref().unwrap().id, "custom-mser");
+        assert!(k.profile_set_deviations().is_empty());
+    }
+
+    #[test]
+    fn cut_list_takes_the_rail_profiles() {
+        let mut k = two_lights();
+        k.apply_profile_set(&set_with_rails()).unwrap();
+        let cuts = compute_production_data(&k).cut_list;
+        let name = |t: MemberType| {
+            cuts.iter().find(|c| c.member_type == t).map(|c| c.profile_name.clone()).unwrap()
+        };
+        assert_eq!(name(MemberType::SashBottom), "puite-ala naam");
+        assert_eq!(name(MemberType::SashTop), "puite-yla naam");
+        assert_eq!(name(MemberType::SashLeft), "puite-sivu naam");
+        assert_eq!(name(MemberType::SashRight), "puite-sivu naam");
+    }
+
+    #[test]
+    fn new_dividers_and_sashes_follow_the_set() {
+        let mut k = Kozijn::new("K", "K01", 1600.0, 1400.0);
+        k.apply_profile_set(&set_with_rails()).unwrap();
+        k.add_column(800.0);
+        k.add_row(700.0);
+        assert_eq!(k.grid.columns[1].divider_profile.as_ref().unwrap().id, "valikarmi-pysty");
+        assert_eq!(k.grid.rows[1].divider_profile.as_ref().unwrap().id, "valikarmi-vaaka");
+
+        let frame = k.frame.clone();
+        k.cells[1].change_panel_type(PanelType::Turn, &frame);
+        assert_eq!(k.cells[1].sash_profile.as_ref().unwrap().id, "puite-sivu");
+        assert_eq!(k.cells[1].sash_bottom_profile.as_ref().unwrap().id, "puite-ala");
+        k.cells[1].change_panel_type(PanelType::FixedGlass, &frame);
+        assert!(k.cells[1].sash_top_profile.is_none());
+        assert!(k.cells[1].sash_bottom_profile.is_none());
+        assert!(k.profile_set_deviations().is_empty());
+    }
+
+    #[test]
+    fn a_profile_outside_the_set_is_reported() {
+        let mut k = two_lights();
+        k.apply_profile_set(&set_with_rails()).unwrap();
+        k.update_member_profile("frame_bottom", None, pr("muu-ala"), None, None).unwrap();
+        k.update_cell_sash_rail_profile(0, "bottom", None).unwrap();
+        let errors = validate(&k);
+        let members: Vec<_> = errors.iter().filter_map(|e| match e {
+            ValidationError::ProfileNotInSet { member, set, .. } => Some((member.clone(), set.clone())),
+            _ => None,
+        }).collect();
+        assert_eq!(members, vec![
+            ("Kozijn onderdorpel".to_string(), "MSER".to_string()),
+            ("Vak 1 onderregel".to_string(), "MSER".to_string()),
+        ]);
+    }
+
+    #[test]
+    fn rails_can_be_chosen_and_reset() {
+        let mut k = two_lights();
+        k.update_cell_sash_rail_profile(0, "bottom", Some(pr("vesinena"))).unwrap();
+        assert_eq!(k.cells[0].sash_bottom_profile.as_ref().unwrap().id, "vesinena");
+        k.update_cell_sash_rail_profile(0, "bottom", Some(pr(""))).unwrap();
+        assert!(k.cells[0].sash_bottom_profile.is_none());
+        assert!(k.update_cell_sash_rail_profile(1, "bottom", Some(pr("x"))).is_err());
+        assert!(k.update_cell_sash_rail_profile(0, "side", Some(pr("x"))).is_err());
+        assert!(k.profile_set_deviations().is_empty(), "no set, nothing to compare");
+    }
+
+    #[test]
+    fn a_failing_set_changes_nothing() {
+        let mut k = two_lights();
+        let before = serde_json::to_string(&k).unwrap();
+        let mut set = set_with_rails();
+        // A catalogue T-article of another frame system cannot be the mullion.
+        let article = crate::profile::DividerArticle::CATALOG[0].reference();
+        set.tussenstijl_profile = article;
+        assert!(k.apply_profile_set(&set).is_err());
+        assert_eq!(serde_json::to_string(&k).unwrap(), before);
+    }
+
+    #[test]
+    fn sets_and_kozijnen_without_the_new_fields_still_load() {
+        let mut json = serde_json::to_value(default_sjabloon()).unwrap();
+        assert!(json.get("raamhoutBottomProfile").is_none(), "empty rails are not written");
+        json.as_object_mut().unwrap().remove("deurhoutBottomProfile");
+        let set: KozijnSjabloon = serde_json::from_value(json).unwrap();
+        assert!(set.raamhout_bottom_profile.is_none());
+
+        let mut k = two_lights();
+        k.apply_profile_set(&set_with_rails()).unwrap();
+        let round: Kozijn = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
+        assert_eq!(round.cells[0].sash_bottom_profile.as_ref().unwrap().id, "puite-ala");
+        assert_eq!(round.frame.profile_set.as_ref().unwrap().name, "MSER");
+
+        let mut old = serde_json::to_value(Kozijn::new("K", "K01", 1000.0, 1000.0)).unwrap();
+        old["frame"].as_object_mut().unwrap().remove("profileSet");
+        let old: Kozijn = serde_json::from_value(old).unwrap();
+        assert!(old.frame.profile_set.is_none());
+    }
 }

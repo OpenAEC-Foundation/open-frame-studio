@@ -82,10 +82,19 @@ pub fn create_kozijn_from_template(
     width: f64,
     height: f64,
     sjabloon_id: Option<String>,
+    sjabloon_json: Option<String>,
+    use_profile_set: Option<bool>,
 ) -> Result<String, String> {
-    let sj = match sjabloon_id {
-        Some(id) => ofs_core::template::get_sjabloon(&id),
-        None => ofs_core::template::default_sjabloon(),
+    // A custom set lives in the browser's storage; the page sends it along.
+    let custom = sjabloon_json
+        .filter(|j| !j.trim().is_empty())
+        .map(|j| serde_json::from_str::<ofs_core::template::KozijnSjabloon>(&j))
+        .transpose()
+        .map_err(|e| format!("Ongeldig sjabloon JSON: {e}"))?;
+    let sj = match (custom, sjabloon_id) {
+        (Some(sj), _) => sj,
+        (None, Some(id)) => ofs_core::template::get_sjabloon(&id),
+        (None, None) => ofs_core::template::default_sjabloon(),
     };
     with_project(|p| {
         let k = match template {
@@ -99,6 +108,11 @@ pub fn create_kozijn_from_template(
             "stolp" => ofs_core::grid::template_stolp_sj(width, height, &sj),
             _ => Kozijn::new_with_sjabloon("Kozijn", "K01", width, height, &sj),
         };
+        let mut k = k;
+        // With profile sets switched on, the kozijn keeps its set.
+        if use_profile_set == Some(true) {
+            k.frame.profile_set = Some(sj);
+        }
         serde_json::to_string(&p.add_new_kozijn(k)).unwrap()
     })
 }
@@ -579,6 +593,42 @@ pub fn update_member_profile(
             profile_width,
             profile_depth,
         )?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+/// Give every member of a kozijn its profile from a profile set: a built-in
+/// one by id, or the set itself as JSON (custom sets live in the browser).
+#[wasm_bindgen]
+pub fn apply_profile_set(id: &str, sjabloon_id: &str, sjabloon_json: Option<String>) -> Result<String, String> {
+    let set = match sjabloon_json.filter(|j| !j.trim().is_empty()) {
+        Some(json) => serde_json::from_str(&json).map_err(|e| format!("Ongeldig sjabloon JSON: {e}"))?,
+        None => ofs_core::template::find_builtin_sjabloon(sjabloon_id)
+            .ok_or_else(|| format!("Profielset '{sjabloon_id}' niet gevonden"))?,
+    };
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].apply_profile_set(&set)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+/// Choose a sash's head (`top`) or bottom rail profile; no id resets it.
+#[wasm_bindgen]
+pub fn update_cell_sash_rail_profile(
+    id: &str,
+    cell_index: u32,
+    rail: &str,
+    profile_id: Option<String>,
+    profile_name: Option<String>,
+) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let profile = profile_id.map(|id| ofs_core::profile::ProfileRef {
+            id,
+            name: profile_name.unwrap_or_default(),
+        });
+        p.kozijnen[idx].update_cell_sash_rail_profile(cell_index as usize, rail, profile)?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }
