@@ -4,6 +4,7 @@ export const defaults={labour:0,machine:0,waste:0,margin:0,lead:0,company:"",pap
 export function standard(a={}){
  const b={...defaults,...a};
  for(const key of ["labour","machine","waste","margin","lead"])if(!Number.isFinite(b[key])||b[key]<0||b[key]>1e5)throw Error("Controleer tarieven en levertijd");
+ if(!Array.isArray(b.rates)||b.rates.some(r=>r.discountPct!=null&&(!Number.isFinite(r.discountPct)||r.discountPct<0||r.discountPct>100)))throw Error("Controleer de korting");
  if(!b.references||typeof b.references!=="object"||Array.isArray(b.references)||Object.values(b.references).some(r=>!r||typeof (r.article??"")!=="string"||typeof (r.location??"")!=="string")||!["A3","A4"].includes(b.paper)||typeof b.company!=="string"||typeof b.prefix!=="string"||!Array.isArray(b.rates))throw Error("Ongeldige bedrijfsgegevens");
  return b
 }

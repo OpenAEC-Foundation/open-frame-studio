@@ -1468,9 +1468,13 @@
         ? "Profielmaat — volgt de profielkeuze"
         : "Niet direct bewerkbaar — versleep de deellijn in de tekening"}
 
+    {#if entry.editable}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <line x1={entry.x1} y1={entry.y1} x2={entry.x2} y2={entry.y2} stroke="transparent" stroke-width={10*sw} style="cursor:text" ondblclick={e=>handleDimClick(entry,e)}><title>{dimTitle}</title></line>
+    {/if}
     <!-- Dimension line -->
     <line x1={entry.x1} y1={entry.y1} x2={entry.x2} y2={entry.y2}
-      stroke="var(--editor-dimension)" stroke-width={sw} />
+      stroke="var(--editor-dimension)" pointer-events="none" stroke-width={sw} />
 
     <!-- Tick marks -->
     {#if entry.isH}

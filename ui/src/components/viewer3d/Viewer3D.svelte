@@ -2,11 +2,32 @@
   import {parts as studyParts} from "./hsStudy.js";
   import HsStudy from "./HsStudy.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
-  import { currentKozijn, currentGeometry } from "../../stores/kozijn.js";
+  import { selectedCellIndex, updateCellType, currentKozijn, currentGeometry } from "../../stores/kozijn.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { theme } from "../../stores/ui.js";
   import { buildFrameGroup } from "./frameGroup.js";
   import { inspectDts } from "./dts.js";
+  let picked3d=$state.raw(null),type3d=$state(""),dir3d=$state("inward"),error3d=$state("");
+  function pickCell(e){
+    picked3d=null;
+    if(!kozijnGroup||!camera)return;
+    const rect=canvas.getBoundingClientRect(),ray=new THREE.Raycaster();
+    ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+    const hit=ray.intersectObject(kozijnGroup,true).find(h=>h.object.isMesh&&h.object.visible&&!renderer.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
+    if(!hit)return;
+    const p=kozijnGroup.worldToLocal(hit.point.clone());
+    const cr=$currentGeometry?.cellRects?.find(({rect:r})=>p.x>=r.x&&p.x<=r.x+r.width&&-p.y>=r.y&&-p.y<=r.y+r.height);
+    const cell=$currentKozijn?.cells?.[cr?.cellIndex];
+    if(!cell)return;
+    selectedCellIndex.set(cr.cellIndex);
+    picked3d={index:cr.cellIndex,frame:$currentKozijn};
+    type3d=["fixed_glass","turn_tilt","door","panel"].includes(cell.panelType)?cell.panelType:"";dir3d=cell.openingDirection==="outward"?"outward":"inward";error3d=""
+  }
+  async function apply3d(){
+    if(picked3d?.frame!==$currentKozijn)return;
+    try{await updateCellType(picked3d.index,type3d,["fixed_glass","panel"].includes(type3d)?null:dir3d);picked3d=null}
+    catch(e){error3d=String(e)}
+  }
   let dtsOpen=$state(false);
   let inspection=$state("");
   let beforeCut;
@@ -660,7 +681,15 @@
       </div>
     {/if}
 
-    <canvas bind:this={canvas} onpointerdown={onPointerDown} onpointermove={onPointerMove}
+    {#if picked3d && picked3d.frame===$currentKozijn}
+      <div style="position:absolute;top:52px;left:12px;z-index:8;background:var(--bg-surface);padding:10px">
+       Vak {picked3d.index+1}
+       <select aria-label="Vaktype in 3D" bind:value={type3d}><option value="">Kies nieuw type</option>{#each [["fixed_glass","Vast glas"],["turn_tilt","Draaikiep"],["door","Deur"],["panel","Paneel"]] as opt}<option value={opt[0]}>{opt[1]}</option>{/each}</select>
+       <select bind:value={dir3d}><option value="inward">Naar binnen</option><option value="outward">Naar buiten</option></select>
+       <button onclick={apply3d} disabled={!type3d}>Vak wijzigen</button><button onclick={()=>picked3d=null}>Sluiten</button>{error3d}
+      </div>
+    {/if}
+    <canvas title="Dubbelklik op een vak om het te wijzigen" ondblclick={pickCell} bind:this={canvas} onpointerdown={onPointerDown} onpointermove={onPointerMove}
       onpointerup={onPointerEnd} onlostpointercapture={onPointerEnd} onpointercancel={onPointerEnd} onwheel={onWheel}></canvas>
     {#if !loading && !loadError && $currentKozijn}
       {#if boxOn&&overlay&&grips&&!inspection&&!inspecting&&!dtsOpen}

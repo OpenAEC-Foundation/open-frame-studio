@@ -4,7 +4,7 @@
  import {changeOrder,assemblyOrder,racks,rackIssues,optimise} from "../../lib/projectOps.js";
  import {readPrices} from "../../lib/engineering.js";
  import {mm} from "../../lib/contourDesk.js";
- export let needs;
+ export let needs,scanTarget="",jump;
  $: canCut=frames.every(a=>verified(a,audit.find(b=>b.k.id===a.id),cache,cfg,frames));
  function ticket(c){
   const escape=v=>String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -15,6 +15,7 @@
  }
  export let k,frames,unit,items,rows,totals,cfg,cache,save,run,money,values,csv,download,audit;
  let by="",ref="",item="",scan="",delta=1,note="",min=300,title="",margin=0,base=0,tool={machine:"",code:"",revision:"",operation:"",diameter:0,depth:0},comparison,section=0,prices;
+ if(scanTarget&&scanTarget.startsWith(unit.key+"/")){section=2;item=scanTarget}
  const now=()=>new Date().toISOString();
  function attempt(fn){try{return fn()}catch(e){return {error:e.message}}}
  $: allowed=verified(k,audit.find(a=>a.k.id===k.id),cache,cfg,frames);
@@ -35,9 +36,19 @@
   const q=qrcode(0,"M");q.addData(code);q.make();return q.createDataURL(4,4)
  }
  function scanWork(){
-  const match=current.find(t=>t.code===scan.trim());
-  if(!match)throw Error("Geen overeenkomst bij de actieve positie en ontwerpversie");
+  const match=list.find(t=>t.code===scan.trim());
+  if(!match)throw Error("Geen overeenkomst in het actuele project");
+  if(match.key!==unit.key)return jump(match);
   item=match.code;scan=""
+ }
+ function replacePiece(){
+  if(!chosen||!note.trim()||!by.trim())throw Error("Vul medewerker en reden in");
+  if(cfg.repairs?.some(r=>r.code===chosen.code&&!r.closed&&r.replacement))throw Error("Vervangingsstuk is al aangemeld");
+  return save(c=>{
+   const s=snapshot(c,k,unit,cache["hash"+k.id],by);
+   (c.repairs??=[]).push({...s,note,code:chosen.code,previous:c.tracking?.[chosen.code]??[],replacement:true});
+   (c.tracking??={})[chosen.code]=[]
+  })
  }
  function register(kind){
   return save(c=>{
@@ -140,12 +151,14 @@
 <div class="ticket"><img alt="QR van onderdeel" src={qr(chosen.code)}/><b>{k.mark} · {chosen.name} · {chosen.index}</b><p>{unit.key} · {chosen.status} · {chosen.mm??"—"} mm</p>
 <button on:click={()=>download("werkbon.html",ticket(chosen),"text/html;charset=utf-8")}>Werkbon met QR downloaden</button></div>
 <button disabled={!allowed||chosen.status==="Gereed"} on:click={()=>run(()=>save(c=>advance(c,chosen,by,allowed)))}>Volgende productiestap</button>
+<p>Werkstation · {chosen.status} · {({"Voorbereid":"Controleer artikel, vrijgave en zaagmaat","Gezaagd":"Controleer referentiezijde en gereedschap","Bewerkt":"Controleer passing voor montage","Gemonteerd":"Controleer werking en eindmaten","Gereed":"Controleer bok en leverfase"})[chosen.status]}</p>
+<button on:click={()=>{if(confirm("Voortgang archiveren en dit stuk opnieuw starten?"))run(replacePiece)}}>Vervangingsstuk starten</button>
 <button on:click={()=>run(()=>register("repairs"))}>Uitval en herstelstuk melden</button>
 {#each cfg.tracking?.[chosen.code]??[] as e}<p>{e.time} · {e.status} · {e.by}</p>{/each}
 {/if}
 {#each current as t,i}<button class:active={t===chosen} on:click={()=>item=t.code}>{i+1} · {t.name} · {t.index} · {t.status}</button>{/each}
 {:else if section===3}
-<h3>Gereedschappen en externe ordercontrole</h3>
+<h3>Gereedschappen en externe ordercontrole</h3><p>Optioneel per stuk clamps [from, to als velden in mm] en per bewerking endX, holderDiameter. Zonder klemgegevens geen botsingstoets. Alleen langsrichting.</p>
 {#each [["machine","Machine"],["code","Toolnummer"],["revision","Revisie"],["operation","Bewerking"]] as pair}<input placeholder={pair[1]} bind:value={tool[pair[0]]}/>{/each}
 <label>Ø mm<input type="number" bind:value={tool.diameter}/></label><label>Max. diepte mm<input type="number" bind:value={tool.depth}/></label>
 <button on:click={()=>run(addTool)}>Gereedschap bewaren</button>

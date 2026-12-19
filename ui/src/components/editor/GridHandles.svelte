@@ -62,6 +62,10 @@
 
       let newLeft = leftOrig + deltaMm;
       let newRight = rightOrig - deltaMm;
+      if (!e.altKey && Math.abs(newLeft-newRight)<=12) {
+        newLeft=Math.round((leftOrig+rightOrig)/2);
+        newRight=leftOrig+rightOrig-newLeft;
+      }
 
       // Enforce minimum sizes
       if (newLeft < MIN_CELL_SIZE) {
@@ -88,6 +92,10 @@
 
       let newTop = topOrig + deltaMm;
       let newBottom = bottomOrig - deltaMm;
+      if (!e.altKey && Math.abs(newTop-newBottom)<=12) {
+        newTop=Math.round((topOrig+bottomOrig)/2);
+        newBottom=topOrig+bottomOrig-newTop;
+      }
 
       // Enforce minimum sizes
       if (newTop < MIN_CELL_SIZE) {

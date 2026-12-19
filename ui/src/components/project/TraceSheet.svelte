@@ -9,7 +9,11 @@
  import {editScan} from "../../lib/scanEdit.js";
  import ScanEdit from "./ScanEdit.svelte";
  import BookIndex from "./BookIndex.svelte";
- export let csv,k,run,check,frames,save,cfg;
+ import {pathData} from "../../lib/orderControl.js";
+ import {ifcScene} from "../../lib/ifcSession.js";
+ let overlay=false;
+ $: originalIfc=$ifcScene?.projectId===$project?.id?$ifcScene?.rows?.find(r=>r.guid===unit.key):null;
+ export let cache,unit,csv,k,run,check,frames,save,cfg;
  let filename="",fileVersion=0;
  async function show(n,ratio){
   page=n;await sheet();
@@ -179,6 +183,17 @@
 <svg viewBox={"0 0 "+width+" "+height}>
 {#each found as b,i}
 <rect x={b.x} y={b.y} width={b.w} height={b.h} fill={b.selected?"#00896755":"#f5a40022"} stroke={b.selected?"#006e55":"#cf7500"} stroke-width="3" vector-effect="non-scaling-stroke"/>
+{#if overlay&&b.selected}
+<svg x={b.x} y={b.y} width={b.w} height={b.h} viewBox={"0 0 "+Math.max(k.frame.outerWidth,originalIfc?.width??0)+" "+Math.max(k.frame.outerHeight,originalIfc?.height??0)} preserveAspectRatio="xMidYMid meet">
+{#if originalIfc}
+<g stroke="#e54229" stroke-width="8" fill="none">
+<rect width={originalIfc.width} height={originalIfc.height}/>
+{#each originalIfc.m?.columns??[] as x}<line x1={x} x2={x} y1="0" y2={originalIfc.height}/>{/each}
+{#each originalIfc.m?.rows??[] as y}<line x1="0" x2={originalIfc.width} y1={y} y2={y}/>{/each}
+</g>{/if}
+{#each cache[k.id]??[] as p}<path d={pathData(p.path)+pathData(p.hole)} fill="none" stroke="#009ecc" vector-effect="non-scaling-stroke"/>{/each}
+</svg>
+{/if}
 {#if b.selected&&b.useScan}
  {#each b.analysis.bars as bar}
  <line x1={bar.x} y1={bar.y} x2={bar.x+bar.w} y2={bar.y+bar.h} stroke="#ff7010" stroke-width="3"/>
@@ -195,6 +210,7 @@
 {#each [...pts,...pending] as p}<circle cx={p[0]} cy={p[1]} r="4" fill="#f58900"/>{/each}
 {/if}
 </svg></button>{/if}</div>
+<label><input type="checkbox" bind:checked={overlay}/>Blauw · {k.mark} op geselecteerde kaders · {originalIfc?"rood · IFC-maat en raster":"open IFC-selectie voor bronraster"} · passend geschaald, geen meetbewijs · {unit.key}</label>
 {#if automatic}
 <p>Voorstel naast {k.mark} op dezelfde gevellijn. De basis levert de profielen. Controleer het buitenaanzicht per vak. Zonder duidelijk symbool stellen we vast glas voor. Een hoog draaivak aan de onderzijde wordt als mogelijke deur voorgesteld. Controleer of dit een deur of raam is. Doorgetrokken lijnen staan voor naar buiten draaien, stippellijnen voor naar binnen. Controleer de buitenmaten en de absolute X-, Y- en Z-positie voor je de merken aanmaakt.</p>
 <section class="results"><table><thead><tr><th>Nr.</th><th>Merk</th><th>Breedte</th><th>Hoogte</th><th>X</th><th>Y</th><th>Z</th></tr></thead>

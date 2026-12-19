@@ -1134,6 +1134,20 @@ fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],hole:&[(f64,f64)],z:f64
 // ── Standard property sets ─────────────────────────────────────
 
 fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) {
+    // User labels belong in a separate namespace, never override standard Psets.
+    if let Some(fields) = kozijn.studio.get("ifcLabels").and_then(|v| v.as_object()) {
+        let mut props = Vec::new();
+        for (name, value) in fields.iter().take(64) {
+            if let Some(label) = value.as_str() {
+                if !name.trim().is_empty() && name.len() <= 80 && label.chars().count() <= 255 {
+                    props.push(ifc.add_prop_label(&step_str(name), label));
+                }
+            }
+        }
+        if !props.is_empty() {
+            ifc.add_property_set(oh, "OFS_Order", element, &props);
+        }
+    }
     let frame = &kozijn.frame;
     let cells = &kozijn.cells;
     let is_door = cells.iter().any(|c| c.panel_type == PanelType::Door);
@@ -2080,6 +2094,17 @@ mod tests {
             "UnitsInContext hoort een referentie te zijn: {}",
             line
         );
+    }
+
+    #[test]
+    fn order_labels_are_escaped_and_separate() {
+        let mut k = Kozijn::new("Test", "K-09", 1200.0, 1500.0);
+        k.studio = serde_json::json!({"ifcLabels":{"Klant's code":"A'01","ignore":23}});
+        let data = export_to_string(&k);
+        assert!(data.contains("'OFS_Order'"));
+        assert!(data.contains("'Klant''s code'"));
+        assert!(data.contains("IFCLABEL('A''01')"));
+        assert!(!data.contains("'ignore'"));
     }
 
     #[test]

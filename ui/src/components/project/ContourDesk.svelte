@@ -9,7 +9,7 @@
  import {historicalContour} from "../../lib/historicalContours.js";
  import {glassCheck} from "../../lib/sectionAudit.js";
  import {memberRef} from "../../lib/supplierSections.js";
- import {count,roles,mm,measures,section,collisions,contourIssues,crown,revision,parseRates,bill,fingerprint,scan} from "../../lib/contourDesk.js";
+ import {count,roles,mm,measures,section,collisions,contourIssues,crown,origin,revision,parseRates,bill,fingerprint,scan} from "../../lib/contourDesk.js";
  import {_} from "svelte-i18n";
  import {scheduleRows,scheduleCsv} from "../../lib/frameSchedule.js";
  import {printBook} from "../../lib/detailBook.js";
@@ -130,6 +130,18 @@
   if(k!==source||stop.signal.aborted)return;
   if(await commit([draft]))notice="Contour toegepast op het hele merk.";
  }
+ function compareView(a,b){
+  const first=a||b,[x,y,z,rot]=origin(first),angle=rot*Math.PI/180;
+  const data=[a,b].flatMap((r,j)=>{
+   if(!r)return [];
+   const [u,v,t]=origin(r);
+   const left=(u-x)*Math.cos(angle)+(v-y)*Math.sin(angle),top=z-t-r.height;
+   return [{r,left,top,color:j?"#00aaba":"#ef921a"}]
+  });
+  const min=Math.min(...data.map(p=>p.left)),max=Math.max(...data.map(p=>p.left+p.r.width)),low=Math.min(...data.map(p=>p.top)),high=Math.max(...data.map(p=>p.top+p.r.height));
+  if(!Number.isFinite(min+max+low+high))return null;
+  return {data,box:[min-40,low-40,max-min+80,high-low+80].join(" ")}
+ }
  async function compare(second){
   const epoch=projectSaveToken().epoch;
   const parsed=await importIfcFile();if(!parsed)return;
@@ -188,7 +200,18 @@
  <p>Alleen selecteerbare kozijnen. Een nieuw GlobalId geldt als nieuw exemplaar. Het geopende project blijft ongewijzigd.</p>
  {#if after}<p>{before.rows.length} → {after.rows.length} posities · {delta.filter(r=>r.status!=="Gelijk").length} te beoordelen</p>{/if}
  <table><thead><tr><th>Tag</th><th>Status</th><th>Was</th><th>Wordt</th><th>Wijzigingen</th><th>GlobalId</th></tr></thead>
- <tbody>{#each delta.filter(r=>showAll||r.status!=="Gelijk") as r}<tr><td>{r.tag}</td><td>{r.status}</td><td>{r.old}</td><td>{r.now}</td><td>{r.changes.join(", ")}</td><td>{r.guid}</td></tr>{/each}</tbody></table>
+ <tbody>{#each delta.filter(r=>showAll||r.status!=="Gelijk") as r}<tr><td>{r.tag}</td><td>{r.status}</td><td>{r.old}</td><td>{r.now}</td><td>{r.changes.join(", ")}</td><td>{r.guid}
+ {#if r.status!=="Gelijk"}
+ {@const v=compareView(before.rows.find(a=>a.guid===r.guid),after.rows.find(a=>a.guid===r.guid))}
+ {#if v}<details><summary>Oud en nieuw</summary>
+ <p>Oranje oud · blauw nieuw · aanzicht, diepte en verdraaiing apart controleren</p>
+ <svg viewBox={v.box} style="width:220px;height:176px">
+ {#each v.data as p}<g transform={"translate("+p.left+" "+p.top+")"} fill="none" stroke={p.color} stroke-width="12">
+ <rect width={p.r.width} height={p.r.height}/>
+ {#each p.r.m?.columns??[] as x}<line x1={x} x2={x} y1="0" y2={p.r.height}/>{/each}
+ {#each p.r.m?.rows??[] as y}<line x1="0" x2={p.r.width} y1={y} y2={y}/>{/each}
+ </g>{/each}
+ </svg></details>{/if}{/if}</td></tr>{/each}</tbody></table>
  {:else if !k}<p>Open een project of maak een kozijn aan.</p>
  {:else}
  {#if failure}<p role="alert">{failure}</p>{/if}

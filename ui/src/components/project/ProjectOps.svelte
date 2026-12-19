@@ -224,7 +224,7 @@
  }
  function offerLines(){
   if(!Number.isFinite(cfg.margin)||cfg.margin<0||totals.some(r=>!cache[r.id]?.length||r.unit<0))throw Error("Controleer bedragen en tekeningen");
-  return totals.map(r=>{const unit=mm(r.unit*(100+cfg.margin)/100);return {...r,parts:cache[r.id],unit,total:mm(unit*r.qty),option:cfg.opts[r.id]?.option??""}})
+  return totals.map(r=>{const unit=mm(r.unit*(100+cfg.margin)/100);const k=frames.find(a=>a.id===r.id),spec=[k.interior?"Binnen":"Buiten",k.frame.colorOutside,k.frame.colorInside,k.cells.map(c=>[c.panelType,c.openingDirection,c.glazing?.glassType].filter(Boolean).join(" ")).join(" / ")].join(" · ");return {...r,spec,parts:cache[r.id],unit,total:mm(unit*r.qty),option:cfg.opts[r.id]?.option??""}})
  }
  async function quote(){
   const ref=crypto.randomUUID(),lines=offerLines(),doc=quoteDocument($project.projectInfo.name,refTitle,ref,lines,cfg.company?.company??"");

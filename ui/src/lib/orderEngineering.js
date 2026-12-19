@@ -111,5 +111,13 @@ export function lockPlan(k,g,index,template=k.studio?.lockTemplates?.[index]){
    ops.push({part,side:hand==="left"?"rechts":"links",z,from,to,width:cut.width,depth:cut.depth})
   }
  }
- return {article:template.article,revision:template.revision,referenceHeight:height,datum:"onderzijde vakopening",operations:ops,productionReleased:false}
+ const drills=template.drills??[];
+ if(!Array.isArray(drills)||drills.length>128||drills.length&&!(k.frame?.frameDepth>0))throw Error("Controleer de boorlijst");
+ const holes=[];
+ for(const d of drills){
+  if(!["slot","kom"].includes(d?.part)||![d.z,d.diameter,d.depth,d.y].every(Number.isFinite)||d.diameter<=0||d.depth<=0||d.z<d.diameter/2||d.z+d.diameter/2>height||d.y<d.diameter/2||d.y+d.diameter/2>k.frame.frameDepth)throw Error("Boring buiten referentie of ongeldig");
+  if(holes.some(a=>a.part===d.part&&Math.hypot(a.z-d.z,a.y-d.y)<(a.diameter+d.diameter)/2))throw Error("Overlappende schroefboringen");
+  holes.push({...d,side:hand==="left"?"rechts":"links"})
+ }
+ return {article:template.article,revision:template.revision,referenceHeight:height,datum:"onderzijde vakopening",operations:ops,drills:holes,productionReleased:false}
 }

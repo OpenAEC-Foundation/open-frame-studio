@@ -13,7 +13,7 @@
  function template(i){
   const field=g?.cellRects?.find(r=>r.cellIndex===i);
   const c=k.cells[i],blank={width:null,length:null,depth:null,offset:null};
-  const data={article:"",revision:"",direction:c.openingDirection,hinge:k.studio?.cells?.[i]?.hinge??null,referenceHeight:(field?.openingBounds??field?.rect)?.height,
+  const data={drills:[],article:"",revision:"",direction:c.openingDirection,hinge:k.studio?.cells?.[i]?.hinge??null,referenceHeight:(field?.openingBounds??field?.rect)?.height,
     points:Array.from({length:Math.min(20,c.hardwareSet.locking.lockingPoints)},()=>({z:null,slot:blank,kom:blank}))};
   download(k.mark+"-vak-"+(i+1)+"-mal.json",JSON.stringify(data,null,2),"application/json")
  }
@@ -88,9 +88,11 @@
 {#if k.cells[i].hardwareSet?.locking?.lockType==="multi_point"}
 <button on:click={()=>template(i)}>Malformaat vak {i+1}</button>
 <label>Ordermal JSON <input type="file" accept=".json" on:change={e=>{const f=e.target.files[0];run(()=>loadTemplate(i,f))}}/></label>
-<p>z vanaf onderzijde vakopening, offset per kast en kom omhoog positief, alle maten in mm. Controleer de profielpassing afzonderlijk.</p>
+<p>z vanaf onderzijde vakopening, offset per kast en kom omhoog positief, alle maten in mm. Optionele drills per slot of kom met part, z, y vanaf buitenvlak, diameter en depth. Controleer de profielpassing afzonderlijk.</p>
 {/if}
 {#each a.lock.operations??[] as op}<p>{op.part} {op.side} · hart {op.z} · {op.from}–{op.to} · breed {op.width} · diep {op.depth} mm</p>{/each}
+{#each a.lock.drills??[] as d}<p>Boring {d.part} · z {d.z} · y {d.y} · Ø{d.diameter} × {d.depth} mm</p>{/each}
+{#if a.lock.operations}<button on:click={()=>download("bewerkingen-vak-"+(i+1)+".json",JSON.stringify(a.lock,null,2),"application/json")}>Bewerkingsstudie downloaden</button>{/if}
 {#if k.studio?.lockTemplates?.[i]}<button on:click={()=>run(async()=>{check();const a=clone(k);delete a.studio.lockTemplates[i];if(confirm("Ordermal ontkoppelen?"))await commit([a])})}>Mal ontkoppelen</button>{/if}
 {/if}
 {/each}

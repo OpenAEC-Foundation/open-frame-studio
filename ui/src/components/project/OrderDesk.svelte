@@ -17,13 +17,15 @@
  import {invoke,isTauri} from "../../lib/tauri.js";
  import MaterialScene from "./MaterialScene.svelte";
  import {assemblyParts} from "../../lib/orderEngineering.js";
+ import Workbench from "./Workbench.svelte";
+ import {coupling,book} from "../../lib/workStudy.js";
  import OrderFlow from "./OrderFlow.svelte";
  import OrderEngineering from "./OrderEngineering.svelte";
  import TraceSheet from "./TraceSheet.svelte";
  import {issueArchive} from "../../lib/issueArchive.js";
  export let frames,k,unit,items,cfg,cache,rows,totals,plan,transport,save,run,csv,download,check,money,picked,key;
  const clone=x=>JSON.parse(JSON.stringify(x));
- const tabs=["Vrijgave","Tekeningen","Bedrijf","Kosten","Voorraad","Werkvloer","Onderlegger","Levering","Herstel","Techniek","Orderverloop"];
+ const tabs=["Vrijgave","Tekeningen","Bedrijf","Kosten","Voorraad","Werkvloer","Onderlegger","Levering","Herstel","Techniek","Orderverloop","Projectaanpak"];
  const presets=["Werkvoorbereider","Tekenaar","Calculator","Productie"];
  let mode=0,role=presets[0];
  try{role=localStorage.getItem("ofs-workspace")||presets[0]}catch{}
@@ -47,6 +49,9 @@
  $: if(cfg.available)stock=clone(cfg.available);
  $: if(cfg.company?.rates)rules.rates=clone(cfg.company.rates);
  $: iron=ironmongery(rows);
+ let component="",scanTarget="";
+ $: if(!unit?.componentGuids?.includes(component))component="";
+ function jump(t){go(items.find(i=>i.key===t.key));scanTarget=t.code}
  let note="",detail="Linkerstijl";
  const safe=fn=>{try{return fn()}catch(e){return {error:String(e)}}};
  $: audit=frames.map((a,i)=>({k:a,hardware:iron.filter(p=>p.mark===a.mark),...control(a,cache[a.id],rows[i]?.production,cache["geom"+a.id],$allProfiles)}));
@@ -68,11 +73,12 @@
  $: sheets=chosen.length?chosen:frames;
  $: times=safe(()=>schedule(plan,frames,cfg.machines,rules.lead));
  $: values=Array.isArray(times)?frames.map(a=>({k:a,...safe(()=>budget(a,cache[a.id],totals,times,rules))})):[];
- $: needs=[...products(rows).values()];
+ $: extras=safe(()=>coupling(frames,cfg.groups));
+ $: needs=[...products(rows).values(),...(Array.isArray(extras)?extras:[])];
  $: cuts=safe(()=>optimise([...rows,...other],cfg.stock,cfg.kerf,cfg.remnants));
  $: rack=transport.result?.[rackIndex];
  $: rackParts=rack?.load.slice(0,loaded).flatMap((i,n)=>cache[i.id].map(p=>({...p,offset:p.offset+rack.load.slice(0,n).reduce((d,v)=>d+v.depth+cfg.rack.spacing,0),path:p.path.map(([x,y])=>[x,y+cfg.rack.height-i.height]),hole:p.hole.map(([x,y])=>[x,y+cfg.rack.height-i.height])})))??[];
- function go(i){picked=i.id;key=i.key}
+ function go(i){scanTarget="";picked=i.id;key=i.key}
  function lookup(){
   const found=scan(frames,code);
   if(found.length!==1)throw Error("Geen uniek merk gevonden");
@@ -167,6 +173,8 @@
 <button on:click={()=>selected=frames.map(a=>a.id)}>Alles selecteren</button><button on:click={()=>selected=[]}>Wissen</button>
 {#each frames as a}<label><input type="checkbox" bind:group={selected} value={a.id}/>{a.mark}</label>{/each}
 {#if mode===1}
+<button on:click={()=>run(()=>download("projectdetails.html",book(frames,cache,$allProfiles),"text/html;charset=utf-8"))}>Projectdetailboek A4</button>
+{#if extras.error}{extras.error}{:else if extras.length}<button on:click={()=>csv("koppelstukken",["Artikel","Aantal"],extras.map(p=>[p.article,p.qty]))}>Koppelstukken productielijst</button>{/if}
 <p>Zonder selectie worden alle merken getekend.</p>
 <button on:click={()=>run(()=>print(false))}>Werktekeningen {rules.paper}</button>
 <button on:click={()=>run(()=>print(true))}>Unieke middensneden</button>
@@ -174,6 +182,8 @@
 <label>Profielset<select bind:value={setIndex}><option value={-1}>Ongewijzigd</option>{#each sets as set,n}<option value={n}>{set.name}</option>{/each}</select></label>
 <button on:click={()=>run(bulk)}>Kleuren en profielen toepassen op selectie</button>
 <h3>Koppelstudie · projectvolgorde</h3>
+<button on:click={()=>turn=0}>Recht</button><button on:click={()=>turn=90}>Hoek 90°</button><button on:click={()=>turn=45}>Erker 45°</button>
+<p>Eén exemplaar per geselecteerd merk. Per bewaarde samenstelling komen de koppelstukken op de voorraadlijst.</p>
 <label>Hoek °<input type="number" bind:value={turn}/></label>
 <label>Voeg mm<input type="number" bind:value={gap}/></label>
 <label>Koppelbreedte mm<input type="number" bind:value={postWidth}/></label>
@@ -186,7 +196,7 @@
 <button on:click={()=>run(()=>save(c=>(c.groups??=[]).push({turn,gap,postWidth,joins:connection.joins,ids:chosen.map(a=>a.id)})))}>Samenstelling bewaren</button>
 <button on:click={()=>csv("koppelstudie",["Merk","X","Y","Hoek"],layout.map((b,j)=>[chosen[j].mark,b.x,b.y,b.angle]))}>Opstelling downloaden</button>
 {:else}<p>Kies ten minste twee merken en een hoek van maximaal 135°.</p>{/if}
-{#each cfg.groups??[] as group}<button on:click={()=>{selected=group.ids;turn=group.turn;gap=group.gap;postWidth=group.postWidth??67}}>{group.ids.length} merken · {group.turn}°</button>{/each}
+{#each cfg.groups??[] as group,index}<button on:click={()=>{selected=group.ids;turn=group.turn;gap=group.gap;postWidth=group.postWidth??67}}>{group.ids.length} merken · {group.turn}°</button><button on:click={()=>run(()=>save(c=>c.groups.splice(index,1)))}>Koppeling verwijderen</button>{/each}
 {:else}
 <label>IFC-profiel<select bind:value={profile}><option value="onderdelen">Onderdelen</option><option value="200">LOD 200</option><option value="300">LOD 300</option></select></label>
 <button disabled={!isTauri} on:click={()=>run(exportSelection)}>IFC-selectie leveren</button>
@@ -195,8 +205,8 @@
 {#each cfg.deliveries??[] as d}<button on:click={()=>{customer=d.customer;profile=d.profile;selected=d.ids}}>{d.customer} · {d.profile}</button>{/each}
 <p>Legt selectie en detailniveau vast. Controleer de ILS in IDS-validatie.</p>
 <h3>BCF 2.1 · positie {unit.key}</h3>
-<label>Onderdeel<input bind:value={detail}/></label><label>Afwijking<input bind:value={report}/></label>
-<button disabled={!report.trim()} on:click={()=>run(()=>download("afwijking.bcfzip",issueArchive(unit,detail,report),"application/zip"))}>BCF met buitenaanzicht</button>
+<select bind:value={component}><option value="">Hele positie</option>{#each unit.componentGuids??[] as guid}<option value={guid}>{guid}</option>{/each}</select><label>Onderdeel<input bind:value={detail}/></label><label>Afwijking<input bind:value={report}/></label>
+<button disabled={!report.trim()} on:click={()=>run(()=>download("afwijking.bcfzip",issueArchive({...unit,key:component||unit.key},detail,report),"application/zip"))}>BCF met buitenaanzicht</button>
 {/if}</article>
 {#if mode===1&&view}<article><h3>Gevelprojectie vanaf buiten</h3>
 <select bind:value={facade} aria-label="Gevel">{#each groups as g}<option value={g}>{g} · gevel / richting</option>{/each}</select>
@@ -218,7 +228,7 @@
 <p>Prijzen per onderdeelrol · CSV of eerste Excel-blad met vaste waarden</p>
 <button on:click={()=>csv("prijzen",["Rol","Artikel","Leverancier","Eenheid","Prijs"],["FrameMember","Divider","Sash","DoorLeaf","Glazing","Panel","GlazingBar"].map(r=>[r,"INVULLEN","INVULLEN","st",""]))}>Voorbeeld downloaden</button>
 <input aria-label="Prijslijst" type="file" accept=".csv,.xlsx" on:change={e=>{const f=e.currentTarget.files[0];if(f)run(async()=>rules.rates=await readPrices(f))}}/>
-{#each rules.rates as r}<p>{r.role} · {r.article} · {r.supplier} · {money(r.price)} / {r.unit}</p>{/each}
+{#each rules.rates as r}<p>{r.role} · {r.article} · {r.supplier} · {money(r.price)} / {r.unit} <label>Korting % <input type="number" min="0" max="100" bind:value={r.discountPct}/></label></p>{/each}
 <h3>Beslagartikelen per component</h3>
 {#each components as comp}<p>{comp}
 <input placeholder="Artikelnummer" value={rules.references[comp]?.article??""} on:input={e=>rules.references[comp]={...rules.references[comp],article:e.currentTarget.value}}/>
@@ -273,10 +283,12 @@
 <p>{rack.load.slice(0,loaded).map(i=>i.mark).join(" → ")}</p>
 <MaterialScene frame={{...k.frame,outerWidth:cfg.rack.width,outerHeight:cfg.rack.height}} parts={rackParts} angle={0} hinge="links" wood={true}/>
 {:else}<p>Vul de werkelijke massa in bij Montage voor een 3D-laadvolgorde.</p>{/if}</article>
+{:else if mode===11}
+{#key k.id}<Workbench {frames} {k} {unit} {items} {cfg} {cache} {rows} {totals} {values} {times} {audit} {save} {run} {check} {money} {csv} {download} {go} navigate={i=>mode=i}/>{/key}
 {:else if mode===9}
 {#key k.id}<OrderEngineering {k} production={rows.find(r=>r.k.id===k.id)?.production} g={cache["geom"+k.id]} {run} {save} {cfg} {download} {check}/>{/key}
 {:else if mode===10}
-{#key unit.key}<OrderFlow {k} {frames} {unit} {items} {rows} {totals} {cfg} {cache} {save} {run} {money} {values} {csv} {download} {audit} {needs}/>{/key}
+{#key unit.key}<OrderFlow {k} {frames} {unit} {items} {rows} {totals} {cfg} {cache} {save} {run} {money} {values} {csv} {download} {audit} {needs} {scanTarget} {jump}/>{/key}
 {:else if mode===8}
 <article><h3>Lokale herstelkopieën</h3>
 <p>Bij wijzigingen in een lokaal project blijven de laatste vijf kopieën in dit gebruikersprofiel beschikbaar. Download de gewenste kopie en open het OFS-bestand. {$recoveryMessage}</p>
@@ -290,7 +302,7 @@
 {#each $visuals as v}<span><svg width="66" height="66" viewBox={"0 0 "+v.k.frame.outerWidth+" "+v.k.frame.outerHeight}><rect width="100%" height="100%" fill="#86b2cd" stroke="#986637" stroke-width={v.k.frame.frameWidth*2}/></svg>{v.side} · {v.k.mark} · {v.k.frame.outerWidth} × {v.k.frame.outerHeight}</span>{/each}
 </article>
 {:else}
-{#key k.id}<TraceSheet {csv} {k} {run} {check} {frames} {save} {cfg}/>{/key}
+{#key k.id}<TraceSheet {cache} {unit} {csv} {k} {run} {check} {frames} {save} {cfg}/>{/key}
 {/if}
 <style>
 nav,.grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}

@@ -133,7 +133,7 @@ export function bill(parts,rates,amount){
   row.qty+=amount*(rate?.unit==="m²"?m.area:rate?.unit==="m"?m.edge:1);
   items.set(p.role,row);
  }
- return [...items.values()].map(r=>({...r,total:r.rate?mm(r.qty*r.rate.price):null}));
+ return [...items.values()].map(r=>({...r,total:r.rate?mm(r.qty*r.rate.price*(1-(r.rate.discountPct??0)/100)):null}));
 }
 export function fingerprint(k){
  const {frame,grid,cells,layout,ornaments,studio}=k;

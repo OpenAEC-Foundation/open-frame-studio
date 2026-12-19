@@ -5,7 +5,7 @@ import { frameToolDefinitions, FrameToolError, runFrameTool } from "./frameTools
 
 import {measures,contourIssues,section,collisions,mm} from "./contourDesk.js";
 const id = { type: "string", minLength: 1, maxLength: 80 };
-const audit={name:"frame_projectcontrole",description:"Controleer alle merken op contourfouten en dubbele merken. Geef suggesties zonder wijzigingen.",inputSchema:{type:"object",additionalProperties:false,properties:{}}};
+const audit={name:"frame_projectcontrole",description:"Controleer alle merken op contouren, duplicaten, draairichting, plaatsing en open werk. Geef suggesties zonder wijzigingen.",inputSchema:{type:"object",additionalProperties:false,properties:{}}};
 const inspect = {
   name:"frame_controle",
   description:"Lees contouren, netto glasoppervlak, controlepunten en doorsnede in mm vanaf links of boven. Geen productievrijgave.",
@@ -89,7 +89,16 @@ async function run(name,args={},ctx) {
      if(!key||marks.has(key))issues.push("Geef dit kozijn een uniek merk");
      marks.add(key);
      try{issues.push(...contourIssues(k,await ctx.previewParts(k)))}catch{issues.push("Herstel de contour of vakindeling")}
-     result.push({id:k.id,mark:k.mark,issues:issues.slice(0,30),suggestion:issues.length?"Controleer maat en profiel in Contourcontrole":null})
+     const cfg=ctx.project.workshop?.operations,advice=[];
+     if(issues.length)advice.push("Los merk- of geometriefouten op voordat je tekeningen afgeeft");
+     for(const [j,c] of (k.cells??[]).entries()){
+       if(["door","turn","turn_tilt"].includes(c.panelType)&&(!["left","right"].includes(k.studio?.cells?.[j]?.hinge)||!["inward","outward"].includes(c.openingDirection)))advice.push("Vak "+(j+1)+" · bepaal scharnierkant en richting voor de zwaaiproef");
+     }
+     const positions=k.studio?.ifcInstances??[];
+     if(positions.some(p=>!cfg?.fits?.[p.guid]?.gaps))advice.push("Meet de IFC-sparingen voor je de montagevoeg beoordeelt");
+     if([...(cfg?.repairs??[]),...(cfg?.punch??[])].some(r=>r.id===k.id&&!r.closed))advice.push("Sluit open herstelwerk na inspectie voor hernieuwde vrijgave");
+     if(!cfg?.release?.[k.id]?.length)advice.push("Leg de eerste vrijgave na controle vast");
+     result.push({id:k.id,mark:k.mark,issues:issues.slice(0,30),priority:issues.length?"hoog":advice.length?"controleren":"geen signaal",advice,suggestion:advice[0]??null})
     }
     return result;
   }

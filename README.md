@@ -1,6 +1,8 @@
-# Open Frame Studio v2026.51.25
+# Open Frame Studio v2026.51.26
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.51.26** · [Projectaanpak en de 50 verbeterpunten](docs/projectaanpak.md) met gekoppelde maten, projectdetails, revisies, montagestudies en werkbonnen per positie.
 
 **Nieuw in 2026.51.25** · [PDF-regels per IFC-positie koppelen](docs/orderverloop.md), beide draairichtingen in één IFC-proef vergelijken en transportafwijkingen per kozijn exporteren.
 

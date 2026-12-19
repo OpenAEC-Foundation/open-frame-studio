@@ -25,6 +25,12 @@
    group.add(leaf);
   }
   for(const [n,p] of data.entries()){
+   if(p.pin){
+    const {px,py,vertical,len,dia,d}=p.pin;
+    const m=new T.Mesh(new T.CylinderGeometry(dia/2,dia/2,len*2,24),new T.MeshStandardMaterial({color:0xfd9e25}));
+    m.position.set(px,-py,-d/2+spread*Math.max(w,h)*.6);if(!vertical)m.rotation.z=Math.PI/2;
+    group.add(m);continue
+   }
    if(p.post){
     const shape=new T.Shape(p.post.footprint.map(([x,y])=>new T.Vector2(x,y)));
     const geo=new T.ExtrudeGeometry(shape,{depth:p.post.length,bevelEnabled:false});
@@ -37,7 +43,7 @@
    const geo=new T.ExtrudeGeometry(shape,{depth:p.depth,bevelEnabled:false});
    const glass=p.role==="Glazing";
    const mat=glass?new T.MeshPhysicalMaterial({color:0x9ac4d3,roughness:.08,transparent:true,opacity:.48,metalness:.18,clearcoat:1,depthWrite:false}):
-     new T.MeshStandardMaterial({color:natural?0xd4a374:ralToHex(f.colorOutside)||"#e7e2d6",map:natural?texture:null,roughness:.48});
+     new T.MeshStandardMaterial({color:p.color??(natural?0xd4a374:ralToHex(f.colorOutside)||"#e7e2d6"),map:natural&&!p.color?texture:null,roughness:.48});
    const obj=new T.Mesh(geo,mat);obj.receiveShadow=!glass;obj.castShadow=!glass;obj.position.z=-p.offset-p.depth+spread*(n/Math.max(1,data.length-1)-.5)*Math.max(w,h)*1.25;
    if(p.bundle){
     obj.rotation.y=p.bundle.angle*Math.PI/180;
@@ -45,7 +51,7 @@
     obj.position.x=p.bundle.x+Math.sin(obj.rotation.y)*z;
     obj.position.z=-p.bundle.y+Math.cos(obj.rotation.y)*z;
     obj.position.y+=p.bundle.base;group.add(obj)
-   }else if(p===pivot||bounds&&["Glazing","Panel","GlazingBar"].includes(p.role)&&p.path.every(([x,y])=>bounds.containsPoint(new T.Vector2(x,y)))){
+   }else if(p===pivot||bounds&&["Glazing","Panel","GlazingBar","Handle","Seal","Hardware"].includes(p.role)&&p.path.every(([x,y])=>bounds.containsPoint(new T.Vector2(x,y)))){
     obj.position.x-=leaf.position.x;obj.position.y-=leaf.position.y;obj.position.z-=leaf.position.z;leaf.add(obj)
    }else group.add(obj);
   }

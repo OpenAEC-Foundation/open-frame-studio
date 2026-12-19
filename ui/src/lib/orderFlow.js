@@ -62,7 +62,7 @@ export function priceUpdate(old,prices){
   if(r&&(r.supplier!==p.supplier||r.article!==p.article||r.unit!==p.unit))throw Error("Artikel, leverancier of eenheid wijkt af voor "+p.role);
   if(!p.supplier||!p.article||!Number.isFinite(p.price)||p.price<0)throw Error("Ongeldige prijsregel");
   if(r?.price!==p.price)changes.push({role:p.role,from:r?.price,to:p.price});
-  if(i>=0)rates[i]=p;else rates.push(p)
+  if(i>=0)rates[i]={...r,...p};else rates.push(p)
  }
  return {rates,changes}
 }
@@ -87,6 +87,11 @@ export function compareOrder(input,rows,tools){
   for(const field of ["grossLengthMm","quantity","profileName","material","miterLeftDeg","miterRightDeg"])if(v[field]!==p[field]||v[field]==null)issues.push(key+" · "+field);
   if(!Array.isArray(v.operations)||!v.operations.length)issues.push(key+" · bewerkingen ontbreken");
   else for(const o of v.operations){
+   if(v.clamps!=null){
+    const radius=Math.max(o.diameter,o.holderDiameter??o.diameter)/2;
+    const a=Math.min(o.x,o.endX??o.x)-radius,b=Math.max(o.x,o.endX??o.x)+radius;
+    if(!Array.isArray(v.clamps)||!v.clamps.length||!Number.isFinite(a+b)||a<0||b>p.grossLengthMm||v.clamps.some(c=>!c||!Number.isFinite(c.from+c.to)||c.from<0||c.to>p.grossLengthMm||c.from>=c.to||a<=c.to&&b>=c.from))issues.push(key+" · klem, houder of freesbaan controleren")
+   }
    const t=tools.find(t=>t.machine===input.machine&&t.code===o.tool);
    if(!t||t.operation!==o.operation||t.diameter!==o.diameter||t.revision!==o.revision||!Number.isFinite(o.depth)||o.depth<=0||o.depth>t.depth||!Number.isFinite(o.x)||o.x<0||o.x>p.grossLengthMm)issues.push(key+" · gereedschap of bereik "+o.tool)
   }

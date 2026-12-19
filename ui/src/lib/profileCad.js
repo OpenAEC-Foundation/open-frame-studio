@@ -25,3 +25,31 @@ export function cadOutline(row,scale){
  if(Math.abs(twiceArea)<.01)throw Error("Geen bruikbaar profielvlak");
  return {width:w,depth:h,crossSection:twiceArea<0?points.reverse():points};
 }
+// Import only closed inner contours strictly contained by the chosen outline.
+export function cadRooms(rows,index,scale){
+ const base=rows[index],outer=cadOutline(base,scale).crossSection;
+ const ox=Math.min(...base.pts.map(p=>p[0])),oy=Math.max(...base.pts.map(p=>p[1]));
+ function inside([x,y]){
+  let odd=false;
+  for(let i=0;i<outer.length;i++){
+   const [a,b]=outer[i],[c,d]=outer[(i+1)%outer.length];
+   if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)odd=!odd;
+  }
+  return odd
+ }
+ const side=([a,b],[c,d],[x,y])=>(c-a)*(y-b)-(d-b)*(x-a);
+ function crosses(a,b,c,d){
+  if([0,1].some(i=>Math.max(a[i],b[i])<Math.min(c[i],d[i])||Math.min(a[i],b[i])>Math.max(c[i],d[i])))return false;
+  return side(a,b,c)*side(a,b,d)<=0&&side(c,d,a)*side(c,d,b)<=0
+ }
+ const result=[];
+ if(rows.length>1500)throw Error("Selecteer een bestand met minder polylijnen");
+ for(const [j,row] of rows.entries()){
+  if(j===index)continue;
+  try{cadOutline(row,scale)}catch{continue}
+  const p=row.pts.map(([x,y])=>[(x-ox)*scale,(oy-y)*scale]);
+  if(!p.every(inside)||p.some((a,i)=>outer.some((c,n)=>crosses(a,p[(i+1)%p.length],c,outer[(n+1)%outer.length]))))continue;
+  result.push([...p,p[0]])
+ }
+ return result
+}
