@@ -1,4 +1,5 @@
-use crate::kozijn::{Project, ShapeType};
+use crate::kozijn::{Cell, Kozijn, OpeningDirection, PanelType, Project, ShapeType};
+use crate::layout::{compute_layout_geometry, LayoutRect, VakNode, Vakvulling};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -11,6 +12,119 @@ struct Variant {
     x: f64,
     y: f64,
     z: f64,
+    #[serde(default)]
+    scan_layout: Option<VakNode>,
+}
+
+// Import the reviewed leaf order, never copy a source leaf's hardware or machining.
+fn apply_scan(k: &mut Kozijn, node: VakNode) -> Result<(), String> {
+    fn validate(
+        node: &VakNode,
+        depth: usize,
+        ids: &mut std::collections::HashSet<String>,
+    ) -> Result<(), String> {
+        let id = match node {
+            VakNode::Split { id, children, .. } => {
+                if depth >= 12 || !(2..=21).contains(&children.len()) {
+                    return Err("Te veel onderverdelingen".into());
+                }
+                for c in children {
+                    if !(1.0..=12000.0).contains(&c.size) {
+                        return Err("Ongeldige vakmaat".into());
+                    }
+                    validate(&c.node, depth + 1, ids)?;
+                }
+                id
+            }
+            VakNode::Leaf { id, .. } => id,
+        };
+        let key = id
+            .as_ref()
+            .filter(|s| !s.is_empty() && s.len() <= 80)
+            .ok_or("Vakidentiteit ontbreekt")?;
+        if !ids.insert(key.clone()) || ids.len() > 400 {
+            return Err("Dubbele of te veel vakidentiteiten".into());
+        }
+        Ok(())
+    }
+    if k.frame.shape.shape_type != ShapeType::Rectangular {
+        return Err("Kies een rechthoekig basismerk".into());
+    }
+    validate(&node, 0, &mut Default::default())?;
+    let fw = k.frame.frame_width;
+    let rect = LayoutRect {
+        x: fw,
+        y: fw,
+        width: k.inner_width(),
+        height: k.inner_height(),
+    };
+    let geom = compute_layout_geometry(&node, rect, k.layout_divider_width());
+    if geom.leaves.is_empty() || geom.leaves.len() > 200 {
+        return Err("Controleer aantal vakken".into());
+    }
+    let mut cells = Vec::new();
+    let mut settings = serde_json::json!({});
+    for leaf in geom.leaves {
+        if leaf.leaf_index != cells.len() || leaf.rect.width < 40. || leaf.rect.height < 40. {
+            return Err("Vak is te klein voor het gekozen profiel".into());
+        }
+        let (kind, side, out) = match leaf.vulling {
+            Vakvulling::Glas { .. } => (PanelType::FixedGlass, None, None),
+            Vakvulling::Deur {
+                hinge_side,
+                opens_outward,
+                ..
+            } => (PanelType::Door, hinge_side, opens_outward),
+            Vakvulling::Raam {
+                open_type,
+                hinge_side,
+                opens_outward,
+                ..
+            } => {
+                let kind = match open_type.as_str() {
+                    "draai" => PanelType::Turn,
+                    "draaikiep" => PanelType::TurnTilt,
+                    "valraam" => PanelType::Tilt,
+                    "uitzet" => PanelType::TopHung,
+                    _ => return Err("Onbekend draaisymbool".into()),
+                };
+                (kind, hinge_side, opens_outward)
+            }
+            _ => return Err("Niet ondersteunde scanvulling".into()),
+        };
+        if matches!(
+            kind,
+            PanelType::Turn | PanelType::TurnTilt | PanelType::Door
+        ) {
+            let hand = match side.as_deref() {
+                Some("links") => "left",
+                Some("rechts") => "right",
+                _ => return Err("Controleer de scharnierkant".into()),
+            };
+            settings[cells.len().to_string()] = serde_json::json!({"hinge":hand});
+        }
+        let mut cell = Cell {
+            glazing: k.cells[0].glazing.clone(),
+            ..Cell::default()
+        };
+        cell.change_panel_opening(
+            kind,
+            out.map(|v| {
+                if v {
+                    OpeningDirection::Outward
+                } else {
+                    OpeningDirection::Inward
+                }
+            }),
+            &k.frame,
+        );
+        cells.push(cell)
+    }
+    k.studio["cells"] = settings;
+    k.studio["scanReview"] = serde_json::json!(true);
+    k.cells = cells;
+    k.layout = Some(node);
+    Ok(())
 }
 
 impl Project {
@@ -21,7 +135,8 @@ impl Project {
             .iter()
             .find(|k| k.id.to_string() == source)
             .ok_or("Onbekend basismerk")?;
-        if base.layout.is_some()
+        if base.cells.is_empty()
+            || base.layout.is_some()
             || !base.ornaments.is_empty()
             || !base.trim_parts.is_empty()
             || !base.carvings.is_empty()
@@ -88,6 +203,9 @@ impl Project {
             {
                 return Err(format!("Controleer vakmaten {mark}"));
             }
+            if let Some(tree) = row.scan_layout {
+                apply_scan(&mut k, tree)?;
+            }
             let raw = serde_json::to_string(&k).map_err(|e| e.to_string())?;
             crate::export::preview_parts(&raw)?;
             variants.push(k);
@@ -108,6 +226,29 @@ impl Project {
 mod tests {
     use super::*;
     use crate::kozijn::Kozijn;
+    #[test]
+    fn reviewed_scan() {
+        let mut p = Project::new("Test", "1");
+        let k = Kozijn::new("raam", "K", 1200., 1500.);
+        let id = k.id.to_string();
+        p.kozijnen.push(k);
+        let mut row = serde_json::json!({"mark":"N","width":1200,"height":1500,"x":0,"y":0,"z":0,
+        "scanLayout":{"kind":"split","direction":"row","id":"a","children":[
+        {"size":400,"node":{"id":"b","kind":"leaf","vulling":{"type":"glas"}}},
+        {"size":599,"node":{"id":"b","kind":"leaf","vulling":{"type":"raam","openType":"draai","opensOutward":true,"hingeSide":"rechts"}}}]}});
+        assert!(p
+            .make_series(&id, &serde_json::json!([row]).to_string())
+            .is_err());
+        assert_eq!(p.kozijnen.len(), 1);
+        row["scanLayout"]["children"][1]["node"]["id"] = serde_json::json!("c");
+        p.make_series(&id, &serde_json::json!([row]).to_string())
+            .unwrap();
+        let k = &p.kozijnen[1];
+        assert_eq!(k.cells.len(), 2);
+        assert!(k.layout.is_some());
+        assert_eq!(k.studio["cells"]["1"]["hinge"], "right");
+    }
+
     #[test]
     fn atomic_series() {
         let mut p = Project::new("Test", "1");

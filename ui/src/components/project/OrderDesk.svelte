@@ -258,7 +258,7 @@
 {#each $visuals as v}<span><svg width="66" height="66" viewBox={"0 0 "+v.k.frame.outerWidth+" "+v.k.frame.outerHeight}><rect width="100%" height="100%" fill="#86b2cd" stroke="#986637" stroke-width={v.k.frame.frameWidth*2}/></svg>{v.side} · {v.k.mark} · {v.k.frame.outerWidth} × {v.k.frame.outerHeight}</span>{/each}
 </article>
 {:else}
-<TraceSheet {k} {run} {check}/>
+{#key k.id}<TraceSheet {k} {run} {check}/>{/key}
 {/if}
 <style>
 nav,.grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}

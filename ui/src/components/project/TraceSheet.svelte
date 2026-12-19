@@ -3,16 +3,49 @@
  import {commit} from "../../lib/editFrames.js";
  import {invoke} from "../../lib/tauri.js";
  import {contourIssues} from "../../lib/contourDesk.js";
+ import {fills,lateral} from "../../lib/scanLayout.js";
+ import {scanRows,variantsFromScan} from "../../lib/scanFrames.js";
+ import {project,markDirty,refreshProject} from "../../stores/project.js";
  export let k,run,check;
+ let worker,found=[],automatic=false,threshold=165,searched=false,dead=false;
+ $: chosen=found.filter(v=>v.selected);
+ function discard(){found=[];searched=false;automatic=false}
+ function toggle(index){found[index].selected=!found[index].selected}
+ async function scan(){
+  check();
+  if(pts.length<2||Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1])<10||!Number.isFinite(scale)||scale<=0)throw Error("Kies twee meetpunten op minstens tien beeldpixels afstand en vul de werkelijke maat in.");
+  const task=new Worker(new URL("../../lib/scanFrames.worker.js",import.meta.url),{type:"module"});
+  worker=task;
+  try{
+   const image=canvas.getContext("2d").getImageData(0,0,width,height);
+   const boxes=await new Promise((resolve,reject)=>{
+    task.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.boxes);
+    task.onerror=()=>reject(Error("Lijnherkenning is afgebroken"));
+    task.postMessage({image,scale,threshold},[image.data.buffer])
+   });
+   check();if(dead)return;
+   found=scanRows(boxes,scale,k,$project.kozijnen);automatic=!!found.length;searched=true
+  }finally{task.terminate()}
+ }
+ async function create(){
+  check();
+  if(k.frame.shape.shapeType!=="rectangular")throw Error("Kies een rechthoekig rasterkozijn als basis");
+  const variants=variantsFromScan(found);
+  if(!confirm(variants.length+" nieuwe merken aanmaken met de gekozen indeling en profielen van "+k.mark+"? Controleer daarna glas, beslag en plaatsing."))return;
+  await invoke("make_series",{source:k.id,data:JSON.stringify(variants)});
+  if(dead)return;
+  markDirty();await refreshProject()
+ }
  let canvas,pdf,page=1,width=1200,height=800,pts=[],reference=1000,kind="L",pending=[],drawn=false;
- onDestroy(()=>pdf?.destroy());
+ onDestroy(()=>{dead=true;worker?.terminate();pdf?.destroy()});
  async function sheet(){
+  drawn=false;reset();
   const p=await pdf.getPage(page),v=p.getViewport({scale:1}),vp=p.getViewport({scale:Math.min(3,3500/Math.max(v.width,v.height))});
   width=canvas.width=Math.ceil(vp.width);height=canvas.height=Math.ceil(vp.height);
   await p.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
   reset();drawn=true
  }
- function reset(){pts=[];pending=[]}
+ function reset(){pts=[];pending=[];discard()}
  async function file(f){
   if(!f)return;
   pdf?.destroy();pdf=null;reset();page=1;drawn=false;
@@ -29,6 +62,11 @@
  }
  function point(e){
   const r=e.currentTarget.getBoundingClientRect(),p=[(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height];
+  if(automatic){
+   const index=found.findIndex(b=>p[0]>=b.x&&p[0]<=b.x+b.w&&p[1]>=b.y&&p[1]<=b.y+b.h);
+   if(index>=0)toggle(index);
+   return
+  }
   if(pts.length<3||kind==="L"){pts=[...pts,p];return}
   pending=[...pending,p];const n=kind==="C"?3:2;
   if(pending.length<n)return;
@@ -58,17 +96,75 @@
 <input type="file" accept=".pdf,.png,.jpg,.jpeg" on:change={e=>{const f=e.currentTarget.files[0];run(()=>file(f))}}/>
 {#if pdf}<input type="number" min="1" max={pdf.numPages} bind:value={page}/><button on:click={()=>run(sheet)}>Pagina tonen</button>{/if}
 <p>Klik eerst twee eindpunten van een bekende maat. Teken daarna de buitencontour in volgorde. Een boog vraagt een stuurpunt en eindpunt, een kubische curve twee stuurpunten en het eindpunt. De laatste lijn sluit automatisch.</p>
-<label>Referentie mm<input type="number" bind:value={reference}/></label>
+<label>Referentie mm<input type="number" min="1" bind:value={reference} on:input={discard}/></label>
 <select bind:value={kind} on:change={()=>pending=[]}><option value="L">Lijn</option><option value="Q">Kwadratische boog</option><option value="C">Kubische Bézier</option></select>
 <button on:click={reset}>Opnieuw</button>
-<button on:click={()=>{pending=[];pts=pts.slice(0,-1)}}>Laatste punt wissen</button>
+<button on:click={()=>{discard();pending=[];pts=pts.slice(0,-1)}}>Laatste punt wissen</button>
 {#if shape.length>1}<b>{Math.round(w)} × {Math.round(h)} mm</b>{/if}
 <button disabled={shape.length<3||!!pending.length} on:click={()=>run(apply)}>Contour op maat overnemen</button>
-<div><canvas bind:this={canvas} {width} {height}></canvas>
+{#if drawn}
+<section>
+<h4>Rechthoekige kozijnen herkennen</h4>
+<p>Gebruik een recht gevelaanzicht. Kies twee referentiepunten en zoek horizontale en verticale lijnen. Ook een kader of tabel kan worden gevonden.</p>
+<label>Lijndrempel <input type="range" min="40" max="245" bind:value={threshold} on:input={discard}/> {threshold}</label>
+<button disabled={pts.length<2} on:click={()=>run(scan)}>Kaders zoeken</button>
+{#if searched&&!found.length}<p>Geen gesloten kaders gevonden. Pas de lijndrempel aan of trek de contour handmatig over.</p>{/if}
+{#if automatic}
+<button on:click={discard}>Handmatig overtrekken</button>
+<p>{found.length} voorstellen · {chosen.length} gekozen. Klik op een kader of vink de regel aan. Alle maten en posities zijn in mm.</p>
+{/if}
+</section>{/if}
+<div><canvas bind:this={canvas}></canvas>
 {#if drawn}<button class="trace" aria-label="Meetpunten" on:click={point}>
 <svg viewBox={"0 0 "+width+" "+height}>
+{#each found as b,i}
+<rect x={b.x} y={b.y} width={b.w} height={b.h} fill={b.selected?"#00896755":"#f5a40022"} stroke={b.selected?"#006e55":"#cf7500"} stroke-width="3" vector-effect="non-scaling-stroke"/>
+{#if b.selected&&b.useScan}
+ {#each b.analysis.bars as bar}
+ <line x1={bar.x} y1={bar.y} x2={bar.x+bar.w} y2={bar.y+bar.h} stroke="#ff7010" stroke-width="3"/>
+ {/each}
+ {#each b.analysis.cells as c,j}
+ <text x={c.x+c.w/2} y={c.y+c.h/2} font-size={Math.min(c.h*.22,width*.018)} text-anchor="middle" fill="#004563" stroke="white" stroke-width="3" paint-order="stroke">V{j+1}</text>
+ {/each}
+{/if}
+<text x={b.x+3} y={b.y+Math.min(b.h*.35,width*.028)} font-size={Math.min(b.h*.32,width*.025)} fill="#142f3e" stroke="white" stroke-width="2" paint-order="stroke">{i+1}</text>
+{/each}
 <polyline points={pts.slice(0,2).join(" ")} stroke="#ed451a" stroke-width="3" fill="none"/>
 <polygon points={shape.join(" ")} stroke="#007998" stroke-width="3" fill="#33abCC33"/>
 {#each [...pts,...pending] as p}<circle cx={p[0]} cy={p[1]} r="4" fill="#f58900"/>{/each}
-</svg></button>{/if}</div></article>
-<style>div{position:relative}canvas,svg{width:100%;display:block}.trace{position:absolute;inset:0;cursor:crosshair;background:transparent;border:none;padding:0;margin:0}input,button,select{background:var(--bg-surface);color:inherit;border:1px solid var(--border-color);border-radius:4px;padding:8px;margin:6px}</style>
+</svg></button>{/if}</div>
+{#if automatic}
+<p>Voorstel naast {k.mark} op dezelfde gevellijn. De basis levert de profielen. Controleer het buitenaanzicht per vak. Zonder duidelijk symbool stellen we vast glas voor. Kies bij een deursymbool zelf Deur. Doorgetrokken lijnen staan voor naar buiten draaien, stippellijnen voor naar binnen. Controleer de buitenmaten en de absolute X-, Y- en Z-positie voor je de merken aanmaakt.</p>
+<section class="results"><table><thead><tr><th>Nr.</th><th>Merk</th><th>Breedte</th><th>Hoogte</th><th>X</th><th>Y</th><th>Z</th></tr></thead>
+<tbody>{#each found as b,i}
+<tr><td><label><input type="checkbox" bind:checked={b.selected}/>{i+1}</label></td>
+<td><input aria-label={"Scanmerk "+(i+1)} bind:value={b.mark}/></td>
+{#each ["width","height","px","py","pz"] as field}<td><input aria-label={field+" "+(i+1)} type="number" step="1" bind:value={b[field]}/></td>{/each}
+</tr>{/each}</tbody></table></section>
+<button on:click={()=>found=found.map(b=>({...b,selected:true}))}>Alle kaders selecteren</button>
+{#each found as b,i}
+{#if b.selected}
+<fieldset><legend>{i+1} · {b.mark}</legend>
+{#if b.analysis}
+<label><input type="checkbox" bind:checked={b.useScan}/>Gevonden vakindeling gebruiken · {b.analysis.cells.length} vakken</label>
+{#if b.useScan}
+<p>Hartmaten in mm vanaf de buitenrand. De oranje lijnen tonen de oorspronkelijke meting.</p>
+{#each b.analysis.bars as bar,n}
+<label>{bar.vertical?"Tussenstijl vanaf links":"Tussendorpel vanaf boven"} <input type="number" step="1" aria-label={"Hartmaat "+(i+1)+"."+(n+1)} bind:value={bar.pos}/></label>
+{/each}
+{#each b.analysis.cells as c,j}
+<div>V{j+1}
+<select aria-label={"Vaktype "+(i+1)+"."+(j+1)} bind:value={c.kind}>{#each Object.entries(fills) as [id,label]}<option value={id}>{label}</option>{/each}</select>
+{#if lateral(c.kind)}<select aria-label={"Scharnieren "+(i+1)+"."+(j+1)} bind:value={c.hinge}><option value="">Kies kant</option><option value="links">Scharnieren links</option><option value="rechts">Scharnieren rechts</option></select>{/if}
+{#if c.kind!=="glas"}<select aria-label={"Richting "+(i+1)+"."+(j+1)} bind:value={c.sense}><option value="">Kies richting</option><option value="binnen">Naar binnen</option><option value="buiten">Naar buiten</option></select>{/if}
+<small>{c.reason}</small></div>
+{/each}
+{/if}
+{:else}{b.issue}{/if}
+{#if !b.useScan}Vakindeling overnemen van {k.mark}{/if}
+</fieldset>
+{/if}
+{/each}
+<button disabled={!chosen.length||chosen.length>100} on:click={()=>run(create)}>Gekozen merken aanmaken</button>
+{/if}</article>
+<style>fieldset{border:1px solid var(--border-color);margin:10px 0;min-width:0}fieldset input[type=number]{width:85px}.results{overflow:auto;max-height:300px}td input:not([type=checkbox]){width:85px;box-sizing:border-box}th{text-align:left}button:disabled{opacity:.55}div{position:relative}canvas,svg{width:100%;display:block}.trace{position:absolute;inset:0;cursor:crosshair;background:transparent;border:none;padding:0;margin:0}input,button,select{background:var(--bg-surface);color:inherit;border:1px solid var(--border-color);border-radius:4px;padding:8px;margin:6px}</style>
