@@ -1,4 +1,6 @@
 import {geometryKey} from "./openingFit.js";
+import {leafNodes} from "./leafData.js";
+import {layoutToRects} from "./layout.js";
 const copy=a=>JSON.parse(JSON.stringify(a));
 export function chain(axis,delta,mode){
  const total=axis.reduce((n,a)=>n+a.size,0),target=total+delta;
@@ -12,13 +14,19 @@ export function chain(axis,delta,mode){
  })
 }
 function raster(k){
- if(k.layout||k.frame.shape?.shapeType!=="rectangular"||k.grid.rows.length*k.grid.columns.length!==k.cells.length)throw Error("Alleen rechthoekige rasters");
- if(k.cells.some(c=>c.hardware?.length||c.hardwareSet&&!c.hardwareSet.autoSelected)||Object.keys(k.studio?.lockTemplates??{}).length)throw Error("Controleer handmatig beslag en mallen eerst")
+ if(k.frame.shape?.shapeType!=="rectangular"||!k.layout&&k.grid.rows.length*k.grid.columns.length!==k.cells.length)throw Error("Alleen rechthoekige rasters");
+ if(leafNodes(k.layout).some(n=>n.vulling?.hardware)||k.cells.some(c=>c.hardware?.length||c.hardwareSet&&!c.hardwareSet.autoSelected)||Object.keys(k.studio?.lockTemplates??{}).length)throw Error("Controleer handmatig beslag en mallen eerst")
 }
 export function resize(k,w,h,mode){
  raster(k);
  if(![w,h].every(v=>Number.isSafeInteger(v)&&v>0))throw Error("Gebruik hele mm");
  const a=copy(k);
+ if(a.layout){
+  if(mode!=="ratio")throw Error("Kies bij vrije indeling Verhoudingen behouden");
+  const b=a.frame.frameWidth;
+  const rects=layoutToRects(a.layout,{x:b,y:b,width:w-2*b,height:h-2*b},b);
+  if(rects.leaves.some(({rect:r})=>Math.min(r.width,r.height)<50))throw Error("Vrij vak kleiner dan 50 mm")
+ }
  a.grid.columns=chain(a.grid.columns,w-a.frame.outerWidth,mode);
  a.grid.rows=chain(a.grid.rows,h-a.frame.outerHeight,mode);
  Object.assign(a.frame,{outerWidth:w,outerHeight:h});
@@ -32,7 +40,8 @@ export function openingDraft(k,items,cfg){
  for(const [j,position] of k.studio.ifcInstances.entries()){
   const i=items.find(i=>i.id===k.id&&i.key===position.guid),fit=cfg.fits?.[position.guid],choice=cfg.units?.[position.guid]?.opening;
   if(!i||fit?.geometry!==geometryKey(i))throw Error("Meet alle posities opnieuw");
-  const option=choice?fit.options?.find(o=>String(o.id)===choice):fit.shared?null:fit;
+  const same=fit.shared&&fit.options?.length>1&&fit.options.every(o=>o.gaps?.length===4&&o.gaps.every((g,j)=>g===fit.gaps?.[j]));
+  const option=choice?fit.options?.find(o=>String(o.id)===String(choice)):fit.shared&&!same?null:fit;
   if(option?.gaps?.length!==4||!option.gaps.every(Number.isFinite))throw Error("Kies eerst de juiste wand");
   const [l,r,t,b]=option.gaps,w=Math.round(i.width+l+r-2*margin),h=Math.round(i.height+t+b-2*margin);
   draft??=resize(k,w,h,"ratio");
@@ -47,11 +56,28 @@ export function mirror(k){
  raster(k);
  const a=copy(k),n=k.grid.columns.length,f=a.frame;
  if(a.studio?.details||a.ornaments?.length||a.studio?.studyCurve?.length||a.extensions?.length||a.studio?.ornaments?.length)throw Error("Controleer asymmetrische randdetails en sierwerk handmatig");
- const index=j=>j+n-1-2*(j%n);
+ let order;
+ if(a.layout){
+  const leaves=leafNodes(a.layout);
+  if(a.cells.length!==1&&a.cells.length!==leaves.length)throw Error("Controleer vakvolgorde");
+  function flip(node){
+   if(node.kind==="leaf"){
+    const v=node.vulling;
+    if(v.hingeSide==="links"||v.hingeSide==="rechts")v.hingeSide=v.hingeSide==="links"?"rechts":"links";
+    return
+   }
+   if(node.direction==="row")node.children.reverse();
+   node.children.forEach(c=>flip(c.node))
+  }
+  flip(a.layout);
+  order=leafNodes(a.layout).map(v=>leaves.indexOf(v))
+ }
+ const index=j=>order?order[j]:j+n-1-2*(j%n);
  a.grid.columns=k.grid.columns.map((_,j)=>({...k.grid.columns[j===n-1?j:n-2-j],size:k.grid.columns[n-1-j].size}));
- a.cells=k.cells.map((_,j)=>copy(k.cells[index(j)]));
+ if(!order||order.length===k.cells.length)a.cells=k.cells.map((_,j)=>copy(k.cells[index(j)]));
  a.studio??={};a.studio.cells={};a.studio.resolveHardware=true;
- a.cells.forEach((c,j)=>{
+ (order??a.cells).forEach((_,j)=>{
+  const c=a.cells[j]??{};
   const s=copy(k.studio?.cells?.[index(j)]??{});
   if(["left","right"].includes(c.openingDirection))c.openingDirection=c.openingDirection==="left"?"right":"left";
   if(s.hinge)s.hinge=s.hinge==="right"?"left":"right";

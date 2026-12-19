@@ -1,3 +1,6 @@
+import {leafData} from "./leafData.js";
+import {motionJobs,reviewRows} from "./motionReview.js";
+import {splitInstances} from "./projectOps.js";
 import {linkCurrent} from "./scheduleLinks.js";
 import {count,mm,bill} from "./contourDesk.js";
 export const defaults={labour:0,machine:0,waste:0,margin:0,lead:0,company:"",paper:"A4",prefix:"K",rates:[],stock:[],prices:[],references:{}};
@@ -58,13 +61,20 @@ export function elevation(items,cache){
 }
 export function validateRelease(k,cache,issues,cfg){
  const list=[...issues.failures];
+ if(cfg.motionReport){
+  const jobs=motionJobs(splitInstances([k]),[k],cache);
+  for(const r of reviewRows(jobs,cfg.motionReport,cfg.modelDigest)){
+   const issue=r.issue??(r.unknown?"Draairichting niet bevestigd":r.hits.length?"Mogelijk contact bij "+r.hits[0].angle+"°":null);
+   if(issue&&(r.spec||r.issue?.includes("koppeling")))list.push("Draaiproef · "+r.key+" · vak "+(r.cell+1)+" · "+issue)
+  }
+ }
  if(k.studio?.scanReview&&cfg.scanChecks?.[k.id]?.hash!==cache["hash"+k.id])list.push("Controle van de onderlegger ontbreekt");
  if(cfg.repairs?.some(r=>r.id===k.id&&!r.closed))list.push("Open herstelwerk");
  if(cfg.punch?.some(r=>r.id===k.id&&!r.closed))list.push("Open restpunten");
  const linked=cfg.sheetLinks?.[k.id];
  if(linked&&!linkCurrent(linked,k))list.push("Gekoppelde kozijnstaat controleren");
- for(const [i,c] of (k.cells??[]).entries()){
-  if(["door","turn","turn_tilt"].includes(c.panelType)&&(!["inward","outward"].includes(c.openingDirection)||!["left","right"].includes(k.studio?.cells?.[i]?.hinge)))list.push("Vak "+(i+1)+" · scharnierkant of draairichting ontbreekt");
+ for(const [i,c] of (leafData(k)??[]).entries()){
+  if(["door","turn","turn_tilt"].includes(c.panelType)&&(!["inward","outward"].includes(c.openingDirection)||!["left","right"].includes(c.hinge??k.studio?.cells?.[i]?.hinge)))list.push("Vak "+(i+1)+" · scharnierkant of draairichting ontbreekt");
  }
  const positions=k.studio?.ifcInstances?.length?k.studio.ifcInstances.map(i=>i.guid):[k.id];
  for(const guid of positions){
@@ -82,7 +92,9 @@ export function validateRelease(k,cache,issues,cfg){
 }
 export function approvalKey(k,cache,cfg){
  const ids=k.studio?.ifcInstances?.map(i=>i.guid)??[k.id];
- return JSON.stringify([k.mark,cache["hash"+k.id],cfg.scanChecks?.[k.id],cfg.sheetLinks?.[k.id],cfg.repairs?.filter(r=>r.id===k.id),cfg.punch?.filter(r=>r.id===k.id),cfg.company?.references,cfg.glass?.[k.id],cfg.threshold,ids.map(id=>[id,cfg.units[id]?.checks?.at(-1)?.time,cfg.units[id]?.opening,cfg.fits?.[id]?.geometry,cfg.fits?.[id]?.gaps])])
+ const report=cfg.motionReport;
+ const motion=report?.rows?.some(r=>r.id===k.id)?[report.time,report.digest,cfg.modelDigest]:[];
+ return JSON.stringify([k.mark,cache["hash"+k.id],cfg.scanChecks?.[k.id],cfg.sheetLinks?.[k.id],cfg.repairs?.filter(r=>r.id===k.id),cfg.punch?.filter(r=>r.id===k.id),cfg.company?.references,cfg.glass?.[k.id],cfg.threshold,...motion,ids.map(id=>[id,cfg.units[id]?.checks?.at(-1)?.time,cfg.units[id]?.opening,cfg.fits?.[id]?.geometry,cfg.fits?.[id]?.gaps])])
 }
 export function pathData(p){return p?.length?"M"+p.map(([x,y])=>Number(x)+" "+Number(y)).join("L")+"Z":""}
 export function projectWarnings(frames){

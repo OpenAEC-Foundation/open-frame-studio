@@ -1,5 +1,5 @@
 <script>
- import {onDestroy} from "svelte";
+ import {onDestroy,tick} from "svelte";
  import {project,markDirty,refreshProject,projectSaveToken} from "../../stores/project.js";
  import {currentKozijn,selectKozijn} from "../../stores/kozijn.js";
  import {activeWorkspaceView} from "../../stores/ui.js";
@@ -27,10 +27,13 @@
  }
  import {wallProposal,attachWall} from "../../lib/engineering.js";
  import {commit} from "../../lib/editFrames.js";
+ import OpeningReview from "./OpeningReview.svelte";
+ import {sourceDigest} from "../../lib/motionReview.js";
+ import MotionDesk from "./MotionDesk.svelte";
  import {sweepSpec,handing} from "../../lib/sweep3d.js";
  import OrderDesk from "./OrderDesk.svelte";
  import MaterialScene from "./MaterialScene.svelte";
- const tabs=["Aansluiting","Familie","Beweging","Montage","Revisie","Werkplaats","Kwaliteit","Offerte","Project","BIM","Orderregie"];
+ const tabs=["Aansluiting","Familie","Beweging","Montage","Revisie","Werkplaats","Kwaliteit","Offerte","Project","BIM","Orderregie","Draaiproeven"];
  const money=n=>new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR"}).format(n);
  const path=p=>p.length?"M"+p.map(q=>q.join(" ")).join("L")+"Z":"";
  const copy=x=>JSON.parse(JSON.stringify(x));
@@ -196,6 +199,7 @@
  async function readIfc(file){
   if(!file)return;
   const bytes=new Uint8Array(await file.arrayBuffer());
+  const digest=await sourceDigest(bytes);
   const task=new Worker(new URL("../../lib/openingFit.worker.js",import.meta.url),{type:"module"});worker=task;
   try{
    const result=await new Promise((resolve,reject)=>{
@@ -203,7 +207,7 @@
     task.onerror=()=>reject(Error("IFC-geometrie onleesbaar"));
     task.postMessage({bytes,items},[bytes.buffer]);
    });
-   await save(c=>{c.fits=result;c.model=file.name;for(const u of Object.values(c.units))delete u.opening});
+   await save(c=>{c.fits=result;c.model=file.name;c.modelDigest=digest;for(const u of Object.values(c.units))delete u.opening});
    fitChoice="";unitsDraft.opening="";
   }finally{task.terminate()}
  }
@@ -286,7 +290,7 @@
 </select>
 {#if k}<button on:click={()=>run(async()=>{await selectKozijn(k.id);activeWorkspaceView.set("editor")})}>2D-editor</button>{/if}
 </header>
-<nav>{#each tabs as t,i}<button class:on={tab===i} on:click={()=>{tab=i;message=""}}>{t}</button>{/each}</nav>
+<nav>{#each tabs as t,i}<button disabled={busy} class:on={tab===i} on:click={()=>{tab=i;message=""}}>{t}</button>{/each}</nav>
 {#if busy||message}<p role="status">{busy?"Bezig met verwerken…":message}</p>{/if}
 {#if !k}<p>Maak een kozijn aan of open een project.</p>
 <button on:click={()=>run(listRecovery)}>Lokale herstelkopieën tonen</button>
@@ -298,6 +302,7 @@
 <fieldset disabled={busy}>
 <div class="stats"><b>{k.mark} · {unit.width} × {unit.height} mm</b><span>{frames.length} merken · {items.length} posities</span><span>Raming {money(total)} excl. btw</span></div>
 {#if tab===0}
+{#if cfg.model}<OpeningReview {items} {frames} {cfg} {check} {run} {csv}/>{/if}
 <div class="grid"><article>
 <h3>Sparing en wand · {cfg.model??"kies het bronmodel"}</h3>
 <input type="file" accept=".ifc" aria-label="Sparingen" on:change={e=>{const f=e.currentTarget.files[0];if(f)run(()=>readIfc(f))}}/>
@@ -305,7 +310,7 @@
 {#if stored&&!fit}<p>Maat of positie gewijzigd. Lees het IFC-bestand opnieuw in.</p>{/if}
 {#if fit}
 <p>{fit.layered?"Aansluitende sparingen over de volle kozijndiepte":fit.shared?"Gelijke voegmaten bij meerdere sparingen":fit.issue??(fit.linked?"IFC-koppeling":"Geometrische kandidaat")}</p>
-{#if fit.options?.length}<select aria-label="Sparing" bind:value={fitChoice}><option value="">{fit.layered?"Kleinste voeg per zijde":"Kies wand"}</option>{#each fit.options as o}<option value={String(o.id)}>Wand #{o.wall} · sparing #{o.id} · {o.gaps.join(" / ")} mm</option>{/each}</select>
+{#if fit.options?.length}<select aria-label="Sparing" bind:value={fitChoice}><option value="">{fit.layered?"Kleinste voeg per zijde":fit.shared?"Gelijke maten gebruiken":"Kies wand"}</option>{#each fit.options as o}<option value={String(o.id)}>Wand #{o.wall} · sparing #{o.id} · {o.gaps.join(" / ")} mm</option>{/each}</select>
 {#if fit.layered}<p>De gecombineerde maat gebruikt alleen sparingen die de kozijndiepte raken. Controleer de laagmaten vóór vrijgave.</p>{/if}
 <table aria-label="Wandlagen"><thead><tr><th>Wand</th><th>Overlap</th><th>Links</th><th>Rechts</th><th>Boven</th><th>Onder</th></tr></thead>
 <tbody>{#each fit.options as o}
@@ -331,7 +336,7 @@
 <p>Principe buitenaanzicht · {measured?"inmeting, gecentreerd op de onderkant":"IFC"} · {gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?"voeg controleren":"binnen gekozen minimum"}</p>
 {:else}<p>Geen betrouwbare voegmaten voor deze positie.</p>{/if}
 <label>Gewenste minimumvoeg in mm <input type="number" min="0" bind:value={cfg.threshold}/></label>
-<button on:click={()=>csv("sparingen",["Merk","GUID","Sparing","Wand","Links","Rechts","Boven","Onder","Status"],items.map(i=>{const a=cfg.fits[i.key]?.geometry===geometryKey(i)?cfg.fits[i.key]:null,o=a?.options?.find(v=>String(v.id)===cfg.units[i.key]?.opening)??a;return [i.mark,i.key,o?.id??o?.active?.join(" / "),o?.wall??o?.options?.filter(v=>o.active?.includes(v.id)).map(v=>v.wall).join(" / "),...(o?.gaps??["","","",""]),!o?.gaps?"Onzeker":o.gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?o.layered?"Laagminimum controleren":"Controle":o.layered?"Laagminimum":o.shared?"Wand kiezen":"Vergelijking"]}))}>Sparingen-CSV</button>
+<button on:click={()=>csv("sparingen",["Merk","GUID","Sparing","Wand","Links","Rechts","Boven","Onder","Status"],items.map(i=>{const a=cfg.fits[i.key]?.geometry===geometryKey(i)?cfg.fits[i.key]:null,o=a?.options?.find(v=>String(v.id)===cfg.units[i.key]?.opening)??a;return [i.mark,i.key,o?.id??o?.active?.join(" / "),o?.wall??o?.options?.filter(v=>o.active?.includes(v.id)).map(v=>v.wall).join(" / "),...(o?.gaps??["","","",""]),!o?.gaps?"Onzeker":o.gaps.some(g=>!Number.isFinite(cfg.threshold)||g<cfg.threshold)?o.layered?"Laagminimum controleren":"Controle":o.layered?"Laagminimum":o.shared?"Gelijke voegmaten":"Vergelijking"]}))}>Sparingen-CSV</button>
 <button on:click={exportLayers}>Wandlagen-CSV</button>
 </article><article>
 <h3>Renovatie · inmeting in mm</h3>
@@ -536,6 +541,8 @@
 <select bind:value={exportType}><option value="csv">CSV</option><option value="json">JSON</option></select>
 <select aria-label="Scheidingsteken" bind:value={delimiter}><option value=";">Puntkomma</option><option value=",">Komma</option></select>
 <button on:click={()=>run(exchange)}>Order downloaden</button></article>
+{:else if tab===11}
+<MotionDesk {frames} {items} {cache} {cfg} {run} {save} {check} {download} {csv} show={async r=>{picked=r.id;key=r.key;tab=2;await tick();leafIndex=r.index;measureLeaf(cache[r.id],k);hinge=r.spec?.right?"rechts":"links";inward=!!r.spec?.inward;tilt=!!r.spec?.tilt;angle=r.spec?.angle??0}}/>
 {:else if tab===10}
 <OrderDesk {frames} {k} {unit} {items} {cfg} {cache} {rows} {totals} {plan} {transport} {save} {run} {csv} {download} {check} {money} bind:picked bind:key/>
 {:else}

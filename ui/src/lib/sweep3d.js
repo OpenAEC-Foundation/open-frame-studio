@@ -1,7 +1,8 @@
 import {Box3,Vector3,Triangle} from "three";
-export function handing(k,index){
- const ix=k.cells.map((c,j)=>["door","turn","tilt","turn_tilt","top_hung","bottom_hung","sliding","lift_slide","pivot"].includes(c.panelType)?j:-1).filter(j=>j>=0)[index];
- const c=k.cells[ix],direction=c?.openingDirection,hinge=k.studio?.cells?.[ix]?.hinge??direction;
+import {leafData,movingIndices} from "./leafData.js";
+export function handing(k,index,cells=leafData(k)){
+ const ix=movingIndices(cells)[index];
+ const c=cells[ix],direction=c?.openingDirection,hinge=c?.hinge??k.studio?.cells?.[ix]?.hinge??direction;
  return {right:hinge==="right",inward:direction==="inward",tilt:c?.panelType==="tilt",supported:["door","turn","tilt","turn_tilt"].includes(c?.panelType),
  unknown:!["inward","outward"].includes(direction)||c?.panelType!=="tilt"&&!["left","right"].includes(hinge)}
 }
@@ -32,7 +33,7 @@ export function checker({ox,oy,bottom,top,w,t,a,angle,right,inward,tilt}){
   const deg=n/steps*angle,r=a+(right?Math.PI:0)+(inward?1:-1)*(right?-1:1)*deg*Math.PI/180;
   return {deg,c:Math.cos(tilt?a:r),s:Math.sin(tilt?a:r),u:Math.cos(r-a),v:Math.sin(r-a)}
  });
- return (triangle,until=181)=>{
+ const check=(triangle,until=181)=>{
   if(!range.intersectsBox(box.setFromPoints(triangle)))return null;
   for(const {deg,c,s,u,v:sin} of rotations){
    if(deg>=until)break;
@@ -43,5 +44,7 @@ export function checker({ox,oy,bottom,top,w,t,a,angle,right,inward,tilt}){
    if(local.intersectsTriangle(tri))return Math.max(0,deg-angle/steps/2)
   }
   return null
- }
+ };
+ check.range=range;
+ return check
 }
