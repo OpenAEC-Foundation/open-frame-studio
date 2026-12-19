@@ -25,6 +25,12 @@
    group.add(leaf);
   }
   for(const [n,p] of data.entries()){
+   if(p.post){
+    const shape=new T.Shape(p.post.footprint.map(([x,y])=>new T.Vector2(x,y)));
+    const geo=new T.ExtrudeGeometry(shape,{depth:p.post.length,bevelEnabled:false});
+    const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:0xb67139}));
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=-h;group.add(mesh);continue
+   }
    const pts=path=>path.map(([x,y])=>new T.Vector2(x,-y));
    const shape=new T.Shape(pts(p.path));
    if(p.hole.length)shape.holes.push(new T.Path(pts(p.hole)));

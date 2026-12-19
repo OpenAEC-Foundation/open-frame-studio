@@ -379,13 +379,13 @@
 {#if leaves.length&&operation.supported}
 <h3>3D-draaiproef tegen IFC</h3>
 <label><input type="checkbox" bind:checked={inward}/> Naar binnen</label>
-<p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 2°. Controleer ook tussenstanden, beslag en aangrenzende vleugels.</p>
+<p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 0,5°. Extra marge dekt tussenstanden af en kan vroeg waarschuwen. Controleer beslag en aangrenzende vleugels afzonderlijk.</p>
 <input aria-label="IFC-draaiproef" type="file" accept=".ifc" on:change={e=>{const f=e.currentTarget.files[0];e.currentTarget.value="";run(()=>testSwing(f))}}/>
 {#if sweep?.key===signature}
 <p>{sweep.file} · {sweep.tested} gebouwelementen · {sweep.hits.length} raakvlakken · {sweep.excluded} brononderdelen uitgesloten</p>
 {#if !sweep.excluded}<p>Geen gekoppelde bronpositie gevonden. Controleer op contact met de eigen brongeometrie.</p>{/if}
 {#each sweep.hits as hit}<p>Vanaf {mm(hit.angle)}° · #{hit.id} {hit.name??hit.guid}</p>{/each}
-<button on:click={()=>csv("draaiproef",["Merk","Positie","Element","GUID","Naam","Eerste meetstand"],sweep.hits.map(h=>[k.mark,unit.key,h.id,h.guid,h.name,mm(h.angle)]))}>Draaiproef-CSV</button>
+<button on:click={()=>csv("draaiproef",["Merk","Positie","Element","GUID","Naam","Vroegste mogelijke raakstand"],sweep.hits.map(h=>[k.mark,unit.key,h.id,h.guid,h.name,mm(h.angle)]))}>Draaiproef-CSV</button>
 {/if}{/if}
 </article><article>
 <h3>Draaicirkel en obstakel · mm</h3>{#if tilt}<p>De onderstaande 2D-rekenproef geldt uitsluitend voor zijwaarts draaien.</p>{/if}

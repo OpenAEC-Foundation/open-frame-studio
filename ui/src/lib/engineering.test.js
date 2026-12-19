@@ -46,7 +46,9 @@ test("Project schedule, costs, stock and engineering hold",()=>{
  assert.equal(cost.actual,110);assert.equal(cost.cost,295);assert.equal(cost.sale,324.5);
  assert.equal(budget(k,[p],rows,phases,{}).cost,null);
  assert.equal(ironmongery([{k,production:{hardwareList:[]}}])[0].pending,true);
- assert.equal(validateRelease(k,{hasha:"x"},{failures:[]},{units:{}}).length,1);
+ const missing=validateRelease(k,{hasha:"x"},{failures:[]},{units:{}});
+ assert.ok(missing.some(m=>m.includes("draairichting")));
+ assert.ok(missing.some(m=>m.includes("kwaliteitscontrole")));
  assert.ok(projectWarnings([k,k]).length);
 });
 test("Assembly, deduplication and position numbering",()=>{

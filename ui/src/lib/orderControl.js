@@ -32,6 +32,7 @@ export function budget(k,parts,totals,schedule,rules){
 }
 export function products(rows){
  return rows.flatMap(({k,production:p})=>[
+  ...Object.entries(k.studio?.vents??{}).filter(([i])=>k.cells[i]?.panelType==="ventilation").map(([,v])=>({type:"Ventilatie",article:v.article+" · "+v.flow+" dm³/s",qty:count(k)})),
   ...p.cutList.map(o=>({type:"Hout / profiel",article:o.material+" · "+o.profileName+" · "+Math.ceil(o.grossLengthMm)+" mm",qty:o.quantity*count(k)})),
   ...p.glassList.map(o=>({type:"Glas",article:o.glassType+" "+o.widthMm+" × "+o.heightMm+" × "+o.thicknessMm+" "+JSON.stringify(o.cutContour??""),qty:o.quantity*count(k)})),
   ...p.hardwareList.map(o=>({type:"Beslag",article:o.component+" "+o.description,qty:o.quantity*count(k)}))
@@ -55,6 +56,14 @@ export function elevation(items,cache){
 }
 export function validateRelease(k,cache,issues,cfg){
  const list=[...issues.failures];
+ if(k.studio?.scanReview&&cfg.scanChecks?.[k.id]?.hash!==cache["hash"+k.id])list.push("Controle van de onderlegger ontbreekt");
+ if(cfg.repairs?.some(r=>r.id===k.id&&!r.closed))list.push("Open herstelwerk");
+ if(cfg.punch?.some(r=>r.id===k.id&&!r.closed))list.push("Open restpunten");
+ const linked=cfg.sheetLinks?.[k.id];
+ if(linked&&(linked.mark.toLowerCase()!==k.mark.toLowerCase()||Math.abs(linked.width-k.frame.outerWidth)>2||Math.abs(linked.height-k.frame.outerHeight)>2||linked.qty!==count(k)||JSON.stringify(linked.guids)!==JSON.stringify((k.studio?.ifcInstances??[]).map(i=>i.guid))))list.push("Gekoppelde kozijnstaat controleren");
+ for(const [i,c] of (k.cells??[]).entries()){
+  if(["door","turn","turn_tilt"].includes(c.panelType)&&(!["inward","outward"].includes(c.openingDirection)||!["left","right"].includes(k.studio?.cells?.[i]?.hinge)))list.push("Vak "+(i+1)+" · scharnierkant of draairichting ontbreekt");
+ }
  const positions=k.studio?.ifcInstances?.length?k.studio.ifcInstances.map(i=>i.guid):[k.id];
  for(const guid of positions){
   const check=cfg.units[guid]?.checks?.at(-1);
@@ -71,7 +80,7 @@ export function validateRelease(k,cache,issues,cfg){
 }
 export function approvalKey(k,cache,cfg){
  const ids=k.studio?.ifcInstances?.map(i=>i.guid)??[k.id];
- return JSON.stringify([k.mark,cache["hash"+k.id],cfg.company?.references,cfg.glass?.[k.id],cfg.threshold,ids.map(id=>[id,cfg.units[id]?.checks?.at(-1)?.time,cfg.units[id]?.opening,cfg.fits?.[id]?.geometry,cfg.fits?.[id]?.gaps])])
+ return JSON.stringify([k.mark,cache["hash"+k.id],cfg.scanChecks?.[k.id],cfg.sheetLinks?.[k.id],cfg.repairs?.filter(r=>r.id===k.id),cfg.punch?.filter(r=>r.id===k.id),cfg.company?.references,cfg.glass?.[k.id],cfg.threshold,ids.map(id=>[id,cfg.units[id]?.checks?.at(-1)?.time,cfg.units[id]?.opening,cfg.fits?.[id]?.geometry,cfg.fits?.[id]?.gaps])])
 }
 export function pathData(p){return p?.length?"M"+p.map(([x,y])=>Number(x)+" "+Number(y)).join("L")+"Z":""}
 export function projectWarnings(frames){

@@ -6,7 +6,23 @@
  import {fills,lateral} from "../../lib/scanLayout.js";
  import {scanRows,variantsFromScan} from "../../lib/scanFrames.js";
  import {project,markDirty,refreshProject} from "../../stores/project.js";
- export let k,run,check;
+ import {editScan} from "../../lib/scanEdit.js";
+ import ScanEdit from "./ScanEdit.svelte";
+ import BookIndex from "./BookIndex.svelte";
+ export let k,run,check,frames,save,cfg;
+ let filename="",fileVersion=0;
+ async function show(n,ratio){
+  page=n;await sheet();
+  if(ratio>0){
+   const p=await pdf.getPage(n);
+   corners=false;
+   reference=Math.round(ratio*p.getViewport({scale:1}).width*25.4/72);
+   pts=[[0,0],[width,0]]
+  }
+ }
+ function updateBar(i,j,value){
+  found[i].analysis=editScan(found[i],{move:j,pos:value})
+ }
  let corners=false,clean=false,measuredWidth=1200,measuredHeight=1500,original,revision=0;
  function restore(){
   if(!original)return;
@@ -46,9 +62,21 @@
    automatic=!!found.length;searched=true
   }finally{task.terminate()}
  }
+ async function adopt(b){
+  check();
+  const draft=structuredClone(k),f=draft.frame;
+  if(f.outerWidth!==b.width||f.outerHeight!==b.height)throw Error("Kies eerst een merk met dezelfde buitenmaat");
+  if(b.shape.shapeType==="round"&&b.width!==b.height)throw Error("Een cirkel vereist gelijke maten");
+  f.shape=b.shape.points?{shapeType:"polygon",polygonPoints:b.shape.points.map(([x,y])=>[x*b.width,y*b.height])}:b.shape;
+  const parts=JSON.parse(await invoke("preview_parts",{data:JSON.stringify(draft)})),issues=contourIssues(draft,parts);
+  check();if(issues.length)throw Error(issues[0]);
+  draft.studio??={};draft.studio.scanReview=true;
+  if(confirm("Alleen de buitenvorm van "+k.mark+" vervangen?"))await commit([draft])
+ }
  async function create(){
   check();
   if(k.frame.shape.shapeType!=="rectangular")throw Error("Kies een rechthoekig rasterkozijn als basis");
+  if(found.some(b=>b.selected&&b.shape&&!b.rectangular))throw Error("Controleer eerst de bijzondere buitenvorm");
   const variants=variantsFromScan(found);
   if(!confirm(variants.length+" nieuwe merken aanmaken met de gekozen indeling en profielen van "+k.mark+"? Controleer daarna glas, beslag en plaatsing."))return;
   await invoke("make_series",{source:k.id,data:JSON.stringify(variants)});
@@ -67,7 +95,7 @@
  function reset(){pts=[];pending=[];discard()}
  async function file(f){
   if(!f)return;
-  pdf?.destroy();pdf=null;reset();page=1;drawn=false;
+  filename=f.name;fileVersion++;pdf?.destroy();pdf=null;reset();page=1;drawn=false;
   if(f.size>80000000)throw Error("Kies een bestand tot 80 MB");
   if(/\.pdf$/i.test(f.name)){
    const api=await import("pdfjs-dist"),url=await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
@@ -106,6 +134,7 @@
   check();
   if(pending.length||shape.length<3||!(w>0&&h>0)||Math.abs(w-k.frame.outerWidth)>2||Math.abs(h-k.frame.outerHeight)>2)throw Error("Maak eerst een merk met de gemeten buitenmaat (tolerantie 2 mm)");
   const draft=structuredClone(k);
+  draft.studio??={};draft.studio.scanReview=true;
   draft.frame.shape={shapeType:"polygon",polygonPoints:shape.map(([x,y])=>[(x-Math.min(...xs))*scale*k.frame.outerWidth/w,(y-Math.min(...ys))*scale*k.frame.outerHeight/h])};
   const parts=JSON.parse(await invoke("preview_parts",{data:JSON.stringify(draft)})),issues=contourIssues(draft,parts);
   check();if(issues.length)throw Error(issues[0]);
@@ -115,6 +144,7 @@
 <article><h3>Gevel overtrekken · {k.mark}</h3>
 <input type="file" accept=".pdf,.png,.jpg,.jpeg" on:change={e=>{const f=e.currentTarget.files[0];run(()=>file(f))}}/>
 {#if pdf}<input type="number" min="1" max={pdf.numPages} bind:value={page}/><button on:click={()=>run(sheet)}>Pagina tonen</button>{/if}
+{#key fileVersion}{#if canvas&&filename}<BookIndex {pdf} {canvas} {frames} {save} {run} {cfg} {show} {filename}/>{/if}{/key}
 {#if drawn}<button on:click={switchMode}>{corners?"Hele pagina meten":"Vier hoeken aanwijzen"}</button>{/if}
 {#if corners}
 <p>Klik op de buitenhoeken van één kozijn, vanaf linksboven met de klok mee. Vul de maten van de tekening in. Dit corrigeert perspectief en werkt ook bij verschillende schalen op één blad.</p>
@@ -177,12 +207,18 @@
 {#each found as b,i}
 {#if b.selected}
 <fieldset><legend>{i+1} · {b.mark}</legend>
+{#if b.shape}
+<p>Buitenvorm · {b.shape.shapeType==="arched"?"Toog "+b.shape.archHeight+" mm":b.shape.shapeType==="round"?"Rond":"Vrije contour"}</p>
+<button on:click={()=>run(()=>adopt(b))}>Vorm op {k.mark} toepassen</button>
+<label><input type="checkbox" bind:checked={b.rectangular}/>Toch een rechthoekig merk aanmaken</label>
+{/if}
 {#if b.analysis}
 <label><input type="checkbox" bind:checked={b.useScan}/>Gevonden vakindeling gebruiken · {b.analysis.cells.length} {b.analysis.cells.length===1?"vak":"vakken"}</label>
 {#if b.useScan}
-{#if b.analysis.bars.length}<p>Hartmaten in mm vanaf de buitenrand. De oranje lijnen tonen de oorspronkelijke meting.</p>{/if}
-{#each b.analysis.bars as bar,n}
-<label>{bar.vertical?"Tussenstijl vanaf links":"Tussendorpel vanaf boven"} <input type="number" step="1" aria-label={"Hartmaat "+(i+1)+"."+(n+1)} bind:value={bar.pos}/></label>
+<ScanEdit bind:row={found[i]}/>
+{#if b.analysis.bars.length}<p>Hartmaten in mm vanaf de buitenrand. Versleep lijnen in de vakverdeling of vul hartmaten in.</p>{/if}
+{#each b.analysis.bars as bar,nIndex}
+<label>{bar.vertical?"Tussenstijl vanaf links":"Tussendorpel vanaf boven"} <input type="number" step="1" aria-label={"Hartmaat "+(i+1)+"."+(nIndex+1)} value={bar.pos} on:change={e=>{const el=e.currentTarget,n=el.valueAsNumber;el.value=String(bar.pos);run(()=>updateBar(i,nIndex,n))}}/></label>
 {/each}
 {#each b.analysis.cells as c,j}
 <div>V{j+1}

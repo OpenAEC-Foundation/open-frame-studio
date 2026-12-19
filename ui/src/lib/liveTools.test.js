@@ -25,12 +25,16 @@ test("live API and MCP share the active selection without exposing the source pa
 });
 test("navigation requires explicit control and valid arguments",async()=>{
  const ctx=context();
- assert.equal((await rpc(ctx,"tools/list")).result.tools.length,5);
+ assert.equal((await rpc(ctx,"tools/list")).result.tools.length,6);
+ const order=await api(ctx,"frame_orderverloop",{id:"a"});
+ assert.equal(order[0].aantal,2);
+ assert.equal(order[0].productionReleased,false);
+ assert.equal((await api(ctx,"frame_orderverloop",{id:"missing"})).error,"ongeldige_argumenten");
  assert.equal((await api(ctx,"frame_toon",{id:"a"})).error,"onbekende_tool");
  assert.equal((await rpc(ctx,"tools/call",{name:"frame_toon",arguments:{id:"a"}})).error.code,-32602);
  const calls=[];
  ctx.show=(...args)=>calls.push(args);
- assert.equal((await api(ctx,"tools")).tools.length,6);
+ assert.equal((await api(ctx,"tools")).tools.length,7);
  assert.ok((await api(ctx,"frame_toon",{id:"a",view:"export"})).error);
  assert.ok((await api(ctx,"frame_toon",{id:"b"})).error);
  assert.ok((await api(ctx,"frame_plaatsingen",{filePath:"x"})).error);

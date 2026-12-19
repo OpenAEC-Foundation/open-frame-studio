@@ -1,3 +1,4 @@
+import {readShape} from "./scanEdit.js";
 import {cleanMask} from "./scanCorrect.js";
 import {readLayout,asLayout} from "./scanLayout.js";
 // Scan for four supported edges. Coordinates are page pixels, before calibration.
@@ -13,7 +14,9 @@ export function scanFrames({width:w,height:h,data},scale,threshold=165,analyse=f
  if(clean)cleanMask(mask,w);
  if(crop){
   const box={x:0,y:0,w,h};
-  return [{...box,analysis:readLayout(box,mask,w,scale)}]
+  const shape=readShape(mask,w,h,scale);
+  try{return [{...box,shape,analysis:readLayout(box,mask,w,scale)}]}
+  catch(e){if(!shape)throw e;return [{...box,shape,issue:e.message}]}
  }
  // Merge adjacent rows of the same pen stroke. A small break may be scan noise.
  const lines=[],active=new Map();

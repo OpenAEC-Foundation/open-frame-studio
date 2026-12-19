@@ -52,8 +52,9 @@ const exportIfc={
 };
 
 function occurrences(k) { return k.studio?.ifcInstances?.length || 1; }
+const progress={name:"frame_orderverloop",description:"Lees per merk aantallen, gekoppelde PDF-bladen, productievoortgang, herstel en oplevering. Geen machinevrijgave.",inputSchema:{type:"object",properties:{id:{type:"string"}},additionalProperties:false}};
 function definitions(ctx) {
-  return [...frameToolDefinitions(), placements, ...(ctx.previewParts?[inspect,audit]:[]), ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
+  return [...frameToolDefinitions(), progress, placements, ...(ctx.previewParts?[inspect,audit]:[]), ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
 }
 
 async function run(name,args={},ctx) {
@@ -66,6 +67,17 @@ async function run(name,args={},ctx) {
     return action(name,args);
   }
   const find = id => frames.find(k=>k.id===id);
+  if(name===progress.name){
+    if(Object.keys(args).some(key=>key!=="id")||args.id!==undefined&&!find(args.id))throw new FrameToolError("ongeldige_argumenten");
+    const cfg=ctx.project.workshop?.operations??{};
+    return (args.id?[find(args.id)]:frames).map(k=>{
+      const ids=k.studio?.ifcInstances?.length?k.studio.ifcInstances.map(i=>i.guid):[k.id];
+      return {id:k.id,merk:k.mark,aantal:ids.length,blad:cfg.sheetLinks?.[k.id]?.page??null,
+       uitScan:!!k.studio?.scanReview,laatsteScancontrole:cfg.scanChecks?.[k.id]?.time??null,openPunten:[...cfg.repairs??[],...cfg.punch??[]].filter(r=>r.id===k.id&&!r.closed).length,
+       posities:ids.map(key=>({key,transport:cfg.stages?.[key]?.time??null,ontvangst:cfg.handover?.[key]?.time??null,
+        geregistreerdeBewerkingen:Object.entries(cfg.tracking??{}).filter(([code])=>code.startsWith(key+"/")).reduce((n,[,log])=>n+log.length,0)})),productionReleased:false}
+    })
+  }
   if(name===audit.name&&ctx.previewParts){
     if(Object.keys(args).length)throw new FrameToolError("ongeldige_argumenten");
     const result=[],marks=new Set();

@@ -146,8 +146,8 @@
  }
  async function adopt(){
   const changed=rebasePlacements(frames,before.rows,after.rows);
-  if(!changed.length)throw Error("Geen nieuwe zuivere verplaatsingen met overeenkomende bronpositie.");
-  if(!confirm("Plaatsing aanpassen voor "+changed.map(f=>f.mark).join(", ")+"? Controleer daarna opnieuw de sparingen."))return;
+  if(!changed.length)throw Error("Geen nieuwe plaatsingswijzigingen met overeenkomende bronpositie.");
+  if(!confirm("Positie en oriëntatie aanpassen voor "+changed.map(f=>f.mark).join(", ")+"? Controleer daarna opnieuw de sparingen."))return;
   if(await commit(changed))notice="Bijgewerkt met behoud van eigen engineering. Lees de nieuwe sparingen in bij Projectregie."
  }
  async function record(){
@@ -183,7 +183,7 @@
  <button disabled={busy} on:click={()=>run(()=>compare(false))}>1 · {before?.name??"Bron openen"}</button>
  <button disabled={busy||!before} on:click={()=>run(()=>compare(true))}>2 · {after?.name??"Revisie openen"}</button>
  <label><input type="checkbox" bind:checked={showAll}/> Ook gelijk</label>
- <button disabled={!delta.length} on:click={()=>run(adopt)}>Alleen verplaatsingen overnemen</button>
+ <button disabled={!delta.length} on:click={()=>run(adopt)}>Positie en rotatie overnemen</button>
  <button disabled={!delta.length} on:click={()=>csv("revisie",["GUID","Tag","Status","Was","Wordt","Wijzigingen"],delta.map(r=>[r.guid,r.tag,r.status,r.old,r.now,r.changes.join(", ")]))}>CSV</button>
  <p>Alleen selecteerbare kozijnen. Een nieuw GlobalId geldt als nieuw exemplaar. Het geopende project blijft ongewijzigd.</p>
  {#if after}<p>{before.rows.length} → {after.rows.length} posities · {delta.filter(r=>r.status!=="Gelijk").length} te beoordelen</p>{/if}

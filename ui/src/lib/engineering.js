@@ -1,3 +1,4 @@
+import {profileChecks} from "./orderEngineering.js";
 import {origin,revision,parseRates,count,mm,section,roles,contourIssues} from "./contourDesk.js";
 import {unzipSync,strFromU8} from "fflate";
 import {aansluitDoorsnede,edgeFields} from "./aansluitDoorsnede.js";
@@ -17,13 +18,18 @@ export function rebasePlacements(frames,oldRows,newRows){
    if(!updates.has(i.guid))continue;
    const [a,b]=updates.get(i.guid);
    const from=origin(a),to=origin(b);
-   if(![...from,...to].every(Number.isFinite)||Math.abs(from[3]-to[3])>.001)continue;
+   if(![...from,...to].every(Number.isFinite))continue;
+   const rotation=to[3]-from[3],angle=rotation*Math.PI/180;
+   if(rotation!==0&&a.placement.orientation===b.placement.orientation)continue;
    const p=i.placement,axes=["x","y","z"];
    // Only migrate an unchanged source reference. Keep local placement adjustments.
    if(!i.origin||![...axes,"orientation"].every(key=>Math.abs(i.origin[key]-a.placement[key])<.001))continue;
-   for(const [j,key] of axes.entries()){
-    p[key]+=to[j]-from[j];
-    if(!index)k.placement[key]+=to[j]-from[j];
+   for(const destination of new Set(index?[p]:[p,k.placement])){
+    const dx=destination.x-from[0],dy=destination.y-from[1];
+    destination.x=to[0]+Math.cos(angle)*dx-Math.sin(angle)*dy;
+    destination.y=to[1]+Math.sin(angle)*dx+Math.cos(angle)*dy;
+    destination.z+=to[2]-from[2];
+    destination.orientation+=rotation
    }
    i.origin=structuredClone(b.placement);
    if(b.placement.wallId){p.wallId=b.placement.wallId;if(!index)k.placement.wallId=p.wallId}
@@ -103,6 +109,7 @@ export function drawingPages(frames,cache,details=false){
 export function control(k,parts,production,geometry,profiles=[]){
  const failures=parts?.length?contourIssues(k,parts):["Geometrie ontbreekt"];
  const glass=glassCheck(k);
+ failures.push(...profileChecks(k,geometry));
  try{glass.push(...assemblyReview(k,geometry,profiles))}catch{failures.push("Profielcontrole onvolledig")}
  failures.push(...glass.filter(g=>!g.ok).map(g=>g.what));
  if(!production)failures.push("Productiedata ontbreekt");

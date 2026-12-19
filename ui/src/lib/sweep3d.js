@@ -21,7 +21,13 @@ export function checker({ox,oy,bottom,top,w,t,a,angle,right,inward,tilt}){
  const range=new Box3(new Vector3(ox-limit,oy-limit,bottom-(tilt?limit:0)),new Vector3(ox+limit,oy+limit,top+(tilt?t:0)));
  const local=new Box3(new Vector3(0,-t,0),new Vector3(w,t,top-bottom));
  const tri=new Triangle(),box=new Box3();
- const steps=Math.max(1,Math.ceil(angle/2));
+ // Enclose every intermediate pose with a padded local box. Maximum
+ // displacement to the nearest sample is 2 R sin(step/4).
+ const steps=Math.max(1,Math.ceil(angle/.5));
+ const radius=Math.hypot(tilt?top-bottom:w,t);
+ const padding=2*radius*Math.sin(angle*Math.PI/720/steps);
+ local.expandByVector(tilt?new Vector3(0,padding,padding):new Vector3(padding,padding,0));
+ range.expandByScalar(padding);
  const rotations=Array.from({length:steps+1},(_,n)=>{
   const deg=n/steps*angle,r=a+(right?Math.PI:0)+(inward?1:-1)*(right?-1:1)*deg*Math.PI/180;
   return {deg,c:Math.cos(tilt?a:r),s:Math.sin(tilt?a:r),u:Math.cos(r-a),v:Math.sin(r-a)}
@@ -34,7 +40,7 @@ export function checker({ox,oy,bottom,top,w,t,a,angle,right,inward,tilt}){
     v.copy(triangle[j]).sub(m);v.set(c*v.x+s*v.y,-s*v.x+c*v.y,v.z);
     if(tilt)v.set(v.x,u*v.y-sin*v.z,sin*v.y+u*v.z);
    }
-   if(local.intersectsTriangle(tri))return deg
+   if(local.intersectsTriangle(tri))return Math.max(0,deg-angle/steps/2)
   }
   return null
  }
