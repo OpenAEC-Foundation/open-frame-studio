@@ -15,6 +15,8 @@ pub struct Instance {
     pub level: String,
     pub placement: Placement,
     pub origin: Placement,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub component_guids: Vec<String>,
 }
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -189,6 +191,7 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
         level: c.level.clone(),
         placement: k.placement.clone(),
         origin,
+        component_guids: Vec::new(),
     };
     Ok((k, i))
 }
@@ -220,7 +223,12 @@ pub fn import(
             .ok_or("Selectie ontbreekt in IFC")?;
         if included.contains(&c.express_id) { continue; }
         let m = measures.get(guid).cloned().unwrap_or_default();
-        let (k, i) = build(c, *order, &m)?;
+        let (k, mut i) = build(c, *order, &m)?;
+        // Persist stable identities for un-nested leaves, not file-specific line numbers.
+        i.component_guids = candidates.iter()
+            .filter(|child| m.component_ids.contains(&child.express_id) && !child.guid.is_empty())
+            .map(|child| child.guid.clone())
+            .collect();
         if !seen.insert(k.id) {
             return Err("Dubbel GlobalId in project".into());
         }

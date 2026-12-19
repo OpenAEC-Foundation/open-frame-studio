@@ -9,6 +9,7 @@
  import {count,mm,fingerprint} from "../../lib/contourDesk.js";
  import {splitInstances,assemblyOrder,racks,swing,hardware,renovation,optimise,capacity,costs,changeOrder,offers,erp} from "../../lib/projectOps.js";
  import {quoteDocument,response} from "../../lib/orderPortal.js";
+ import {snapshots} from "../../lib/recovery.js";
  import {geometryKey} from "../../lib/openingFit.js";
  import {allProfiles} from "../../stores/profiles.js";
  import {aansluitDoorsnede,aansluitSvg} from "../../lib/aansluitDoorsnede.js";
@@ -24,8 +25,12 @@
   const section=aansluitDoorsnede(k,side,{profiles,carrier:carrierOf(edge)||null,overig:overigOf(edge)});
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(aansluitSvg(section,{title:["Linkerstijl","Rechterstijl","Bovendorpel","Onderdorpel"][side],outside:"Buiten"}))
  }
+ import {wallProposal,attachWall} from "../../lib/engineering.js";
+ import {commit} from "../../lib/editFrames.js";
+ import {sweepSpec,handing} from "../../lib/sweep3d.js";
+ import OrderDesk from "./OrderDesk.svelte";
  import MaterialScene from "./MaterialScene.svelte";
- const tabs=["Aansluiting","Familie","Beweging","Montage","Revisie","Werkplaats","Kwaliteit","Offerte","Project","BIM"];
+ const tabs=["Aansluiting","Familie","Beweging","Montage","Revisie","Werkplaats","Kwaliteit","Offerte","Project","BIM","Orderregie"];
  const money=n=>new Intl.NumberFormat("nl-NL",{style:"currency",currency:"EUR"}).format(n);
  const path=p=>p.length?"M"+p.map(q=>q.join(" ")).join("L")+"Z":"";
  const copy=x=>JSON.parse(JSON.stringify(x));
@@ -69,6 +74,30 @@
  $: measured=renovation(dims);
  $: stored=cfg.fits[unit?.key];
  $: fit=unit&&stored?.geometry===geometryKey(unit)?stored:null;
+ let inward=false,sweep=null,tilt=false;
+ $: operation=k?handing(k,leafIndex):{};
+ $: proposed=wallProposal(fit);
+ $: signature=JSON.stringify([unit?.key,k?.id,cache["hash"+k?.id],leafIndex,hinge,angle,inward,tilt]);
+ async function testSwing(file){
+  if(!file)return;
+  const key=signature,spec=sweepSpec(unit,leaves[leafIndex],hinge==="rechts",angle,inward,tilt);
+  sweep=null;
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const task=new Worker(new URL("../../lib/sweep3d.worker.js",import.meta.url),{type:"module"});worker=task;
+  try{
+   const data=await new Promise((resolve,reject)=>{
+    task.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+    task.onerror=()=>reject(Error("3D-proef afgebroken"));
+    task.postMessage({bytes,spec},[bytes.buffer]);
+   });
+   sweep={...data,key,file:file.name}
+  }finally{task.terminate()}
+ }
+ async function useWall(){
+  check();
+  if(!confirm("Wand, negge en laagafstanden voor alle "+count(k)+" posities van "+k.mark+" vervangen?"))return;
+  if(await commit([attachWall(k,proposed)]))message="Wandvoorstel toegepast. Controleer alle posities."
+ }
  $: selectedFit=fit?.options?.find(o=>String(o.id)===String(fitChoice))??fit;
  $: gaps=measured&&k?[(measured.width-k.frame.outerWidth)/2,(measured.width-k.frame.outerWidth)/2,measured.height-k.frame.outerHeight,0]:selectedFit?.gaps;
  $: box=k&&gaps?openingBox(unit,gaps,k.frame.frameWidth):null;
@@ -80,17 +109,17 @@
  function exportLayers(){
   const lines=items.flatMap(i=>{
    const a=cfg.fits[i.key];if(a?.geometry!==geometryKey(i))return [];
-   return (a.options??[a]).map(o=>[i.mark,i.key,o.wall,o.wallName,o.id,o.overlap,...o.gaps,
+   return (a.options??[a]).map(o=>[i.mark,i.key,o.wall,o.wallName,o.layers?.map(l=>l.name+" "+l.mm).join(" / "),o.id,o.overlap,...o.gaps,
     cfg.units[i.key]?.opening?String(o.id)===cfg.units[i.key].opening?"Gekozen":"Alternatief":
     a.layered?a.active.includes(o.id)?"Meetellend":"Buiten diepte":a.shared?"Gelijke maat":o.linked?"IFC":"Kandidaat"]);
   });
-  csv("wandlagen",["Merk","GUID","Wand","Naam","Sparing","Overlap mm","Links","Rechts","Boven","Onder","Status"],lines)
+  csv("wandlagen",["Merk","GUID","Wand","Naam","Materiaallagen mm","Sparing","Overlap mm","Links","Rechts","Boven","Onder","Status"],lines)
  }
  $: glassRows=rows.flatMap(({k,production})=>(production.glassList??[]).map(g=>({...g,k,n:g.quantity*count(k),spec:cfg.glass[k.id]})));
 
  function attempt(fn,...deps){try{return fn()}catch(e){return {error:textError(e)}}}
  function chooseFrame(a){
-  const f=a.frame;leafIndex=0;thickness=50;moreObstacles=[];obstacle={x:400,y:400,r:65};
+  const f=a.frame;leafIndex=0;tilt=false;inward=false;thickness=50;moreObstacles=[];obstacle={x:400,y:400,r:65};
   optsDraft=copy(cfg.opts[a.id]??{option:"",extra:0});
   passDraft=copy(cfg.passport[a.id]??{origin:"",certificate:"",epd:"",carbon:null});
   glassDraft=copy(cfg.glass[a.id]??{supplier:"",safety:"",confirmed:false});
@@ -99,12 +128,14 @@
   hinge=a.studio?.cells?.[i]?.hinge==="right"||a.cells[i]?.openingDirection==="right"?"rechts":"links";
   kind=a.cells[i]?.panelType==="door"?"deur":"raam";weight=0;angle=45;
   leafW=Math.round(f.outerWidth-2*f.frameWidth);leafH=Math.round(f.outerHeight-2*f.frameWidth);
-  if(cache[a.id])measureLeaf(cache[a.id])
+  if(cache[a.id])measureLeaf(cache[a.id],a)
  }
- function measureLeaf(list){
+ function measureLeaf(list,frame=k){
   const p=list.filter(p=>p.role==="Sash"||p.role==="DoorLeaf")[leafIndex];
   if(!p)return;
   const span=i=>{const values=p.path.map(q=>q[i]);return mm(Math.max(...values)-Math.min(...values))};
+  const op=handing(frame,leafIndex);
+  hinge=op.right?"rechts":"links";inward=op.inward;tilt=op.tilt;if(tilt)angle=15;
   leafW=span(0);leafH=span(1);thickness=mm(p.depth);kind=p.role==="Sash"?"raam":"deur"
  }
  function chooseUnit(i){
@@ -120,6 +151,7 @@
    if(prod.length!==list.length||prices.length!==list.length||phases.jobs.length!==list.length)throw Error("Projectdata verouderd");
    for(const a of list){
     if(n!==request||disposed)return;
+    try{next["geom"+a.id]=await invoke("get_kozijn_geometry",{id:a.id})}catch{next["geom"+a.id]=null}
     next["hash"+a.id]=await hash(fingerprint(a));
     try{next[a.id]=JSON.parse(await invoke("preview_parts",{data:JSON.stringify(a)}))}catch{next[a.id]=[]}
    }
@@ -195,7 +227,7 @@
   return totals.map(r=>{const unit=mm(r.unit*(100+cfg.margin)/100);return {...r,parts:cache[r.id],unit,total:mm(unit*r.qty),option:cfg.opts[r.id]?.option??""}})
  }
  async function quote(){
-  const ref=crypto.randomUUID(),lines=offerLines(),doc=quoteDocument($project.projectInfo.name,refTitle,ref,lines);
+  const ref=crypto.randomUUID(),lines=offerLines(),doc=quoteDocument($project.projectInfo.name,refTitle,ref,lines,cfg.company?.company??"");
   await save(c=>c.quotes.unshift({ref,time:stamp(),title:refTitle,amount:mm(lines.reduce((s,r)=>s+r.total,0)),lines:lines.map(({parts,...r})=>({...r,design:cache["hash"+r.id]}))}));
   download("offerte-"+ref+".html",doc,"text/html;charset=utf-8")
  }
@@ -223,9 +255,25 @@
   await invoke("create_bcf_topic",{title:k.mark+" · "+detail,description:description+"\nIFC / OFS "+unit.key+" · "+k.id});
   markDirty();await refreshProject();description="";message="BCF-punt aangemaakt"
  }
+ let bridge=null,follow=false,querying=false,restoreList=[];
+ async function listRecovery(){restoreList=await snapshots()}
+ async function syncSelection(send){
+  if(querying||!bridge)return;
+  querying=true;
+  try{
+   const express=send?Object.keys(bridge.children).filter(id=>bridge.children[id]===unit.key).map(Number):null;
+   const id=await invoke("bim_selection",{file:bridge.path.split(/[\\/]/).pop(),express});
+   if(!send&&id&&!disposed){
+    const row=items.find(a=>a.key===bridge.children[id]);
+    if(row){picked=row.id;key=row.key}
+   }
+  }finally{querying=false}
+ }
+ const timer=setInterval(()=>{if(follow&&!busy&&tab===9&&!disposed)syncSelection(false).catch(e=>{follow=false;message=String(e)})},1500);
+ onDestroy(()=>clearInterval(timer));
  async function link(){
   const file=await invoke("send_to_bim",{projectId:$project.id});
-  message="Toegevoegd aan Open BIM Suite · "+file
+  bridge=file;message="Toegevoegd aan Open BIM Suite · "+file.path
  }
 </script>
 <div class="ops">
@@ -241,6 +289,9 @@
 <nav>{#each tabs as t,i}<button class:on={tab===i} on:click={()=>{tab=i;message=""}}>{t}</button>{/each}</nav>
 {#if busy||message}<p role="status">{busy?"Bezig met verwerken…":message}</p>{/if}
 {#if !k}<p>Maak een kozijn aan of open een project.</p>
+<button on:click={()=>run(listRecovery)}>Lokale herstelkopieën tonen</button>
+{#each restoreList as b}<p>{new Date(b.key).toLocaleString("nl-NL")} · {b.name} · {b.frames} merken
+<button on:click={()=>download("herstel-"+b.key+".ofs",b.json,"application/json")}>Herstelbestand</button></p>{/each}
 {:else if fault}<p role="alert">{fault}</p>
 {:else if !loaded}<p>Onderdelen en prijzen berekenen…</p>
 {:else}
@@ -265,6 +316,11 @@
 {/each}</tbody></table>
 {/if}
 {/if}
+{#if selectedFit?.layers?.length}
+<h3>Materiaallagen · wand #{selectedFit.wall}</h3>
+{#each selectedFit.layers as l}<p>{l.name} · {l.mm} mm</p>{/each}
+<p>Opbouw {mm(selectedFit.layers.reduce((n,l)=>n+l.mm,0))} mm volgens IFC · sparingsvolume {selectedFit.depth} mm</p>
+{/if}
 {#if gaps&&box}
 <svg class="detail" viewBox="-80 -65 560 390">
  <rect x="-15" y="-10" width="430" height="280" fill="#ccc5b4"/>
@@ -285,6 +341,11 @@
 {#if measured}<p>Minimum {measured.width} × {measured.height} mm · spreiding {measured.diffW} / {measured.diffH} mm · verschil diagonalen {measured.diagonal} mm</p>
 <button disabled={!Number.isFinite(cfg.threshold)||cfg.threshold<0} on:click={prepareReplacement}>Vervangingsmaat voorbereiden</button>{/if}
 <button on:click={()=>run(()=>saveUnit())}>Inmeting en sparing bewaren</button>
+{#if proposed}
+<h3>Wandvoorstel uit sparingsdieptes</h3>
+<p>Buitenblad {proposed.wall.outerLeafMm} · spouw {proposed.wall.cavityMm} incl. isolatie {proposed.wall.insulationMm} · binnenblad {proposed.wall.innerLeafMm} · negge {proposed.wall.neggeMm} mm.</p>
+<p>Controleer de werkelijke materiaalgrenzen. Sparingsvolumes kunnen doorlopen buiten de wand.</p>
+<button on:click={()=>run(useWall)}>Wandvoorstel toepassen op merk</button>{/if}
 <h3>Aansluitdetail</h3>
 <select aria-label="Detailzijde" bind:value={side}>{#each ["Links","Rechts","Boven","Onder"] as label,i}<option value={i}>{label}</option>{/each}</select>
 {#if tab===0}
@@ -308,13 +369,26 @@
 <h3>Materiaalstudie · {leaves.length?"vleugel "+(leafIndex+1):"vast model"}</h3>
 {#if leaves.length>1}<select aria-label="Vleugel" value={leafIndex} on:change={e=>{leafIndex=Number(e.currentTarget.value);measureLeaf(parts);weight=0;angle=0}}>
 {#each leaves as l,i}<option value={i}>{l.role==="Sash"?"Raam":"Deur"} {i+1} · {mm(l.depth)} mm</option>{/each}</select>{/if}
-{#if parts.length}<MaterialScene frame={k.frame} {parts} {angle} {hinge} {wood} {leafIndex}/>{:else}Contour ontbreekt{/if}
+{#if parts.length}<MaterialScene {tilt} {inward} frame={k.frame} {parts} {angle} {hinge} {wood} {leafIndex}/>{:else}Contour ontbreekt{/if}
 <label><input type="checkbox" bind:checked={wood}/> Houtnerf als afwerking</label>
-<label>Draaihoek {angle}° <input type="range" min="0" max="170" bind:value={angle}/></label>
+<label>Draaihoek {angle}° <input type="range" min="0" max={tilt?45:170} bind:value={angle}/></label>
 <select aria-label="Scharnierkant" bind:value={hinge}><option>links</option><option>rechts</option></select>
-<p>Vrije draaiproef rond een verticale as. Controleer de gekozen scharnierkant. Bij vast glas blijft het model gesloten.</p>
+<p>{tilt?"Kiepproef rond de onderzijde.":"Draaiproef rond een verticale as."} Bij vast glas blijft het model gesloten.</p>
+{#if operation.unknown&&leaves.length}<p>De bron geeft geen volledige openingsrichting. Controleer de gekozen proefstand.</p>{/if}
+{#if operation.supported&&!operation.tilt&&leaves.length}<label><input type="checkbox" bind:checked={tilt} on:change={()=>angle=15}/> Kiepstand onderzoeken</label>{/if}
+{#if leaves.length&&operation.supported}
+<h3>3D-draaiproef tegen IFC</h3>
+<label><input type="checkbox" bind:checked={inward}/> Naar binnen</label>
+<p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 2°. Controleer ook tussenstanden, beslag en aangrenzende vleugels.</p>
+<input aria-label="IFC-draaiproef" type="file" accept=".ifc" on:change={e=>{const f=e.currentTarget.files[0];e.currentTarget.value="";run(()=>testSwing(f))}}/>
+{#if sweep?.key===signature}
+<p>{sweep.file} · {sweep.tested} gebouwelementen · {sweep.hits.length} raakvlakken · {sweep.excluded} brononderdelen uitgesloten</p>
+{#if !sweep.excluded}<p>Geen gekoppelde bronpositie gevonden. Controleer op contact met de eigen brongeometrie.</p>{/if}
+{#each sweep.hits as hit}<p>Vanaf {mm(hit.angle)}° · #{hit.id} {hit.name??hit.guid}</p>{/each}
+<button on:click={()=>csv("draaiproef",["Merk","Positie","Element","GUID","Naam","Eerste meetstand"],sweep.hits.map(h=>[k.mark,unit.key,h.id,h.guid,h.name,mm(h.angle)]))}>Draaiproef-CSV</button>
+{/if}{/if}
 </article><article>
-<h3>Draaicirkel en obstakel · mm</h3>
+<h3>Draaicirkel en obstakel · mm</h3>{#if tilt}<p>De onderstaande 2D-rekenproef geldt uitsluitend voor zijwaarts draaien.</p>{/if}
 <label>Vleugelbreedte<input type="number" bind:value={leafW}/></label><label>Hoogte<input type="number" bind:value={leafH}/></label>
 <label>Bladdikte<input type="number" min="1" bind:value={thickness}/></label>
 <p>Meet X vanaf de linkerzijde van de gesloten vleugel en Y in de openingsrichting. Het model draait om de halve bladdikte. Handmatige maatwijzigingen gelden voor de draaiproef in bovenaanzicht.</p>
@@ -457,10 +531,14 @@
 <select bind:value={exportType}><option value="csv">CSV</option><option value="json">JSON</option></select>
 <select aria-label="Scheidingsteken" bind:value={delimiter}><option value=";">Puntkomma</option><option value=",">Komma</option></select>
 <button on:click={()=>run(exchange)}>Order downloaden</button></article>
+{:else if tab===10}
+<OrderDesk {frames} {k} {unit} {items} {cfg} {cache} {rows} {totals} {plan} {transport} {save} {run} {csv} {download} {check} {money} bind:picked bind:key/>
 {:else}
 <article><h3>Open BIM Suite</h3>
 <p>Start de desktopviewer. Elke overdracht schrijft een nieuwe IFC in Downloads en voegt die toe naast de geopende modellen. Verwijder vorige kopieën in de viewer als je dubbele geometrie ziet.</p>
 <button disabled={!isTauri} on:click={()=>run(link)}>Kozijnmodel toevoegen aan Open BIM Suite</button>
+{#if bridge}<button on:click={()=>run(()=>syncSelection(true))}>Selecteer positie in viewer</button>
+<label><input type="checkbox" bind:checked={follow}/> Volg selectie uit de viewer op dit tabblad</label>{/if}
 <h3>BCF-opmerking bij {k.mark} · {unit.key}</h3>
 <label>Detail<input bind:value={detail}/></label>
 <textarea placeholder="Omschrijf de afwijking" bind:value={description}></textarea>

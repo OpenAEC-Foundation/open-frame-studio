@@ -1,6 +1,7 @@
 <script>
   import {referenceTests,species,reportHeader} from "../../lib/jointEvidence.js";
   import {glueTrial,glueSource,detailHeader} from "../../lib/jointDetail.js";
+  import ToolPath from "./ToolPath.svelte";
   import {cornerTool} from "../../lib/millMotion.js";
   import {durationLabels,grades,woodSource} from "../../lib/penMaterial.js";
   import {daylight,extraRooms,smokeRoutes} from "../../lib/housing.js";
@@ -738,6 +739,7 @@
                 <p>{mill.paths.length} freesvlakken · {mill.paths.reduce((n,p)=>n+p.passes.length,0)} lagen · {mill.clamps.length} langsklemmen</p>
                 {#if mill.motion}
                   {@const motion=mill.motion}
+                  {#if item.setup?.size}<ToolPath {mill} size={item.setup.size}/>{/if}
                   <p class:issue={motion.hitCount>0}>{motion.entries} inlopen en terugtrekbewegingen · {motion.links} verplaatsingen · kleinste berekende afstand {motion.minGap} mm · {motion.hitCount} conflicten</p>
                   {#each motion.hits.slice(0,4) as hit}<div>{hit.path} · {hit.stage} · {hit.label} · {hit.gap} mm</div>{/each}
                 {/if}

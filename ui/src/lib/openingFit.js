@@ -11,6 +11,24 @@ export function openings(api,model,types){
   const rel=api.GetLine(model,id);
   walls.set(rel.RelatedOpeningElement.value,rel.RelatingBuildingElement.value);
  }
+ const layers=new Map(),hosts=new Set(walls.values());
+ if(types.IFCSIUNIT&&types.IFCRELASSOCIATESMATERIAL){
+  const u=list(types.IFCSIUNIT).map(id=>api.GetLine(model,id)).find(v=>v?.UnitType?.value==="LENGTHUNIT"&&v.Name?.value==="METRE");
+  const scale=u?({MILLI:1,CENTI:10,DECI:100,NONE:1000})[u.Prefix?.value??"NONE"]:null;
+  if(scale)for(const id of list(types.IFCRELASSOCIATESMATERIAL)){
+   const rel=api.GetLine(model,id),ids=rel?.RelatedObjects?.map(o=>o.value).filter(i=>hosts.has(i));
+   if(!ids?.length||!rel.RelatingMaterial?.value)continue;
+   let material=api.GetLine(model,rel.RelatingMaterial.value);
+   if(material?.ForLayerSet)material=api.GetLine(model,material.ForLayerSet.value);
+   if(!material?.MaterialLayers?.length)continue;
+   const data=material.MaterialLayers.map(r=>{
+    const item=api.GetLine(model,r.value);
+    const name=item?.Name?.value||(item?.Material?.value&&api.GetLine(model,item.Material.value)?.Name?.value)||"Onbenoemd";
+    return {name,mm:Math.round(Number(item?.LayerThickness?.value)*scale*100)/100}
+   });
+   if(data.every(v=>Number.isFinite(v.mm)&&v.mm>0))for(const host of ids)layers.set(host,data)
+  }
+ }
  const result=[];
  let total=0;
  for(const id of list(types.IFCOPENINGELEMENT)){
@@ -31,7 +49,7 @@ export function openings(api,model,types){
   if(points.length){
    const wall=walls.get(id);
    const name=wall?api.GetLine(model,wall)?.Name?.value:null;
-   result.push({id,guid:fills.get(id),wall,wallName:typeof name==="string"?name:"",points});
+   result.push({id,guid:fills.get(id),wall,layers:layers.get(wall),wallName:typeof name==="string"?name:"",points});
   }
  }
  return result;
@@ -54,7 +72,7 @@ export function fitOpening(instance,frame,holes){
   if(!gaps.every(Number.isFinite)||r-l<1||t-b<1)continue;
   if(!linked&&(Math.max(...gaps.map(Math.abs))>250||min>d+100||max< -100))continue;
   const overlap=Math.max(0,Math.min(max,d)-Math.max(min,0));
-  candidates.push({id:hole.id,wall:hole.wall,wallName:hole.wallName,linked,overlap:Math.round(overlap),start:min,end:max,gaps:gaps.map(v=>Math.round(v)||0),depth:Math.round(max-min),front:Math.round(-min),back:Math.round(max-d)});
+  candidates.push({id:hole.id,wall:hole.wall,wallName:hole.wallName,layers:hole.layers,linked,overlap:Math.round(overlap),start:min,end:max,gaps:gaps.map(v=>Math.round(v)||0),depth:Math.round(max-min),front:Math.round(-min),back:Math.round(max-d)});
  }
  const explicit=candidates.filter(r=>r.linked);
  const possible=explicit.length?explicit:candidates;

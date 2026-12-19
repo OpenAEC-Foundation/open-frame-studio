@@ -2,7 +2,7 @@ import {count,mm} from "./contourDesk.js";
 
 export function splitInstances(frames){
  return frames.flatMap(k=>(k.studio?.ifcInstances?.length?k.studio.ifcInstances:[{guid:k.id,placement:k.placement,level:""}]).map(i=>({
-  key:i.guid,id:k.id,mark:k.mark,level:i.level,placement:i.placement,width:k.frame.outerWidth,height:k.frame.outerHeight,depth:k.frame.frameDepth
+  key:i.guid,componentGuids:i.componentGuids??[],id:k.id,mark:k.mark,level:i.level,placement:i.placement,width:k.frame.outerWidth,height:k.frame.outerHeight,depth:k.frame.frameDepth
  })));
 }
 export function assemblyOrder(items,units){

@@ -52,6 +52,8 @@
   import { toast } from "./stores/toast.js";
 
   // OpenAEC's Frame profile uses a wrapping workspace strip and independent side panels.
+  import {protect,inspection} from "./lib/recovery.js";
+  onMount(protect);
   import ProjectOps from "./components/project/ProjectOps.svelte";
   import ContourDesk from "./components/project/ContourDesk.svelte";
   const views = [
@@ -194,6 +196,7 @@
     {/if}
   </div>
 {/if}
+{#if $inspection.length}<details style="background:var(--bg-surface);color:var(--amber);padding:4px"><summary>{$inspection.length} projectmeldingen</summary>{#each $inspection as problem}<p>{problem}</p>{/each}</details>{/if}
 {#if $hostFileRef?.readOnly}
   <div class="web-mode-banner" role="status">
     {$_("workspace.readOnlyNotice", { values: { name: $hostFileRef.name } })}

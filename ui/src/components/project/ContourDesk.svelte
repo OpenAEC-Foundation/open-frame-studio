@@ -14,6 +14,7 @@
  import {scheduleRows,scheduleCsv} from "../../lib/frameSchedule.js";
  import {printBook} from "../../lib/detailBook.js";
  import {encodeLabel} from "../../lib/barcode.js";
+ import {rebasePlacements,readPrices} from "../../lib/engineering.js";
  import {importIfcFile} from "../../lib/export.js";
  import {makeScene} from "../../lib/ifcSession.js";
  import {selectionRows,unsupported} from "../../lib/ifcScene.js";
@@ -143,6 +144,12 @@
   const result=first&&last?revision(first.rows,last.rows):[];
   before=first;after=last;delta=result;
  }
+ async function adopt(){
+  const changed=rebasePlacements(frames,before.rows,after.rows);
+  if(!changed.length)throw Error("Geen nieuwe zuivere verplaatsingen met overeenkomende bronpositie.");
+  if(!confirm("Plaatsing aanpassen voor "+changed.map(f=>f.mark).join(", ")+"? Controleer daarna opnieuw de sparingen."))return;
+  if(await commit(changed))notice="Bijgewerkt met behoud van eigen engineering. Lees de nieuwe sparingen in bij Projectregie."
+ }
  async function record(){
   if(!operator.trim()||!Number.isFinite(minutes)||minutes<0||!proof)throw Error("Controleer naam en minuten");
   const entry={unit,operator:operator.trim(),minutes,phase,note,proof,time:new Date().toISOString()};
@@ -176,6 +183,7 @@
  <button disabled={busy} on:click={()=>run(()=>compare(false))}>1 · {before?.name??"Bron openen"}</button>
  <button disabled={busy||!before} on:click={()=>run(()=>compare(true))}>2 · {after?.name??"Revisie openen"}</button>
  <label><input type="checkbox" bind:checked={showAll}/> Ook gelijk</label>
+ <button disabled={!delta.length} on:click={()=>run(adopt)}>Alleen verplaatsingen overnemen</button>
  <button disabled={!delta.length} on:click={()=>csv("revisie",["GUID","Tag","Status","Was","Wordt","Wijzigingen"],delta.map(r=>[r.guid,r.tag,r.status,r.old,r.now,r.changes.join(", ")]))}>CSV</button>
  <p>Alleen selecteerbare kozijnen. Een nieuw GlobalId geldt als nieuw exemplaar. Het geopende project blijft ongewijzigd.</p>
  {#if after}<p>{before.rows.length} → {after.rows.length} posities · {delta.filter(r=>r.status!=="Gelijk").length} te beoordelen</p>{/if}
@@ -238,7 +246,7 @@
  {:else if mode===4}
  <h3>Materiaalraming · {count(k)} exemplaren</h3>
  <button on:click={()=>csv("artikelen",headers,Object.keys(roles).map(r=>[r,"INVULLEN","INVULLEN",r==="Glazing"?"m²":"st",""]))}>CSV-sjabloon</button>
- <label>Prijslijst <input type="file" accept=".csv" on:change={e=>{const file=e.currentTarget.files[0];if(file)run(async()=>{rates=parseRates(await file.text());notice="Prijslijst ingelezen tot deze weergave sluit"})}}/></label>
+ <label>Prijslijst <input type="file" accept=".csv,.xlsx" on:change={e=>{const file=e.currentTarget.files[0];if(file)run(async()=>{rates=await readPrices(file);notice="Prijslijst ingelezen tot deze weergave sluit"})}}/></label>
  <p>Gebruik één artikel per rol. Eenheid m telt buiten- én binnenranden, m² telt netto aanzicht en st telt onderdelen. Geen zaaglengtes, arbeid of btw.</p>
  <input placeholder="Filter leverancier of artikel" bind:value={filter}/>
  <table><thead><tr><th>Rol / artikel</th><th>Leverancier</th><th>Aantal</th><th>Bedrag</th></tr></thead><tbody>

@@ -4,6 +4,7 @@ import { frameToolDefinitions, FrameToolError, runFrameTool } from "./frameTools
 
 import {measures,contourIssues,section,collisions,mm} from "./contourDesk.js";
 const id = { type: "string", minLength: 1, maxLength: 80 };
+const audit={name:"frame_projectcontrole",description:"Controleer alle merken op contourfouten en dubbele merken. Geef suggesties zonder wijzigingen.",inputSchema:{type:"object",additionalProperties:false,properties:{}}};
 const inspect = {
   name:"frame_controle",
   description:"Lees contouren, netto glasoppervlak, controlepunten en doorsnede in mm vanaf links of boven. Geen productievrijgave.",
@@ -52,7 +53,7 @@ const exportIfc={
 
 function occurrences(k) { return k.studio?.ifcInstances?.length || 1; }
 function definitions(ctx) {
-  return [...frameToolDefinitions(), placements, ...(ctx.previewParts?[inspect]:[]), ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
+  return [...frameToolDefinitions(), placements, ...(ctx.previewParts?[inspect,audit]:[]), ...(ctx.show ? [show] : []), ...(ctx.write ? [create,update] : []), ...(ctx.exportIfc ? [exportIfc] : [])];
 }
 
 async function run(name,args={},ctx) {
@@ -65,6 +66,18 @@ async function run(name,args={},ctx) {
     return action(name,args);
   }
   const find = id => frames.find(k=>k.id===id);
+  if(name===audit.name&&ctx.previewParts){
+    if(Object.keys(args).length)throw new FrameToolError("ongeldige_argumenten");
+    const result=[],marks=new Set();
+    for(const k of frames){
+     const key=k.mark.trim().toLowerCase(),issues=[];
+     if(!key||marks.has(key))issues.push("Geef dit kozijn een uniek merk");
+     marks.add(key);
+     try{issues.push(...contourIssues(k,await ctx.previewParts(k)))}catch{issues.push("Herstel de contour of vakindeling")}
+     result.push({id:k.id,mark:k.mark,issues:issues.slice(0,30),suggestion:issues.length?"Controleer maat en profiel in Contourcontrole":null})
+    }
+    return result;
+  }
   if(name===inspect.name){
     const k=find(args.id);
     const vertical=(args.axis??"x")==="x";

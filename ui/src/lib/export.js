@@ -10,6 +10,7 @@ import { toast } from "../stores/toast.js";
 import { currentKozijn, selectKozijn } from "../stores/kozijn.js";
 import { project, refreshProject, markDirty } from "../stores/project.js";
 import { refreshCustomProfiles } from "../stores/profiles.js";
+import {projectWarnings} from "./orderControl.js";
 import { ifcPreflight } from "./ifcSupport.js";
 import { desktopDialogs } from "./desktopDialogs.js";
 
@@ -200,6 +201,7 @@ export async function exportIfcWithLod(lod) {
 
 export async function exportIfcProjectWithLod(lod,ids=null) {
   const p = get(project);
+  if(p&&projectWarnings(p.kozijnen).length){toast.error(projectWarnings(p.kozijnen)[0]);return}
   if (!p?.kozijnen?.length) return;
   const check = ifcPreflight(ids?p.kozijnen.filter(k=>ids.includes(k.id)):p.kozijnen, lod, { allowLodFallback: true });
   if (ifcRefused(check)) return;
@@ -233,6 +235,7 @@ export async function exportIfcLibrary() {
 
 export async function exportIfcPartsProject(ids=null) {
   const p = get(project);
+  if(p&&projectWarnings(p.kozijnen).length){toast.error(projectWarnings(p.kozijnen)[0]);return}
   if (!p?.kozijnen?.length) return;
   if(!Array.isArray(ids))ids=null;
   const { save } = await getSaveDialog();

@@ -58,6 +58,7 @@ fn main() {
             commands::kozijn::preview_parts,
             commands::kozijn::make_series,
             bim_link::send_to_bim,
+            bim_link::bim_selection,
             commands::kozijn::edit_frames,
             commands::kozijn::update_kozijn_layout,
             commands::kozijn::update_grid_sizes,

@@ -63,7 +63,7 @@ export function crown(f,rise,left,right){
  return [[0,h],[w,h],...top.reverse()];
 }
 // Match the origin correction in ifc_marks.rs before comparing placements.
-function origin(row){
+export function origin(row){
  const {x,y,z,orientation}=row.placement;
  const angle=row.m?.orientation??orientation;
  const [dx,dy,dz]=row.m?.offset??[0,0,0];

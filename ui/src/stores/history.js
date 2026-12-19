@@ -15,10 +15,12 @@ const MAX_HISTORY = 50;
 let undoStack = [];
 let redoStack = [];
 
+export const visuals=writable([]);
 export const canUndo = writable(false);
 export const canRedo = writable(false);
 
 function updateFlags() {
+  visuals.set([...undoStack.slice(-8).map(k=>({k,side:"Terug"})),...redoStack.slice(-8).reverse().map(k=>({k,side:"Vooruit"}))]);
   canUndo.set(undoStack.length > 0);
   canRedo.set(redoStack.length > 0);
 }
@@ -101,6 +103,7 @@ async function restoreKozijn(snapshot) {
     currentGeometry.set(geom);
 
     await refreshProject();
+    markDirty();
   } catch (e) {
     console.error("Undo/redo mislukt:", e);
   }
