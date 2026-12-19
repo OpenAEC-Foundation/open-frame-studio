@@ -78,13 +78,25 @@ function symbol(rect,pixel){
  const up=tilt.score>top.score?tilt:top;
  const valid=t=>t.score>=.48&&(t.solid||t.dashes>=2||t.score>.78);
  if((valid(side)&&Math.abs(left.score-right.score)<.12)||(valid(up)&&Math.abs(tilt.score-top.score)<.12)){
-  return {...cell,reason:"Tegengestelde symbolen"}
+  return {...cell,kind:"",reason:"Tegengestelde symbolen"}
  }
  if(valid(side)){
   cell.kind=valid(tilt)?"draaikiep":"draai";
   cell.hinge=side===left?"links":"rechts";
  }else if(valid(up))cell.kind=up===tilt?"valraam":"uitzet";
- else return Math.max(side.score,up.score)>.3?{...cell,reason:"Onvolledige lijnen"}:cell;
+ else {
+  // A compact annotation (e.g. a question mark) is not evidence of fixed glass.
+  let middle=0,other=0;
+  for(let y=Math.ceil(rect.y+.1*rect.h);y<rect.y+.9*rect.h;y++){
+   for(let x=Math.ceil(rect.x+.1*rect.w);x<rect.x+.9*rect.w;x++){
+    if(!pixel(x,y))continue;
+    if(Math.abs(x-rect.x-rect.w/2)<.22*rect.w&&Math.abs(y-rect.y-rect.h/2)<.2*rect.h)middle++;
+    else other++
+   }
+  }
+  if(middle>=12&&middle>other*2)return {...cell,kind:"",reason:"Markering in vak · controleer type en richting"};
+  return Math.max(side.score,up.score)>.3?{...cell,reason:"Onvolledige lijnen"}:cell
+ }
  const evidence=valid(side)?side:up;
  cell.sense=evidence.solid?"buiten":evidence.dashes>=2?"binnen":"";
  cell.reason=evidence.solid?"Doorgetrokken":cell.sense?"Onderbroken":"Lijnstijl onzeker";
@@ -131,6 +143,13 @@ export function readLayout(box,mask,width,scale){
   return {cell:cells.push({...symbol(opening(r,pixel,scale),pixel),...r})-1}
  }
  const root=visit({x:box.x,y:box.y,w:box.w,h:box.h},0);
+ for(const c of cells){
+  const height=c.h*scale,width=c.w*scale;
+  if(c.kind==="draai"&&height>=1850&&height<=3000&&width>=650&&width<=1450&&height/width>=1.55&&Math.abs(c.y+c.h-box.y-box.h)<1){
+   c.kind="deur";
+   c.reason+=" · mogelijke deur op basis van maat en onderkant, controleer";
+  }
+ }
  return {root,cells,bars}
 }
 
@@ -142,7 +161,7 @@ export function asLayout(row,face){
   if(Math.min(w,h)<40||!Number.isFinite(w+h))throw Error(row.mark+" · controleer de hartmaten en profielbreedte");
   if(node.cell!=null){
    const c=cells[node.cell],type=c.kind==="glas"?"glas":c.kind==="deur"?"deur":"raam";
-   if(!Object.hasOwn(fills,c.kind))throw Error("Onbekend vaktype");
+   if(!Object.hasOwn(fills,c.kind))throw Error(row.mark+" · kies het type van vak "+(node.cell+1));
    const vulling={type};
    if(type==="raam")vulling.openType=c.kind;
    if(type==="deur")vulling.doorKind="enkel";

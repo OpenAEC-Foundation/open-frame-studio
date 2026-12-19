@@ -7,24 +7,43 @@
  import {scanRows,variantsFromScan} from "../../lib/scanFrames.js";
  import {project,markDirty,refreshProject} from "../../stores/project.js";
  export let k,run,check;
+ let corners=false,clean=false,measuredWidth=1200,measuredHeight=1500,original,revision=0;
+ function restore(){
+  if(!original)return;
+  width=canvas.width=original.width;height=canvas.height=original.height;
+  canvas.getContext("2d").putImageData(original,0,0);
+  original=null
+ }
+ function switchMode(){reset();corners=!corners}
  let worker,found=[],automatic=false,threshold=165,searched=false,dead=false;
  $: chosen=found.filter(v=>v.selected);
- function discard(){found=[];searched=false;automatic=false}
+ function discard(){revision++;restore();found=[];searched=false;automatic=false}
  function toggle(index){found[index].selected=!found[index].selected}
  async function scan(){
   check();
-  if(pts.length<2||Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1])<10||!Number.isFinite(scale)||scale<=0)throw Error("Kies twee meetpunten op minstens tien beeldpixels afstand en vul de werkelijke maat in.");
+  const token=++revision;
+  const crop=corners?{points:pts,width:measuredWidth,height:measuredHeight}:null;
+  if(corners&&pts.length!==4)throw Error("Kies vier hoeken");
+  if(!corners&&(pts.length<2||Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1])<10||!Number.isFinite(scale)||scale<=0))throw Error("Kies twee meetpunten op minstens tien beeldpixels afstand en vul de werkelijke maat in.");
   const task=new Worker(new URL("../../lib/scanFrames.worker.js",import.meta.url),{type:"module"});
   worker=task;
   try{
    const image=canvas.getContext("2d").getImageData(0,0,width,height);
-   const boxes=await new Promise((resolve,reject)=>{
-    task.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data.boxes);
+   const result=await new Promise((resolve,reject)=>{
+    task.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
     task.onerror=()=>reject(Error("Lijnherkenning is afgebroken"));
-    task.postMessage({image,scale,threshold},[image.data.buffer])
+    task.postMessage({image,scale,threshold,clean,crop},crop?[]:[image.data.buffer])
    });
-   check();if(dead)return;
-   found=scanRows(boxes,scale,k,$project.kozijnen);automatic=!!found.length;searched=true
+   check();if(dead||token!==revision)return;
+   found=scanRows(result.boxes,result.scale,k,$project.kozijnen);
+   if(crop){
+    original=image;
+    const rect=result.image;
+    width=canvas.width=rect.width;height=canvas.height=rect.height;
+    canvas.getContext("2d").putImageData(new ImageData(rect.data,width,height),0,0);
+    Object.assign(found[0],{width:crop.width,height:crop.height,selected:true})
+   }
+   automatic=!!found.length;searched=true
   }finally{task.terminate()}
  }
  async function create(){
@@ -67,6 +86,7 @@
    if(index>=0)toggle(index);
    return
   }
+  if(corners){if(pts.length<4)pts=[...pts,p];return}
   if(pts.length<3||kind==="L"){pts=[...pts,p];return}
   pending=[...pending,p];const n=kind==="C"?3:2;
   if(pending.length<n)return;
@@ -77,7 +97,7 @@
   });
   pts=[...pts,...curve];pending=[]
  }
- $: shape=pts.slice(2);
+ $: shape=corners?[]:pts.slice(2);
  $: scale=pts.length>1?reference/Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1]):0;
  $: xs=shape.map(p=>p[0]);$: ys=shape.map(p=>p[1]);
  $: w=(Math.max(...xs)-Math.min(...xs))*scale;
@@ -95,6 +115,14 @@
 <article><h3>Gevel overtrekken · {k.mark}</h3>
 <input type="file" accept=".pdf,.png,.jpg,.jpeg" on:change={e=>{const f=e.currentTarget.files[0];run(()=>file(f))}}/>
 {#if pdf}<input type="number" min="1" max={pdf.numPages} bind:value={page}/><button on:click={()=>run(sheet)}>Pagina tonen</button>{/if}
+{#if drawn}<button on:click={switchMode}>{corners?"Hele pagina meten":"Vier hoeken aanwijzen"}</button>{/if}
+{#if corners}
+<p>Klik op de buitenhoeken van één kozijn, vanaf linksboven met de klok mee. Vul de maten van de tekening in. Dit corrigeert perspectief en werkt ook bij verschillende schalen op één blad.</p>
+<label>Breedte mm<input type="number" bind:value={measuredWidth} on:input={discard}/></label>
+<label>Hoogte mm<input type="number" bind:value={measuredHeight} on:input={discard}/></label>
+<button on:click={reset}>Opnieuw</button>
+<button on:click={()=>{discard();pts=pts.slice(0,-1)}}>Laatste hoek wissen</button>
+{:else}
 <p>Klik eerst twee eindpunten van een bekende maat. Teken daarna de buitencontour in volgorde. Een boog vraagt een stuurpunt en eindpunt, een kubische curve twee stuurpunten en het eindpunt. De laatste lijn sluit automatisch.</p>
 <label>Referentie mm<input type="number" min="1" bind:value={reference} on:input={discard}/></label>
 <select bind:value={kind} on:change={()=>pending=[]}><option value="L">Lijn</option><option value="Q">Kwadratische boog</option><option value="C">Kubische Bézier</option></select>
@@ -102,15 +130,17 @@
 <button on:click={()=>{discard();pending=[];pts=pts.slice(0,-1)}}>Laatste punt wissen</button>
 {#if shape.length>1}<b>{Math.round(w)} × {Math.round(h)} mm</b>{/if}
 <button disabled={shape.length<3||!!pending.length} on:click={()=>run(apply)}>Contour op maat overnemen</button>
+{/if}
 {#if drawn}
 <section>
 <h4>Rechthoekige kozijnen herkennen</h4>
-<p>Gebruik een recht gevelaanzicht. Kies twee referentiepunten en zoek horizontale en verticale lijnen. Ook een kader of tabel kan worden gevonden.</p>
+{#if !corners}<p>Gebruik een recht gevelaanzicht. Kies twee referentiepunten en zoek horizontale en verticale lijnen. Ook een kader of tabel kan worden gevonden.</p>{/if}
+<label><input type="checkbox" bind:checked={clean} on:change={discard}/>Scanruis verminderen</label>
 <label>Lijndrempel <input type="range" min="40" max="245" bind:value={threshold} on:input={discard}/> {threshold}</label>
-<button disabled={pts.length<2} on:click={()=>run(scan)}>Kaders zoeken</button>
+<button disabled={corners?pts.length!==4||!!original:pts.length<2} on:click={()=>run(scan)}>{corners?"Uitsnede herkennen":"Kaders zoeken"}</button>
 {#if searched&&!found.length}<p>Geen gesloten kaders gevonden. Pas de lijndrempel aan of trek de contour handmatig over.</p>{/if}
 {#if automatic}
-<button on:click={discard}>Handmatig overtrekken</button>
+{#if corners}<button on:click={reset}>Terug naar blad</button>{:else}<button on:click={discard}>Handmatig overtrekken</button>{/if}
 <p>{found.length} voorstellen · {chosen.length} gekozen. Klik op een kader of vink de regel aan. Alle maten en posities zijn in mm.</p>
 {/if}
 </section>{/if}
@@ -129,12 +159,14 @@
 {/if}
 <text x={b.x+3} y={b.y+Math.min(b.h*.35,width*.028)} font-size={Math.min(b.h*.32,width*.025)} fill="#142f3e" stroke="white" stroke-width="2" paint-order="stroke">{i+1}</text>
 {/each}
-<polyline points={pts.slice(0,2).join(" ")} stroke="#ed451a" stroke-width="3" fill="none"/>
+{#if !original}
+<polyline points={(corners?pts:pts.slice(0,2)).join(" ")} stroke="#ed451a" stroke-width="3" fill="none"/>
 <polygon points={shape.join(" ")} stroke="#007998" stroke-width="3" fill="#33abCC33"/>
 {#each [...pts,...pending] as p}<circle cx={p[0]} cy={p[1]} r="4" fill="#f58900"/>{/each}
+{/if}
 </svg></button>{/if}</div>
 {#if automatic}
-<p>Voorstel naast {k.mark} op dezelfde gevellijn. De basis levert de profielen. Controleer het buitenaanzicht per vak. Zonder duidelijk symbool stellen we vast glas voor. Kies bij een deursymbool zelf Deur. Doorgetrokken lijnen staan voor naar buiten draaien, stippellijnen voor naar binnen. Controleer de buitenmaten en de absolute X-, Y- en Z-positie voor je de merken aanmaakt.</p>
+<p>Voorstel naast {k.mark} op dezelfde gevellijn. De basis levert de profielen. Controleer het buitenaanzicht per vak. Zonder duidelijk symbool stellen we vast glas voor. Een hoog draaivak aan de onderzijde wordt als mogelijke deur voorgesteld. Controleer of dit een deur of raam is. Doorgetrokken lijnen staan voor naar buiten draaien, stippellijnen voor naar binnen. Controleer de buitenmaten en de absolute X-, Y- en Z-positie voor je de merken aanmaakt.</p>
 <section class="results"><table><thead><tr><th>Nr.</th><th>Merk</th><th>Breedte</th><th>Hoogte</th><th>X</th><th>Y</th><th>Z</th></tr></thead>
 <tbody>{#each found as b,i}
 <tr><td><label><input type="checkbox" bind:checked={b.selected}/>{i+1}</label></td>
@@ -146,17 +178,17 @@
 {#if b.selected}
 <fieldset><legend>{i+1} · {b.mark}</legend>
 {#if b.analysis}
-<label><input type="checkbox" bind:checked={b.useScan}/>Gevonden vakindeling gebruiken · {b.analysis.cells.length} vakken</label>
+<label><input type="checkbox" bind:checked={b.useScan}/>Gevonden vakindeling gebruiken · {b.analysis.cells.length} {b.analysis.cells.length===1?"vak":"vakken"}</label>
 {#if b.useScan}
-<p>Hartmaten in mm vanaf de buitenrand. De oranje lijnen tonen de oorspronkelijke meting.</p>
+{#if b.analysis.bars.length}<p>Hartmaten in mm vanaf de buitenrand. De oranje lijnen tonen de oorspronkelijke meting.</p>{/if}
 {#each b.analysis.bars as bar,n}
 <label>{bar.vertical?"Tussenstijl vanaf links":"Tussendorpel vanaf boven"} <input type="number" step="1" aria-label={"Hartmaat "+(i+1)+"."+(n+1)} bind:value={bar.pos}/></label>
 {/each}
 {#each b.analysis.cells as c,j}
 <div>V{j+1}
-<select aria-label={"Vaktype "+(i+1)+"."+(j+1)} bind:value={c.kind}>{#each Object.entries(fills) as [id,label]}<option value={id}>{label}</option>{/each}</select>
+<select aria-label={"Vaktype "+(i+1)+"."+(j+1)} bind:value={c.kind}><option value="" disabled>Kies vaktype</option>{#each Object.entries(fills) as [id,label]}<option value={id}>{label}</option>{/each}</select>
 {#if lateral(c.kind)}<select aria-label={"Scharnieren "+(i+1)+"."+(j+1)} bind:value={c.hinge}><option value="">Kies kant</option><option value="links">Scharnieren links</option><option value="rechts">Scharnieren rechts</option></select>{/if}
-{#if c.kind!=="glas"}<select aria-label={"Richting "+(i+1)+"."+(j+1)} bind:value={c.sense}><option value="">Kies richting</option><option value="binnen">Naar binnen</option><option value="buiten">Naar buiten</option></select>{/if}
+{#if c.kind&&c.kind!=="glas"}<select aria-label={"Richting "+(i+1)+"."+(j+1)} bind:value={c.sense}><option value="">Kies richting</option><option value="binnen">Naar binnen</option><option value="buiten">Naar buiten</option></select>{/if}
 <small>{c.reason}</small></div>
 {/each}
 {/if}

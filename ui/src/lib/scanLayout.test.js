@@ -51,3 +51,23 @@ test("Top hung and incomplete symbol",()=>{
  assert.equal(c.kind,"uitzet");
  assert.equal(c.sense,"buiten")
 });
+
+test("A central annotation requires an explicit filling before import",()=>{
+ const img=sample();
+ img.line(305,300,335,300);img.line(335,300,320,323);
+ img.line(320,335,320,338);
+ const row=selected(img);
+ assert.equal(row.analysis.cells[0].kind,"");
+ assert.throws(()=>variantsFromScan([row]),/vak 1/);
+ row.analysis.cells[0].kind="deur";
+ assert.throws(()=>variantsFromScan([row]),/scharnierkant/);
+ Object.assign(row.analysis.cells[0],{hinge:"rechts",sense:"binnen"});
+ assert.equal(variantsFromScan([row])[0].scanLayout.vulling.type,"deur")
+});
+test("Door-sized bottom opening retains the measured hand",()=>{
+ const img=sample();
+ img.line(320,20,320,620);
+ img.line(65,110,275,320);img.line(275,320,65,530);
+ const c=selected(img).analysis.cells[0];
+ assert.deepEqual([c.kind,c.hinge,c.sense],["deur","links","buiten"])
+});

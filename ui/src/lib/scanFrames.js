@@ -1,6 +1,7 @@
+import {cleanMask} from "./scanCorrect.js";
 import {readLayout,asLayout} from "./scanLayout.js";
 // Scan for four supported edges. Coordinates are page pixels, before calibration.
-export function scanFrames({width:w,height:h,data},scale,threshold=165,analyse=false){
+export function scanFrames({width:w,height:h,data},scale,threshold=165,analyse=false,clean=false,crop=false){
  if(!Number.isFinite(scale)||scale<=0||!Number.isFinite(threshold)||threshold<1||threshold>254)throw Error("Controleer de schaal en lijndrempel");
  if(!(w>0&&h>0)||w*h>3500*3500||data.length!==4*w*h)throw Error("Ongeldig tekenblad");
  const min=Math.max(16,Math.ceil(200/scale)),max=Math.floor(12000/scale);
@@ -8,6 +9,11 @@ export function scanFrames({width:w,height:h,data},scale,threshold=165,analyse=f
  for(let i=0,j=0;i<mask.length;i++,j+=4){
   const shade=(data[j]*3+data[j+1]*6+data[j+2])/10;
   mask[i]=(255-shade)*data[j+3]>(255-threshold)*255?1:0;
+ }
+ if(clean)cleanMask(mask,w);
+ if(crop){
+  const box={x:0,y:0,w,h};
+  return [{...box,analysis:readLayout(box,mask,w,scale)}]
  }
  // Merge adjacent rows of the same pen stroke. A small break may be scan noise.
  const lines=[],active=new Map();
