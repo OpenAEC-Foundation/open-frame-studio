@@ -68,3 +68,16 @@ test("write and IFC permissions are independent for HTTP and MCP",async()=>{
  await rpc(ctx,"tools/call",{name:"frame_export_ifc",arguments:{ids:["a"]}});
  assert.deepEqual(actions,["frame_aanmaken","frame_wijzigen","frame_export_ifc"]);
 });
+
+test("Order tool distinguishes the sheet for each occurrence and hides stale links",async()=>{
+ const ctx=context(),base={width:1000,height:1600,qty:1};
+ ctx.project.workshop={operations:{sheetLinks:{a:{mark:"K01",qty:2,page:1,guids:["one","two"],sources:[
+  {...base,page:1,guids:["one"]},{...base,page:5,guids:["two"]}]}}}};
+ const [result]=await api(ctx,"frame_orderverloop");
+ assert.deepEqual(result.bladen,[1,5]);
+ assert.equal(result.blad,null);
+ assert.deepEqual(result.posities.map(i=>i.bronblad),[1,5]);
+ ctx.project.kozijnen[0].frame.outerHeight=1700;
+ const [stale]=await api(ctx,"frame_orderverloop");
+ assert.equal(stale.bladVerouderd,true);assert.equal(stale.posities[1].bronblad,null)
+});

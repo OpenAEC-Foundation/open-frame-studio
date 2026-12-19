@@ -132,7 +132,10 @@
 <div class="grid"><article><h3>Interne productievrijgave · {k.mark}</h3>
 <p>Controleer onderstaande punten. Deze registratie stuurt geen machines aan.</p>
 {#if cfg.sheetLinks?.[k.id]}
-<p>{cfg.sheetLinks[k.id].file} · blad {cfg.sheetLinks[k.id].page} · {cfg.sheetLinks[k.id].source}</p>
+<p>{cfg.sheetLinks[k.id].file} · {cfg.sheetLinks[k.id].sources?"":"blad "+cfg.sheetLinks[k.id].page+" · "}{cfg.sheetLinks[k.id].source}</p>
+{#each cfg.sheetLinks[k.id].sources??[] as r}
+<p>Blad {r.page} · {r.mark} · {r.qty} st. {r.manual?"· handmatig":""} · {r.guids.join(", ")}</p>
+{/each}
 <button on:click={()=>{if(confirm("Bladkoppeling van "+k.mark+" verwijderen?"))run(()=>save(c=>{delete c.sheetLinks[k.id]}))}}>Blad ontkoppelen</button>
 {/if}
 {#if k.studio?.scanReview}
@@ -287,7 +290,7 @@
 {#each $visuals as v}<span><svg width="66" height="66" viewBox={"0 0 "+v.k.frame.outerWidth+" "+v.k.frame.outerHeight}><rect width="100%" height="100%" fill="#86b2cd" stroke="#986637" stroke-width={v.k.frame.frameWidth*2}/></svg>{v.side} · {v.k.mark} · {v.k.frame.outerWidth} × {v.k.frame.outerHeight}</span>{/each}
 </article>
 {:else}
-{#key k.id}<TraceSheet {k} {run} {check} {frames} {save} {cfg}/>{/key}
+{#key k.id}<TraceSheet {csv} {k} {run} {check} {frames} {save} {cfg}/>{/key}
 {/if}
 <style>
 nav,.grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}

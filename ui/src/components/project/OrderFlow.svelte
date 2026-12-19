@@ -1,7 +1,7 @@
 <script>
  import qrcode from "qrcode-generator";
  import {tasks,verified,advance,ledger,keepRests,priceUpdate,toolCheck,compareOrder,stats,snapshot} from "../../lib/orderFlow.js";
- import {changeOrder,assemblyOrder,racks,optimise} from "../../lib/projectOps.js";
+ import {changeOrder,assemblyOrder,racks,rackIssues,optimise} from "../../lib/projectOps.js";
  import {readPrices} from "../../lib/engineering.js";
  import {mm} from "../../lib/contourDesk.js";
  export let needs;
@@ -160,7 +160,8 @@
 <h3>Automatische bokindeling · laden in getoonde volgorde</h3>
 {#if racksPlan.error}{racksPlan.error}{:else}
 {#each racksPlan.result as r}<p>Bok {r.nr} · {r.mass} kg · {r.load.map(a=>a.mark+" ("+a.key+")").join(" → ")}</p>{/each}
-{#each racksPlan.hold as a}<p>{a.mark} · {a.key} · massa of bokmaat controleren</p>{/each}
+{#each racksPlan.hold as a}<p>{a.mark} · {a.key} · {rackIssues(a,cfg.rack).join(" / ")}</p>{/each}
+{#if racksPlan.hold.length}<button on:click={()=>csv("transport-afwijkingen",["Merk","Positie","Niveau","Breedte","Hoogte","Diepte","Massa","Controle"],racksPlan.hold.map(a=>[a.mark,a.key,a.level,a.width,a.height,a.depth,a.mass??"",rackIssues(a,cfg.rack).join(" / ")]))}>Transportafwijkingen CSV</button>{/if}
 {/if}
 <button on:click={()=>run(transport)}>Vrachtbrief voor positie registreren</button>
 <button on:click={()=>run(()=>register("punch"))}>Restpunt toevoegen</button>

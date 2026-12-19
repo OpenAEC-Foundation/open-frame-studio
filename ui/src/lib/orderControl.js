@@ -1,3 +1,4 @@
+import {linkCurrent} from "./scheduleLinks.js";
 import {count,mm,bill} from "./contourDesk.js";
 export const defaults={labour:0,machine:0,waste:0,margin:0,lead:0,company:"",paper:"A4",prefix:"K",rates:[],stock:[],prices:[],references:{}};
 export function standard(a={}){
@@ -60,7 +61,7 @@ export function validateRelease(k,cache,issues,cfg){
  if(cfg.repairs?.some(r=>r.id===k.id&&!r.closed))list.push("Open herstelwerk");
  if(cfg.punch?.some(r=>r.id===k.id&&!r.closed))list.push("Open restpunten");
  const linked=cfg.sheetLinks?.[k.id];
- if(linked&&(linked.mark.toLowerCase()!==k.mark.toLowerCase()||Math.abs(linked.width-k.frame.outerWidth)>2||Math.abs(linked.height-k.frame.outerHeight)>2||linked.qty!==count(k)||JSON.stringify(linked.guids)!==JSON.stringify((k.studio?.ifcInstances??[]).map(i=>i.guid))))list.push("Gekoppelde kozijnstaat controleren");
+ if(linked&&!linkCurrent(linked,k))list.push("Gekoppelde kozijnstaat controleren");
  for(const [i,c] of (k.cells??[]).entries()){
   if(["door","turn","turn_tilt"].includes(c.panelType)&&(!["inward","outward"].includes(c.openingDirection)||!["left","right"].includes(k.studio?.cells?.[i]?.hinge)))list.push("Vak "+(i+1)+" · scharnierkant of draairichting ontbreekt");
  }

@@ -7,7 +7,7 @@
  import {invoke,isTauri} from "../../lib/tauri.js";
  import {scheduleCsv} from "../../lib/frameSchedule.js";
  import {count,mm,fingerprint} from "../../lib/contourDesk.js";
- import {splitInstances,assemblyOrder,racks,swing,hardware,renovation,optimise,capacity,costs,changeOrder,offers,erp} from "../../lib/projectOps.js";
+ import {splitInstances,assemblyOrder,racks,rackIssues,swing,hardware,renovation,optimise,capacity,costs,changeOrder,offers,erp} from "../../lib/projectOps.js";
  import {quoteDocument,response} from "../../lib/orderPortal.js";
  import {snapshots} from "../../lib/recovery.js";
  import {geometryKey} from "../../lib/openingFit.js";
@@ -382,10 +382,14 @@
 <p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 0,5°. Extra marge dekt tussenstanden af en kan vroeg waarschuwen. Controleer beslag en aangrenzende vleugels afzonderlijk.</p>
 <input aria-label="IFC-draaiproef" type="file" accept=".ifc" on:change={e=>{const f=e.currentTarget.files[0];e.currentTarget.value="";run(()=>testSwing(f))}}/>
 {#if sweep?.key===signature}
-<p>{sweep.file} · {sweep.tested} gebouwelementen · {sweep.hits.length} raakvlakken · {sweep.excluded} brononderdelen uitgesloten</p>
+<p>{sweep.file} · {sweep.tested} gebouwelementen · {sweep.excluded} brononderdelen uitgesloten. De proef wijzigt de draairichting in het project niet.</p>
 {#if !sweep.excluded}<p>Geen gekoppelde bronpositie gevonden. Controleer op contact met de eigen brongeometrie.</p>{/if}
-{#each sweep.hits as hit}<p>Vanaf {mm(hit.angle)}° · #{hit.id} {hit.name??hit.guid}</p>{/each}
-<button on:click={()=>csv("draaiproef",["Merk","Positie","Element","GUID","Naam","Vroegste mogelijke raakstand"],sweep.hits.map(h=>[k.mark,unit.key,h.id,h.guid,h.name,mm(h.angle)]))}>Draaiproef-CSV</button>
+{#each sweep.trials as trial}
+<h4>{trial.inward?"Naar binnen":"Naar buiten"} · {trial.hits.length} mogelijke raakvlakken</h4>
+{#each trial.hits as hit}<p>Vanaf {mm(hit.angle)}° · #{hit.id} {hit.name??hit.guid}</p>
+{:else}<p>Geen contact gevonden in het geteste bereik tot {angle}°.</p>{/each}
+{/each}
+<button on:click={()=>csv("draaiproef",["Merk","Positie","Vleugel","Scharnierkant","Richting","Proefhoek","Element","GUID","Naam","Vroegste mogelijke raakstand"],sweep.trials.flatMap(t=>(t.hits.length?t.hits:[null]).map(h=>[k.mark,unit.key,leafIndex+1,hinge,t.inward?"Binnen":"Buiten",angle,h?.id??"",h?.guid??"",h?.name??(h?"":"Geen contact gevonden"),h?mm(h.angle):""]))) }>Beide richtingen naar CSV</button>
 {/if}{/if}
 </article><article>
 <h3>Draaicirkel en obstakel · mm</h3>{#if tilt}<p>De onderstaande 2D-rekenproef geldt uitsluitend voor zijwaarts draaien.</p>{/if}
@@ -436,7 +440,8 @@
 <p>Op basis van buitenmaten en opgegeven massa. Controleer ondersteuning, zwaartepunt en borging apart.</p>
 {#if transport.error}{transport.error}{:else}
 {#each transport.result as rack}<p>Bok {rack.nr} · {rack.used} mm · {mm(rack.mass)} kg · laden in volgorde {rack.load.map(i=>i.mark).join(" → ")}</p>{/each}
-<p>{transport.hold.length} buiten de indeling wegens ontbrekende massa of grensoverschrijding.</p>
+<p>{transport.hold.length} buiten de indeling.</p>
+{#each transport.hold as a}<p>{a.mark} · {a.key} · {rackIssues(a,cfg.rack).join(" / ")}</p>{/each}
 <button on:click={()=>csv("laadlijst",["Bok","Laden","Merk","GUID","kg"],transport.result.flatMap(b=>b.load.map((i,n)=>[b.nr,n+1,i.mark,i.key,i.mass])))}>Laadlijst</button>{/if}
 </article></div>
 <article><h3>Montagevolgorde en pakbon</h3><button on:click={()=>csv("pakbon",["Positie","Woning","Gevel","Bouwlaag","Merk","GUID","Breedte","Hoogte","kg"],ordered.map((i,n)=>[n+1,i.house,i.face,i.level,i.mark,i.key,i.width,i.height,i.mass]))}>Pakbon-CSV</button>

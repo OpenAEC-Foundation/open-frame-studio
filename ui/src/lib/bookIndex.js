@@ -59,7 +59,7 @@ export function compareSchedule(row,frames,tolerance=2){
  const dx=Math.round(k.frame.outerWidth-row.width),dy=Math.round(k.frame.outerHeight-row.height);
  const issues=[];
  if(!exact.length)issues.push("Ander merk");
- if(Math.abs(dx)>tolerance||Math.abs(dy)>tolerance)issues.push("Maatverschil");
+ if(!same.includes(k))issues.push("Maatverschil");
  if(!row.qty||row.qty!==count(k))issues.push(row.qty?"Aantal verschilt":"Aantal ontbreekt");
  if(row.view!=="Buiten")issues.push("Aanzicht controleren");
  if(row.source==="OCR")issues.push("Controleer OCR");

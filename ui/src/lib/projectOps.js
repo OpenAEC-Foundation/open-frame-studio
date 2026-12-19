@@ -11,12 +11,21 @@ export function assemblyOrder(items,units){
   (a.sequence??1e6)-(b.sequence??1e6)||order(a).localeCompare(order(b),"nl",{numeric:true})||
   a.placement.z-b.placement.z||a.placement.x-b.placement.x||a.placement.y-b.placement.y);
 }
+export function rackIssues(item,limits){
+ const issues=[];
+ for(const [key,label,dimension,unit] of [["height","Hoogte","height","mm"],["width","Breedte","width","mm"],["depth","Diepte","depth","mm"],["mass","Massa","kg","kg"]]){
+  const n=item[key],max=limits[dimension];
+  if(!Number.isFinite(n)||n<=0)issues.push(label+" ontbreekt");
+  else if(n>max)issues.push(label+" "+Math.ceil(n)+" "+unit+" · "+Math.ceil(n-max)+" "+unit+" boven grens")
+ }
+ return issues
+}
 // Last on, first off. Do not assign units of unknown mass to a rack.
 export function racks(order,{width,height,depth,kg,spacing}){
  if(![width,height,depth,kg].every(n=>Number.isFinite(n)&&n>0)||!Number.isFinite(spacing)||spacing<0)throw Error("Controleer bokmaten en draagvermogen");
  const result=[],hold=[];
  for(const item of order){
-  if(!(item.mass>0)||!Number.isFinite(item.mass)||item.width>width||item.height>height||item.mass>kg||item.depth>depth){hold.push(item);continue}
+  if(rackIssues(item,{width,height,depth,kg}).length){hold.push(item);continue}
   let rack=result.at(-1);
   if(!rack||rack.used+spacing+item.depth>depth||rack.mass+item.mass>kg){
    rack={nr:result.length+1,used:0,mass:0,load:[]};result.push(rack)

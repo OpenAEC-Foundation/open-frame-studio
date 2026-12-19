@@ -9,7 +9,7 @@
  import {editScan} from "../../lib/scanEdit.js";
  import ScanEdit from "./ScanEdit.svelte";
  import BookIndex from "./BookIndex.svelte";
- export let k,run,check,frames,save,cfg;
+ export let csv,k,run,check,frames,save,cfg;
  let filename="",fileVersion=0;
  async function show(n,ratio){
   page=n;await sheet();
@@ -144,7 +144,7 @@
 <article><h3>Gevel overtrekken · {k.mark}</h3>
 <input type="file" accept=".pdf,.png,.jpg,.jpeg" on:change={e=>{const f=e.currentTarget.files[0];run(()=>file(f))}}/>
 {#if pdf}<input type="number" min="1" max={pdf.numPages} bind:value={page}/><button on:click={()=>run(sheet)}>Pagina tonen</button>{/if}
-{#key fileVersion}{#if canvas&&filename}<BookIndex {pdf} {canvas} {frames} {save} {run} {cfg} {show} {filename}/>{/if}{/key}
+{#key fileVersion}{#if canvas&&filename}<BookIndex {csv} {pdf} {canvas} {frames} {save} {run} {cfg} {show} {filename}/>{/if}{/key}
 {#if drawn}<button on:click={switchMode}>{corners?"Hele pagina meten":"Vier hoeken aanwijzen"}</button>{/if}
 {#if corners}
 <p>Klik op de buitenhoeken van één kozijn, vanaf linksboven met de klok mee. Vul de maten van de tekening in. Dit corrigeert perspectief en werkt ook bij verschillende schalen op één blad.</p>

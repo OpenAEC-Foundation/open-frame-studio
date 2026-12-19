@@ -65,3 +65,10 @@ Open **Project → Projectregie → Orderregie**. Kies bovenaan het merk en de p
 ## Validatie
 
 Twee IFC-bronnen zijn opnieuw ingelezen met de eerder gemeten brongeometrie en opnieuw geëxporteerd. De proeven omvatten 22 merken, 46 posities, 105 randdetails en 34 draaiproeven in beide richtingen. De vijfbladige PDF leverde 17 regels op, waarvan 15 zonder handmatige correctie koppelbaar waren. De OCR-proef gebruikte een gegenereerde rasterafbeelding. De machinevergelijking gebruikte afgeleide testorders met gecontroleerde afwijkingen. Voor productie blijven fysieke praktijkproeven, onafhankelijke machineorders en vrijgegeven gegevens noodzakelijk.
+
+## Nieuw in 2026.51.25
+
+* **Onderlegger** toont per bronregel de passende IFC-posities bij een maatafwijking tot en met 2 mm. Filter op afwijkingen en open Posities. Controleer verdieping, coördinaten en GUID tegen het aanzicht. Verdeel meerdere bronregels over alle exemplaren van één projectmerk. Een positie mag maar één keer voorkomen. Een handmatig gekozen afwijkende merknaam verandert het IFC-merk niet. Bevestig OCR-gegevens eerst via de merkknop. Schakel filters uit en kies Volledige koppelingen opslaan. De CSV vermeldt ook ontbrekende merken. Bewaar daarna het project.
+* **Vrijgave** toont de bronregels en posities. Een nieuwe verdeling maakt een eerdere interne vrijgave ongeldig. De API en MCP tonen de bladen per positie en signaleren verouderde koppelingen.
+* **Beweging** vergelijkt beide openingsrichtingen met dezelfde IFC-geometrie. Beide resultaten staan in één CSV. Een vrije proefstand bewijst de bedoelde richting niet.
+* **Montage en Levering** tonen per positie ontbrekende gegevens en overschrijdingen in mm en kg. In Orderverloop → Levering is de uitzonderingenlijst als CSV beschikbaar.

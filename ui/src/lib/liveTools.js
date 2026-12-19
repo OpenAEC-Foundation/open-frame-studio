@@ -1,3 +1,4 @@
+import {linkCurrent} from "./scheduleLinks.js";
 import { countLeaves } from "./layout.js";
 import { handleMcpRequest } from "../../../packaging/mcp/protocol.mjs";
 import { frameToolDefinitions, FrameToolError, runFrameTool } from "./frameTools.js";
@@ -72,9 +73,11 @@ async function run(name,args={},ctx) {
     const cfg=ctx.project.workshop?.operations??{};
     return (args.id?[find(args.id)]:frames).map(k=>{
       const ids=k.studio?.ifcInstances?.length?k.studio.ifcInstances.map(i=>i.guid):[k.id];
-      return {id:k.id,merk:k.mark,aantal:ids.length,blad:cfg.sheetLinks?.[k.id]?.page??null,
+      const saved=cfg.sheetLinks?.[k.id],sheet=saved&&linkCurrent(saved,k)?saved:null;
+      const pages=[...new Set(sheet?.sources?.map(s=>s.page)??(sheet?[sheet.page]:[]))];
+      return {id:k.id,merk:k.mark,aantal:ids.length,blad:pages.length===1?pages[0]:null,bladen:pages,bladVerouderd:!!saved&&!sheet,
        uitScan:!!k.studio?.scanReview,laatsteScancontrole:cfg.scanChecks?.[k.id]?.time??null,openPunten:[...cfg.repairs??[],...cfg.punch??[]].filter(r=>r.id===k.id&&!r.closed).length,
-       posities:ids.map(key=>({key,transport:cfg.stages?.[key]?.time??null,ontvangst:cfg.handover?.[key]?.time??null,
+       posities:ids.map(key=>({key,bronblad:sheet?.sources?.find(s=>s.guids.includes(key))?.page??sheet?.page??null,transport:cfg.stages?.[key]?.time??null,ontvangst:cfg.handover?.[key]?.time??null,
         geregistreerdeBewerkingen:Object.entries(cfg.tracking??{}).filter(([code])=>code.startsWith(key+"/")).reduce((n,[,log])=>n+log.length,0)})),productionReleased:false}
     })
   }
