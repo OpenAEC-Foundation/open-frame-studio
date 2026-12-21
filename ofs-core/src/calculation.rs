@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::kozijn::{Kozijn, Material, WoodType};
+use crate::kozijn::{Kozijn, Material, Project, WoodType};
 use crate::production::{compute_production_data, ProductionData};
 
 // ── NL-SfB Classification ──────────────────────────────────────────
@@ -27,7 +27,7 @@ pub fn classify_nl_sfb(kozijn: &Kozijn) -> NlSfbClassification {
 
 // ── Price Table ────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PriceTable {
     /// Profile price per running meter (EUR/m)
@@ -76,7 +76,7 @@ pub const CURVED_BAR_FACTOR: f64 = 3.0;
 /// volume at the same timber price.
 pub const PROFILE_DM3_PER_M: f64 = 0.67 * 1.14 * 10.0;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PriceByMaterial {
     pub wood_meranti: f64,
@@ -138,6 +138,70 @@ impl Default for PriceTable {
             carving_relief_hours_per_m: default_carving_relief_hours_per_m(),
             carving_cutout_hours_per_m: default_carving_cutout_hours_per_m(),
         }
+    }
+}
+
+impl PriceTable {
+    /// Every rate by its name in the file.
+    fn rates(&self) -> [(&'static str, f64); 18] {
+        let p = &self.profile_price_per_m;
+        [
+            ("profilePricePerM.woodMeranti", p.wood_meranti),
+            ("profilePricePerM.woodAccoya", p.wood_accoya),
+            ("profilePricePerM.woodVuren", p.wood_vuren),
+            ("profilePricePerM.woodEiken", p.wood_eiken),
+            ("profilePricePerM.aluminum", p.aluminum),
+            ("profilePricePerM.pvc", p.pvc),
+            ("profilePricePerM.woodAluminum", p.wood_aluminum),
+            ("glassPricePerM2", self.glass_price_per_m2),
+            ("hardwareCostPerCell", self.hardware_cost_per_cell),
+            ("panelPricePerM2", self.panel_price_per_m2),
+            ("gasketPricePerM", self.gasket_price_per_m),
+            ("laborRatePerHour", self.labor_rate_per_hour),
+            ("surfaceTreatmentPerM2", self.surface_treatment_per_m2),
+            ("roedePricePerM", self.roede_price_per_m),
+            ("roedeHoursPerBar", self.roede_hours_per_bar),
+            ("trimHoursPerPart", self.trim_hours_per_part),
+            ("carvingReliefHoursPerM", self.carving_relief_hours_per_m),
+            ("carvingCutoutHoursPerM", self.carving_cutout_hours_per_m),
+        ]
+    }
+
+    /// A rate is a number that is not negative.
+    pub fn validate(&self) -> Result<(), String> {
+        match self.rates().iter().find(|(_, rate)| !rate.is_finite() || *rate < 0.0) {
+            Some((name, rate)) => Err(format!("Ongeldige prijstabel: {name} is {rate}")),
+            None => Ok(()),
+        }
+    }
+
+    /// Read a table someone entered; one with a negative rate is refused.
+    pub fn from_json(json: &str) -> Result<Self, String> {
+        let table: Self = serde_json::from_str(json).map_err(|e| format!("Ongeldige prijstabel: {}", e))?;
+        table.validate()?;
+        Ok(table)
+    }
+
+    /// The table a project is priced with: the one handed along (the rates
+    /// that apply according to the caller), else the project's own, else the
+    /// standard rates.
+    pub fn for_project(project: &Project, given_json: Option<&str>) -> Result<Self, String> {
+        match given_json {
+            Some(json) => Self::from_json(json),
+            None => Ok(project.price_table.clone().unwrap_or_default()),
+        }
+    }
+}
+
+impl Project {
+    /// Give the project rates of its own (`Some`), or let it follow the
+    /// rates of the computer it is opened on again (`None`).
+    pub fn set_price_table(&mut self, json: Option<&str>) -> Result<(), String> {
+        self.price_table = match json {
+            Some(json) => Some(PriceTable::from_json(json)?),
+            None => None,
+        };
+        Ok(())
     }
 }
 
@@ -517,6 +581,84 @@ mod tests {
         }
         let read: PriceTable = serde_json::from_value(old).unwrap();
         assert_eq!(read.roede_price_per_m, prices.roede_price_per_m);
+    }
+
+    /// A project can carry rates of its own: they travel in its file, and
+    /// a file without them stays as it was.
+    #[test]
+    fn a_project_keeps_its_own_rates() {
+        let mut project = Project::new("Tarieven", "P1");
+        project.kozijnen.push(Kozijn::new("Test", "T01", 900.0, 1400.0));
+        let plain = serde_json::to_value(&project).unwrap();
+        assert!(plain.get("priceTable").is_none(), "no rates of its own: nothing in the file");
+        let reread: Project = serde_json::from_value(plain.clone()).unwrap();
+        assert_eq!(reread.price_table, None);
+        assert_eq!(serde_json::to_value(&reread).unwrap(), plain, "an older file stays the same");
+
+        let mut own = PriceTable::default();
+        own.labor_rate_per_hour = 72.5;
+        own.profile_price_per_m.wood_meranti = 14.0;
+        project.set_price_table(Some(&serde_json::to_string(&own).unwrap())).unwrap();
+        let saved = serde_json::to_string(&project).unwrap();
+        assert!(saved.contains("\"priceTable\""));
+        let opened: Project = serde_json::from_str(&saved).unwrap();
+        assert_eq!(opened.price_table, Some(own.clone()));
+
+        // rates saved before the ornamental work read with the standard ones
+        let mut old = serde_json::to_value(&opened).unwrap();
+        let rates = old["priceTable"].as_object_mut().unwrap();
+        for key in ["roedePricePerM", "roedeHoursPerBar", "trimHoursPerPart", "carvingReliefHoursPerM", "carvingCutoutHoursPerM"] {
+            assert!(rates.remove(key).is_some(), "{key}");
+        }
+        let older: Project = serde_json::from_value(old).unwrap();
+        assert_eq!(older.price_table, Some(own));
+
+        // invalid rates are refused and leave the project as it was
+        let mut negative = serde_json::to_value(PriceTable::default()).unwrap();
+        negative["glassPricePerM2"] = serde_json::json!(-1.0);
+        let mut text = serde_json::to_value(PriceTable::default()).unwrap();
+        text["laborRatePerHour"] = serde_json::json!("veel");
+        for wrong in [negative.to_string(), text.to_string(), "{}".into(), "null".into()] {
+            assert!(project.set_price_table(Some(&wrong)).is_err(), "{wrong}");
+            assert_eq!(serde_json::to_string(&project).unwrap(), saved);
+        }
+        let mut endless = PriceTable::default();
+        endless.gasket_price_per_m = f64::INFINITY;
+        assert!(endless.validate().is_err());
+        endless.gasket_price_per_m = f64::NAN;
+        assert!(endless.validate().is_err());
+        assert!(PriceTable::default().validate().is_ok());
+
+        // and the project can let go of them again
+        project.set_price_table(None).unwrap();
+        assert_eq!(serde_json::to_value(&project).unwrap(), plain);
+    }
+
+    /// Rates of one's own change the total; the table that is handed along
+    /// goes before that of the project, and that before the standard.
+    #[test]
+    fn own_rates_change_the_total() {
+        let mut project = Project::new("Tarieven", "P1");
+        project.kozijnen.push(Kozijn::new("Test", "T01", 900.0, 1400.0));
+        let total = |table: &PriceTable| estimate_cost(&project.kozijnen[0], table);
+        let standard = total(&PriceTable::default());
+
+        let mut dear = PriceTable::default();
+        dear.labor_rate_per_hour += 10.0;
+        let dearer = total(&dear);
+        assert_eq!(dearer.labor_hours, standard.labor_hours);
+        assert!((dearer.total_cost - standard.total_cost - 10.0 * standard.labor_hours).abs() < 1e-9);
+        let mut glass = PriceTable::default();
+        glass.glass_price_per_m2 *= 2.0;
+        assert!((total(&glass).total_cost - standard.total_cost - standard.glass_cost).abs() < 1e-9);
+
+        assert_eq!(PriceTable::for_project(&project, None).unwrap(), PriceTable::default());
+        let dear_json = serde_json::to_string(&dear).unwrap();
+        assert_eq!(PriceTable::for_project(&project, Some(&dear_json)).unwrap(), dear);
+        project.set_price_table(Some(&serde_json::to_string(&glass).unwrap())).unwrap();
+        assert_eq!(PriceTable::for_project(&project, None).unwrap(), glass);
+        assert_eq!(PriceTable::for_project(&project, Some(&dear_json)).unwrap(), dear);
+        assert!(PriceTable::for_project(&project, Some("{\"glassPricePerM2\":-4}")).is_err());
     }
 
     /// A door whose leaf holds a panel is priced as a panel, not as glass (#14).

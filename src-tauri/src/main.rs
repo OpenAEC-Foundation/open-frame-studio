@@ -120,6 +120,7 @@ fn main() {
             // Calculation commands
             commands::calculation::get_cost_estimate,
             commands::calculation::get_cost_estimate_project,
+            commands::calculation::set_project_price_table,
             // Production export commands
             commands::export_production::export_production_lists,
             commands::export_production::export_labels_pdf,

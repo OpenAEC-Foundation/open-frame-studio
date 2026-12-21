@@ -28,14 +28,17 @@ pub async fn export_kozijnstaat(
 pub async fn export_quotation_pdf(
     state: State<'_, AppState>,
     output_path: String,
+    price_table_json: Option<String>,
 ) -> Result<String, String> {
     let project = {
         let project = state.project.lock().map_err(|e| e.to_string())?;
         project.clone()
     };
 
-    // Per-kozijn subtotals from the standard cost estimate.
-    let price_table = ofs_core::calculation::PriceTable::default();
+    // Per-kozijn subtotals from the cost estimate, at the rates that apply:
+    // those handed along, else the project's own, else the standard ones.
+    let price_table =
+        ofs_core::calculation::PriceTable::for_project(&project, price_table_json.as_deref())?;
     let prices: Vec<(String, f64)> = project
         .kozijnen
         .iter()

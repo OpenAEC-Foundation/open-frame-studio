@@ -16,10 +16,7 @@ pub fn get_cost_estimate(
         .find(|k| k.id == id)
         .ok_or("Kozijn niet gevonden")?;
 
-    let prices = match price_table_json {
-        Some(json) => serde_json::from_str(&json).map_err(|e| format!("Ongeldige prijstabel: {}", e))?,
-        None => PriceTable::default(),
-    };
+    let prices = PriceTable::for_project(&project, price_table_json.as_deref())?;
 
     Ok(estimate_cost(kozijn, &prices))
 }
@@ -31,10 +28,7 @@ pub fn get_cost_estimate_project(
 ) -> Result<Vec<CostEstimate>, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?;
 
-    let prices = match price_table_json {
-        Some(json) => serde_json::from_str(&json).map_err(|e| format!("Ongeldige prijstabel: {}", e))?,
-        None => PriceTable::default(),
-    };
+    let prices = PriceTable::for_project(&project, price_table_json.as_deref())?;
 
     let result: Vec<CostEstimate> = project
         .kozijnen
@@ -43,4 +37,15 @@ pub fn get_cost_estimate_project(
         .collect();
 
     Ok(result)
+}
+
+/// Give the project rates of its own, or (without a table) let it follow
+/// the rates of the computer again.
+#[tauri::command]
+pub fn set_project_price_table(
+    state: State<'_, AppState>,
+    table_json: Option<String>,
+) -> Result<(), String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    project.set_price_table(table_json.as_deref())
 }
