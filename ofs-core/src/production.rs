@@ -785,6 +785,7 @@ fn push_sash_members(
     cell_id: &str,
     id_prefix: &str,
     sash_profile_name: &str,
+    rail_profile_names: [Option<&str>; 2],
     material: &Material,
     material_name: &str,
     is_miter: bool,
@@ -839,7 +840,15 @@ fn push_sash_members(
         ("DB", MemberType::SashTop, rail_net),
         ("DO", MemberType::SashBottom, rail_net),
     ];
+    let [top_name, bottom_name] = rail_profile_names;
     for (suffix, member_type, net) in members {
+        // Head and bottom rail may be other articles of the same face width
+        // (a bottom rail with a water nose); the stiles stay the sash profile.
+        let profile_name = match member_type {
+            MemberType::SashTop => top_name.unwrap_or(sash_profile_name),
+            MemberType::SashBottom => bottom_name.unwrap_or(sash_profile_name),
+            _ => sash_profile_name,
+        };
         // Alu/PVC verstek-vleugels: gross runs to the long point (sash face
         // width per end) — same systematics as the frame members.
         let gross = if is_miter {
@@ -850,7 +859,7 @@ fn push_sash_members(
         cut_list.push(CutListItem {
             piece_id: format!("{}-{}{}", cell_id, id_prefix, suffix),
             member_type,
-            profile_name: sash_profile_name.to_string(),
+            profile_name: profile_name.to_string(),
             material: material_name.to_string(),
             net_length_mm: net,
             gross_length_mm: gross,
@@ -2258,11 +2267,17 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         }),
                     );
                 } else {
+                    let rail = |pick: fn(&crate::kozijn::Cell) -> Option<&crate::profile::ProfileRef>| {
+                        cell.and_then(pick)
+                            .filter(|p| compatible_profile(&p.id, mat))
+                            .map(|p| p.name.as_str())
+                    };
                     push_sash_members(
                         &mut cut_list,
                         &piece_id,
                         prefix,
                         &profile,
+                        [rail(|c| c.sash_top_profile.as_ref()), rail(|c| c.sash_bottom_profile.as_ref())],
                         mat,
                         &mat_name,
                         is_miter,

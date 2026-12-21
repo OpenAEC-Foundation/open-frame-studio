@@ -195,7 +195,13 @@ fn cut_profile(
             });
             width = cell.and_then(|c| c.sash_width);
             depth = cell.and_then(|c| c.sash_depth);
-            cell.and_then(|c| c.sash_profile.as_ref())
+            // A head / bottom rail of its own keeps the sash's face width.
+            let rail = cell.and_then(|c| match cut.member_type {
+                M::SashTop => c.sash_top_profile.as_ref(),
+                M::SashBottom => c.sash_bottom_profile.as_ref(),
+                _ => None,
+            });
+            rail.or_else(|| cell.and_then(|c| c.sash_profile.as_ref()))
         }
     };
     let id = divider_article.map_or_else(|| profile.unwrap_or(&frame.profile).id.as_str(), |a| a.id);

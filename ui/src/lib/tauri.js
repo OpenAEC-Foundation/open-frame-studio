@@ -169,6 +169,12 @@ function saveWebSjabloon(sjabloonJson) {
   return null;
 }
 
+/** A custom set from the browser's storage as JSON, `null` for a built-in one. */
+function webSjabloonJson(sjabloonId) {
+  const sj = loadWebSjablonen().find((s) => s.id === sjabloonId);
+  return sj ? JSON.stringify(sj) : null;
+}
+
 function deleteWebSjabloon(sjabloonId) {
   const list = loadWebSjablonen().filter((s) => s.id !== sjabloonId);
   localStorage.setItem(WEB_SJABLONEN_KEY, JSON.stringify(list));
@@ -195,7 +201,7 @@ function wasmCommand(cmd, args) {
         // Use the template-aware builder when the (rebuilt) wasm exposes it;
         // gracefully fall back to a plain kozijn on older wasm bundles.
         return typeof wasm.create_kozijn_from_template === "function"
-          ? J(wasm.create_kozijn_from_template(args?.template || "single_turn_tilt", args?.width || 1200, args?.height || 1500, args?.sjabloonId || null))
+          ? J(wasm.create_kozijn_from_template(args?.template || "single_turn_tilt", args?.width || 1200, args?.height || 1500, args?.sjabloonId || null, webSjabloonJson(args?.sjabloonId), args?.useProfileSet === true))
           : J(wasm.create_kozijn(args?.name || "Kozijn", args?.mark || "K01", args?.width || 1200, args?.height || 1500));
       case "get_kozijn": return J(wasm.get_kozijn(args?.id));
       case "get_all_kozijnen": return J(wasm.get_all_kozijnen());
@@ -300,6 +306,15 @@ function wasmCommand(cmd, args) {
           ? J(wasm.update_member_profile(args?.id, args?.memberType, args?.memberIndex ?? null,
               args?.profileId, args?.profileName, args?.profileWidth ?? null, args?.profileDepth ?? null))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+
+      case "apply_profile_set":
+        return typeof wasm.apply_profile_set === "function"
+          ? J(wasm.apply_profile_set(args?.id, args?.sjabloonId, args?.sjabloonJson ?? webSjabloonJson(args?.sjabloonId)))
+          : unavailableInWeb(cmd);
+      case "update_cell_sash_rail_profile":
+        return typeof wasm.update_cell_sash_rail_profile === "function"
+          ? J(wasm.update_cell_sash_rail_profile(args?.id, args?.cellIndex, args?.rail, args?.profileId ?? null, args?.profileName ?? null))
+          : unavailableInWeb(cmd);
 
       case "update_grid_sizes":
         return J(wasm.update_grid_sizes(args?.id, Float64Array.from(args?.columnSizes || []), Float64Array.from(args?.rowSizes || []), args?.rowsFromDay));

@@ -613,6 +613,7 @@ impl Kozijn {
                 bottom_profile: None,
                 left_profile: None,
                 right_profile: None,
+                profile_set: None,
                 top_material: None,
                 bottom_material: None,
                 left_material: None,
@@ -692,6 +693,9 @@ impl Kozijn {
                 bottom_profile: Some(sj.onderdorpel_profile.clone()),
                 left_profile: Some(sj.stijl_profile.clone()),
                 right_profile: Some(sj.stijl_profile.clone()),
+                // A kozijn keeps its set only where profile sets are switched
+                // on (the caller sets it); the sjabloon alone stays a one-off.
+                profile_set: None,
                 top_material: None,
                 bottom_material: None,
                 left_material: None,
@@ -864,6 +868,8 @@ impl Kozijn {
         }
         let material_changed = previous_material != self.frame.material;
         if material_changed {
+            // Another material is another system: the set no longer applies.
+            self.frame.profile_set = None;
             self.frame.corner_joints = vec![
                 crate::joint::Joint::default(),
                 crate::joint::Joint::default(),
@@ -950,6 +956,110 @@ impl Kozijn {
         Ok(())
     }
 
+    /// Apply a profile set (profielset): every member gets the set's profile
+    /// for its role — frame head, stiles and sill, mullions and transoms,
+    /// and the sashes of the operable cells (stiles, head and bottom rail).
+    /// The kozijn keeps the set, so dividers and sashes added later follow
+    /// it too. Nothing changes when a role cannot take the set's profile.
+    pub fn apply_profile_set(&mut self, set: &crate::template::KozijnSjabloon) -> Result<(), String> {
+        let mut next = self.clone();
+        let material = serde_json::to_string(&Some(set.material))
+            .map_err(|e| format!("Ongeldig profielmateriaal: {e}"))?;
+        let positive = |v: f64| Some(v).filter(|v| v.is_finite() && *v > 0.0);
+        next.apply_frame_profile(
+            set.stijl_profile.clone(),
+            positive(set.frame_width),
+            positive(set.frame_depth),
+            None,
+            Some(&material),
+        )?;
+        next.frame.top_profile = Some(set.bovendorpel_profile.clone());
+        next.frame.left_profile = Some(set.stijl_profile.clone());
+        next.frame.right_profile = Some(set.stijl_profile.clone());
+        next.frame.bottom_profile = Some(set.onderdorpel_profile.clone());
+        next.frame.sill_profile = Some(set.onderdorpel_profile.clone());
+        next.frame.profile_set = Some(set.clone());
+        for index in 1..next.grid.columns.len() {
+            next.update_member_profile("divider_v", Some(index - 1), set.tussenstijl_profile.clone(), None, None)?;
+        }
+        for index in 1..next.grid.rows.len() {
+            next.update_member_profile("divider_h", Some(index - 1), set.tussendorpel_profile.clone(), None, None)?;
+        }
+        let frame = next.frame.clone();
+        for cell in next.cells.iter_mut().filter(|c| c.panel_type.is_operable()) {
+            cell.assign_default_sash(&frame, Some(set));
+        }
+        next.fit_grid_to_frame();
+        *self = next;
+        Ok(())
+    }
+
+    /// Choose the profile of a sash's head (`"top"`) or bottom (`"bottom"`)
+    /// rail; `None` makes the rail use the sash's own profile again.
+    pub fn update_cell_sash_rail_profile(
+        &mut self,
+        cell_index: usize,
+        rail: &str,
+        profile: Option<ProfileRef>,
+    ) -> Result<(), String> {
+        let cell = self.cells.get_mut(cell_index).ok_or("Cel niet gevonden")?;
+        if !cell.panel_type.is_operable() {
+            return Err("Een vast vak heeft geen vleugel".into());
+        }
+        let profile = profile.filter(|p| !p.id.is_empty());
+        match rail {
+            "top" => cell.sash_top_profile = profile,
+            "bottom" => cell.sash_bottom_profile = profile,
+            _ => return Err(format!("Onbekende regel: {rail}")),
+        }
+        Ok(())
+    }
+
+    /// Members whose profile differs from the kozijn's profile set, as
+    /// `(member, profile used, profile of the set)`. Empty without a set.
+    pub fn profile_set_deviations(&self) -> Vec<(String, String, String)> {
+        let Some(set) = self.frame.active_profile_set() else { return Vec::new() };
+        let mut out = Vec::new();
+        let mut check = |member: String, used: Option<&ProfileRef>, wanted: &ProfileRef| {
+            let used = used.unwrap_or(&self.frame.profile);
+            if !wanted.id.is_empty() && used.id != wanted.id {
+                out.push((member, used.name.clone(), wanted.name.clone()));
+            }
+        };
+        check("Kozijn bovendorpel".into(), self.frame.top_profile.as_ref(), &set.bovendorpel_profile);
+        check("Kozijn stijl links".into(), self.frame.left_profile.as_ref(), &set.stijl_profile);
+        check("Kozijn stijl rechts".into(), self.frame.right_profile.as_ref(), &set.stijl_profile);
+        check("Kozijn onderdorpel".into(), self.frame.bottom_profile.as_ref(), &set.onderdorpel_profile);
+        let catalog = |p: &ProfileRef| crate::profile::DividerArticle::CATALOG.iter().any(|a| a.id == p.id);
+        for (i, d) in self.grid.columns.iter().enumerate().skip(1) {
+            if let Some(p) = d.divider_profile.as_ref().filter(|p| !catalog(p) || catalog(&set.tussenstijl_profile)) {
+                check(format!("Tussenstijl {i}"), Some(p), &set.tussenstijl_profile);
+            }
+        }
+        for (i, d) in self.grid.rows.iter().enumerate().skip(1) {
+            if let Some(p) = d.divider_profile.as_ref().filter(|p| !catalog(p) || catalog(&set.tussendorpel_profile)) {
+                check(format!("Tussendorpel {i}"), Some(p), &set.tussendorpel_profile);
+            }
+        }
+        for (i, cell) in self.cells.iter().enumerate().filter(|(_, c)| c.panel_type.is_operable()) {
+            let Some(sash) = &cell.sash_profile else { continue };
+            let wanted = cell.template_sash(set);
+            if sash.id != wanted.id {
+                check(format!("Vak {} vleugel", i + 1), Some(sash), wanted);
+                continue;
+            }
+            let (top, bottom) = set.sash_rail_profiles(cell.panel_type == PanelType::Door);
+            for (name, used, wanted) in [
+                ("bovenregel", &cell.sash_top_profile, top),
+                ("onderregel", &cell.sash_bottom_profile, bottom),
+            ] {
+                let used = used.as_ref().unwrap_or(sash);
+                check(format!("Vak {} {name}", i + 1), Some(used), wanted.unwrap_or(sash));
+            }
+        }
+        out
+    }
+
     pub fn update_cell_sash_profile(
         &mut self,
         cell_index: usize,
@@ -991,6 +1101,9 @@ impl Kozijn {
         }
         cell.sash_profile = Some(profile);
         cell.sash_profile_snapshot = snapshot;
+        // Another sash article drops rails chosen for the previous one; the
+        // set's own sash gets the set's rails back.
+        cell.assign_sash_rails(self.frame.active_profile_set());
         if sash_width.is_finite() && sash_width > 0.0 {
             cell.sash_width = Some(sash_width);
         }
@@ -1047,11 +1160,19 @@ impl Kozijn {
         })
     }
 
-    fn new_grid_divider(&self, size: f64, width: f64) -> GridDivision {
+    fn new_grid_divider(&self, size: f64, width: f64, vertical: bool) -> GridDivision {
+        // The kozijn's profile set names the mullion / transom; a catalogue
+        // T-article is still resolved from the frame system below.
+        let from_set = self.frame.active_profile_set()
+            .map(|set| if vertical { &set.tussenstijl_profile } else { &set.tussendorpel_profile })
+            .filter(|p| !p.id.is_empty()
+                && !crate::profile::DividerArticle::CATALOG.iter().any(|a| a.id == p.id));
         GridDivision {
             size,
             divider_profile: Some(if let Some(article) = self.system_divider_article(None, width) {
                 article.reference()
+            } else if let Some(profile) = from_set {
+                profile.clone()
             } else if self.frame.material.is_profile_system() {
                 self.frame.profile.clone()
             } else {
@@ -1420,7 +1541,7 @@ impl Kozijn {
                         right *= scale;
                     }
                     self.grid.columns[i].size = left;
-                    self.grid.columns.insert(i + 1, self.new_grid_divider(right, divider_w));
+                    self.grid.columns.insert(i + 1, self.new_grid_divider(right, divider_w, true));
                     self.part_ids.columns.insert(i + 1, Uuid::new_v4());
                     let old_cells = std::mem::take(&mut self.cells);
                     let old_ids = std::mem::take(&mut self.part_ids.cells);
@@ -1469,7 +1590,7 @@ impl Kozijn {
                         bottom *= scale;
                     }
                     self.grid.rows[i].size = top;
-                    self.grid.rows.insert(i + 1, self.new_grid_divider(bottom, divider_w));
+                    self.grid.rows.insert(i + 1, self.new_grid_divider(bottom, divider_w, false));
                     self.part_ids.rows.insert(i + 1, Uuid::new_v4());
                     let old_cells = std::mem::take(&mut self.cells);
                     let old_ids = std::mem::take(&mut self.part_ids.cells);
@@ -1718,6 +1839,17 @@ fn fit_sizes(sizes: &mut [f64], target: f64, pinned: &[bool]) {
     }
 }
 
+impl Frame {
+    /// The kozijn's profile set while it still fits the frame: same material
+    /// and, for a profile system, the same frame article.
+    pub fn active_profile_set(&self) -> Option<&crate::template::KozijnSjabloon> {
+        self.profile_set.as_ref().filter(|set| {
+            set.material == self.material
+                && (!self.material.is_profile_system() || set.stijl_profile.id == self.profile.id)
+        })
+    }
+}
+
 /// Frame definition (the outer border of the kozijn)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1761,6 +1893,12 @@ pub struct Frame {
     pub left_profile: Option<ProfileRef>,
     #[serde(default)]
     pub right_profile: Option<ProfileRef>,
+    /// The profile set (profielset) the kozijn's profiles come from. New
+    /// dividers and sashes take the set's profile for their role; a member
+    /// whose profile differs from the set is reported by the validation.
+    /// `None` on older projects and on kozijnen built without a set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_set: Option<crate::template::KozijnSjabloon>,
     /// Frame shape (rectangular, arched, round)
     #[serde(default)]
     pub shape: FrameShape,
@@ -1889,6 +2027,14 @@ pub struct Cell {
     pub sash_profile: Option<ProfileRef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sash_profile_snapshot: Option<crate::profile::ProfileSnapshot>,
+    /// Profile of the sash head rail (bovenregel). `None` = `sash_profile`.
+    /// The rail keeps the sash's face width; only the article changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sash_top_profile: Option<ProfileRef>,
+    /// Profile of the sash bottom rail (onderregel, e.g. with a water nose).
+    /// `None` = `sash_profile`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sash_bottom_profile: Option<ProfileRef>,
     /// Sash wood width in mm (54/67mm typical)
     #[serde(default)]
     pub sash_width: Option<f64>,
@@ -1919,6 +2065,8 @@ impl Default for Cell {
             hardware_set: None,
             sash_profile: None,
             sash_profile_snapshot: None,
+            sash_top_profile: None,
+            sash_bottom_profile: None,
             sash_width: None,
             sash_depth: None,
             panel_filling: None,
@@ -2015,6 +2163,8 @@ impl Cell {
         if !panel_type.is_operable() {
             self.sash_profile = None;
             self.sash_profile_snapshot = None;
+            self.sash_top_profile = None;
+            self.sash_bottom_profile = None;
             self.sash_width = None;
             self.sash_depth = None;
         } else if change_stock || !has_stock || self.sash_profile.as_ref().is_some_and(|profile| {
@@ -2023,9 +2173,9 @@ impl Cell {
                     && profile.id == frame.profile.id && self.sash_profile_snapshot.is_none())
         }) {
             let templates = crate::template::builtin_sjablonen();
-            let stock = templates
+            let stock = frame.active_profile_set().or_else(|| templates
                 .iter()
-                .find(|s| s.stijl_profile.id == frame.profile.id && s.material == frame.material);
+                .find(|s| s.stijl_profile.id == frame.profile.id && s.material == frame.material));
             self.assign_default_sash(frame, stock);
         }
     }
@@ -2059,6 +2209,7 @@ impl Cell {
                     .filter(|v| *v > 0.)
                     .unwrap_or(depth),
             );
+            self.assign_sash_rails(preset);
         } else if let Some(preset) = preset {
             self.assign_sash_from_sjabloon(preset);
         } else {
@@ -2083,6 +2234,18 @@ impl Cell {
             self.sash_width = None;
             self.sash_depth = None;
         }
+        self.assign_sash_rails(Some(sj));
+    }
+
+    /// The set's head and bottom rail profiles, when the sash is the set's
+    /// sash; otherwise the rails use the sash profile.
+    pub(crate) fn assign_sash_rails(&mut self, set: Option<&crate::template::KozijnSjabloon>) {
+        let rails = set
+            .filter(|sj| self.panel_type.is_operable()
+                && self.sash_profile.as_ref().is_some_and(|p| p.id == self.template_sash(sj).id))
+            .map(|sj| sj.sash_rail_profiles(self.panel_type == PanelType::Door));
+        self.sash_top_profile = rails.and_then(|r| r.0.cloned());
+        self.sash_bottom_profile = rails.and_then(|r| r.1.cloned());
     }
 }
 

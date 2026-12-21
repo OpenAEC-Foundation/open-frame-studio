@@ -4,6 +4,7 @@ import { refreshProject, markDirty, projectSaveToken, kozijnen } from "./project
 import { pushSnapshot, clearHistory } from "./history.js";
 import { selectedJoints } from "../lib/dividerJoinery.js";
 import { tr } from "../lib/tr.js";
+import { profileSetsEnabled } from "./ui.js";
 
 export const currentKozijn = writable(null);
 export const selectedCellIndex = writable(null);
@@ -41,6 +42,7 @@ export async function createFromTemplate(template, width, height, sjabloonId) {
     width,
     height,
     sjabloonId: sjabloonId || null,
+    useProfileSet: get(profileSetsEnabled),
   });
   await refreshProject();
   currentKozijn.set(k);
@@ -378,6 +380,34 @@ export async function updateMemberProfile(memberType, memberIndex, profileId, pr
     profileName,
     profileWidth: profileWidth || null,
     profileDepth: profileDepth || null,
+  });
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(updated.id);
+}
+
+/** Give every member its profile from a profile set (profielset). */
+export async function applyProfileSet(sjabloonId) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  pushSnapshot();
+  const updated = await invoke("apply_profile_set", { id: k.id, sjabloonId });
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(updated.id);
+}
+
+/** Choose a sash's head ("top") or bottom rail profile; no id resets it. */
+export async function updateCellSashRailProfile(cellIndex, rail, profileId, profileName) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  pushSnapshot();
+  const updated = await invoke("update_cell_sash_rail_profile", {
+    id: k.id,
+    cellIndex,
+    rail,
+    profileId: profileId || null,
+    profileName: profileName || null,
   });
   currentKozijn.set(updated);
   await refreshProject();

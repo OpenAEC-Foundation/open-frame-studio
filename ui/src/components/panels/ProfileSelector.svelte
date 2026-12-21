@@ -3,7 +3,7 @@
   import { allProfiles } from "../../stores/profiles.js";
   import { resolveProfileSnapshot } from "../../lib/profileSnapshot.js";
 
-  let { interior = null, value = null, filter = "", material = null, systemProfile = null, inwardWindow = false, label = "Profiel", onchange = null } = $props();
+  let { interior = null, value = null, filter = "", material = null, systemProfile = null, inwardWindow = false, label = "Profiel", onchange = null, noneLabel = null } = $props();
 
   let filteredProfiles = $derived(($allProfiles || []).filter(p => {
     if(p.supplierSection && p.id!==value?.id && (interior==null || interior!==p.id.startsWith("berdu-")))return false;
@@ -34,6 +34,11 @@
 
   function handleChange(e) {
     const selectedId = e.target.value;
+    // With a none option, the empty choice hands back null (no own profile).
+    if (!selectedId && noneLabel) {
+      onchange?.(null);
+      return;
+    }
     const profile = filteredProfiles.find(p => p.id === selectedId);
     if (profile) onchange?.(profile);
   }
@@ -42,7 +47,11 @@
 <div class="profile-selector">
   <label>{label}</label>
   <select value={value?.id || ""} onchange={handleChange}>
-    <option value="" disabled>{$_('profileSelector.choose')}</option>
+    {#if noneLabel}
+      <option value="">{noneLabel}</option>
+    {:else}
+      <option value="" disabled>{$_('profileSelector.choose')}</option>
+    {/if}
     {#each filteredProfiles as profile}
       <option value={profile.id}>
         {profile.name} ({profile.width}x{profile.depth}mm)
