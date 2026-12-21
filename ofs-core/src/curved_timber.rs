@@ -16,6 +16,7 @@ mod inner_arch;
 pub(crate) use inner_arch::InnerArch;
 pub use inner_arch::MIN_OFFSET_MM as INNER_ARCH_MIN_OFFSET_MM;
 pub(crate) use divider::member as divider_member;
+pub(crate) use divider::bent_transom;
 pub use divider::{CurvedDividerMember, DividerEnd, HeadMachiningStatus};
 pub use tenon::{ArchJoint, ArchJointKind, ArchTenon, DividerTenon, FrameMemberRef, TenonIssue, TenonReceiver};
 pub(crate) use tenon::fit_timber_tenons;

@@ -345,6 +345,36 @@ mod tests {
         }
     }
 
+    /// The binnenboog is tenoned into both jambs, and the mullion pieces into
+    /// the head, the binnenboog and the sill.
+    #[test]
+    fn the_binnenboog_is_tenoned_into_the_jambs() {
+        use crate::curved_timber::{TenonReceiver, TimberRole};
+        let mut k = frame();
+        k.set_inner_arch(Some(150.0)).unwrap();
+        let g = compute_2d_geometry(&k);
+        let bent = g.curved_divider_timber.iter().find(|p| !p.vertical && p.source_index == 0).unwrap();
+        for (end, role, face_x) in [(&bent.start, TimberRole::Left, k.frame.frame_width), (&bent.end, TimberRole::Right, 1200.0 - k.frame.frame_width)] {
+            assert!(end.tenon_issue.is_none(), "{:?}", end.tenon_issue);
+            let tenon = end.tenon.as_ref().expect("a tenon into the jamb");
+            assert!(matches!(&tenon.receiver, TenonReceiver::Frame { role: r, .. } if *r == role), "{:?}", tenon.receiver);
+            // its end is the face on the jamb: one upright line
+            assert_eq!(end.segments.len(), 1);
+            assert!(end.segments.iter().all(|s| (s.from()[0] - face_x).abs() < 1e-6 && (s.to()[0] - face_x).abs() < 1e-6));
+            assert!(tenon.tenon_length_mm > 10.0, "{}", tenon.tenon_length_mm);
+            // the tongue goes into the jamb: beyond its day face
+            assert!((tenon.tip_axis_mm - face_x).abs() > 10.0);
+        }
+        // every mullion piece is held at both ends
+        for piece in g.curved_divider_timber.iter().filter(|p| p.vertical) {
+            assert!(piece.start.tenon.is_some() && piece.end.tenon.is_some(), "mullion {} piece {}: {:?} {:?}", piece.source_index, piece.piece_index, piece.start.tenon_issue, piece.end.tenon_issue);
+        }
+        let prod = compute_production_data(&k);
+        let listed: Vec<_> = prod.divider_joints.iter().filter(|j| j.piece_id == "K09-TD1").collect();
+        assert_eq!(listed.len(), 2);
+        assert!(listed.iter().all(|j| j.tenon.is_some() && j.receiver_piece_id.is_some()), "{:?}", listed.iter().map(|j| (&j.receiver_piece_id, &j.issue)).collect::<Vec<_>>());
+    }
+
     #[test]
     fn a_binnenboog_that_cannot_be_made_is_refused_and_one_from_before_reads() {
         let mut k = frame();

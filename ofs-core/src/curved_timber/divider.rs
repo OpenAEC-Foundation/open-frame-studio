@@ -205,6 +205,31 @@ pub(crate) fn member(
     })
 }
 
+/// A bent transom (a binnenboog, #17): its two long faces are arcs, so its
+/// ends cannot be told from its outline by where the outline rises. Its ends
+/// are given: the faces `start` (left) and `end` (right) it meets the jambs
+/// with, each running downward.
+pub(crate) fn bent_transom(
+    outline: Contour,
+    source_index: usize,
+    piece_index: usize,
+    start: Segment,
+    end: Segment,
+) -> Option<CurvedDividerMember> {
+    let b = outline.bounds();
+    Some(CurvedDividerMember {
+        vertical: false,
+        source_index,
+        piece_index,
+        profile: None,
+        start: finish_end(vec![start], 0, b.x)?,
+        end: finish_end(vec![end], 0, b.x + b.width)?,
+        net_length_mm: b.width,
+        outline,
+        arc: None,
+    })
+}
+
 /// Side of the divider and the axial interval occupied by an adjacent room.
 fn contact(rect: &Rect2D, vertical: bool, room: &LayoutRect) -> Option<(usize, (f64, f64))> {
     let side = |first: f64, last: f64, room_first: f64, room_last: f64| {

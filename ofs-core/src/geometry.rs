@@ -668,6 +668,17 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 }
                 piece.piece_index += 1;
             } else if piece.source_index == 0 {
+                // its ends are the faces on the jambs, not where its bent faces rise
+                let outline = piece.outline.clone();
+                if let [_, right, _, left] = &outline.segments[..] {
+                    let down = |s: &crate::curved_contour::Segment| {
+                        let (a, b) = (s.from(), s.to());
+                        if a[1] <= b[1] { crate::curved_contour::Segment::Line { from: a, to: b } } else { crate::curved_contour::Segment::Line { from: b, to: a } }
+                    };
+                    if let Some(bent) = crate::curved_timber::bent_transom(outline.clone(), 0, piece.piece_index, down(left), down(right)) {
+                        piece = bent;
+                    }
+                }
                 // bent stock is measured along its outer face, as a bent head is
                 let arc = arch.timber_arc();
                 piece.net_length_mm = arc.outer_length_mm;
