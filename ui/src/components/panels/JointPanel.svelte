@@ -9,18 +9,18 @@
   let system = $derived(["pvc", "aluminum"].includes($currentKozijn?.frame.material));
   let arched = $derived(shape === "arched" || shape === "arched_trapezoid");
 
-  const CORNER_LABELS = ["Linksboven", "Rechtsboven", "Linksonder", "Rechtsonder"];
+  const CORNER_KEYS = ["joint.corner.topLeft", "joint.corner.topRight", "joint.corner.bottomLeft", "joint.corner.bottomRight"];
 
   const JOINT_TYPES = [
-    { value: "pen_slis", label: "Pen/slis" },
-    { value: "verstek", label: "Verstek (45°)" },
-    { value: "contramal", label: "Contramal met deuvels" },
-    { value: "stomp", label: "Stomp" },
+    { value: "pen_slis", labelKey: "joint.penSlis" },
+    { value: "verstek", labelKey: "joint.miter45" },
+    { value: "contramal", labelKey: "joint.contramal" },
+    { value: "stomp", labelKey: "joint.butt" },
   ];
 
   const THROUGH_TYPES = [
-    { value: "stijl", label: "Stijl (verticaal)" },
-    { value: "dorpel", label: "Dorpel (horizontaal)" },
+    { value: "stijl", labelKey: "joint.throughStile" },
+    { value: "dorpel", labelKey: "joint.throughRail" },
   ];
 
   let indexes = $derived.by(() => {
@@ -51,13 +51,13 @@
     if (type.value === "pen_slis" && (round || archFoot)) return $_("archJoint.penAndMortise");
     if (round && type.value === "stomp") return $_("ringJoint.butt");
     if (arched && type.value === "verstek") return $_("member.miter");
-    return type.label;
+    return $_(type.labelKey);
   }
 
   function throughLabel(type, archFoot) {
     if (round) return $_(type.value === "dorpel" ? "member.lowerArc" : "member.upperArc");
     if (archFoot) return $_(type.value === "dorpel" ? "archJoint.throughArc" : "archJoint.throughStile");
-    return type.label;
+    return $_(type.labelKey);
   }
 
   async function updateJoint(index, field, value) {
@@ -95,18 +95,18 @@
 
 {#if visible && $currentKozijn && !(system && round)}
   <div class="joint-panel">
-    <h3>{round ? $_("ringJoint.title") : "Hoekverbindingen"}</h3>
+    <h3>{round ? $_("ringJoint.title") : $_("joint.title")}</h3>
     {#if round}
       <p class="joint-note">{$_("member.radialJoints")}</p>
     {:else}
     {#if arched}<p class="joint-note">{$_("member.archConnections")}</p>{/if}
     <!-- Quick apply buttons -->
     <div class="quick-apply">
-      <span class="label">Alle hoeken:</span>
-      {#if !system}<button class="chip" onclick={() => applyToAll("contramal")}>Contramal met deuvels</button>{/if}
-      {#if !system}<button class="chip" onclick={() => applyToAll("pen_slis")}>Pen/slis</button>{/if}
-      <button class="chip" onclick={() => applyToAll("verstek")}>Verstek</button>
-      <button class="chip" onclick={() => applyToAll("stomp")}>Stomp</button>
+      <span class="label">{$_("joint.allCorners")}</span>
+      {#if !system}<button class="chip" onclick={() => applyToAll("contramal")}>{$_("joint.contramal")}</button>{/if}
+      {#if !system}<button class="chip" onclick={() => applyToAll("pen_slis")}>{$_("joint.penSlis")}</button>{/if}
+      <button class="chip" onclick={() => applyToAll("verstek")}>{$_("member.miter")}</button>
+      <button class="chip" onclick={() => applyToAll("stomp")}>{$_("joint.butt")}</button>
     </div>
     {/if}
 
@@ -116,7 +116,7 @@
       <div class="corner-config">
         <div class="corner-header">
           <span class="corner-indicator" style="background: {joint.jointType === 'pen_slis' ? '#22c55e' : joint.jointType === 'verstek' ? '#3b82f6' : joint.jointType === 'contramal' ? '#f59e0b' : '#ef4444'}"></span>
-          <span class="corner-name">{round || archFoot ? archJointLabel($_, i, round ? "ring_seam" : "springing") : CORNER_LABELS[i]}</span>
+          <span class="corner-name">{round || archFoot ? archJointLabel($_, i, round ? "ring_seam" : "springing") : $_(CORNER_KEYS[i])}</span>
         </div>
         <div class="corner-fields">
           <select

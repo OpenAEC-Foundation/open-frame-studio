@@ -664,7 +664,7 @@
     class="viewer3d-container"
     bind:this={container}
     role="region"
-    aria-label="3D kozijn preview"
+    aria-label={$_("viewer3d.preview")}
   >
     {#if loading}
       <div class="overlay">

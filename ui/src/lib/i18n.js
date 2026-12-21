@@ -9,6 +9,7 @@ register("nl", () => Promise.resolve(nl));
 register("en", () => import("../locales/en.json"));
 register("de", () => import("../locales/de.json"));
 register("tr", () => import("../locales/tr.json"));
+register("fi", () => import("../locales/fi.json"));
 
 // The stored locale counts only when the user chose it; else the system's
 // languages decide, and English when the app has none of them (#20).

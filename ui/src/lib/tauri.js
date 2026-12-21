@@ -6,6 +6,7 @@
  * Falls back to an explicitly labelled UI preview if WASM is unavailable.
  */
 import uiPackage from "../../package.json";
+import { tr } from "./tr.js";
 
 export const isTauri = typeof window !== "undefined" && !!window.__TAURI_INTERNALS__;
 export const isWeb = !isTauri;
@@ -70,7 +71,7 @@ export async function invoke(cmd, args) {
   }
 
   if (hostReadOnly && !allowedForReadOnlyProject(cmd)) {
-    throw new Error("Dit Docs-project is alleen-lezen. Gebruik Opslaan als om een bewerkbare kopie te maken.");
+    throw new Error(tr("docs.err.readOnly", "Dit Docs-project is alleen-lezen. Gebruik Opslaan als om een bewerkbare kopie te maken."));
   }
 
   // Web mode: try WASM first, fall back to a labelled UI preview.
@@ -78,7 +79,7 @@ export async function invoke(cmd, args) {
     return wasmCommand(cmd, args);
   }
   if (isPlatformBuild) {
-    throw new Error("De OFS-rekenkern ontbreekt. Openen en opslaan zijn daarom uitgeschakeld.");
+    throw new Error(tr("app.err.noCore", "De OFS-rekenkern ontbreekt. Openen en opslaan zijn daarom uitgeschakeld."));
   }
   return browserFallback(cmd, args);
 }
@@ -88,7 +89,7 @@ export async function invoke(cmd, args) {
 function unavailableInWeb(cmd) {
   if (isPlatformBuild) throw new Error("niet_in_browser: " + cmd);
   console.warn(`[web] desktopfunctie niet beschikbaar: ${cmd}`);
-  throw new Error("Deze functie is niet beschikbaar in de webversie. Gebruik de desktopapp.");
+  throw new Error(tr("app.err.desktopOnly", "Deze functie is niet beschikbaar in de webversie. Gebruik de desktopapp."));
 }
 
 function defaultPricingConfig() {
@@ -254,13 +255,13 @@ function wasmCommand(cmd, args) {
           ? J(wasm.update_frame_ornaments(args?.id, args?.ornamentsJson))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
       case "update_carvings":
-        if (typeof wasm.update_carvings !== "function") throw new Error("Snijwerk vraagt een nieuwere versie van de app.");
+        if (typeof wasm.update_carvings !== "function") throw new Error(tr("app.err.carvingsNewer", "Snijwerk vraagt een nieuwere versie van de app."));
         return J(wasm.update_carvings(args?.id, args?.carvingsJson));
       case "update_cell_roeden":
-        if (typeof wasm.update_cell_roeden !== "function") throw new Error("Roeden vragen een nieuwere versie van de app.");
+        if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));
       case "update_trim_parts":
-        if (typeof wasm.update_trim_parts !== "function") throw new Error("Sierdelen vragen een nieuwere versie van de app.");
+        if (typeof wasm.update_trim_parts !== "function") throw new Error(tr("app.err.trimNewer", "Sierdelen vragen een nieuwere versie van de app."));
         return J(wasm.update_trim_parts(args?.id, args?.trimPartsJson));
       case "profile_example": return J(wasm.profile_example());
       case "make_series": return wasm.make_series(args.source,args.data);

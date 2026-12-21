@@ -119,7 +119,7 @@
           <div class="who">
             <label>
               <span>{$_('feedback.email')} <em>{$_('feedback.emailOptional')}</em></span>
-              <input type="email" bind:value={email} autocomplete="email" placeholder="naam@bedrijf.nl" />
+              <input type="email" bind:value={email} autocomplete="email" placeholder={$_("feedback.emailPlaceholder")} />
             </label>
             <label>
               <span>{$_('feedback.name')} <em>{$_('feedback.nameOptional')}</em></span>

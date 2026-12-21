@@ -1,4 +1,5 @@
 <script>
+  import { _ } from "svelte-i18n";
   import { onMount } from "svelte";
   import { invoke } from "../../lib/tauri.js";
 
@@ -32,52 +33,51 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Plausibiliteit — windbelasting (indicatief)</h2>
+    <h2>{$_("plaus.title")}</h2>
     <div class="toolbar-actions">
       <label class="param">
-        <span>Winddruk</span>
+        <span>{$_("plaus.windPressure")}</span>
         <input type="number" bind:value={windKnm2} min="0.2" max="3.0" step="0.1" />
         <span>kN/m&sup2;</span>
       </label>
-      <button class="action-btn primary" onclick={load}>Herberekenen</button>
+      <button class="action-btn primary" onclick={load}>{$_("common.recalculate")}</button>
     </div>
   </div>
 
   <div class="summary">
     <div class="summary-card">
-      <span class="summary-label">Beoordeling</span>
+      <span class="summary-label">{$_("plaus.assessment")}</span>
       <span class="summary-value">
         {#if results.length === 0}
-          <span class="badge neutral">Geen data</span>
+          <span class="badge neutral">{$_("common.noData")}</span>
         {:else if overallPass}
-          <span class="badge pass">Plausibel</span>
+          <span class="badge pass">{$_("plaus.plausible")}</span>
         {:else}
-          <span class="badge fail">Aandachtspunt</span>
+          <span class="badge fail">{$_("plaus.attention")}</span>
         {/if}
       </span>
       <span class="summary-sub">grens {fmtRatio(limitRatio)} (EN 12210)</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Maatgevende doorbuiging</span>
+      <span class="summary-label">{$_("plaus.governing")}</span>
       <span class="summary-value">{fmtRatio(worstProject)}</span>
-      <span class="summary-sub">kleinste L/δ in project</span>
+      <span class="summary-sub">{$_("plaus.smallestRatio")}</span>
     </div>
     <div class="summary-card">
-      <span class="summary-label">Winddruk</span>
+      <span class="summary-label">{$_("plaus.windPressure")}</span>
       <span class="summary-value">{windKnm2.toFixed(1)} kN/m&sup2;</span>
-      <span class="summary-sub">aangenomen ontwerpwaarde</span>
+      <span class="summary-sub">{$_("plaus.assumed")}</span>
     </div>
   </div>
 
   <p class="disclaimer">
-    Indicatieve serviceability-controle (simpel ligger-model, massieve doorsnede, conservatieve
-    E-waarden). Géén vervanging voor een constructieberekening per Eurocode (NEN-EN 1991-1-4).
+    {$_("plaus.disclaimer")}
   </p>
 
   {#if loading}
-    <p class="hint">Laden...</p>
+    <p class="hint">{$_("cnc.loading")}</p>
   {:else if results.length === 0}
-    <p class="hint">Voeg kozijnen toe aan het project om de windbelasting-plausibiliteit te bepalen.</p>
+    <p class="hint">{$_("plaus.empty")}</p>
   {:else}
     <div class="results">
       {#each results as kz}
@@ -87,13 +87,13 @@
             <span class="kn">{kz.kozijnName}</span>
             <span class="worst">maatgevend: {fmtRatio(kz.worstRatio)}</span>
             <span class="badge" class:pass={kz.pass} class:fail={!kz.pass}>
-              {kz.pass ? "Plausibel" : "Aandachtspunt"}
+              {kz.pass ? $_("plaus.plausible") : $_("plaus.attention")}
             </span>
           </div>
           <table>
             <thead><tr>
-              <th>Lid</th><th>Richting</th><th class="num">Overspanning</th><th class="num">Belast. breedte</th>
-              <th class="num">Lijnlast</th><th class="num">Doorbuiging</th><th class="num">L/δ</th><th>Status</th>
+              <th>{$_("plaus.member")}</th><th>{$_("plaus.direction")}</th><th class="num">{$_("plaus.span")}</th><th class="num">{$_("plaus.tributary")}</th>
+              <th class="num">{$_("plaus.lineLoad")}</th><th class="num">{$_("plaus.deflection")}</th><th class="num">L/δ</th><th>{$_("quotation.col.status")}</th>
             </tr></thead>
             <tbody>
               {#each kz.members as m}
@@ -109,7 +109,7 @@
                     {#if m.pass}
                       <span class="badge pass">OK</span>
                     {:else}
-                      <span class="badge fail">Te slap</span>
+                      <span class="badge fail">{$_("plaus.tooFlexible")}</span>
                     {/if}
                   </td>
                 </tr>

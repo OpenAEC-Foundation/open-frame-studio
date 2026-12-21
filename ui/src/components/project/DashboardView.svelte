@@ -8,16 +8,16 @@
   // shows real figures in every mode (no backend/wasm round-trip needed).
 
   function materialLabel(m) {
-    if (!m) return "Onbekend";
+    if (!m) return $_("dashboard.unknown");
     if (typeof m === "string") {
-      return { aluminum: "Aluminium", pvc: "Kunststof", wood_aluminum: "Hout-aluminium" }[m] || m;
+      return { aluminum: $_("material.aluminum"), pvc: $_("frameMaterial.pvcShort"), wood_aluminum: $_("dashboard.woodAlu") }[m] || m;
     }
     if (m.wood) {
-      return { meranti: "Meranti", accoya: "Accoya", vuren: "Vuren", eiken: "Eiken" }[m.wood] || m.wood;
+      return { meranti: "Meranti", accoya: "Accoya", vuren: $_("dashboard.spruce"), eiken: $_("dashboard.oak") }[m.wood] || m.wood;
     }
     const key = Object.keys(m)[0];
     if (key === "wood") return materialLabel({ wood: m[key] });
-    return { aluminum: "Aluminium", pvc: "Kunststof", woodAluminum: "Hout-aluminium" }[key] || key;
+    return { aluminum: $_("material.aluminum"), pvc: $_("frameMaterial.pvcShort"), woodAluminum: $_("dashboard.woodAlu") }[key] || key;
   }
 
   const round1 = (v) => Math.round((v || 0) * 10) / 10;
@@ -69,25 +69,25 @@
 
 <div class="view">
   <div class="toolbar">
-    <h2>Projectdashboard</h2>
-    <span class="hint-inline">Live overzicht — afgeleid uit de kozijnen in het project</span>
+    <h2>{$_("dashboard.title")}</h2>
+    <span class="hint-inline">{$_("dashboard.subtitle")}</span>
   </div>
 
   {#if kozijnCount === 0}
-    <p class="hint">Voeg kozijnen toe aan het project om analytics te tonen.</p>
+    <p class="hint">{$_("dashboard.empty")}</p>
   {:else}
     <div class="kpis">
-      <div class="kpi"><span class="kpi-val">{kozijnCount}</span><span class="kpi-lbl">Kozijnen</span></div>
-      <div class="kpi"><span class="kpi-val">{cellCount}</span><span class="kpi-lbl">Vakken</span></div>
-      <div class="kpi"><span class="kpi-val">{totalAreaM2}</span><span class="kpi-lbl">Geveloppervlak (m²)</span></div>
-      <div class="kpi"><span class="kpi-val">{operableCount}</span><span class="kpi-lbl">Beweegbare vakken</span></div>
-      <div class="kpi"><span class="kpi-val">{escapeCount}</span><span class="kpi-lbl">Vluchtramen</span></div>
-      <div class="kpi"><span class="kpi-val">{avgUg > 0 ? avgUg.toFixed(2) : "—"}</span><span class="kpi-lbl">Gem. Ug glas (W/m²K)</span></div>
+      <div class="kpi"><span class="kpi-val">{kozijnCount}</span><span class="kpi-lbl">{$_("calculation.kozijnen")}</span></div>
+      <div class="kpi"><span class="kpi-val">{cellCount}</span><span class="kpi-lbl">{$_("dashboard.cells")}</span></div>
+      <div class="kpi"><span class="kpi-val">{totalAreaM2}</span><span class="kpi-lbl">{$_("dashboard.facadeArea")}</span></div>
+      <div class="kpi"><span class="kpi-val">{operableCount}</span><span class="kpi-lbl">{$_("dashboard.operable")}</span></div>
+      <div class="kpi"><span class="kpi-val">{escapeCount}</span><span class="kpi-lbl">{$_("dashboard.escape")}</span></div>
+      <div class="kpi"><span class="kpi-val">{avgUg > 0 ? avgUg.toFixed(2) : "—"}</span><span class="kpi-lbl">{$_("dashboard.avgUg")}</span></div>
     </div>
 
     <div class="charts">
       <div class="chart-card">
-        <h3>Materiaalverdeling (kozijnen)</h3>
+        <h3>{$_("dashboard.materialSplit")}</h3>
         {#each byMaterial as d}
           <div class="bar-row">
             <span class="bar-label">{d.label}</span>
@@ -98,7 +98,7 @@
       </div>
 
       <div class="chart-card">
-        <h3>Raamtype-verdeling (vakken)</h3>
+        <h3>{$_("dashboard.typeSplit")}</h3>
         {#each byPanelType as d}
           <div class="bar-row">
             <span class="bar-label">{d.label}</span>
@@ -109,13 +109,13 @@
       </div>
 
       <div class="chart-card">
-        <h3>Geveloppervlak per materiaal (m²)</h3>
+        <h3>{$_("dashboard.areaPerMaterial")}</h3>
         <table class="area-table">
           <tbody>
             {#each areaByMaterial as d}
               <tr><td>{d.label}</td><td class="num">{d.area.toFixed(2)} m²</td></tr>
             {/each}
-            <tr class="total-row"><td>Totaal</td><td class="num">{totalAreaM2.toFixed(2)} m²</td></tr>
+            <tr class="total-row"><td>{$_("calculation.total")}</td><td class="num">{totalAreaM2.toFixed(2)} m²</td></tr>
           </tbody>
         </table>
       </div>
