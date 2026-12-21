@@ -173,7 +173,7 @@ fn text_ops(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, 
         Op::StartTextSection,
         Op::SetFont { font: f, size: Pt(size) },
         Op::SetTextCursor { pos: Point { x: Mm(x).into(), y: Mm(y).into() } },
-        Op::ShowText { items: vec![TextItem::Text(s.to_string())] },
+        Op::ShowText { items: vec![TextItem::Text(crate::connection_section::builtin_text(s))] },
         Op::EndTextSection,
     ]
 }

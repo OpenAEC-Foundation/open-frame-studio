@@ -33,7 +33,8 @@ fn text_ops(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, 
         Op::StartTextSection,
         Op::SetFont { font: f, size: Pt(size) },
         Op::SetTextCursor { pos: Point { x: Mm(x).into(), y: Mm(y).into() } },
-        Op::ShowText { items: vec![TextItem::Text(s.to_string())] },
+        // a built-in font shows only ASCII whole
+        Op::ShowText { items: vec![TextItem::Text(crate::connection_section::builtin_text(s))] },
         Op::EndTextSection,
     ]
 }
@@ -1108,7 +1109,9 @@ mod connection_pages {
         }).collect();
         assert!(texts.iter().any(|t| t.starts_with("Links (horizontale doorsnede)")), "{texts:?}");
         assert!(texts.iter().any(|t| t.starts_with("Onder (verticale doorsnede)")));
-        assert!(texts.iter().any(|t| t.contains("Spouwlat 38 × 100 vuren  (Af fabriek)")), "{texts:?}");
+        assert!(texts.iter().any(|t| t.contains("Spouwlat 38 x 100 vuren  (Af fabriek)")), "{texts:?}");
+        // the page is in a built-in font: nothing outside ASCII may reach it (it would show as two wrong letters)
+        assert!(texts.iter().all(|t| t.is_ascii()), "{texts:?}");
         assert!(texts.iter().any(|t| t == "1:2" || t == "1:5"));
 
         // the same page in the other languages: the texts change, and the page stays
@@ -1122,15 +1125,16 @@ mod connection_pages {
         assert!(english.iter().any(|t| t == "Connection to the wall"), "{english:?}");
         assert!(english.iter().any(|t| t.starts_with("Left (horizontal section)")));
         assert!(english.iter().any(|t| t.starts_with("Bottom (vertical section)")));
-        assert!(english.iter().any(|t| t.contains("Cavity batten 38 × 100 vuren  (Factory-fitted)")));
+        assert!(english.iter().any(|t| t.contains("Cavity batten 38 x 100 vuren  (Factory-fitted)")));
         assert!(english.iter().any(|t| t == "outside at the top") && english.iter().any(|t| t == "outside on the left"));
         assert!(english.iter().all(|t| !t.contains("doorsnede") && !t.contains("Aansluiting op")));
         let german = page_texts(Lang::De);
-        assert!(german.iter().any(|t| t.contains("Hohlraumlatte 38 × 100 vuren  (Ab Werk montiert)")), "{german:?}");
+        assert!(german.iter().any(|t| t.contains("Hohlraumlatte 38 x 100 vuren  (Ab Werk montiert)")), "{german:?}");
+        assert!(german.iter().any(|t| t.contains("Daemmung")) && german.iter().all(|t| t.is_ascii()), "{german:?}");
         // Turkish is written in the Latin letters the built-in font has
         let turkish = page_texts(Lang::Tr);
-        assert!(turkish.iter().any(|t| t.contains("Bosluk çitasi 38 × 100 vuren")), "{turkish:?}");
-        assert!(turkish.iter().all(|t| t.chars().all(|c| (c as u32) < 0x100)), "{turkish:?}");
+        assert!(turkish.iter().any(|t| t.contains("Bosluk citasi 38 x 100 vuren")), "{turkish:?}");
+        assert!(turkish.iter().all(|t| t.is_ascii()), "{turkish:?}");
         let dutch = page_texts(Lang::Nl);
         assert!(dutch.iter().any(|t| t == "Aansluiting op de wand"));
         assert_eq!(dutch.len(), english.len());
