@@ -1168,20 +1168,18 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     );
     // Roeden (#17): the bars of each cell against the daylight opening of its
     // pane, and of both leaves where a cell has two.
-    if cells_aligned {
-        for cr in &mut cell_rects {
-            let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
-            let mut bars = Vec::new();
-            for fit in cr.fit.iter().chain(&cr.second_fit) {
-                bars.extend(roeden.bars(&fit.day, fit.contours.as_ref().map(|c| &c.day)));
-            }
-            cr.roeden = bars;
+    for cr in &mut cell_rects {
+        let Some(roeden) = kozijn.roeden_of(cr) else { continue };
+        let mut bars = Vec::new();
+        for fit in cr.fit.iter().chain(&cr.second_fit) {
+            bars.extend(roeden.bars(&fit.day, fit.contours.as_ref().map(|c| &c.day)));
         }
+        cr.roeden = bars;
     }
     KozijnGeometry2D {
         hs_study,
         dts,
-        carvings: kozijn.carving_lines(&frame_rects),
+        carvings: kozijn.carving_lines(&frame_rects, &curved_timber),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,

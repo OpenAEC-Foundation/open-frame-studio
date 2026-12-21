@@ -1461,8 +1461,7 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
 
     // OFS_KozijnSnijwerk (#17): what is carved into which piece
     if !kozijn.carvings.is_empty() {
-        let frame_rects = compute_2d_geometry(kozijn).frame_rects;
-        let carved = kozijn.carving_lines(&frame_rects);
+        let carved = compute_2d_geometry(kozijn).carvings;
         if !carved.is_empty() {
             let mut props = vec![ifc.add_prop_int("Aantal", carved.len() as i64)];
             for (i, item) in carved.iter().enumerate() {

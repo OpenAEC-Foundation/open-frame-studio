@@ -656,6 +656,7 @@
 
     {#if $currentKozijn.layout && $selectedLayoutLeafId}
       <VakVullingPanel />
+      <RoedenPanel visible={true} />
       <HardwareSchedule leaves={opening?.hardwareLeaves ?? []} />
     {/if}
     {#if opening?.fit && !$selectedMember}

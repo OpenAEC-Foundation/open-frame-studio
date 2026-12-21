@@ -4,7 +4,7 @@
   import { trimRects } from "../../lib/trimParts.js";
   import { selectedCellIndex, selectedMember, selectedLayoutLeafId, selectedTimberJoints, selectDividerPiece, updateCellType, updateDimensions, updateGridSizes, currentKozijn, setKozijnLayout } from "../../stores/kozijn.js";
   import { get } from "svelte/store";
-  import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds } from "../../lib/layout.js";
+  import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds, roedenOf } from "../../lib/layout.js";
   import { ralToHex } from "../../lib/ral-colors.js";
   import { cellFits, insetOpening, moveFit } from "../../lib/glazingFit.js";
   import { battenElevationPaths, circleDiameter, contourPath, openingPath, sawAllowancePath } from "../../lib/contour2d.js";
@@ -1181,7 +1181,7 @@
   <!-- Roeden (#17): the glazing bars of each cell, as the geometry lays them on its glass -->
   {#each (geometry?.cellRects || []) as cellRect}
     {#if cellRect.roeden?.length}
-      {@const width = kozijn?.cells?.[cellRect.cellIndex]?.roeden?.widthMm || 22}
+      {@const width = roedenOf(kozijn, cellRect)?.widthMm || 22}
       {#each cellRect.roeden as bar}
         <polyline class="roede" points={bar.points.map((p) => p.join(",")).join(" ")} fill="none"
           stroke={ralToHex(finish(kozijn,"bars",cellRect.cellIndex))} stroke-width={width} stroke-linecap="butt" stroke-linejoin="round" pointer-events="none" />

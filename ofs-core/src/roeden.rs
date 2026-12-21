@@ -172,6 +172,47 @@ impl Roeden {
     }
 }
 
+impl Roeden {
+    /// The daylight sizes (width, height) of the panes that true bars divide
+    /// the glass of `day` into, row by row: only for a grid of glasdelende
+    /// bars, which is the one pattern whose panes are rectangles. A pane
+    /// beside the edge is half a bar wider than one between two bars.
+    pub fn panes(&self, day: &Rect2D) -> Option<Vec<(f64, f64)>> {
+        if self.kind != RoedeKind::Dividing || self.pattern != RoedePattern::Grid || self.check().is_err() {
+            return None;
+        }
+        if self.vertical == 0 && self.horizontal == 0 {
+            return None;
+        }
+        let spans = |length: f64, bars: u8| -> Vec<f64> {
+            let step = length / f64::from(bars + 1);
+            (0..=bars)
+                .map(|i| step - if bars == 0 { 0.0 } else if i == 0 || i == bars { self.width_mm / 2.0 } else { self.width_mm })
+                .collect()
+        };
+        let (widths, heights) = (spans(day.width, self.vertical), spans(day.height, self.horizontal));
+        if widths.iter().chain(&heights).any(|s| *s <= 0.0) {
+            return None;
+        }
+        Some(heights.iter().flat_map(|h| widths.iter().map(move |w| (*w, *h))).collect())
+    }
+}
+
+impl crate::kozijn::Kozijn {
+    /// The glazing bars of the vak `cell` is drawn for: those of its vak in
+    /// the free layout, else those of its cell in the grid. In a free layout
+    /// whose vakken are not the cells one to one, the cells say nothing.
+    pub fn roeden_of<'a>(&'a self, cell: &'a crate::geometry::CellRect) -> Option<&'a Roeden> {
+        if let Some(roeden) = cell.vulling.as_ref().and_then(|v| v.roeden()) {
+            return Some(roeden);
+        }
+        if self.layout.as_ref().is_some_and(|tree| tree.leaf_count() != self.cells.len()) {
+            return None;
+        }
+        self.cells.get(cell.cell_index).and_then(|c| c.roeden.as_ref())
+    }
+}
+
 /// One bar as it lies on the glass: its centre line, its length and whether
 /// it is bent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

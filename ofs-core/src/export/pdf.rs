@@ -345,7 +345,7 @@ pub fn generate_workshop_pdf_in(
     }
     // Roeden (#17): each bar as a line of its own width along its centre line.
     for cr in &geometry.cell_rects {
-        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        let Some(roeden) = kozijn.roeden_of(cr) else { continue };
         if cr.roeden.is_empty() { continue; }
         ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
         // millimetres on paper to points

@@ -317,14 +317,15 @@ pub fn update_kozijn_layout(id: &str, layout_json: &str) -> Result<String, Strin
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         let trimmed = layout_json.trim();
-        p.kozijnen[idx].layout = if trimmed.is_empty() || trimmed == "null" {
+        let layout = if trimmed.is_empty() || trimmed == "null" {
             None
         } else {
-            Some(
-                serde_json::from_str::<ofs_core::layout::VakNode>(trimmed)
-                    .map_err(|e| e.to_string())?,
-            )
+            let tree = serde_json::from_str::<ofs_core::layout::VakNode>(trimmed).map_err(|e| e.to_string())?;
+            // nothing changes when a vak carries glazing bars that cannot be made
+            tree.check()?;
+            Some(tree)
         };
+        p.kozijnen[idx].layout = layout;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }

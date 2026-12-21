@@ -8,6 +8,7 @@ import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
 import {routeJamb,machineDoor} from "./jambRouting.js";
 import {hsBlanks} from "../../lib/hsBlanks.js";
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { roedenOf } from "../../lib/layout.js";
 import { trimRects } from "../../lib/trimParts.js";
 
 // How far a glazing bar reaches through the pane, front to back, in mm.
@@ -1638,7 +1639,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   // Roeden (#17): each bar a strip on the glass, stretch by stretch along
   // its centre line; it stands out a little on both faces of the pane.
   for (const cellRect of geometry.cellRects || []) {
-    const pattern = kozijn.cells?.[cellRect.cellIndex]?.roeden;
+    const pattern = roedenOf(kozijn, cellRect);
     if (!pattern || !cellRect.roeden?.length) continue;
     const width = pattern.widthMm || 22;
     for (const bar of cellRect.roeden) {

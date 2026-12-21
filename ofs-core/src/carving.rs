@@ -60,6 +60,9 @@ pub enum CarvingTarget {
     FrameBottom,
     FrameLeft,
     FrameRight,
+    /// The bent members of the frame (boogstukken): the motif follows the
+    /// bend, its top to the outside of the arch.
+    FrameArc,
     /// An ornamental part, by its place among the parts of the kozijn.
     Trim { index: usize },
 }
@@ -163,6 +166,65 @@ impl Carving {
     }
 }
 
+/// A straight stretch of a motif on a bend is walked in steps of this length,
+/// in mm, so it bends with the member.
+const BEND_STEP: f64 = 4.0;
+
+impl Carving {
+    /// The lines of the motif on a bent member, and how often the tile was
+    /// laid. The member is a ring sector about `center`: its outer edge runs
+    /// from `start_angle` over `sweep_angle` (radians, as its arc is drawn in
+    /// the elevation) at `outer_radius`, and it is `width` wide. The tile runs
+    /// along the centre line of the member, from its left end to its right
+    /// end, with the top of the motif at the outside of the bend.
+    pub fn lay_on_arc(&self, center: [f64; 2], outer_radius: f64, start_angle: f64, sweep_angle: f64, width: f64) -> (Vec<Vec<[f64; 2]>>, u32) {
+        let mid_radius = outer_radius - width / 2.0;
+        if self.check().is_err() || !(width > 0.0 && mid_radius > 0.0 && sweep_angle.abs() > 1e-6) {
+            return (Vec::new(), 0);
+        }
+        let along = mid_radius * sweep_angle.abs();
+        let (room, high) = (along - 2.0 * self.margin_mm, width - 2.0 * self.margin_mm);
+        if !(room > 1.0 && high > 1.0) {
+            return (Vec::new(), 0);
+        }
+        let natural = high * self.aspect;
+        let count = match self.repeat {
+            0 => ((room / natural).floor() as u32).max(1),
+            n => n,
+        };
+        let tile = natural.min(room / f64::from(count));
+        let first = self.margin_mm + (room - tile * f64::from(count)) / 2.0;
+        // from the left end: the end of the arc with the smaller x
+        let end_x = |angle: f64| center[0] + outer_radius * angle.cos();
+        let from_start = end_x(start_angle) <= end_x(start_angle + sweep_angle);
+        let place = |u: f64, v: f64| {
+            let t = if from_start { u / along } else { 1.0 - u / along };
+            let (angle, radius) = (start_angle + t * sweep_angle, outer_radius - v);
+            [center[0] + radius * angle.cos(), center[1] + radius * angle.sin()]
+        };
+        let mut lines = Vec::new();
+        for k in 0..count {
+            for path in self.paths.iter().filter(|p| p.len() >= 2) {
+                let flat: Vec<[f64; 2]> = path
+                    .iter()
+                    .map(|&[pu, pv]| [first + (f64::from(k) + pu.clamp(0.0, 1.0)) * tile, self.margin_mm + pv.clamp(0.0, 1.0) * high])
+                    .collect();
+                let mut bent = vec![place(flat[0][0], flat[0][1])];
+                for pair in flat.windows(2) {
+                    let (a, b) = (pair[0], pair[1]);
+                    let steps = (((b[0] - a[0]).hypot(b[1] - a[1]) / BEND_STEP).ceil() as usize).clamp(1, 64);
+                    for i in 1..=steps {
+                        let t = i as f64 / steps as f64;
+                        bent.push(place(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t));
+                    }
+                }
+                lines.push(bent);
+            }
+        }
+        (lines, count)
+    }
+}
+
 /// A carving as it lies in the front elevation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -204,12 +266,39 @@ impl Kozijn {
     }
 
     /// The carvings as they lie in the front elevation: on the members of the
-    /// frame given by `frame_rects` (top, bottom, left, right) and on the
-    /// ornamental parts. A carving whose member is not there (a round frame
-    /// has no straight members, a part was taken away) is left out.
-    pub fn carving_lines(&self, frame_rects: &[Rect2D]) -> Vec<CarvingLines> {
+    /// frame given by `frame_rects` (top, bottom, left, right), on its bent
+    /// members in `bent` and on the ornamental parts. A carving whose member
+    /// is not there (a round frame has no straight members, a straight frame
+    /// no bent ones, a part was taken away) is left out.
+    pub fn carving_lines(&self, frame_rects: &[Rect2D], bent: &[crate::curved_timber::CurvedTimberMember]) -> Vec<CarvingLines> {
         let mut out = Vec::new();
         for (index, carving) in self.carvings.iter().enumerate() {
+            if carving.target == CarvingTarget::FrameArc {
+                // each bent member carries the motif along its own bend
+                for part in bent.iter().filter(|m| m.role == crate::curved_timber::TimberRole::Arc) {
+                    let (Some(arc), crate::curved_contour::Segment::Arc { center, radius, start_angle, sweep_angle, .. }) = (&part.arc, &part.outer_edge) else { continue };
+                    let width = 2.0 * (arc.outer_radius_mm - arc.centerline_radius_mm);
+                    let (lines, repeats) = carving.lay_on_arc(*center, *radius, *start_angle, *sweep_angle, width);
+                    if lines.is_empty() {
+                        continue;
+                    }
+                    let length_mm = lines
+                        .iter()
+                        .map(|line| line.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f64>())
+                        .sum();
+                    out.push(CarvingLines {
+                        index,
+                        member: "Boogstuk".to_string(),
+                        piece_id: format!("{}-BO{}", self.mark, part.index + 1),
+                        technique: carving.technique,
+                        depth_mm: carving.depth_mm,
+                        repeats,
+                        lines,
+                        length_mm,
+                    });
+                }
+                continue;
+            }
             let (member, piece_id, rects, mirror) = match carving.target {
                 CarvingTarget::Trim { index: part_index } => {
                     let Some(part) = self.trim_parts.get(part_index).filter(|p| p.is_valid()) else { continue };
@@ -403,5 +492,53 @@ mod tests {
         // a carving on a part that was taken away is left out, not drawn elsewhere
         k.trim_parts.pop();
         assert_eq!(crate::geometry::compute_2d_geometry(&k).carvings.len(), 2);
+    }
+
+    #[test]
+    fn a_carving_follows_the_bend_of_an_arched_head() {
+        use crate::kozijn::ShapeType;
+        let mut k = Kozijn::new("Boog", "K08", 1200.0, 1500.0);
+        // a line along the middle of the tile, and one across it
+        k.set_carvings(r#"[{"on":"frame_arc","paths":[[[0,0.5],[1,0.5]],[[0.5,0],[0.5,1]]],"aspect":4,"repeat":3,"marginMm":10}]"#).unwrap();
+        // a straight frame has no bent member: nothing is carved
+        assert!(crate::geometry::compute_2d_geometry(&k).carvings.is_empty());
+
+        k.frame.shape.shape_type = ShapeType::Arched;
+        let geometry = crate::geometry::compute_2d_geometry(&k);
+        let arcs: Vec<_> = geometry.curved_timber.iter().filter(|m| m.role == crate::curved_timber::TimberRole::Arc).collect();
+        assert!(!arcs.is_empty(), "an arched frame has a bent head");
+        assert_eq!(geometry.carvings.len(), arcs.len());
+        let part = arcs[0];
+        let carved = &geometry.carvings[0];
+        assert_eq!((carved.member.as_str(), carved.piece_id.as_str(), carved.repeats), ("Boogstuk", "K08-BO1", 3));
+        let piece = crate::production::compute_production_data(&k);
+        assert!(piece.cut_list.iter().any(|c| c.piece_id == carved.piece_id), "the piece on the cut list");
+        assert_eq!(piece.carving_list[0].on_piece, carved.piece_id);
+
+        let crate::curved_contour::Segment::Arc { center, radius, .. } = &part.outer_edge else { panic!("a bent member has a bent edge") };
+        let arc = part.arc.as_ref().unwrap();
+        let width = 2.0 * (arc.outer_radius_mm - arc.centerline_radius_mm);
+        let from_centre = |p: &[f64; 2]| (p[0] - center[0]).hypot(p[1] - center[1]);
+        // every point lies in the timber, the margin from both edges
+        for p in carved.lines.iter().flatten() {
+            let r = from_centre(p);
+            assert!(r <= radius - 10.0 + 1e-6 && r >= radius - width + 10.0 - 1e-6, "{r} of {radius}, {width} wide");
+        }
+        // the line along the tile lies on the centre line of the member, and is bent: many points
+        let along = &carved.lines[0];
+        assert!(along.len() > 4);
+        assert!(along.iter().all(|p| (from_centre(p) - arc.centerline_radius_mm).abs() < 1e-6));
+        // it runs from left to right, and the three tiles follow each other
+        assert!(along[0][0] < along[along.len() - 1][0]);
+        assert!(carved.lines[0][0][0] < carved.lines[2][0][0] && carved.lines[2][0][0] < carved.lines[4][0][0]);
+        // the line across the tile points at the centre: from the outside of the bend inward
+        let across = &carved.lines[1];
+        assert!(from_centre(&across[0]) > from_centre(&across[across.len() - 1]));
+        assert!((from_centre(&across[0]) - (radius - 10.0)).abs() < 1e-6);
+        let unit = |p: &[f64; 2]| { let r = from_centre(p); [(p[0] - center[0]) / r, (p[1] - center[1]) / r] };
+        let (a, b) = (unit(&across[0]), unit(&across[across.len() - 1]));
+        assert!((a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9, "a radius of the arch");
+        // what the cutter travels is the length of the bent lines
+        assert!(carved.length_mm > 3.0 * (width - 20.0));
     }
 }

@@ -2324,20 +2324,57 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     quantity: 1,
                 });
             } else {
-                glass_list.push(GlassListItem {
-                    piece_id: piece_id.clone(),
-                    cell_index: cr.cell_index,
-                    glass_type: glazing.glass_type.clone(),
-                    width_mm: w,
-                    height_mm: h,
-                    thickness_mm: glazing.thickness_mm,
-                    ug_value: glazing.ug_value,
-                    area_m2: outline.map_or(w * h, Contour::area) / 1_000_000.0,
-                    quantity: 1,
-                    production_ready: production_issue.is_none(),
-                    production_issue: production_issue.clone(),
-                    cut_contour: outline.and_then(piece_cut_contour),
-                });
+                // Glasdelende roeden (#17) divide the glass into panes. A grid
+                // in a rectangular light gives rectangles: each pane keeps
+                // the rebate the whole pane had. Any other pattern or light
+                // gives shapes that are not worked out: the whole pane stays
+                // on the list, and the list says so.
+                let dividing = kozijn.roeden_of(cr).filter(|r| r.kind == crate::roeden::RoedeKind::Dividing && !cr.roeden.is_empty());
+                let panes = dividing.filter(|_| outline.is_none()).and_then(|r| r.panes(&fit.day));
+                if let Some(panes) = panes {
+                    let (rebate_w, rebate_h) = (w - fit.day.width, h - fit.day.height);
+                    let mut sizes: Vec<(f64, f64, u32)> = Vec::new();
+                    for (pane_w, pane_h) in panes {
+                        let (pane_w, pane_h) = (pane_w + rebate_w, pane_h + rebate_h);
+                        match sizes.iter_mut().find(|(sw, sh, _)| (*sw - pane_w).abs() < 1e-6 && (*sh - pane_h).abs() < 1e-6) {
+                            Some(size) => size.2 += 1,
+                            None => sizes.push((pane_w, pane_h, 1)),
+                        }
+                    }
+                    for (i, (pane_w, pane_h, quantity)) in sizes.into_iter().enumerate() {
+                        glass_list.push(GlassListItem {
+                            piece_id: format!("{piece_id}.{}", i + 1),
+                            cell_index: cr.cell_index,
+                            glass_type: glazing.glass_type.clone(),
+                            width_mm: pane_w,
+                            height_mm: pane_h,
+                            thickness_mm: glazing.thickness_mm,
+                            ug_value: glazing.ug_value,
+                            area_m2: pane_w * pane_h / 1_000_000.0,
+                            quantity,
+                            production_ready: production_issue.is_none(),
+                            production_issue: production_issue.clone(),
+                            cut_contour: None,
+                        });
+                    }
+                } else {
+                    glass_list.push(GlassListItem {
+                        piece_id: piece_id.clone(),
+                        cell_index: cr.cell_index,
+                        glass_type: glazing.glass_type.clone(),
+                        width_mm: w,
+                        height_mm: h,
+                        thickness_mm: glazing.thickness_mm,
+                        ug_value: glazing.ug_value,
+                        area_m2: outline.map_or(w * h, Contour::area) / 1_000_000.0,
+                        quantity: 1,
+                        production_ready: production_issue.is_none(),
+                        production_issue: production_issue.clone().or_else(|| {
+                            dividing.map(|_| "Glasdelende roeden: de ruiten van dit patroon zijn niet uitgerekend; dit is de maat van het hele vak.".to_string())
+                        }),
+                        cut_contour: outline.and_then(piece_cut_contour),
+                    });
+                }
             }
             if is_system {
                 let carrier = cell
@@ -2452,7 +2489,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     // metres of bar per way of making and width, for the bill of materials
     let mut roede_metres = std::collections::BTreeMap::<(String, i64), f64>::new();
     for cr in &geometry.cell_rects {
-        let Some(roeden) = kozijn.cells.get(cr.cell_index).and_then(|c| c.roeden.as_ref()) else { continue };
+        let Some(roeden) = kozijn.roeden_of(cr) else { continue };
         for (i, bar) in cr.roeden.iter().enumerate() {
             roede_list.push(RoedeListItem {
                 piece_id: format!("{}-V{}-R{}", mark, cr.cell_index + 1, i + 1),
@@ -2854,6 +2891,95 @@ mod tests {
         assert!(compute_production_data(&k).roede_list.is_empty());
         let _ = RoedeKind::Applied;
         let _: Option<Roeden> = None;
+    }
+
+    /// Roeden in the free layout (#17): a vak of the split tree carries its
+    /// own bars, and they come in the lists as those of a grid cell do.
+    #[test]
+    fn glazing_bars_lie_on_a_vak_of_the_free_layout() {
+        use crate::layout::{SplitDirection, VakChild, VakNode, Vakvulling};
+        let bars: crate::roeden::Roeden = serde_json::from_str(r#"{"pattern":"grid","vertical":1,"horizontal":1}"#).unwrap();
+        let mut k = Kozijn::new("Vrij", "K04", 1800.0, 1400.0);
+        // two vakken side by side and a third above the right one: three vakken, one cell
+        k.layout = Some(VakNode::Split {
+            id: None,
+            direction: SplitDirection::Row,
+            children: vec![
+                VakChild { size: 1.0, node: crate::layout::leaf(Vakvulling::Glas { glaslat: None, roeden: Some(bars.clone()) }) },
+                VakChild {
+                    size: 1.0,
+                    node: VakNode::Split {
+                        id: None,
+                        direction: SplitDirection::Column,
+                        children: vec![
+                            VakChild { size: 1.0, node: crate::layout::glas() },
+                            VakChild { size: 2.0, node: crate::layout::glas() },
+                        ],
+                    },
+                },
+            ],
+        });
+        assert_ne!(k.layout.as_ref().unwrap().leaf_count(), k.cells.len());
+        let geometry = crate::geometry::compute_2d_geometry(&k);
+        let with_bars: Vec<usize> = geometry.cell_rects.iter().filter(|c| !c.roeden.is_empty()).map(|c| c.cell_index).collect();
+        assert_eq!(with_bars, [0], "only the vak that carries bars");
+        let day = geometry.cell_rects[0].fit.as_ref().unwrap().day.clone();
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.roede_list.len(), 2);
+        assert_eq!(prod.roede_list[0].piece_id, "K04-V1-R1");
+        assert!((prod.roede_list[0].length_mm - day.height).abs() < 0.1);
+        assert!((prod.roede_list[1].length_mm - day.width).abs() < 0.1);
+        // saved and read again, the bars are still on their vak; a vak without writes no key
+        let json = serde_json::to_value(&k).unwrap();
+        let again: Kozijn = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(compute_production_data(&again).roede_list.len(), 2);
+        assert!(!serde_json::to_string(&crate::layout::glas()).unwrap().contains("roeden"));
+        // a pattern that cannot be made is refused for the whole tree
+        let mut bad = k.layout.clone().unwrap();
+        if let VakNode::Split { children, .. } = &mut bad {
+            if let VakNode::Leaf { vulling: Vakvulling::Glas { roeden: Some(r), .. }, .. } = &mut children[0].node {
+                r.vertical = 40;
+            }
+        }
+        assert!(bad.check().is_err());
+        assert!(k.layout.as_ref().unwrap().check().is_ok());
+    }
+
+    /// Glasdelende roeden (#17) divide the glass: a grid gives the panes on
+    /// the glass list, each with the rebate of the whole pane; opgelegde bars
+    /// leave the glass whole.
+    #[test]
+    fn true_glazing_bars_divide_the_glass_into_panes() {
+        let mut k = Kozijn::new("Roeden", "K05", 1000.0, 1400.0);
+        let whole = compute_production_data(&k).glass_list;
+        assert_eq!(whole.len(), 1);
+        let day = crate::geometry::compute_2d_geometry(&k).cell_rects[0].fit.as_ref().unwrap().day.clone();
+        let (rebate_w, rebate_h) = (whole[0].width_mm - day.width, whole[0].height_mm - day.height);
+
+        k.set_cell_roeden(0, r#"{"pattern":"grid","kind":"applied","vertical":2,"horizontal":1,"widthMm":30}"#).unwrap();
+        assert_eq!(compute_production_data(&k).glass_list.len(), 1, "opgelegd: one pane");
+
+        k.set_cell_roeden(0, r#"{"pattern":"grid","kind":"dividing","vertical":2,"horizontal":1,"widthMm":30}"#).unwrap();
+        let panes = compute_production_data(&k).glass_list;
+        // three across, two up: the two beside the edge are half a bar wider than the middle one
+        assert_eq!(panes.iter().map(|p| p.quantity).sum::<u32>(), 6);
+        assert_eq!(panes.len(), 2);
+        let (edge, middle) = (&panes[0], &panes[1]);
+        assert_eq!((edge.piece_id.as_str(), edge.quantity, middle.quantity), (format!("{}.1", whole[0].piece_id).as_str(), 4, 2));
+        assert!((edge.width_mm - (day.width / 3.0 - 15.0 + rebate_w)).abs() < 1e-6, "{}", edge.width_mm);
+        assert!((middle.width_mm - (day.width / 3.0 - 30.0 + rebate_w)).abs() < 1e-6);
+        assert!((edge.height_mm - (day.height / 2.0 - 15.0 + rebate_h)).abs() < 1e-6);
+        // the panes and the bars between them fill the daylight opening
+        let across = 2.0 * (edge.width_mm - rebate_w) + (middle.width_mm - rebate_w) + 2.0 * 30.0;
+        assert!((across - day.width).abs() < 1e-6);
+        assert!(panes.iter().all(|p| p.production_issue.is_none() && p.cut_contour.is_none()));
+
+        // a fan gives shapes that are not worked out: the whole pane stays, and the list says so
+        k.set_cell_roeden(0, r#"{"pattern":"fan","kind":"dividing","rays":3,"rings":1}"#).unwrap();
+        let fan = compute_production_data(&k).glass_list;
+        assert_eq!(fan.len(), 1);
+        assert_eq!((fan[0].width_mm, fan[0].production_ready), (whole[0].width_mm, true));
+        assert!(fan[0].production_issue.as_deref().unwrap().contains("Glasdelende roeden"));
     }
 
     /// Ornamental parts (#17) are parts of their own: each comes in its own
@@ -4469,6 +4595,7 @@ mod tests {
         assert!(k.cells[0].glaslat.is_none());
         k.layout = Some(crate::layout::leaf(crate::layout::Vakvulling::Glas {
             glaslat: Some("buiten".into()),
+            roeden: None,
         }));
         let prod = compute_production_data(&k);
         assert_eq!(prod.glaslat_list.len(), 1);

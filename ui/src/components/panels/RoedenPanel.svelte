@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
-  import { currentKozijn, currentGeometry, selectedCellIndex, updateCellRoeden } from "../../stores/kozijn.js";
+  import { currentKozijn, currentGeometry, selectedCellIndex, selectedLayoutLeafId, setKozijnLayout, updateCellRoeden } from "../../stores/kozijn.js";
+  import { ensureIds, findNode, patchVulling, layoutToRects } from "../../lib/layout.js";
   import { toast } from "../../stores/toast.js";
   import PanelDrawing from "./PanelDrawing.svelte";
 
@@ -11,24 +12,45 @@
   const DEFAULTS = { pattern: "grid", kind: "applied", widthMm: 22, vertical: 1, horizontal: 1, rays: 3, rings: 1, lines: [] };
 
   let collapsed = $state(false);
+  // In the free layout the bars belong to the selected vak of the tree; in
+  // the grid to the selected cell.
+  let tree = $derived($currentKozijn?.layout ? ensureIds($currentKozijn.layout) : null);
+  let leaf = $derived(tree && $selectedLayoutLeafId ? findNode(tree, $selectedLayoutLeafId) : null);
+  let vulling = $derived(leaf?.kind === "leaf" ? leaf.vulling : null);
   let selectedCell = $derived(
-    $currentKozijn && $selectedCellIndex !== null ? $currentKozijn.cells[$selectedCellIndex] : null
+    !tree && $currentKozijn && $selectedCellIndex !== null ? $currentKozijn.cells[$selectedCellIndex] : null
   );
   // Bars lie on glass: not on a closed panel, a grille or a door with a panel.
   let isGlazed = $derived(
-    !!selectedCell &&
-      selectedCell.panelType !== "panel" &&
-      selectedCell.panelType !== "ventilation" &&
-      !(selectedCell.panelType === "door" && selectedCell.panelFilling)
+    tree
+      ? !!vulling && ["glas", "raam", "deur"].includes(vulling.type)
+      : !!selectedCell &&
+          selectedCell.panelType !== "panel" &&
+          selectedCell.panelType !== "ventilation" &&
+          !(selectedCell.panelType === "door" && selectedCell.panelFilling)
   );
-  let roeden = $derived(selectedCell?.roeden || null);
+  let roeden = $derived((tree ? vulling?.roeden : selectedCell?.roeden) || null);
   let shown = $derived({ ...DEFAULTS, ...(roeden || {}) });
-  let cellRect = $derived($currentGeometry?.cellRects?.find((c) => c.cellIndex === $selectedCellIndex));
+  // The vak's place among the vakken of the tree is its cell index in the geometry.
+  let leafIndex = $derived(
+    tree && leaf && $currentGeometry?.innerRect
+      ? layoutToRects(tree, $currentGeometry.innerRect, $currentGeometry.layoutDividerWidth ?? $currentKozijn.frame.frameWidth)
+          .leaves.findIndex((l) => l.node.id === leaf.id)
+      : -1
+  );
+  let cellRect = $derived(
+    $currentGeometry?.cellRects?.find((c) => c.cellIndex === (tree ? leafIndex : $selectedCellIndex))
+  );
   let bars = $derived(cellRect?.roeden || []);
   let metres = $derived(bars.reduce((sum, bar) => sum + bar.lengthMm, 0) / 1000);
   let aspect = $derived(cellRect?.fit?.day ? cellRect.fit.day.width / cellRect.fit.day.height : 1);
 
   async function save(next) {
+    if (tree) {
+      // the tree is saved whole; a vak without bars carries no key
+      if (leaf) await setKozijnLayout(patchVulling(tree, leaf.id, { roeden: next ?? undefined }));
+      return;
+    }
     if ($selectedCellIndex === null) return;
     try {
       await updateCellRoeden($selectedCellIndex, next);
