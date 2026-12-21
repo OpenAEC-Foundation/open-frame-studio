@@ -771,6 +771,9 @@
 
   "viewer3d.loading": "Cargando visor 3D...",
   "viewer3d.inspectTenons": "Ver uniones de caja y espiga",
+  "viewer3d.explode": "Vista explosionada",
+  "viewer3d.explodeHint": "Separe las piezas para ver cómo está construido el marco",
+  "viewer3d.explodeReset": "Ensamblar",
   "viewer3d.loadError": "No se puede cargar Three.js. Verifique su conexión a internet.",
   "viewer3d.selectKozijn": "Seleccione un marco para la vista previa 3D",
 

@@ -7,6 +7,15 @@
   import { theme } from "../../stores/ui.js";
   import { buildFrameGroup } from "./frameGroup.js";
   import { inspectDts } from "./dts.js";
+  import { applyExplode, assembledPoint } from "./explodeGroup.js";
+  // Exploded view in percent. The other inspections move parts themselves and start from the assembled frame.
+  let explode=$state(0);
+  function setExplode(value){
+    explode=Math.max(0,Math.min(100,Number(value)||0));
+    if(!kozijnGroup)return;
+    applyExplode(THREE,kozijnGroup,explode/100,$currentKozijn,$currentGeometry);
+    if(sectionOn)showSection();else requestRender();
+  }
   let picked3d=$state.raw(null),type3d=$state(""),dir3d=$state("inward"),error3d=$state("");
   function pickCell(e){
     picked3d=null;
@@ -15,7 +24,7 @@
     ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
     const hit=ray.intersectObject(kozijnGroup,true).find(h=>h.object.isMesh&&h.object.visible&&!renderer.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
     if(!hit)return;
-    const p=kozijnGroup.worldToLocal(hit.point.clone());
+    const p=assembledPoint(kozijnGroup,hit.object,kozijnGroup.worldToLocal(hit.point.clone()));
     const cr=$currentGeometry?.cellRects?.find(({rect:r})=>p.x>=r.x&&p.x<=r.x+r.width&&-p.y>=r.y&&-p.y<=r.y+r.height);
     const cell=$currentKozijn?.cells?.[cr?.cellIndex];
     if(!cell)return;
@@ -34,6 +43,7 @@
   function showCut(mode){
     const m=$currentGeometry?.hsStudy?.installed;
     if(!kozijnGroup || !m)return;
+    if(mode&&explode)setExplode(0);
     if(dtsOpen)toggleDts();
     if(sectionOn)toggleSection();
     if(gridHelper)gridHelper.visible=!mode;
@@ -116,6 +126,7 @@
   function toggleDts(){
     if(sectionOn) toggleSection();
     if(!kozijnGroup) return;
+    if(explode)setExplode(0);
     dtsOpen=!dtsOpen;
     inspectDts(kozijnGroup,dtsOpen);
     if(gridHelper) gridHelper.visible=!dtsOpen;
@@ -158,6 +169,7 @@
 
   function toggleJoinery() {
     if(sectionOn) toggleSection();
+    if(explode)setExplode(0);
     inspecting = !inspecting;
     if (kozijnGroup) inspectTimberJoints(kozijnGroup, inspecting, $currentKozijn?.frame?.frameDepth || 114);
     requestRender();
@@ -228,12 +240,17 @@
   const suppressed=new WeakSet();
   function addSheet(){
     try{
+      // The sheet shows the assembled frame.
+      if(explode)applyExplode(THREE,kozijnGroup,0);
       sectionCaps.visible=false;
       const pos=axis==="y"?extent-cutMM:axis==="x"?cutMM:cutMM-extent/2;
       const name=[$currentKozijn.mark,title,axis.toUpperCase()+" "+cutMM+" mm",axis==="x"?angle+"° · Y "+originY:""].join(" ");
       pages.push({name,...sliceModel(THREE,kozijnGroup,axis,pos,axis==="x"?angle:0,originY)});
       failure="";
-    }catch(e){failure=String(e)}finally{if(sectionCaps)sectionCaps.visible=true}
+    }catch(e){failure=String(e)}finally{
+      if(explode)applyExplode(THREE,kozijnGroup,explode/100,$currentKozijn,$currentGeometry);
+      if(sectionCaps)sectionCaps.visible=true;
+    }
   }
   function showSection(){
     if(!renderer||!kozijnGroup)return;
@@ -540,6 +557,8 @@
     scene.add(kozijnGroup);
 
     if (untrack(() => inspecting)) inspectTimberJoints(kozijnGroup, true, kozijn?.frame?.frameDepth || 114);
+    // After centring, so the slider never shifts the frame or the camera fit.
+    else if (untrack(() => explode)) applyExplode(THREE, kozijnGroup, untrack(() => explode) / 100, kozijn, geometry);
 
     if (kozijn.id !== framedId) {
       activeSnap=null;
@@ -766,6 +785,11 @@
     {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
       <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
         <button aria-pressed={highlightStock} onclick={()=>highlightStock=!highlightStock}>{highlightStock?"Projectkleuren":"Raam- en deurhout uitlichten"}</button>
+        <label class="explode" title={$_("viewer3d.explodeHint")}>{$_("viewer3d.explode")}
+          <input type="range" min="0" max="100" step="1" aria-label={$_("viewer3d.explodeHint")} value={explode} oninput={e=>setExplode(e.currentTarget.valueAsNumber)}/>
+          <span>{explode} %</span>
+          {#if explode}<button onclick={()=>setExplode(0)}>{$_("viewer3d.explodeReset")}</button>{/if}
+        </label>
         <button aria-pressed={boxOn} onclick={toggleBox}>Sectionbox</button>
         {#if boxOn&&bounds}
           <button onclick={()=>{grips=!grips;requestRender()}}>{grips?"Kader verbergen":"Kader tonen"}</button>
@@ -827,6 +851,8 @@
   .section-tools{position:absolute;bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;pointer-events:none}
   .section-tools>*{pointer-events:auto;background:var(--bg-panel,white);color:var(--text-primary,#234);padding:5px;border:1px solid var(--border-color);border-radius:4px}
   .section-tools input[type=number]{width:75px}
+  .section-tools .explode{gap:6px;margin:0} .section-tools .explode input{width:110px} .section-tools .explode span{min-width:42px;text-align:right}
+  .section-tools .explode button{background:var(--bg-panel);color:inherit;border:1px solid var(--border-color);border-radius:4px;padding:1px 6px}
   .section-tools button[aria-pressed=true]{background:var(--amber);color:#142235}
   .hs-detail{position:absolute;left:12px;top:52px;display:flex;flex-wrap:wrap;gap:4px;max-width:75%}
   .hs-detail.cuts{top:auto;bottom:56px}
