@@ -428,6 +428,8 @@
   "props.archHeight": "Booghoogte (mm)",
   "props.innerArch": "Binnenboog: de bovenste tussendorpel loopt mee met de boog",
   "props.innerArchOffset": "Afstand tot de boog (mm)",
+  "props.innerArchLegs": "Hoefijzer: de binnenboog komt als twee stijlen naar de onderdorpel",
+  "props.innerArchLegsNeeds": "Een hoefijzer vraagt één kolom en één tussendorpel.",
   "props.innerArchNotMade": "De binnenboog past zo niet en is als rechte tussendorpel getekend. Kies een kleinere afstand.",
   "props.innerArchNeedsTransom": "Zet eerst een tussendorpel in het kozijn; die wordt de binnenboog.",
   "props.leftAngle": "Hoek links (°)",

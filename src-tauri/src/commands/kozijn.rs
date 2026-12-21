@@ -680,11 +680,11 @@ pub fn update_carvings(
 
 /// Sets or takes away the binnenboog of an arched kozijn (#17).
 #[tauri::command]
-pub fn update_inner_arch(state: State<'_, AppState>, id: String, offset_mm: Option<f64>) -> Result<Kozijn, String> {
+pub fn update_inner_arch(state: State<'_, AppState>, id: String, offset_mm: Option<f64>, legs: Option<bool>) -> Result<Kozijn, String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
     let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
     let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
-    kozijn.set_inner_arch(offset_mm)?;
+    kozijn.set_inner_arch_as(offset_mm, legs.unwrap_or(false))?;
     Ok(kozijn.clone())
 }
 

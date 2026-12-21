@@ -494,11 +494,14 @@ export async function updateCarvings(carvings) {
  * away with `null`. The store takes what the backend kept; a pattern that
  * cannot be made is refused there, and the error is the caller's to show.
  */
-/** Sets the binnenboog of an arched kozijn (#17), or takes it away with `null`. */
-export async function updateInnerArch(offsetMm) {
+/**
+ * Sets the binnenboog of an arched kozijn (#17), or takes it away with `null`.
+ * With `legs` it is a hoefijzer: it comes down as two stiles of its own.
+ */
+export async function updateInnerArch(offsetMm, legs = false) {
   const k = get(currentKozijn);
   if (!k) return;
-  const updated = await invoke("update_inner_arch", { id: k.id, offsetMm: offsetMm ?? null });
+  const updated = await invoke("update_inner_arch", { id: k.id, offsetMm: offsetMm ?? null, legs: !!legs });
   if (!updated?.id) throw new Error(tr("app.err.innerArchNotSaved", "De binnenboog is niet opgeslagen"));
   pushSnapshot();
   currentKozijn.set(updated);

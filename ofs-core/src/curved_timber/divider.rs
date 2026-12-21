@@ -75,6 +75,10 @@ pub struct CurvedDividerMember {
     /// straight stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arc: Option<super::TimberArc>,
+    /// The joints of this piece are not worked out (the pieces of a
+    /// hoefijzer, #17): no tenon is fitted and none is reported missing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joints_by_drawing: bool,
 }
 
 /// A single arc can form both ends at the tip of a narrow circular segment.
@@ -202,6 +206,7 @@ pub(crate) fn member(
         net_length_mm: length,
         outline,
         arc: None,
+        joints_by_drawing: false,
     })
 }
 
@@ -227,6 +232,7 @@ pub(crate) fn bent_transom(
         net_length_mm: b.width,
         outline,
         arc: None,
+        joints_by_drawing: false,
     })
 }
 

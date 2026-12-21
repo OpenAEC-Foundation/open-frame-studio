@@ -808,7 +808,7 @@ pub(crate) fn fit_timber_tenons(
     for p in pieces.iter().filter(|_| wooden(&k.frame.material)) {
         let section = divider_stock(k, p);
         for at_end in [false, true] {
-            if matches!(section, Err(TenonIssue::NoReceiver)) {
+            if p.joints_by_drawing || matches!(section, Err(TenonIssue::NoReceiver)) {
                 joints.push(None);
                 continue;
             }

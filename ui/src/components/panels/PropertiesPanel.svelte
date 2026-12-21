@@ -123,9 +123,9 @@
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
 
-  async function setInnerArch(offsetMm) {
+  async function setInnerArch(offsetMm, legs = false) {
     try {
-      await updateInnerArch(offsetMm);
+      await updateInnerArch(offsetMm, legs);
     } catch (error) {
       toast.warning(String(error?.message || error));
       // show the value that is still in force
@@ -577,13 +577,22 @@
           <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
             <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={$currentKozijn.grid.innerArchOffset != null}
               disabled={$currentKozijn.grid.rows.length < 2 && $currentKozijn.grid.innerArchOffset == null}
-              onchange={(e) => setInnerArch(e.currentTarget.checked ? 150 : null)} />
+              onchange={(e) => setInnerArch(e.currentTarget.checked ? 120 : null, !!$currentKozijn.grid.innerArchLegs)} />
             {$_('props.innerArch')}
           </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+            <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!$currentKozijn.grid.innerArchLegs}
+              disabled={$currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length !== 2}
+              onchange={(e) => setInnerArch($currentKozijn.grid.innerArchOffset ?? 120, e.currentTarget.checked)} />
+            {$_('props.innerArchLegs')}
+          </label>
+          {#if $currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length !== 2}
+            <p class="hint-text">{$_('props.innerArchLegsNeeds')}</p>
+          {/if}
           {#if $currentKozijn.grid.innerArchOffset != null}
             <label>{$_('props.innerArchOffset')}</label>
             <input type="number" min="40" step="1" value={$currentKozijn.grid.innerArchOffset}
-              onchange={(e) => setInnerArch(Number(e.currentTarget.value))} />
+              onchange={(e) => setInnerArch(Number(e.currentTarget.value), !!$currentKozijn.grid.innerArchLegs)} />
             {#if !$currentGeometry?.innerArch}<p class="hint-text">{$_('props.innerArchNotMade')}</p>{/if}
           {:else if $currentKozijn.grid.rows.length < 2}
             <p class="hint-text">{$_('props.innerArchNeedsTransom')}</p>

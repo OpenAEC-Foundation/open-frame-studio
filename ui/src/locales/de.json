@@ -426,6 +426,8 @@
   "props.archHeight": "Bogenh\u00f6he (mm)",
   "props.innerArch": "Innenbogen: der oberste K\u00e4mpfer l\u00e4uft parallel zum Bogen",
   "props.innerArchOffset": "Abstand zum Bogen (mm)",
+  "props.innerArchLegs": "Hufeisen: der Innenbogen l\u00e4uft als zwei Pfosten bis zur Schwelle",
+  "props.innerArchLegsNeeds": "Ein Hufeisen braucht eine Spalte und einen K\u00e4mpfer.",
   "props.innerArchNotMade": "Der Innenbogen passt so nicht und ist als gerader K\u00e4mpfer gezeichnet. W\u00e4hlen Sie einen kleineren Abstand.",
   "props.innerArchNeedsTransom": "Setzen Sie zuerst einen K\u00e4mpfer in den Rahmen; er wird zum Innenbogen.",
   "props.gridSizes": "Feldma\u00dfe",

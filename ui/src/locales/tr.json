@@ -411,6 +411,8 @@
   "props.archHeight": "Kemer yüksekliği (mm)",
   "props.innerArch": "İç kemer: üst kayıt kemerle birlikte kıvrılır",
   "props.innerArchOffset": "Kemere uzaklık (mm)",
+  "props.innerArchLegs": "At nalı: iç kemer iki dikme olarak eşiğe iner",
+  "props.innerArchLegsNeeds": "At nalı için tek sütun ve tek yatay kayıt gerekir.",
   "props.innerArchNotMade": "İç kemer bu şekilde sığmıyor ve düz kayıt olarak çizildi. Daha küçük bir uzaklık seçin.",
   "props.innerArchNeedsTransom": "Önce kasaya bir yatay kayıt ekleyin; o iç kemer olur.",
   "props.gridSizes": "Izgara ölçüleri",

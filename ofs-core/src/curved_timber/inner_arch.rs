@@ -34,6 +34,16 @@ pub(crate) struct InnerArch {
     /// The inner faces of the jambs.
     left: f64,
     right: f64,
+    /// Hoefijzer: the binnenboog does not end on the jambs but comes down as
+    /// two stiles of its own, the same distance inside the jambs, onto the
+    /// sill. The light round it is one U.
+    pub legs: bool,
+    /// The outer arc of the head and the box of the frame, to draw the
+    /// outline of the frame further in.
+    outer_radius: f64,
+    rise: f64,
+    outer_width: f64,
+    outer_height: f64,
 }
 
 impl InnerArch {
@@ -50,12 +60,39 @@ impl InnerArch {
         {
             return None;
         }
-        let FrameCurve::Arch { center, radius, width: outer_width, slopes, .. } = curve else { return None };
+        let FrameCurve::Arch { center, radius, rise, width: outer_width, bottom, slopes } = curve else { return None };
         if slopes.iter().any(|s| s.abs() > 1e-9) {
             return None;
         }
         let fw = kozijn.frame.frame_width;
-        let arch = Self { center: *center, day_radius: radius - fw, fw, offset, width, left: fw, right: outer_width - fw };
+        let legs = kozijn.grid.inner_arch_legs;
+        let arch = Self {
+            center: *center,
+            day_radius: radius - fw,
+            fw,
+            offset,
+            width,
+            left: fw,
+            right: outer_width - fw,
+            legs,
+            outer_radius: *radius,
+            rise: *rise,
+            outer_width: *outer_width,
+            outer_height: *bottom,
+        };
+        if legs {
+            // one light inside and one round it: one column, two rows; and
+            // room inside the hoefijzer for a light of its own
+            if kozijn.grid.columns.len() != 1 || kozijn.grid.rows.len() != 2 {
+                return None;
+            }
+            let inside = arch.member().bounds();
+            let clear = arch.outer_width - 2.0 * (fw + offset + width);
+            if arch.member().segments.is_empty() || clear < 2.0 * MIN_OFFSET_MM || inside.height < 2.0 * MIN_OFFSET_MM {
+                return None;
+            }
+            return Some(arch);
+        }
         // the under face must cross both jambs, above the sill
         let reach = (arch.left - center[0]).abs().max((arch.right - center[0]).abs());
         let under = arch.radius_at(arch.crown());
@@ -76,6 +113,107 @@ impl InnerArch {
         let fw = kozijn.frame.frame_width;
         let reach = (fw - center[0]).abs().max((outer_width - fw - center[0]).abs());
         Some(radius - fw - width - reach - 1.0)
+    }
+
+    /// The outline of the frame `inset` inward, as its bent head from the left
+    /// jamb to the right one; `None` where it has no head left, or the head
+    /// does not come down to upright jambs above `floor`.
+    fn inset_head(&self, inset: f64, floor: f64) -> Option<Segment> {
+        let curve = FrameCurve::Arch {
+            center: self.center,
+            radius: self.outer_radius,
+            rise: self.rise,
+            width: self.outer_width,
+            // deep enough that the sill never cuts the jambs short
+            bottom: self.outer_height + 2.0 * inset.abs() + 10.0,
+            slopes: [0.0, 0.0],
+        };
+        let head = curve.outline(inset).segments.into_iter().find(|s| matches!(s, Segment::Arc { .. }))?;
+        let (a, b) = (head.from(), head.to());
+        (a[0] < b[0] && a[1] < floor - 1.0 && b[1] < floor - 1.0).then_some(head)
+    }
+
+    /// The U between the outline of the frame `outer` inward and `inner`
+    /// inward, both standing on `floor`: round the head and down both jambs.
+    fn between(&self, outer: f64, inner: f64, floor: f64) -> Contour {
+        let (Some(out), Some(inn)) = (self.inset_head(outer, floor), self.inset_head(inner, floor)) else { return Contour::default() };
+        let back = match &inn {
+            Segment::Arc { from, to, center, radius, start_angle, sweep_angle } => Segment::Arc {
+                from: *to,
+                to: *from,
+                center: *center,
+                radius: *radius,
+                start_angle: start_angle + sweep_angle,
+                sweep_angle: -sweep_angle,
+            },
+            line => line.clone(),
+        };
+        let (ol, or, il, ir) = (out.from(), out.to(), inn.from(), inn.to());
+        let line = |from: Point, to: Point| Segment::Line { from, to };
+        let segments = vec![
+            out,
+            line(or, [or[0], floor]),
+            line([or[0], floor], [ir[0], floor]),
+            line([ir[0], floor], ir),
+            back,
+            line(il, [il[0], floor]),
+            line([il[0], floor], [ol[0], floor]),
+            line([ol[0], floor], ol),
+        ];
+        Contour { segments: segments.into_iter().filter(|s| s.length() > 1e-9).collect() }
+    }
+
+    /// The outline of the binnenboog itself.
+    pub(crate) fn member(&self) -> Contour {
+        if self.legs {
+            let top = self.fw + self.offset;
+            self.between(top, top + self.width, self.outer_height - self.fw)
+        } else {
+            self.ring(&self.member_rect())
+        }
+    }
+
+    /// The face width the lights inside see as their frame: with a hoefijzer
+    /// the outline of the frame moved in to its inner face.
+    pub(crate) fn under_fw(&self) -> f64 {
+        if self.legs { self.crown() } else { self.fw }
+    }
+
+    /// The box of the light inside a hoefijzer.
+    pub(crate) fn inner_window(&self) -> Rect2D {
+        let e = self.crown();
+        Rect2D { x: e, y: e, width: self.outer_width - 2.0 * e, height: self.outer_height - self.fw - e }
+    }
+
+    /// The pieces a hoefijzer is made of: the left stile, the bent head and
+    /// the right stile, each with its two end faces and its length.
+    pub(crate) fn horseshoe_pieces(&self) -> Vec<(Contour, Segment, Segment, f64, Option<super::TimberArc>)> {
+        let top = self.fw + self.offset;
+        let floor = self.outer_height - self.fw;
+        let (Some(out), Some(inn)) = (self.inset_head(top, floor), self.inset_head(top + self.width, floor)) else { return Vec::new() };
+        let (ol, or, il, ir) = (out.from(), out.to(), inn.from(), inn.to());
+        let line = |from: Point, to: Point| Segment::Line { from, to };
+        let stile = |o: Point, i: Point| {
+            let outline = Contour { segments: vec![line(o, i), line(i, [i[0], floor]), line([i[0], floor], [o[0], floor]), line([o[0], floor], o)] };
+            let length = floor - o[1].min(i[1]);
+            (outline, line(o, i), line([o[0], floor], [i[0], floor]), length, None)
+        };
+        let Segment::Arc { from, to, center, radius, start_angle, sweep_angle } = &inn else { return Vec::new() };
+        let back = Segment::Arc { from: *to, to: *from, center: *center, radius: *radius, start_angle: start_angle + sweep_angle, sweep_angle: -sweep_angle };
+        let (outer_radius, sweep) = match &out {
+            Segment::Arc { radius, sweep_angle, .. } => (*radius, sweep_angle.abs()),
+            _ => return Vec::new(),
+        };
+        let mid = outer_radius - self.width / 2.0;
+        let arc = super::TimberArc {
+            outer_radius_mm: outer_radius,
+            outer_length_mm: outer_radius * sweep,
+            centerline_radius_mm: mid,
+            centerline_length_mm: mid * sweep,
+            sweep_deg: sweep.to_degrees(),
+        };
+        let head = Contour { segments: vec![out.clone(), line(or, ir), back, line(il, ol)] };
+        vec![stile(ol, il), (head, line(ol, il), line(or, ir), outer_radius * sweep, Some(arc)), stile(or, ir)]
     }
 
     /// The radius of the arc a level `y` under the top of the frame maps to:
@@ -105,6 +243,10 @@ impl InnerArch {
     /// The straight rectangle of a light above the binnenboog, between `x`
     /// and `x + width`.
     pub(crate) fn band_rect(&self, x: f64, width: f64) -> Rect2D {
+        if self.legs {
+            // only its levels count: the U is as wide as the offset all round
+            return Rect2D { x: self.fw, y: self.fw, width: self.offset, height: self.offset };
+        }
         Rect2D { x, y: self.fw, width, height: self.offset }
     }
 
@@ -112,6 +254,17 @@ impl InnerArch {
     /// by the offset and the binnenboog itself.
     pub(crate) fn lowered(&self, curve: &FrameCurve) -> Option<FrameCurve> {
         let FrameCurve::Arch { center, radius, rise, width, bottom, slopes } = curve else { return None };
+        if self.legs {
+            // the whole outline moves in; the sill stays where it is
+            return Some(FrameCurve::Arch {
+                center: *center,
+                radius: *radius,
+                rise: *rise,
+                width: *width,
+                bottom: *bottom + self.offset + self.width,
+                slopes: *slopes,
+            });
+        }
         Some(FrameCurve::Arch {
             center: *center,
             radius: radius - self.offset - self.width,
@@ -126,6 +279,12 @@ impl InnerArch {
     /// arcs about the centre of the head, its sides upright. Empty where an
     /// arc does not reach a side.
     pub(crate) fn ring(&self, rect: &Rect2D) -> Contour {
+        if self.legs {
+            // round a hoefijzer the same holds for the whole outline of the
+            // frame: the level under the top is how far it is moved inward,
+            // and the U stands that much deeper in the sill
+            return self.between(rect.y, rect.y + rect.height, self.outer_height - rect.y);
+        }
         let (outer, inner) = (self.radius_at(rect.y), self.radius_at(rect.y + rect.height));
         let (x0, x1) = (rect.x, rect.x + rect.width);
         let [cx, cy] = self.center;
@@ -373,6 +532,133 @@ mod tests {
         let listed: Vec<_> = prod.divider_joints.iter().filter(|j| j.piece_id == "K09-TD1").collect();
         assert_eq!(listed.len(), 2);
         assert!(listed.iter().all(|j| j.tenon.is_some() && j.receiver_piece_id.is_some()), "{:?}", listed.iter().map(|j| (&j.receiver_piece_id, &j.issue)).collect::<Vec<_>>());
+    }
+
+    /// A half-round frame of 1200 x 1800 with one column and two rows: the
+    /// head is a half circle of radius 600 about (600, 600).
+    fn half_round() -> Kozijn {
+        let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(600.0);
+        k.add_row(900.0);
+        k
+    }
+
+    /// Hoefijzer: under a half-round head a binnenboog cannot reach the
+    /// jambs; it comes down as two stiles of its own, onto the sill.
+    #[test]
+    fn a_hoefijzer_follows_the_head_and_comes_down_as_two_stiles() {
+        let mut k = half_round();
+        // a plain binnenboog has no room under a half circle
+        assert!(k.set_inner_arch(Some(120.0)).is_err());
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let info = g.inner_arch.as_ref().expect("a hoefijzer");
+        assert!(info.legs);
+        let fw = k.frame.frame_width;
+        let (w, sill) = (info.width_mm, 1800.0 - fw);
+        // three pieces: the left stile, the bent head, the right stile
+        let pieces: Vec<_> = g.curved_divider_timber.iter().collect();
+        assert_eq!(pieces.len(), 3);
+        assert!(pieces.iter().all(|p| !p.vertical && p.source_index == 0 && p.joints_by_drawing));
+        let (left, head, right) = (pieces[0].outline.bounds(), pieces[1].outline.bounds(), pieces[2].outline.bounds());
+        // the stiles stand 120 inside the jambs, on the sill, as wide as the binnenboog
+        assert!((left.x - (fw + 120.0)).abs() < 1e-6 && (left.width - w).abs() < 1e-6, "{left:?}");
+        assert!((right.x + right.width - (1200.0 - fw - 120.0)).abs() < 1e-6 && (right.width - w).abs() < 1e-6);
+        assert!((left.y + left.height - sill).abs() < 1e-6 && (right.y + right.height - sill).abs() < 1e-6);
+        // the head spans them and is bent about the centre of the frame's head
+        assert!((head.x - left.x).abs() < 1e-6 && (head.x + head.width - (right.x + right.width)).abs() < 1e-6);
+        assert!((head.y - (fw + 120.0)).abs() < 1e-6, "its crown 120 under the day line of the head: {head:?}");
+        let arc = pieces[1].arc.as_ref().expect("bent stock");
+        assert!((arc.outer_radius_mm - (600.0 - fw - 120.0)).abs() < 1e-6);
+        assert!((arc.sweep_deg - 180.0).abs() < 1e-6, "half a turn under a half-round head");
+        assert!(pieces[0].arc.is_none() && pieces[2].arc.is_none());
+        // on the cut list: two straight stiles and a bent head
+        let prod = compute_production_data(&k);
+        let cuts: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-TD1")).collect();
+        assert_eq!(cuts.iter().map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TD1.1", "K12-TD1.2", "K12-TD1.3"]);
+        assert!((cuts[0].net_length_mm - left.height).abs() < 1e-6);
+        assert!(cuts[1].arc.is_some() && (cuts[1].net_length_mm - arc.outer_length_mm).abs() < 1e-6);
+        // no joint is claimed and none is reported missing
+        assert!(prod.divider_joints.iter().all(|j| !j.piece_id.starts_with("K12-TD1")));
+    }
+
+    #[test]
+    fn round_a_hoefijzer_lies_one_u_shaped_light_and_inside_it_an_arched_one() {
+        let mut k = half_round();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let w = g.inner_arch.as_ref().unwrap().width_mm;
+        assert_eq!(g.cell_rects.len(), 2);
+        let (round, inside) = (&g.cell_rects[0], &g.cell_rects[1]);
+        assert_eq!((round.missing_glass_panes, inside.missing_glass_panes), (0, 0));
+        let u = round.fit.as_ref().unwrap().contours.as_ref().expect("a shaped light");
+        // the U: round the head and down both jambs, eight sides, two of them bent
+        assert_eq!(u.day.segments.len(), 8);
+        let arcs: Vec<f64> = u
+            .day
+            .segments
+            .iter()
+            .filter_map(|s| match s {
+                crate::curved_contour::Segment::Arc { radius, .. } => Some(*radius),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(arcs.len(), 2);
+        assert!((arcs[0] - (600.0 - fw)).abs() < 1e-6 && (arcs[1] - (600.0 - fw - 120.0)).abs() < 1e-6, "{arcs:?}");
+        let b = u.day.bounds();
+        assert!((b.x - fw).abs() < 1e-6 && (b.width - (1200.0 - 2.0 * fw)).abs() < 1e-6 && (b.y + b.height - (1800.0 - fw)).abs() < 1e-6);
+        // the light inside: under the inner face of the hoefijzer, down to the sill
+        let arched = inside.fit.as_ref().unwrap().contours.as_ref().expect("a shaped light");
+        let ib = arched.day.bounds();
+        let e = fw + 120.0 + w;
+        assert!((ib.x - e).abs() < 1e-6 && (ib.y - e).abs() < 1e-6 && (ib.width - (1200.0 - 2.0 * e)).abs() < 1e-6, "{ib:?}");
+        assert!((ib.y + ib.height - (1800.0 - fw)).abs() < 1e-6);
+        // the two lights and the hoefijzer fill the day
+        let day = g.curved_frame.as_ref().unwrap().day.area();
+        let timber: f64 = g.curved_divider_timber.iter().map(|p| p.outline.area()).sum();
+        let lights = u.day.area() + arched.day.area();
+        assert!((lights + timber - day).abs() < day * 1e-6, "{lights} + {timber} of {day}");
+        // the glass reaches into the rebate all round, also at the feet of the U
+        assert!(u.glass.area() > u.day.area());
+        assert!(u.glass.bounds().y + u.glass.bounds().height > 1800.0 - fw);
+        // on the glass list: one U with its outline, one arched pane
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.glass_list.len(), 2);
+        assert!(prod.glass_list.iter().all(|p| p.cut_contour.is_some() && p.production_ready));
+        assert_eq!(prod.glass_list[0].cut_contour.as_ref().unwrap().segments.len(), 8);
+    }
+
+    #[test]
+    fn a_hoefijzer_asks_for_one_column_and_one_transom_and_room_inside() {
+        let mut k = half_round();
+        assert!(k.set_inner_arch_as(Some(480.0), true).is_err(), "nothing left inside");
+        assert!(k.grid.inner_arch_offset.is_none() && !k.grid.inner_arch_legs);
+        k.add_column(500.0);
+        assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("één kolom"));
+        // saved and read again; a binnenboog without stiles writes no key for them
+        let mut k = half_round();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let json = serde_json::to_value(&k).unwrap();
+        assert_eq!(json["grid"]["innerArchLegs"], true);
+        let again: Kozijn = serde_json::from_value(json).unwrap();
+        assert!(compute_2d_geometry(&again).inner_arch.is_some_and(|a| a.legs));
+        let mut plain = frame();
+        plain.set_inner_arch(Some(150.0)).unwrap();
+        assert!(serde_json::to_value(&plain).unwrap()["grid"].get("innerArchLegs").is_none());
+        // it also stands under a flatter head
+        let mut flat = Kozijn::new("Toog", "K13", 1200.0, 1500.0);
+        flat.frame.shape.shape_type = ShapeType::Arched;
+        flat.frame.shape.arch_height = Some(150.0);
+        flat.add_row(700.0);
+        flat.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&flat);
+        assert_eq!(g.curved_divider_timber.len(), 3);
+        assert_eq!(g.cell_rects.iter().filter(|c| c.fit.is_some()).count(), 2);
+        // taken away, both are gone
+        k.set_inner_arch(None).unwrap();
+        assert!(!k.grid.inner_arch_legs && compute_2d_geometry(&k).inner_arch.is_none());
     }
 
     #[test]

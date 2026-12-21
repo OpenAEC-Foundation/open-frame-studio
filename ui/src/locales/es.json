@@ -351,6 +351,8 @@
   "props.archHeight": "Altura del arco (mm)",
   "props.innerArch": "Arco interior: el travesaño superior sigue el arco",
   "props.innerArchOffset": "Distancia al arco (mm)",
+  "props.innerArchLegs": "Herradura: el arco interior baja hasta el umbral como dos montantes",
+  "props.innerArchLegsNeeds": "Una herradura necesita una columna y un travesaño.",
   "props.innerArchNotMade": "El arco interior no cabe así y se ha dibujado como travesaño recto. Elija una distancia menor.",
   "props.innerArchNeedsTransom": "Añada primero un travesaño al marco; se convierte en el arco interior.",
   "props.leftAngle": "Ángulo izquierdo (°)",

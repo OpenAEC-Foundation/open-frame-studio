@@ -511,10 +511,10 @@ pub fn update_carvings(id: &str, carvings_json: &str) -> Result<String, String> 
 
 /// Sets or takes away the binnenboog of an arched kozijn (#17).
 #[wasm_bindgen]
-pub fn update_inner_arch(id: &str, offset_mm: Option<f64>) -> Result<String, String> {
+pub fn update_inner_arch(id: &str, offset_mm: Option<f64>, legs: Option<bool>) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
-        p.kozijnen[idx].set_inner_arch(offset_mm)?;
+        p.kozijnen[idx].set_inner_arch_as(offset_mm, legs.unwrap_or(false))?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }
