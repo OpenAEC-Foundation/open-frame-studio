@@ -759,6 +759,9 @@
 
   "viewer3d.loading": "3D Ansicht wird geladen...",
   "viewer3d.inspectTenons": "Zapfenverbindungen ansehen",
+  "viewer3d.explode": "Explosionsansicht",
+  "viewer3d.explodeHint": "Bauteile auseinanderschieben, um den Aufbau des Rahmens zu sehen",
+  "viewer3d.explodeReset": "Zusammensetzen",
   "viewer3d.loadError": "Three.js kann nicht geladen werden. Pr\u00fcfen Sie Ihre Internetverbindung.",
   "viewer3d.selectKozijn": "W\u00e4hlen Sie ein Fenster f\u00fcr die 3D Vorschau",
 

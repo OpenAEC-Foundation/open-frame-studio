@@ -656,6 +656,9 @@
 
   "viewer3d.loading": "Ladataan 3D-näkymää...",
   "viewer3d.inspectTenons": "Tarkastele tappiliitoksia",
+  "viewer3d.explode": "Räjäytyskuva",
+  "viewer3d.explodeHint": "Siirrä osat erilleen nähdäksesi karmin rakenteen",
+  "viewer3d.explodeReset": "Kokoa",
   "viewer3d.loadError": "Three.js:n lataus epäonnistui. Tarkista internetyhteys.",
   "viewer3d.selectKozijn": "Valitse ikkuna 3D-esikatselua varten",
 

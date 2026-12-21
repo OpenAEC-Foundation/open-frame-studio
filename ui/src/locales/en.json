@@ -759,6 +759,9 @@
 
   "viewer3d.loading": "Loading 3D viewer...",
   "viewer3d.inspectTenons": "Inspect mortise and tenon joints",
+  "viewer3d.explode": "Exploded view",
+  "viewer3d.explodeHint": "Slide the parts apart to see how the frame is built",
+  "viewer3d.explodeReset": "Assemble",
   "viewer3d.loadError": "Cannot load Three.js. Check your internet connection.",
   "viewer3d.selectKozijn": "Select a frame for 3D preview",
 

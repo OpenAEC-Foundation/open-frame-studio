@@ -890,6 +890,9 @@
 
   "viewer3d.loading": "3D viewer laden...",
   "viewer3d.inspectTenons": "Pen-en-gat bekijken",
+  "viewer3d.explode": "Exploded view",
+  "viewer3d.explodeHint": "Onderdelen uit elkaar schuiven om de opbouw van het kozijn te zien",
+  "viewer3d.explodeReset": "In elkaar",
   "viewer3d.loadError": "Kan Three.js niet laden. Controleer je internetverbinding.",
   "viewer3d.selectKozijn": "Selecteer een kozijn voor 3D preview",
 
