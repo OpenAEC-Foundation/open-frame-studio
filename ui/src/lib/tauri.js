@@ -266,6 +266,9 @@ function wasmCommand(cmd, args) {
       case "update_carvings":
         if (typeof wasm.update_carvings !== "function") throw new Error(tr("app.err.carvingsNewer", "Snijwerk vraagt een nieuwere versie van de app."));
         return J(wasm.update_carvings(args?.id, args?.carvingsJson));
+      case "update_inner_arch":
+        if (typeof wasm.update_inner_arch !== "function") throw new Error(tr("app.err.innerArchNewer", "De binnenboog vraagt een nieuwere versie van de app."));
+        return J(wasm.update_inner_arch(args?.id, args?.offsetMm ?? undefined));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));

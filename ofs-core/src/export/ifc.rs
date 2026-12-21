@@ -565,6 +565,11 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     {
         return Err("IFC-export: ongeldige kozijnmaat of plaatsing".into());
     }
+    // A binnenboog (#17) has no shape in the IFC yet: refuse it instead of
+    // writing a straight transom that is not there.
+    if kozijn.grid.inner_arch_offset.is_some() {
+        return Err("IFC-export: een kozijn met een binnenboog wordt nog niet naar IFC uitgevoerd".into());
+    }
     if kozijn.grid.columns.is_empty()
         || kozijn.grid.rows.is_empty()
         || kozijn.cells.len() != kozijn.grid.columns.len() * kozijn.grid.rows.len()

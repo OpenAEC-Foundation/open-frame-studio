@@ -1477,7 +1477,7 @@ fn curved_divider_cuts(
                 divider_start: Some(member.start.clone()),
                 divider_end: Some(member.end.clone()),
                 quantity: 1,
-                arc: None,
+                arc: member.arc.clone(),
                 profile_side: None,
                 masonry_notches: Vec::new(),
                 tenoning_length_mm: None,

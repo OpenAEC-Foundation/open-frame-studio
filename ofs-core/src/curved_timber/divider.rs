@@ -71,6 +71,10 @@ pub struct CurvedDividerMember {
     pub net_length_mm: f64,
     pub start: DividerEnd,
     pub end: DividerEnd,
+    /// Finished dimensions of a bent divider (a binnenboog, #17); `None` for
+    /// straight stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arc: Option<super::TimberArc>,
 }
 
 /// A single arc can form both ends at the tip of a narrow circular segment.
@@ -174,7 +178,7 @@ fn finish_end(segments: Vec<Segment>, axis: usize, long_point: f64) -> Option<Di
     })
 }
 
-fn member(
+pub(crate) fn member(
     outline: Contour,
     vertical: bool,
     source_index: usize,
@@ -197,6 +201,7 @@ fn member(
         end: finish_end(end, axis, lo + length)?,
         net_length_mm: length,
         outline,
+        arc: None,
     })
 }
 

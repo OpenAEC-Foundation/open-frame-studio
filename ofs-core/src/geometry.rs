@@ -99,6 +99,11 @@ pub struct KozijnGeometry2D {
     /// Finished pieces with the through member retained at each crossing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub curved_divider_timber: Vec<crate::curved_timber::CurvedDividerMember>,
+    /// Binnenboog (#17): set when the first transom runs parallel to the
+    /// head; the distance from the day line of the head to its upper face
+    /// and its face width, in mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inner_arch: Option<InnerArchInfo>,
     /// Face width used to partition the optional free subdivision tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_divider_width: Option<f64>,
@@ -519,7 +524,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     // Dividers + cell rects — from the layout tree when present (cell_index =
     // stable depth-first leaf index, `Buiten` leaves yield no cell), otherwise
     // from the rectangular grid (legacy path, unchanged).
-    let (mut v_dividers, h_dividers, mut cell_rects) = if let Some(lg) = &layout_geom {
+    let (mut v_dividers, mut h_dividers, mut cell_rects) = if let Some(lg) = &layout_geom {
         layout_dividers_and_cells(lg)
     } else {
         // Vertical dividers
@@ -605,13 +610,74 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             .chain(h_dividers.iter().map(|r| shape.window(fw, r)))
             .collect()
     });
+    // Binnenboog (#17): the first transom runs parallel to the head. The
+    // lights above it are ring sectors, those under it see a lower arch, and
+    // the mullions stand under it and, as stubs, between it and the head.
+    let inner_arch = frame_curve.as_ref().and_then(|shape| {
+        let arch = crate::curved_timber::InnerArch::new(kozijn, shape, h_dividers.first()?.height)?;
+        let lowered = arch.lowered(shape)?;
+        // a second transom must lie clear under the binnenboog
+        if h_dividers.get(1).is_some_and(|next| next.y <= arch.foot() + 1.0) {
+            return None;
+        }
+        Some((arch, lowered))
+    });
+    if let Some((arch, lowered)) = &inner_arch {
+        let nv = v_dividers.len();
+        let member = arch.ring(&arch.member_rect());
+        h_dividers[0] = member.bounds();
+        curved_dividers[nv] = member;
+        for (i, v) in v_dividers.iter().enumerate() {
+            let under = Rect2D { y: arch.crown(), height: v.y + v.height - arch.crown(), ..v.clone() };
+            curved_dividers[i] = lowered.window(fw, &under);
+        }
+        for cr in &mut cell_rects {
+            if cr.row == 0 {
+                cr.rect = arch.band_rect(cr.rect.x, cr.rect.width);
+            } else if cr.row == 1 {
+                let bottom = cr.rect.y + cr.rect.height;
+                cr.rect.y = arch.crown();
+                cr.rect.height = bottom - arch.crown();
+            }
+        }
+    }
     let mut curved_divider_timber = crate::curved_timber::divider_members(
         &curved_dividers,
         &v_dividers,
-        &h_dividers,
+        // the binnenboog is no straight transom that cuts the mullions at a level
+        &if inner_arch.is_some() {
+            let mut others = h_dividers.clone();
+            others[0] = Rect2D { x: 0.0, y: -1e9, width: 0.0, height: 0.0 };
+            others
+        } else {
+            h_dividers.clone()
+        },
         layout_geom.as_ref(),
         kozijn.frame.material.is_profile_system(),
     );
+    if let Some((arch, _)) = &inner_arch {
+        // the stub of each mullion between the binnenboog and the head comes first
+        let mut with_stubs = Vec::with_capacity(curved_divider_timber.len() + v_dividers.len());
+        let mut stubbed = vec![false; v_dividers.len()];
+        for mut piece in curved_divider_timber.drain(..) {
+            if piece.vertical {
+                if !stubbed[piece.source_index] {
+                    stubbed[piece.source_index] = true;
+                    let v = &v_dividers[piece.source_index];
+                    with_stubs.extend(crate::curved_timber::divider_member(arch.ring(&arch.band_rect(v.x, v.width)), true, piece.source_index, 0));
+                }
+                piece.piece_index += 1;
+            } else if piece.source_index == 0 {
+                // bent stock is measured along its outer face, as a bent head is
+                let arc = arch.timber_arc();
+                piece.net_length_mm = arc.outer_length_mm;
+                piece.arc = Some(arc);
+            }
+            with_stubs.push(piece);
+        }
+        curved_divider_timber = with_stubs;
+    }
+
     if let Some(curve) = &curved_frame {
         crate::curved_timber::resolve_system_heads(kozijn, &curve.day, &v_dividers, &h_dividers, &mut curved_divider_timber);
     }
@@ -669,7 +735,8 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     }
     for cr in &mut cell_rects {
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
-        let window = curved_window(&cr.rect, cr.row == 0);
+        let under_inner_arch = inner_arch.as_ref().filter(|_| cr.row <= 1);
+        let window = if under_inner_arch.is_some() { cr.rect.clone() } else { curved_window(&cr.rect, cr.row == 0) };
         let mount;
         let article_overlap_limit = cell
             .and_then(|c| c.sash_profile.as_ref())
@@ -683,7 +750,21 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
         if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
-        if let Some(shape) = &frame_curve {
+        if let Some((arch, _)) = under_inner_arch.filter(|_| cr.row == 0) {
+            // a light between the binnenboog and the head: a ring sector
+            let contour = arch.ring(&window);
+            cr.opening_bounds = Some(contour.bounds());
+            cr.opening_contour = Some(contour);
+            for fit in [&mut cr.fit, &mut cr.second_fit] {
+                if fit.as_mut().is_some_and(|f| !arch.band_fit(f)) {
+                    cr.missing_glass_panes += 1;
+                    *fit = None;
+                }
+            }
+            if cr.fit.is_none() {
+                cr.fit = cr.second_fit.take();
+            }
+        } else if let Some(shape) = under_inner_arch.map(|(_, lowered)| lowered).or(frame_curve.as_ref()) {
             let contour = shape.window(fw, &window);
             cr.opening_bounds = Some(contour.bounds());
             let empty = contour.segments.is_empty();
@@ -828,7 +909,10 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             }
         } else {
             // For a day-referenced arch the row chain starts at the crown.
-            let top_h = if is_arched && !rows_from_spring {
+            // With a binnenboog the chain runs down the crown: the head, the
+            // light above the binnenboog, the binnenboog, then the rows under it.
+            let crown_chain = inner_arch.as_ref().map(|(arch, _)| (arch.offset, arch.width, arch.crown()));
+            let top_h = if crown_chain.is_some() || (is_arched && !rows_from_spring) {
                 fw
             } else {
                 top_rect_height
@@ -844,7 +928,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 });
             }
             // Boogpijl (arch rise) for arched frames
-            if rows_from_spring {
+            if rows_from_spring && crown_chain.is_none() {
                 dimensions.push(DimensionLine {
                     x1: right_x1,
                     y1: 0.0,
@@ -856,8 +940,15 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             }
             // Row heights (vakmaten) — displayed sizes (scaled for arched frames)
             for i in 0..num_rows {
-                let cy = row_positions[i];
-                let size = row_display_sizes[i]+if i+1==num_rows{extra}else{0.};
+                let mut cy = row_positions[i];
+                let mut size = row_display_sizes[i]+if i+1==num_rows{extra}else{0.};
+                if let Some((offset, _, crown)) = crown_chain {
+                    if i == 0 {
+                        (cy, size) = (fw, offset);
+                    } else if i == 1 {
+                        (cy, size) = (crown, cy + size - crown);
+                    }
+                }
                 dimensions.push(DimensionLine {
                     x1: right_x1,
                     y1: cy,
@@ -869,7 +960,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 // Divider height (tussendorpel)
                 if i < num_rows - 1 {
                     let dy = cy + size;
-                    let height = row_divider_sizes[i];
+                    let height = crown_chain.filter(|_| i == 0).map_or(row_divider_sizes[i], |(_, width, _)| width);
                     dimensions.push(DimensionLine {
                         x1: right_x1,
                         y1: dy,
@@ -1180,6 +1271,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         hs_study,
         dts,
         carvings: kozijn.carving_lines(&frame_rects, &curved_timber),
+        inner_arch: inner_arch.as_ref().map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width }),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,
@@ -1245,6 +1337,14 @@ fn sash_overlap_limit(
         rail_side(d) && d.x < window.x + window.width && d.x + d.width > window.x
     }).map(|d| d.height / 2.);
     vertical.chain(horizontal).fold(frame_width, f64::min)
+}
+
+/// The binnenboog of a kozijn as the geometry made it (#17).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InnerArchInfo {
+    pub offset_mm: f64,
+    pub width_mm: f64,
 }
 
 /// Map the free-subdivision layout geometry onto renderable dividers + cells.
