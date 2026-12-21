@@ -272,6 +272,27 @@ function createProfileEditorStore() {
       });
     },
 
+    /**
+     * Turn the section a quarter, clockwise on the screen or the other way
+     * round: width and depth change places. For a drawing that came in lying on its side (#23).
+     * The joint planes are depths of the old section and do not turn along.
+     */
+    rotate90(counterclockwise = false) {
+      const s = get({ subscribe });
+      if (!s.vertices.length) return false;
+      pushUndo();
+      update((s) => {
+        const { minX, maxX, minY, maxY } = boundsOf(s.vertices);
+        const turn = counterclockwise
+          ? (x, y) => [roundMm(y - minY), roundMm(maxX - x)]
+          : (x, y) => [roundMm(maxY - y), roundMm(x - minX)];
+        const verts = s.vertices.map((v) => { const [x, y] = turn(v.x, v.y); return { ...v, x, y }; });
+        const walls = (s.innerWalls || []).map((poly) => poly.map(([x, y]) => turn(x, y)));
+        return { ...s, vertices: verts, innerWalls: walls, profile: withPlanes(byHand(s.profile), []), selectedVertex: -1, isDirty: true };
+      });
+      return true;
+    },
+
     /** Add a joint plane at depth `y`, by default halfway the deepest gap. */
     addJointPlane(y) {
       const s = get({ subscribe });

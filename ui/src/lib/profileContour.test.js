@@ -62,3 +62,43 @@ test("hand-edited and imported outlines survive updates to their rebate descript
   assert.equal(profileEditor.getExportData().glazingRebate, 39);
   assert.equal(profileEditor.getExportData().sponning, null);
 });
+
+test("a quarter turn swaps width and depth, keeps the shape and comes round in four (#23)", () => {
+  profileEditor.newProfile();
+  // a drawing that came in lying on its side: 175 wide and 52 deep, with one rounded corner and an inner wall
+  profileEditor.loadProfile({
+    width: 175, depth: 52, material: "wood",
+    crossSection: [[0, 0], [175, 0], [175, 52], [40, 52], [40, 30], [0, 30]],
+    outline: [[0, 0, 0], [175, 0, 0], [175, 52, 4], [40, 52, 0], [40, 30, 0], [0, 30, 0]],
+    innerWalls: [[[10, 5], [20, 5], [20, 15]]],
+    jointPlanes: [20],
+  });
+  const before = profileEditor.getExportData();
+  assert.equal(profileEditor.rotate90(), true);
+  const turned = profileEditor.getExportData();
+  assert.deepEqual([turned.width, turned.depth], [52, 175]);
+  // the first corner (0,0) lands at the far side of the new width; radii stay with their corners
+  assert.deepEqual(turned.outline, [[52, 0, 0], [52, 175, 0], [0, 175, 4], [0, 40, 0], [22, 40, 0], [22, 0, 0]]);
+  assert.deepEqual(turned.innerWalls, [[[47, 10], [47, 20], [37, 20]]]);
+  // the planes were depths of the old section
+  assert.equal(turned.jointPlanes, undefined);
+  // same area, same direction of travel
+  const area = (pts) => pts.reduce((sum, [x, y], i) => { const [u, v] = pts[(i + 1) % pts.length]; return sum + x * v - u * y; }, 0) / 2;
+  const corners = (p) => p.outline.map(([x, y]) => [x, y]);
+  assert.equal(area(corners(turned)), area(corners(before)));
+  // undo gives the lying section back, planes and all
+  profileEditor.undo();
+  assert.deepEqual(profileEditor.getExportData().outline, before.outline);
+  assert.deepEqual(profileEditor.getExportData().jointPlanes, [20]);
+  // the other way round undoes a quarter, and is its own direction
+  profileEditor.rotate90();
+  profileEditor.rotate90(true);
+  assert.deepEqual(profileEditor.getExportData().outline, before.outline);
+  profileEditor.rotate90(true);
+  assert.deepEqual(profileEditor.getExportData().outline, [[0, 175, 0], [0, 0, 0], [52, 0, 4], [52, 135, 0], [30, 135, 0], [30, 175, 0]]);
+  profileEditor.rotate90();
+  // four quarters are a full turn
+  for (let i = 0; i < 4; i++) profileEditor.rotate90();
+  assert.deepEqual(profileEditor.getExportData().outline, before.outline);
+  assert.deepEqual(profileEditor.getExportData().innerWalls, before.innerWalls);
+});

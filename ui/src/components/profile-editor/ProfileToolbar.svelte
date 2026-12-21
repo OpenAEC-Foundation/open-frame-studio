@@ -72,6 +72,20 @@
         <polyline points="8 17 12 21 16 17"/>
       </svg>
     </button>
+    <button class="tool-btn" onclick={() => profileEditor.rotate90(true)}
+      title={$_("profileEditor.rotateCcw")} aria-label={$_("profileEditor.rotateCcw")}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 12a8 8 0 1 0 3-6.2"/>
+        <polyline points="4 3 4 8 9 8"/>
+      </svg>
+    </button>
+    <button class="tool-btn" onclick={() => profileEditor.rotate90()}
+      title={$_("profileEditor.rotateCw")} aria-label={$_("profileEditor.rotateCw")}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M20 12a8 8 0 1 1-3-6.2"/>
+        <polyline points="20 3 20 8 15 8"/>
+      </svg>
+    </button>
   </div>
 
   <div class="separator"></div>
