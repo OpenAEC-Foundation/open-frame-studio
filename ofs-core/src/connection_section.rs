@@ -144,110 +144,6 @@ pub fn text(lang: Lang, key: &str) -> &'static str {
     TEXTS.iter().find(|(k, _)| *k == key).map_or("?", |(_, values)| values[lang.index()])
 }
 
-/// The text for a PDF that is set in a built-in font. Only ASCII reaches the
-/// page whole (see [`builtin_text`]), so German writes its umlauts out the way
-/// German does (ä as ae, ß as ss) and every other letter loses its mark.
-pub fn for_builtin_font(lang: Lang, s: &str) -> String {
-    if lang != Lang::De {
-        return builtin_text(s);
-    }
-    let mut out = String::with_capacity(s.len() + 4);
-    for c in s.chars() {
-        match c {
-            'ä' => out.push_str("ae"),
-            'ö' => out.push_str("oe"),
-            'ü' => out.push_str("ue"),
-            'Ä' => out.push_str("Ae"),
-            'Ö' => out.push_str("Oe"),
-            'Ü' => out.push_str("Ue"),
-            other => out.push(other),
-        }
-    }
-    builtin_text(&out)
-}
-
-/// A text as a built-in PDF font can show it. The PDF library writes a
-/// character outside ASCII as the bytes of its UTF-8, which the page shows as
-/// two wrong letters ("René" as "RenÃ©", "×" as "Ã—"). So a letter with a mark
-/// becomes the letter, a sign becomes what is typed for it, and what has no
-/// plain form becomes a question mark.
-pub fn builtin_text(s: &str) -> String {
-    if s.is_ascii() {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if c.is_ascii() {
-            out.push(c);
-            continue;
-        }
-        let plain: &str = match c {
-            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => "a",
-            'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => "A",
-            'ç' | 'ć' | 'č' => "c",
-            'Ç' | 'Ć' | 'Č' => "C",
-            'ď' | 'đ' => "d",
-            'Ď' | 'Đ' => "D",
-            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' | 'ě' => "e",
-            'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ė' | 'Ę' | 'Ě' => "E",
-            'ğ' => "g",
-            'Ğ' => "G",
-            'ì' | 'í' | 'î' | 'ï' | 'ī' | 'į' | 'ı' => "i",
-            'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' | 'Į' | 'İ' => "I",
-            'ł' | 'ľ' | 'ĺ' => "l",
-            'Ł' | 'Ľ' | 'Ĺ' => "L",
-            'ñ' | 'ń' | 'ň' => "n",
-            'Ñ' | 'Ń' | 'Ň' => "N",
-            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ő' => "o",
-            'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' | 'Ő' => "O",
-            'ŕ' | 'ř' => "r",
-            'Ŕ' | 'Ř' => "R",
-            'ś' | 'š' | 'ş' | 'ș' => "s",
-            'Ś' | 'Š' | 'Ş' | 'Ș' => "S",
-            'ť' | 'ț' | 'ţ' => "t",
-            'Ť' | 'Ț' | 'Ţ' => "T",
-            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' | 'ų' => "u",
-            'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ū' | 'Ů' | 'Ű' | 'Ų' => "U",
-            'ý' | 'ÿ' => "y",
-            'Ý' | 'Ÿ' => "Y",
-            'ź' | 'ż' | 'ž' => "z",
-            'Ź' | 'Ż' | 'Ž' => "Z",
-            'ß' => "ss",
-            'æ' => "ae",
-            'Æ' => "AE",
-            'œ' => "oe",
-            'Œ' => "OE",
-            'ĳ' => "ij",
-            'Ĳ' => "IJ",
-            '×' => "x",
-            '÷' => "/",
-            '–' | '—' | '−' | '‐' | '‑' => "-",
-            '‘' | '’' | '‚' | '′' => "'",
-            '“' | '”' | '„' | '″' => "\"",
-            '…' => "...",
-            '€' => "EUR",
-            '°' => " gr.",
-            '²' => "2",
-            '³' => "3",
-            '½' => "1/2",
-            '¼' => "1/4",
-            '¾' => "3/4",
-            '±' => "+/-",
-            'µ' => "u",
-            '·' | '•' => "-",
-            '→' => "->",
-            '←' => "<-",
-            '≤' => "<=",
-            '≥' => ">=",
-            '≈' => "~",
-            '\u{a0}' | '\u{2009}' | '\u{202f}' => " ",
-            _ => "?",
-        };
-        out.push_str(plain);
-    }
-    out
-}
-
 fn carrier_key(kind: CarrierKind) -> &'static str {
     match kind {
         CarrierKind::Spouwlat => "carrier.spouwlat",
@@ -1330,7 +1226,7 @@ mod tests {
     }
 
     #[test]
-    fn every_text_is_in_all_four_languages_and_the_turkish_one_fits_a_builtin_font() {
+    fn every_text_is_in_all_four_languages_and_the_pdf_font_has_their_letters() {
         for (key, values) in TEXTS {
             assert!(values.iter().all(|v| !v.trim().is_empty()), "{key}");
         }
@@ -1338,21 +1234,12 @@ mod tests {
         for (key, values) in TEXTS.iter().filter(|(_, v)| v[0] == v[1]) {
             assert!(["water.epdm", "water.pvc", "seal.tape"].contains(key), "{key} reads the same in Dutch and English: {values:?}");
         }
-        for (_, values) in TEXTS {
-            let flat = for_builtin_font(Lang::Tr, values[3]);
-            assert!(flat.chars().all(|c| (c as u32) < 0x100), "{flat}");
-        }
-        assert_eq!(for_builtin_font(Lang::Tr, "Şekil ığ İ"), "Sekil ig I");
-        assert_eq!(for_builtin_font(Lang::De, "Dämmung außen, Türblatt Öl"), "Daemmung aussen, Tuerblatt Oel");
-        // what the built-in font cannot show whole is written plainly, never as two wrong letters
-        assert_eq!(builtin_text("Spouwlat 38 × 100, René – geïsoleerd, € 12,50 m²"), "Spouwlat 38 x 100, Rene - geisoleerd, EUR 12,50 m2");
-        assert_eq!(builtin_text("iç çıta üstte, Määttä, 漢"), "ic cita ustte, Maatta, ?");
-        assert_eq!(builtin_text("gewoon 67x114 mm"), "gewoon 67x114 mm");
-        // every text of every language comes out in ASCII
+        // the languages are written with their own letters, and the font of the PDF has every one of them
+        assert!(TEXTS.iter().any(|(_, v)| v[2].contains('ä')) && TEXTS.iter().any(|(_, v)| v[3].contains('ı')));
+        #[cfg(feature = "export")]
         for (key, values) in TEXTS {
-            for (value, lang) in values.iter().zip([Lang::Nl, Lang::En, Lang::De, Lang::Tr]) {
-                let flat = for_builtin_font(lang, value);
-                assert!(flat.is_ascii() && !flat.contains('?'), "{key}: {flat}");
+            for value in values {
+                assert_eq!(crate::export::pdf_font::shown(value), *value, "{key}");
             }
         }
         assert_eq!(text(Lang::En, "pdf.title"), "Connection to the wall");
