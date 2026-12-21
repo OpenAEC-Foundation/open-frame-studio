@@ -2327,8 +2327,9 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 // Glasdelende roeden (#17) divide the glass into panes. A grid
                 // in a rectangular light gives rectangles: each pane keeps
                 // the rebate the whole pane had. Any other pattern or light
-                // gives shapes that are not worked out: the whole pane stays
-                // on the list, and the list says so.
+                // gives shaped panes, each with its outline. Where the bars
+                // do not divide the light (lines that end in the open), the
+                // whole pane stays on the list, and the list says so.
                 let dividing = kozijn.roeden_of(cr).filter(|r| r.kind == crate::roeden::RoedeKind::Dividing && !cr.roeden.is_empty());
                 let panes = dividing.filter(|_| outline.is_none()).and_then(|r| r.panes(&fit.day));
                 if let Some(panes) = panes {
@@ -2357,6 +2358,33 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                             cut_contour: None,
                         });
                     }
+                } else if let Some(shaped) = dividing.and_then(|r| {
+                    // how far the glass reaches beyond the day into the rebate
+                    let cover = fit.contours.as_ref().map_or((w - fit.day.width) / 2.0, |c| c.rebate_height - c.edge_clearance);
+                    r.divided_panes(&fit.day, fit.contours.as_ref().map(|c| &c.day), cover)
+                }) {
+                    for (i, pane) in shaped.iter().enumerate() {
+                        let outline = Contour {
+                            segments: (0..pane.len())
+                                .map(|k| Segment::Line { from: pane[k], to: pane[(k + 1) % pane.len()] })
+                                .collect(),
+                        };
+                        let bounds = outline.bounds();
+                        glass_list.push(GlassListItem {
+                            piece_id: format!("{piece_id}.{}", i + 1),
+                            cell_index: cr.cell_index,
+                            glass_type: glazing.glass_type.clone(),
+                            width_mm: bounds.width,
+                            height_mm: bounds.height,
+                            thickness_mm: glazing.thickness_mm,
+                            ug_value: glazing.ug_value,
+                            area_m2: outline.area() / 1_000_000.0,
+                            quantity: 1,
+                            production_ready: production_issue.is_none(),
+                            production_issue: production_issue.clone(),
+                            cut_contour: piece_cut_contour(&outline),
+                        });
+                    }
                 } else {
                     glass_list.push(GlassListItem {
                         piece_id: piece_id.clone(),
@@ -2370,7 +2398,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         quantity: 1,
                         production_ready: production_issue.is_none(),
                         production_issue: production_issue.clone().or_else(|| {
-                            dividing.map(|_| "Glasdelende roeden: de ruiten van dit patroon zijn niet uitgerekend; dit is de maat van het hele vak.".to_string())
+                            dividing.map(|_| "Glasdelende roeden: de roeden verdelen dit vak niet in ruiten; dit is de maat van het hele vak.".to_string())
                         }),
                         cut_contour: outline.and_then(piece_cut_contour),
                     });
@@ -2974,12 +3002,48 @@ mod tests {
         assert!((across - day.width).abs() < 1e-6);
         assert!(panes.iter().all(|p| p.production_issue.is_none() && p.cut_contour.is_none()));
 
-        // a fan gives shapes that are not worked out: the whole pane stays, and the list says so
-        k.set_cell_roeden(0, r#"{"pattern":"fan","kind":"dividing","rays":3,"rings":1}"#).unwrap();
+        // a fan of three rays and a ring: four panes outside the ring and four inside it,
+        // each with its outline
+        k.set_cell_roeden(0, r#"{"pattern":"fan","kind":"dividing","rays":3,"rings":1,"widthMm":30}"#).unwrap();
         let fan = compute_production_data(&k).glass_list;
-        assert_eq!(fan.len(), 1);
-        assert_eq!((fan[0].width_mm, fan[0].production_ready), (whole[0].width_mm, true));
-        assert!(fan[0].production_issue.as_deref().unwrap().contains("Glasdelende roeden"));
+        assert_eq!(fan.len(), 8, "{:?}", fan.iter().map(|p| (&p.piece_id, p.width_mm.round(), p.height_mm.round())).collect::<Vec<_>>());
+        assert!(fan.iter().all(|p| p.cut_contour.is_some() && p.production_issue.is_none() && p.quantity == 1));
+        assert_eq!(fan[0].piece_id, format!("{}.1", whole[0].piece_id));
+        // together they are the glass of the whole light less what the bars take
+        let whole_m2 = whole[0].area_m2;
+        let together: f64 = fan.iter().map(|p| p.area_m2).sum();
+        assert!(together < whole_m2 && together > whole_m2 * 0.8, "{together} of {whole_m2}");
+        // every pane lies within the glass of the whole light
+        assert!(fan.iter().all(|p| p.width_mm <= whole[0].width_mm + 1e-6 && p.height_mm <= whole[0].height_mm + 1e-6));
+
+        // two crossing lines of the user's own: four panes
+        k.set_cell_roeden(0, r#"{"pattern":"free","kind":"dividing","widthMm":30,"lines":[[[0,0],[1,1]],[[0,1],[1,0]]]}"#).unwrap();
+        let crossed = compute_production_data(&k).glass_list;
+        assert_eq!(crossed.len(), 4);
+        // each a triangle: three sides
+        assert!(crossed.iter().all(|p| p.cut_contour.as_ref().is_some_and(|c| c.segments.len() == 3)));
+        let cross_area: f64 = crossed.iter().map(|p| p.area_m2).sum();
+        assert!(cross_area < whole_m2 && cross_area > whole_m2 * 0.85, "{cross_area} of {whole_m2}");
+
+        // a line that ends in the open divides nothing: the whole pane stays, and the list says so
+        k.set_cell_roeden(0, r#"{"pattern":"free","kind":"dividing","lines":[[[0.2,0.5],[0.8,0.5]]]}"#).unwrap();
+        let open = compute_production_data(&k).glass_list;
+        assert_eq!(open.len(), 1);
+        assert_eq!((open[0].width_mm, open[0].production_ready), (whole[0].width_mm, true));
+        assert!(open[0].production_issue.as_deref().unwrap().contains("Glasdelende roeden"));
+
+        // under an arch a grid gives shaped panes too: the upper two follow the head
+        let mut arched = Kozijn::new("Boog", "K06", 1000.0, 1400.0);
+        arched.frame.shape.shape_type = crate::kozijn::ShapeType::Arched;
+        arched.frame.shape.arch_height = Some(200.0);
+        let light = compute_production_data(&arched).glass_list[0].area_m2;
+        arched.set_cell_roeden(0, r#"{"pattern":"grid","kind":"dividing","vertical":1,"horizontal":1,"widthMm":30}"#).unwrap();
+        let under = compute_production_data(&arched).glass_list;
+        assert_eq!(under.len(), 4);
+        let shaped = under.iter().filter(|p| p.cut_contour.is_some()).count();
+        assert_eq!(shaped, 2, "the two under the head are shaped, the two on the sill are rectangles");
+        let sum: f64 = under.iter().map(|p| p.area_m2).sum();
+        assert!(sum < light && sum > light * 0.9, "{sum} of {light}");
     }
 
     /// Ornamental parts (#17) are parts of their own: each comes in its own

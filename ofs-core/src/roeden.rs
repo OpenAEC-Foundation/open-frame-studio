@@ -119,6 +119,20 @@ impl Roeden {
         if outline.len() < 3 {
             return Vec::new();
         }
+        self.runs(day)
+            .into_iter()
+            .flat_map(|(run, curved)| clipped(&run, &outline).into_iter().map(move |points| (points, curved)))
+            .filter_map(|(points, curved)| {
+                let length_mm: f64 = points.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum();
+                (length_mm >= MIN_BAR).then_some(RoedeBar { points, length_mm, curved })
+            })
+            .collect()
+    }
+
+    /// The centre lines of the pattern in the box of a daylight opening, as
+    /// they are drawn before the edge of the opening cuts them off, and
+    /// whether each is bent.
+    fn runs(&self, day: &Rect2D) -> Vec<(Vec<[f64; 2]>, bool)> {
         let (left, top, right, bottom) = (day.x, day.y, day.x + day.width, day.y + day.height);
         let mut runs: Vec<(Vec<[f64; 2]>, bool)> = Vec::new();
         match self.pattern {
@@ -162,14 +176,246 @@ impl Roeden {
                 }
             }
         }
-        runs.into_iter()
-            .flat_map(|(run, curved)| clipped(&run, &outline).into_iter().map(move |points| (points, curved)))
-            .filter_map(|(points, curved)| {
-                let length_mm: f64 = points.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum();
-                (length_mm >= MIN_BAR).then_some(RoedeBar { points, length_mm, curved })
-            })
-            .collect()
+        runs
     }
+
+    /// The glass of the panes that true bars divide a daylight opening into,
+    /// for any pattern and any opening: `day` is its box and `edge` its
+    /// outline where that is not the box itself. Each pane is the outline of
+    /// its glass: `rebate` beyond the edge of the opening, and beyond the
+    /// side of a bar as far as the bar leaves it (half its width less the
+    /// rebate inside the pane's own edge). `None` where the bars are not
+    /// glasdelend or do not divide the opening into at least two panes.
+    pub fn divided_panes(&self, day: &Rect2D, edge: Option<&Contour>, rebate: f64) -> Option<Vec<Vec<[f64; 2]>>> {
+        if self.kind != RoedeKind::Dividing || self.check().is_err() || !(day.width > 0.0 && day.height > 0.0) {
+            return None;
+        }
+        let outline = match edge {
+            Some(contour) => polygon_of(contour),
+            None => vec![
+                [day.x, day.y],
+                [day.x + day.width, day.y],
+                [day.x + day.width, day.y + day.height],
+                [day.x, day.y + day.height],
+            ],
+        };
+        if outline.len() < 3 {
+            return None;
+        }
+        let mut segments: Vec<([f64; 2], [f64; 2], bool)> = Vec::new();
+        for i in 0..outline.len() {
+            segments.push((outline[i], outline[(i + 1) % outline.len()], true));
+        }
+        for (run, _) in self.runs(day) {
+            for pair in run.windows(2) {
+                segments.push((pair[0], pair[1], false));
+            }
+        }
+        let inward = self.width_mm / 2.0 - rebate;
+        let panes: Vec<Vec<[f64; 2]>> = planar_faces(&segments)
+            .into_iter()
+            .filter(|face| face_inside(face, &outline))
+            .filter_map(|face| offset_face(&face, rebate, inward))
+            .filter(|pane| polygon_area(pane) >= MIN_PANE_MM2)
+            .collect();
+        (panes.len() >= 2).then_some(panes)
+    }
+}
+
+/// A pane smaller than this is no pane: a sliver between bars, in mm2.
+const MIN_PANE_MM2: f64 = 400.0;
+/// Points closer than this are one point, in mm.
+const SNAP: f64 = 0.01;
+
+fn polygon_area(points: &[[f64; 2]]) -> f64 {
+    signed_area(points).abs()
+}
+
+fn signed_area(points: &[[f64; 2]]) -> f64 {
+    let n = points.len();
+    (0..n).map(|i| points[i][0] * points[(i + 1) % n][1] - points[(i + 1) % n][0] * points[i][1]).sum::<f64>() / 2.0
+}
+
+/// A face of the drawing: its corners in order, each with whether the edge
+/// that leaves it lies on the edge of the opening (else on a bar).
+type Face = Vec<([f64; 2], bool)>;
+
+/// The closed faces that `segments` (from, to, on the edge of the opening)
+/// divide the plane into. Lines that end in the open, enclosing nothing, are
+/// left out; the unbounded face around everything is not a face.
+fn planar_faces(segments: &[([f64; 2], [f64; 2], bool)]) -> Vec<Face> {
+    // every segment cut where another crosses or touches it
+    let mut cuts: Vec<Vec<f64>> = vec![vec![0.0, 1.0]; segments.len()];
+    for i in 0..segments.len() {
+        for j in (i + 1)..segments.len() {
+            let (a, b, _) = segments[i];
+            let (c, d, _) = segments[j];
+            let (r, q) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]);
+            let cross = r[0] * q[1] - r[1] * q[0];
+            let (len_r, len_q) = (r[0].hypot(r[1]), q[0].hypot(q[1]));
+            if len_r < SNAP || len_q < SNAP || cross.abs() < 1e-9 * len_r * len_q {
+                continue;
+            }
+            let w = [c[0] - a[0], c[1] - a[1]];
+            let t = (w[0] * q[1] - w[1] * q[0]) / cross;
+            let u = (w[0] * r[1] - w[1] * r[0]) / cross;
+            let (slack_t, slack_u) = (SNAP / len_r, SNAP / len_q);
+            if t >= -slack_t && t <= 1.0 + slack_t && u >= -slack_u && u <= 1.0 + slack_u {
+                cuts[i].push(t.clamp(0.0, 1.0));
+                cuts[j].push(u.clamp(0.0, 1.0));
+            }
+        }
+    }
+    // the pieces between the cuts, between points snapped together
+    let mut nodes: Vec<[f64; 2]> = Vec::new();
+    let mut index = std::collections::HashMap::<(i64, i64), usize>::new();
+    let mut node = |p: [f64; 2]| {
+        let key = ((p[0] / SNAP).round() as i64, (p[1] / SNAP).round() as i64);
+        *index.entry(key).or_insert_with(|| {
+            nodes.push(p);
+            nodes.len() - 1
+        })
+    };
+    let mut edges = std::collections::BTreeMap::<(usize, usize), bool>::new();
+    for (i, (a, b, on_edge)) in segments.iter().enumerate() {
+        let mut at = cuts[i].clone();
+        at.sort_by(f64::total_cmp);
+        for pair in at.windows(2) {
+            if pair[1] - pair[0] <= 0.0 {
+                continue;
+            }
+            let point = |t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let (u, v) = (node(point(pair[0])), node(point(pair[1])));
+            if u != v {
+                *edges.entry((u.min(v), u.max(v))).or_insert(false) |= *on_edge;
+            }
+        }
+    }
+    // take away what ends in the open
+    loop {
+        let mut degree = vec![0usize; nodes.len()];
+        for (u, v) in edges.keys() {
+            degree[*u] += 1;
+            degree[*v] += 1;
+        }
+        let before = edges.len();
+        edges.retain(|(u, v), _| degree[*u] > 1 && degree[*v] > 1);
+        if edges.len() == before {
+            break;
+        }
+    }
+    // around every point its neighbours by direction; a face is walked by
+    // always taking the next edge round the point it arrives at
+    let mut around: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+    for (u, v) in edges.keys() {
+        around[*u].push(*v);
+        around[*v].push(*u);
+    }
+    for (u, list) in around.iter_mut().enumerate() {
+        let from = nodes[u];
+        list.sort_by(|a, b| {
+            let angle = |n: &usize| (nodes[*n][1] - from[1]).atan2(nodes[*n][0] - from[0]);
+            angle(a).total_cmp(&angle(b))
+        });
+    }
+    let mut walked = std::collections::HashSet::<(usize, usize)>::new();
+    let mut faces: Vec<(Face, f64)> = Vec::new();
+    for (&(a, b), _) in &edges {
+        for (start, second) in [(a, b), (b, a)] {
+            if walked.contains(&(start, second)) {
+                continue;
+            }
+            let mut face: Face = Vec::new();
+            let (mut u, mut v) = (start, second);
+            loop {
+                walked.insert((u, v));
+                face.push((nodes[u], edges[&(u.min(v), u.max(v))]));
+                let list = &around[v];
+                let Some(at) = list.iter().position(|n| *n == u) else { break };
+                let next = list[(at + list.len() - 1) % list.len()];
+                (u, v) = (v, next);
+                if (u, v) == (start, second) || face.len() > 4 * edges.len() + 4 {
+                    break;
+                }
+            }
+            let points: Vec<[f64; 2]> = face.iter().map(|(p, _)| *p).collect();
+            let area = signed_area(&points);
+            if face.len() >= 3 && area.abs() > 0.0 {
+                faces.push((face, area));
+            }
+        }
+    }
+    // walked this way the closed faces all turn one way and the unbounded
+    // face the other: it is the one whose turn is in the minority
+    let positive = faces.iter().filter(|(_, area)| *area > 0.0).count();
+    let keep_positive = positive * 2 > faces.len();
+    faces.into_iter().filter(|(_, area)| (*area > 0.0) == keep_positive).map(|(face, _)| face).collect()
+}
+
+/// A point just inside `face`, beside the middle of its first edge.
+fn point_in_face(face: &Face) -> [f64; 2] {
+    let points: Vec<[f64; 2]> = face.iter().map(|(p, _)| *p).collect();
+    let (a, b) = (points[0], points[1 % points.len()]);
+    let length = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-9);
+    let normal = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+    let middle = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    let beside = |sign: f64| [middle[0] + sign * 0.05 * normal[0], middle[1] + sign * 0.05 * normal[1]];
+    if inside(beside(1.0), &points) { beside(1.0) } else { beside(-1.0) }
+}
+
+fn face_inside(face: &Face, outline: &[[f64; 2]]) -> bool {
+    inside(point_in_face(face), outline)
+}
+
+/// The glass of a pane from its face: every edge on the edge of the opening
+/// moves `outward` (into the rebate), every edge on a bar moves `inward` (to
+/// the side of the bar, less its rebate; a negative `inward` moves it out).
+/// `None` where nothing is left.
+fn offset_face(face: &Face, outward: f64, inward: f64) -> Option<Vec<[f64; 2]>> {
+    // straight on, two edges of one kind are one edge
+    let mut corners: Face = Vec::new();
+    let n = face.len();
+    for i in 0..n {
+        let (prev, here, next) = (face[(i + n - 1) % n], face[i], face[(i + 1) % n]);
+        let (d0, d1) = ([here.0[0] - prev.0[0], here.0[1] - prev.0[1]], [next.0[0] - here.0[0], next.0[1] - here.0[1]]);
+        let (l0, l1) = (d0[0].hypot(d0[1]), d1[0].hypot(d1[1]));
+        let straight = l0 > 0.0 && l1 > 0.0 && (d0[0] * d1[1] - d0[1] * d1[0]).abs() < 1e-7 * l0 * l1 && d0[0] * d1[0] + d0[1] * d1[1] > 0.0;
+        if !(straight && prev.1 == here.1) {
+            corners.push(here);
+        }
+    }
+    if corners.len() < 3 {
+        return None;
+    }
+    let points: Vec<[f64; 2]> = corners.iter().map(|(p, _)| *p).collect();
+    // the side of each edge the pane lies on
+    let side = if signed_area(&points) > 0.0 { 1.0 } else { -1.0 };
+    let n = corners.len();
+    // each edge as a point on its moved line and its direction
+    let lines: Vec<([f64; 2], [f64; 2])> = (0..n)
+        .map(|i| {
+            let (a, b) = (points[i], points[(i + 1) % n]);
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-9);
+            let direction = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+            // into the pane: to the left of the walk where the area is positive
+            let into = [-direction[1] * side, direction[0] * side];
+            let by = if corners[i].1 { -outward } else { inward };
+            ([a[0] + into[0] * by, a[1] + into[1] * by], direction)
+        })
+        .collect();
+    let pane: Vec<[f64; 2]> = (0..n)
+        .map(|i| {
+            let ((p, r), (q, s)) = (lines[(i + n - 1) % n], lines[i]);
+            let cross = r[0] * s[1] - r[1] * s[0];
+            if cross.abs() < 1e-7 {
+                return q;
+            }
+            let t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / cross;
+            [p[0] + r[0] * t, p[1] + r[1] * t]
+        })
+        .collect();
+    // moved inward past itself, a pane turns inside out: then it is gone
+    (signed_area(&pane) * side > 0.0).then_some(pane)
 }
 
 impl Roeden {
