@@ -200,9 +200,9 @@
     <div class="table-container">
       <table>
         <colgroup>
-          <col style="width:4%"><col style="width:7%"><col style="width:10%"><col style="width:9%">
-          <col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%">
-          <col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:10%">
+          <col style="width:4%"><col style="width:7%"><col style="width:9%"><col style="width:8%">
+          <col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%">
+          <col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:7%"><col style="width:9%">
         </colgroup>
         <thead><tr>
           <th></th>
@@ -214,6 +214,7 @@
           <th class="num">{$_('calculation.rubber')}</th>
           <th class="num">{$_('calculation.panels')}</th>
           <th class="num">{$_('calculation.surface')}</th>
+          <th class="num">{$_('calculation.ornament')}</th>
           <th class="num">{$_('calculation.labor')}</th>
           <th class="num">{$_('calculation.hours')}</th>
           <th class="num">{$_('calculation.total')}</th>
@@ -237,13 +238,14 @@
               <td class="num">&euro; {est.gasketCost.toFixed(2)}</td>
               <td class="num">&euro; {est.panelCost.toFixed(2)}</td>
               <td class="num">&euro; {est.surfaceTreatmentCost.toFixed(2)}</td>
+              <td class="num">&euro; {(est.ornamentCost || 0).toFixed(2)}</td>
               <td class="num">&euro; {est.laborCost.toFixed(2)}</td>
               <td class="num">{est.laborHours.toFixed(1)}</td>
               <td class="num total">&euro; {est.totalCost.toFixed(2)}</td>
             </tr>
             {#if expandedIndex === i}
               <tr class="detail-row">
-                <td colspan="12">
+                <td colspan="13">
                   {#if detailLoading}
                     <p class="hint">{$_('calculation.loadingDetail')}</p>
                   {:else if detailEstimate}
@@ -293,6 +295,7 @@
             <td class="num">&euro; {estimates.reduce((s, e) => s + e.gasketCost, 0).toFixed(2)}</td>
             <td class="num">&euro; {estimates.reduce((s, e) => s + e.panelCost, 0).toFixed(2)}</td>
             <td class="num">&euro; {estimates.reduce((s, e) => s + e.surfaceTreatmentCost, 0).toFixed(2)}</td>
+            <td class="num">&euro; {estimates.reduce((s, e) => s + (e.ornamentCost || 0), 0).toFixed(2)}</td>
             <td class="num">&euro; {estimates.reduce((s, e) => s + e.laborCost, 0).toFixed(2)}</td>
             <td class="num">{totalLabor.toFixed(1)}</td>
             <td class="num total">&euro; {grandTotal.toFixed(2)}</td>
