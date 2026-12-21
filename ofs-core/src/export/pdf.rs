@@ -4,6 +4,7 @@
 
 use printpdf::*;
 
+use super::pdf_font;
 use crate::kozijn::{Kozijn, Material, PanelType, Project, WoodType};
 use crate::production::ProductionData;
 mod workshop_dimensions;
@@ -24,8 +25,8 @@ fn col(c: (f32, f32, f32)) -> Color {
     Color::Rgb(Rgb { r: c.0, g: c.1, b: c.2, icc_profile: None })
 }
 
-fn font() -> PdfFontHandle { PdfFontHandle::Builtin(BuiltinFont::Helvetica) }
-fn font_bold() -> PdfFontHandle { PdfFontHandle::Builtin(BuiltinFont::HelveticaBold) }
+fn font() -> PdfFontHandle { pdf_font::regular() }
+fn font_bold() -> PdfFontHandle { pdf_font::bold() }
 
 fn text_ops(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, f32)) -> Vec<Op> {
     vec![
@@ -33,8 +34,7 @@ fn text_ops(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, 
         Op::StartTextSection,
         Op::SetFont { font: f, size: Pt(size) },
         Op::SetTextCursor { pos: Point { x: Mm(x).into(), y: Mm(y).into() } },
-        // a built-in font shows only ASCII whole
-        Op::ShowText { items: vec![TextItem::Text(crate::connection_section::builtin_text(s))] },
+        Op::ShowText { items: vec![TextItem::Text(pdf_font::shown(s))] },
         Op::EndTextSection,
     ]
 }
@@ -82,7 +82,7 @@ fn save_doc(doc: &PdfDocument, path: &str) -> Result<(), String> {
 // ══════════════════════════════════════════════════════════════
 
 pub fn generate_kozijnstaat_pdf(project: &Project, output_path: &str) -> Result<(), String> {
-    let mut doc = PdfDocument::new("Kozijnstaat");
+    let mut doc = pdf_font::document("Kozijnstaat");
     let margin: f32 = 15.0;
     let mut ops = Vec::new();
     let mut y = A4_H - margin;
@@ -209,7 +209,7 @@ pub fn generate_workshop_pdf_in(
     output_path: &str,
     lang: crate::connection_section::Lang,
 ) -> Result<(), String> {
-    let mut doc = PdfDocument::new("Werkplaatstekening");
+    let mut doc = pdf_font::document("Werkplaatstekening");
     let mut ops = Vec::new();
     let margin: f32 = 15.0;
     let tb_h: f32 = 40.0;
@@ -506,25 +506,21 @@ fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32,
 /// largest of 1:2, 1:5 and 1:10 that fits, each with its numbered legend.
 /// `None` when no side has one.
 fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang) -> Option<Vec<Op>> {
-    use crate::connection_section::{for_builtin_font, note_text, side_name, text};
+    use crate::connection_section::{note_text, side_name, text};
     let sides = kozijn.frame.connection_sides();
     if sides.is_empty() {
         return None;
     }
-    // every text goes through the font the page has
-    let words = |s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, f32)| {
-        text_ops(&for_builtin_font(lang, s), size, x, y, f, c)
-    };
     let margin: f32 = 15.0;
     let header: f32 = 22.0;
     let mut ops = Vec::new();
     ops.extend(fill_rect_ops(margin, A3_H - margin - header, A3_W - 2.0 * margin, header, DEEP_FORGE));
     ops.extend(line_ops(margin, A3_H - margin - header, A3_W - margin, A3_H - margin - header, AMBER, 3.0));
-    ops.extend(words(text(lang, "pdf.title"), 14.0, margin + 8.0, A3_H - margin - 10.0, font_bold(), WHITE_C));
-    ops.extend(words(
+    ops.extend(text_ops(text(lang, "pdf.title"), 14.0, margin + 8.0, A3_H - margin - 10.0, font_bold(), WHITE_C));
+    ops.extend(text_ops(
         &format!("{} {}", kozijn.mark, kozijn.name), 10.0, margin + 100.0, A3_H - margin - 10.0, font(), AMBER,
     ));
-    ops.extend(words(
+    ops.extend(text_ops(
         &format!("{} | {}", project.project_info.number, project.project_info.client),
         8.0, margin + 8.0, A3_H - margin - 17.0, font(), (0.8, 0.8, 0.8),
     ));
@@ -544,12 +540,12 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         let px = |x: f64| cell_x + 3.0 + (x as f32 - bx0) * sc;
         let py = |y: f64| cell_top - 14.0 - (y as f32 - by0) * sc;
 
-        ops.extend(words(
+        ops.extend(text_ops(
             &format!("{} ({})", side_name(*side, lang), text(lang, if section.is_plan() { "pdf.plan" } else { "pdf.vertical" })),
             9.0, cell_x + 3.0, cell_top - 8.0, font_bold(), DEEP_FORGE,
         ));
-        ops.extend(words(&format!("1:{}", (1.0 / sc).round() as i32), 8.0, cell_x + 3.0, cell_top - ch + 12.0, font(), (0.5, 0.5, 0.5)));
-        ops.extend(words(
+        ops.extend(text_ops(&format!("1:{}", (1.0 / sc).round() as i32), 8.0, cell_x + 3.0, cell_top - ch + 12.0, font(), (0.5, 0.5, 0.5)));
+        ops.extend(text_ops(
             text(lang, if section.is_plan() { "pdf.outTop" } else { "pdf.outLeft" }),
             7.0, cell_x + 3.0, cell_top - ch + 7.0, font(), (0.5, 0.5, 0.5),
         ));
@@ -590,7 +586,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
                 shape.points.iter().map(|p| p[0]).sum::<f64>() / count,
                 shape.points.iter().map(|p| p[1]).sum::<f64>() / count,
             );
-            ops.extend(words(&format!("{}", shape.n.unwrap_or(0)), 7.0, px(cx) - 1.0, py(cy) - 1.0, font_bold(), (0.1, 0.1, 0.1)));
+            ops.extend(text_ops(&format!("{}", shape.n.unwrap_or(0)), 7.0, px(cx) - 1.0, py(cy) - 1.0, font_bold(), (0.1, 0.1, 0.1)));
         }
 
         // the legend beside the drawing, with who delivers what
@@ -598,16 +594,16 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         let mut ly = cell_top - 14.0;
         for line in &section.legend {
             let delivery = line.delivery.map(|d| format!("  ({d})")).unwrap_or_default();
-            ops.extend(words(&format!("{}  {}{}", line.n, line.text, delivery), 7.5, lx, ly, font(), DEEP_FORGE));
+            ops.extend(text_ops(&format!("{}  {}{}", line.n, line.text, delivery), 7.5, lx, ly, font(), DEEP_FORGE));
             ly -= 4.6;
         }
         ly -= 2.0;
         for note in &section.notes {
-            ops.extend(words(note_text(note, lang), 6.5, lx, ly, font(), (0.5, 0.5, 0.5)));
+            ops.extend(text_ops(note_text(note, lang), 6.5, lx, ly, font(), (0.5, 0.5, 0.5)));
             ly -= 4.0;
         }
     }
-    ops.extend(words(text(lang, "pdf.footer"), 7.0, margin + 3.0, margin + 2.0, font(), (0.5, 0.5, 0.5)));
+    ops.extend(text_ops(text(lang, "pdf.footer"), 7.0, margin + 3.0, margin + 2.0, font(), (0.5, 0.5, 0.5)));
     Some(ops)
 }
 
@@ -619,7 +615,7 @@ pub fn generate_production_pdf(
     production_data: &[ProductionData],
     output_path: &str,
 ) -> Result<(), String> {
-    let mut doc = PdfDocument::new("Productiestaten");
+    let mut doc = pdf_font::document("Productiestaten");
     let margin: f32 = 12.0;
 
     for prod in production_data {
@@ -1109,9 +1105,9 @@ mod connection_pages {
         }).collect();
         assert!(texts.iter().any(|t| t.starts_with("Links (horizontale doorsnede)")), "{texts:?}");
         assert!(texts.iter().any(|t| t.starts_with("Onder (verticale doorsnede)")));
-        assert!(texts.iter().any(|t| t.contains("Spouwlat 38 x 100 vuren  (Af fabriek)")), "{texts:?}");
-        // the page is in a built-in font: nothing outside ASCII may reach it (it would show as two wrong letters)
-        assert!(texts.iter().all(|t| t.is_ascii()), "{texts:?}");
+        // the page is in an embedded font: the sign is the sign, not an x and not two wrong letters
+        assert!(texts.iter().any(|t| t.contains("Spouwlat 38 × 100 vuren  (Af fabriek)")), "{texts:?}");
+        assert!(texts.iter().all(|t| !t.contains('?')), "the font has every character: {texts:?}");
         assert!(texts.iter().any(|t| t == "1:2" || t == "1:5"));
 
         // the same page in the other languages: the texts change, and the page stays
@@ -1125,16 +1121,16 @@ mod connection_pages {
         assert!(english.iter().any(|t| t == "Connection to the wall"), "{english:?}");
         assert!(english.iter().any(|t| t.starts_with("Left (horizontal section)")));
         assert!(english.iter().any(|t| t.starts_with("Bottom (vertical section)")));
-        assert!(english.iter().any(|t| t.contains("Cavity batten 38 x 100 vuren  (Factory-fitted)")));
+        assert!(english.iter().any(|t| t.contains("Cavity batten 38 × 100 vuren  (Factory-fitted)")));
         assert!(english.iter().any(|t| t == "outside at the top") && english.iter().any(|t| t == "outside on the left"));
         assert!(english.iter().all(|t| !t.contains("doorsnede") && !t.contains("Aansluiting op")));
         let german = page_texts(Lang::De);
-        assert!(german.iter().any(|t| t.contains("Hohlraumlatte 38 x 100 vuren  (Ab Werk montiert)")), "{german:?}");
-        assert!(german.iter().any(|t| t.contains("Daemmung")) && german.iter().all(|t| t.is_ascii()), "{german:?}");
-        // Turkish is written in the Latin letters the built-in font has
+        assert!(german.iter().any(|t| t.contains("Hohlraumlatte 38 × 100 vuren  (Ab Werk montiert)")), "{german:?}");
+        assert!(german.iter().any(|t| t.contains("Dämmung")) && german.iter().all(|t| !t.contains("Daemmung") && !t.contains('?')), "{german:?}");
+        // Turkish keeps its own letters
         let turkish = page_texts(Lang::Tr);
-        assert!(turkish.iter().any(|t| t.contains("Bosluk citasi 38 x 100 vuren")), "{turkish:?}");
-        assert!(turkish.iter().all(|t| t.is_ascii()), "{turkish:?}");
+        assert!(turkish.iter().any(|t| t.contains("Boşluk çıtası 38 × 100 vuren")), "{turkish:?}");
+        assert!(turkish.iter().all(|t| !t.contains('?')), "{turkish:?}");
         let dutch = page_texts(Lang::Nl);
         assert!(dutch.iter().any(|t| t == "Aansluiting op de wand"));
         assert_eq!(dutch.len(), english.len());

@@ -11,8 +11,8 @@ pub struct CompanyInfo {
     pub btw_id: String,
 }
 
-fn font() -> PdfFontHandle { PdfFontHandle::Builtin(BuiltinFont::Helvetica) }
-fn font_bold() -> PdfFontHandle { PdfFontHandle::Builtin(BuiltinFont::HelveticaBold) }
+fn font() -> PdfFontHandle { super::pdf_font::regular() }
+fn font_bold() -> PdfFontHandle { super::pdf_font::bold() }
 
 fn black() -> Color {
     Color::Rgb(Rgb { r: 0.0, g: 0.0, b: 0.0, icc_profile: None })
@@ -24,7 +24,7 @@ fn text(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle) -> Vec<Op> {
         Op::StartTextSection,
         Op::SetFont { font: f, size: Pt(size) },
         Op::SetTextCursor { pos: Point { x: Mm(x).into(), y: Mm(y).into() } },
-        Op::ShowText { items: vec![TextItem::Text(crate::connection_section::builtin_text(s))] },
+        Op::ShowText { items: vec![TextItem::Text(super::pdf_font::shown(s))] },
         Op::EndTextSection,
     ]
 }
@@ -92,7 +92,7 @@ pub fn generate_quotation_pdf(
 
     // Build document
     let title = format!("Offerte - {}", project.project_info.name);
-    let mut doc = PdfDocument::new(&title);
+    let mut doc = super::pdf_font::document(&title);
     doc.pages.push(PdfPage::new(Mm(210.0), Mm(297.0), ops));
 
     let mut warnings = Vec::new();

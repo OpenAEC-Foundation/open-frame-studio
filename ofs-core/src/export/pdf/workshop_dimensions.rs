@@ -11,7 +11,7 @@ pub(super) fn mm(value: f64) -> String {
 }
 
 fn centred(ops: &mut Vec<Op>, value: &str, x: f32, y: f32, size: f32, bold: bool) {
-    let half_width = value.chars().count() as f32 * size * 0.095;
+    let half_width = pdf_font::width_mm(value, size, bold) / 2.;
     ops.extend(text_ops(
         value,
         size,
@@ -119,13 +119,13 @@ pub(super) fn draw(
             }
             continue;
         }
-        let fits = r.width as f32 * scale >= 4. + size.len().max(id.len()) as f32 * 1.65
+        let fits = r.width as f32 * scale >= 4. + pdf_font::width_mm(&size, 8., false).max(pdf_font::width_mm(&id, 8., true))
             && r.height as f32 * scale >= 11.;
         if physical_openings && fits {
             centred(ops, &id, x, y + 0.75, 8., true);
             centred(ops, &size, x, y - 3.6, 8., false);
         } else {
-            if r.width as f32 * scale >= 3. + id.len() as f32 * 1.65
+            if r.width as f32 * scale >= 3. + pdf_font::width_mm(&id, 8., true)
                 && r.height as f32 * scale >= 5.
             {
                 centred(ops, &id, x, y - 1., 8., true);
@@ -197,7 +197,7 @@ pub(super) fn draw(
             if !chain.iter().all(|(a, b)| {
                 (b - a) as f32 * scale
                     >= if horizontal {
-                        1.5 + mm(b - a).len() as f32 * 1.4
+                        1.5 + pdf_font::width_mm(&mm(b - a), 7., false)
                     } else {
                         4.
                     }
@@ -320,7 +320,7 @@ pub(super) fn draw(
                     ops.extend(text_ops(
                         &mm(v),
                         7.,
-                        x - 2. - mm(v).len() as f32 * 1.4,
+                        x - 2. - pdf_font::width_mm(&mm(v), 7., false),
                         y + 0.5,
                         font(),
                         DEEP_FORGE,

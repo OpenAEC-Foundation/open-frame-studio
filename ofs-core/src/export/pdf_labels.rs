@@ -37,11 +37,11 @@ fn col(c: (f32, f32, f32)) -> Color {
 }
 
 fn font() -> PdfFontHandle {
-    PdfFontHandle::Builtin(BuiltinFont::Helvetica)
+    super::pdf_font::regular()
 }
 
 fn font_bold() -> PdfFontHandle {
-    PdfFontHandle::Builtin(BuiltinFont::HelveticaBold)
+    super::pdf_font::bold()
 }
 
 const BLACK: (f32, f32, f32) = (0.0, 0.0, 0.0);
@@ -100,7 +100,7 @@ pub fn generate_labels_pdf(project: &Project, config: &LabelConfig) -> Result<Ve
     let page_h: f32 = 297.0;
 
     let labels_per_page = config.columns * config.rows;
-    let mut doc = PdfDocument::new("Productielabels");
+    let mut doc = super::pdf_font::document("Productielabels");
 
     // Compute starting offsets to center the grid on the page
     let grid_w = config.columns as f32 * config.label_width_mm;
@@ -173,15 +173,27 @@ fn text_ops(s: &str, size: f32, x: f32, y: f32, f: PdfFontHandle, c: (f32, f32, 
         Op::StartTextSection,
         Op::SetFont { font: f, size: Pt(size) },
         Op::SetTextCursor { pos: Point { x: Mm(x).into(), y: Mm(y).into() } },
-        Op::ShowText { items: vec![TextItem::Text(crate::connection_section::builtin_text(s))] },
+        Op::ShowText { items: vec![TextItem::Text(super::pdf_font::shown(s))] },
         Op::EndTextSection,
     ]
 }
 
 fn truncate_str(s: &str, max_chars: usize) -> String {
-    if s.len() <= max_chars {
+    // counted in characters: a letter with a mark is more than one byte
+    if s.chars().count() <= max_chars {
         s.to_string()
     } else {
-        format!("{}...", &s[..max_chars - 3])
+        format!("{}...", s.chars().take(max_chars - 3).collect::<String>())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_text_with_accents_is_cut_between_letters() {
+        assert_eq!(truncate_str("çıtası", 10), "çıtası");
+        assert_eq!(truncate_str("Boşluk çıtası geïsoleerd", 10), "Boşluk ...");
     }
 }
