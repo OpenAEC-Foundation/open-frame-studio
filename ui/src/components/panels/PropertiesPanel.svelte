@@ -686,9 +686,14 @@
               }}
               min="100"
               step="10"
+              disabled={!!$currentGeometry?.innerArch && i <= 1}
             />
           </div>
         {/each}
+        {#if $currentGeometry?.innerArch}
+          <!-- the binnenboog sets the two lights it lies between (#17) -->
+          <p class="hint-text">{$_('props.innerArchRowsHint')}</p>
+        {/if}
       </div>
     </div>
     {/if}
