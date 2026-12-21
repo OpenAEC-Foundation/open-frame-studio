@@ -1,0 +1,103 @@
+# Verbeterlijst Open Frame Studio
+
+Bijgewerkt op 21 december 2026. Eén plek voor wat nog open staat, wat in de
+eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
+klaar is en zet erbij in welke versie.
+
+## In de release na 2026.52.0
+
+Sierkozijnen ([#17](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/17)):
+
+- [x] De prijs telt sierdelen, roeden en snijwerk mee.
+- [x] Roeden in de vrije indeling.
+- [x] Glasdelende roeden delen het glas op: raster, waaier, eigen lijnen, ook
+      in een boogvak. Elke ruit met zijn omtrek in de glaslijst.
+- [x] Snijwerk op een boogstuk, en een motief uit een DXF-bestand.
+- [x] Binnenboog: de bovenste tussendorpel loopt mee met de boog (getoogd
+      kozijn), met pen-en-gat in de stijlen en uitvoer naar IFC, DXF en glTF.
+- [x] Hoefijzer: de binnenboog komt als twee stijlen naar de onderdorpel, ook
+      onder een halfronde boog, met één U-vormige ruit eromheen.
+
+Overig:
+
+- [x] Scherm voor de tarieven van de prijstabel, per computer en per project.
+- [x] Exploded view in de 3D-viewer, met een schuif.
+- [x] PDF met een ingesloten lettertype: accenten, umlauts en Turkse letters
+      staan weer goed op het blad.
+- [x] De controle "Headless API" bouwt weer (het glaslatmodel ging niet mee
+      in de Docker-build).
+
+## Open: te bouwen
+
+Sierkozijnen:
+
+- [ ] Hoefijzer: verbindingen tussen de stijlen, de gebogen kop en de
+      onderdorpel uitwerken. Nu wordt er geen pen geclaimd.
+- [ ] Hoefijzer en binnenboog in een kozijn met meer kolommen of meer
+      tussendorpels, in de vrije indeling en in kunststof of aluminium.
+- [ ] Binnenboog en hoefijzer in 3D met sponningen. Nu massief hout zonder
+      sponningen, omdat de sponningopbouw een vak tussen twee bogen niet volgt.
+- [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
+- [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
+- [ ] Vorktracering: een stijl die boven in twee bogen splitst.
+- [ ] Zaaglijst voor vrije vormen (zweepslagkop, historische contouren).
+- [ ] Glasdelende ruiten met gebogen zijden als echte bogen in de omtrek. Nu
+      zijn de bogen van een waaier korte rechte stukjes.
+- [ ] Roeden van een vak in de vrije indeling als eigenschappen in IFC.
+- [ ] G-code of een freesbaan voor snijwerk.
+- [ ] Een sierdeel als gesneden vorm in plaats van een rechthoekig blok.
+- [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.
+
+Calculatie en uitvoer:
+
+- [ ] De tarieven voor sierwerk laten bevestigen door een calculator; de
+      standaardwaarden zijn schattingen.
+- [ ] De eerste rijmaat in het paneel verbergen bij een binnenboog: die maat
+      doet dan niet mee.
+- [ ] Productiestaat-PDF: "Aansluiting: Waterkering" loopt over de volgende
+      kolom heen.
+- [ ] Het PDF-lettertype bevat Latijn, Grieks en tekentekens. Andere schriften
+      komen als vraagteken.
+- [ ] IFC van een kozijn met binnenboog of hoefijzer in een IFC-viewer
+      nakijken (Revit, Solibri of BIMcollab).
+
+Uit de roadmap (`alles-in-een-gap-analyse.md`, Must):
+
+- [ ] `ofs-cloud` verbinden tot één datamodel.
+- [ ] IFC extern valideren: beweegbare delen, deuren en bijzondere vormen, en
+      de proef in Tekla, SketchUp en hsbcad. Alleen Revit is als visuele link
+      bevestigd.
+- [ ] Compliance verdiepen: DoP en Uw volgens de rekenmethode.
+- [ ] Een gevalideerde machinepostprocessor. G-code is bewust geblokkeerd tot
+      een producent- en machineconfiguratie bekend is.
+
+## Open: controleren door een mens
+
+- [ ] De desktop-app starten en de nieuwe schermen doorlopen (tarieven,
+      exploded view, binnenboog, hoefijzer). Alles is tot nu toe in de
+      webversie en met tests gecontroleerd.
+- [ ] Spaanse en Finse vertalingen laten nalezen door een moedertaalspreker;
+      ook de nieuwe teksten in het Duits en Turks.
+- [ ] Een DXF-motief uit een echt CAD-pakket inlezen.
+- [ ] PDF's openen in Acrobat en in een browser: zoeken en kopiëren van tekst.
+
+## Open: buiten de code
+
+- [ ] Image publiek maken of de SuperCloud leestoegang geven
+      ([#8](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/8)).
+      Anoniem ophalen wordt geweigerd.
+- [ ] Acceptatie op de echte SuperCloud, met de bundel in de catalogus en een
+      Docs-testmap
+      ([#9](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/9)).
+- [ ] AWS-proef in de bedoelde VPC, macOS-notarisatie en de proef met Claude
+      Desktop
+      ([#6](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/6)).
+- [ ] Review van de Suite-PR's
+      [474](https://github.com/OpenAEC-Foundation/open-bim-suite/pull/474) en
+      [475](https://github.com/OpenAEC-Foundation/open-bim-suite/pull/475).
+
+## Afgehandeld
+
+- [x] PR 5 gesloten (alleen tijdelijke bestanden op een basis van april).
+- [x] Ondertekening van 2026.52.0 nagekeken: installer en hoofd-EXE geldig
+      ondertekend; `uninstall.exe` niet.
