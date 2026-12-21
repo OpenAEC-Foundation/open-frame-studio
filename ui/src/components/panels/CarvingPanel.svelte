@@ -2,7 +2,7 @@
   import { _ } from "svelte-i18n";
   import { updateCarvings } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
-  import { BUILTIN_MOTIFS, builtinMotif, motifFromSvg } from "../../lib/carvingMotifs.js";
+  import { BUILTIN_MOTIFS, builtinMotif, motifFromSvg, motifFromDxf } from "../../lib/carvingMotifs.js";
   import { motifEntry } from "../../lib/ornamentLibrary.js";
   import { ornamentLibrary, keepEntry } from "../../stores/ornamentLibrary.js";
 
@@ -19,7 +19,12 @@
   let carvings = $derived(kozijn.carvings || []);
   let trimParts = $derived(kozijn.trimParts || []);
 
-  const FRAME_TARGETS = ["frame_top", "frame_bottom", "frame_left", "frame_right"];
+  // The bent members of the frame can be carved where the frame has them.
+  const BENT_SHAPES = ["arched", "round", "arched_trapezoid"];
+  let FRAME_TARGETS = $derived([
+    "frame_top", "frame_bottom", "frame_left", "frame_right",
+    ...(BENT_SHAPES.includes(kozijn.frame?.shape?.shapeType) || carvings.some((c) => c.on === "frame_arc") ? ["frame_arc"] : []),
+  ]);
   // A target as one value for a select: a member of the frame, or `trim:2`.
   const targetValue = (carving) => (carving.on === "trim" ? `trim:${carving.index}` : carving.on);
   const targetOf = (value) =>
@@ -72,8 +77,9 @@
       return;
     }
     try {
-      const motif = await motifFromSvg(await file.text());
-      const name = file.name.replace(/\.svg$/i, "").slice(0, 60);
+      const text = await file.text();
+      const motif = /\.dxf$/i.test(file.name) ? motifFromDxf(text) : await motifFromSvg(text);
+      const name = file.name.replace(/\.(svg|dxf)$/i, "").slice(0, 60);
       if (fileFor === null) await save([...carvings, fresh(motif, name)]);
       else await patch(fileFor, { paths: motif.paths, aspect: motif.aspect, name });
     } catch {
@@ -116,7 +122,7 @@
     <button class="convert-btn" type="button" onclick={add}>{$_("carving.add")}</button>
     <button class="convert-btn" type="button" onclick={() => chooseFile(null)}>{$_("carving.fromFile")}</button>
   </div>
-  <input bind:this={fileInput} type="file" accept=".svg,image/svg+xml" hidden onchange={readFile} />
+  <input bind:this={fileInput} type="file" accept=".svg,.dxf,image/svg+xml" hidden onchange={readFile} />
 
   {#each carvings as carving, index (carving.id ?? index)}
     <div class="carving-row">
