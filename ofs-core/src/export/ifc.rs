@@ -565,11 +565,6 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     {
         return Err("IFC-export: ongeldige kozijnmaat of plaatsing".into());
     }
-    // A binnenboog (#17) has no shape in the IFC yet: refuse it instead of
-    // writing a straight transom that is not there.
-    if kozijn.grid.inner_arch_offset.is_some() {
-        return Err("IFC-export: een kozijn met een binnenboog wordt nog niet naar IFC uitgevoerd".into());
-    }
     if kozijn.grid.columns.is_empty()
         || kozijn.grid.rows.is_empty()
         || kozijn.cells.len() != kozijn.grid.columns.len() * kozijn.grid.rows.len()
@@ -582,7 +577,13 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     let columns = kozijn.grid.columns.iter().map(|c| c.size).sum::<f64>()
         + geometry.v_dividers.iter().map(|d| d.width).sum::<f64>();
     let rows = kozijn.grid.rows.iter().map(|r| r.size).sum::<f64>()
-        + geometry.h_dividers.iter().map(|d| d.height).sum::<f64>();
+        // a binnenboog (#17) is listed by the box round its bend: it takes its face width
+        + geometry
+            .h_dividers
+            .iter()
+            .enumerate()
+            .map(|(i, d)| geometry.inner_arch.as_ref().filter(|_| i == 0).map_or(d.height, |arch| arch.width_mm))
+            .sum::<f64>();
     if kozijn
         .grid
         .columns

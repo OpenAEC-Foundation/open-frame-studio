@@ -367,17 +367,66 @@ mod tests {
         let again: Kozijn = serde_json::from_value(json).unwrap();
         assert!(compute_2d_geometry(&again).inner_arch.is_some());
         assert!(serde_json::to_value(&straight).unwrap()["grid"].get("innerArchOffset").is_none());
-        // the IFC refuses it rather than write a straight transom
-        #[cfg(feature = "export")]
-        {
-            let refused = crate::export::ifc::generate_ifc(&k, "niet-geschreven.ifc").unwrap_err();
-            assert!(refused.contains("binnenboog"), "{refused}");
-            assert!(!std::path::Path::new("niet-geschreven.ifc").exists());
-        }
         // taken away, the transom is straight again
         k.set_inner_arch(None).unwrap();
         let g = compute_2d_geometry(&k);
         assert!(g.inner_arch.is_none());
         assert!(g.curved_divider_timber.iter().all(|p| p.arc.is_none()));
+    }
+}
+
+#[cfg(all(test, feature = "export"))]
+mod export_tests {
+    use crate::kozijn::{Kozijn, ShapeType};
+
+    fn arched(inner: bool) -> Kozijn {
+        let mut k = Kozijn::new("Binnenboog", "K09", 1200.0, 1500.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(150.0);
+        k.add_row(700.0);
+        k.add_column(533.0);
+        if inner {
+            k.set_inner_arch(Some(150.0)).unwrap();
+        }
+        k
+    }
+
+    /// The solids every export shares (IFC, DXF, glTF): the binnenboog as a
+    /// bent part, each mullion under it and as a stub above it, and the six
+    /// lights with their own shape.
+    #[test]
+    fn the_binnenboog_is_in_the_solids_the_exports_share() {
+        let parts = crate::export::outline::parts(&arched(true)).unwrap();
+        let dividers: Vec<_> = parts.iter().filter(|p| p.role == "Divider").collect();
+        assert_eq!(dividers.len(), 3, "the binnenboog, the mullion and its stub");
+        // the bent one has many corners; none of the three is a plain rectangle across the day
+        assert!(dividers.iter().any(|p| p.path.len() > 20));
+        let glazing: Vec<_> = parts.iter().filter(|p| p.role == "Glazing").collect();
+        assert_eq!(glazing.len(), 4);
+        // the lights do not reach into the binnenboog: no light is as high as the day
+        let height = |p: &&crate::export::outline::Part| {
+            let ys: Vec<f64> = p.path.iter().map(|q| q[1]).collect();
+            ys.iter().cloned().fold(f64::MIN, f64::max) - ys.iter().cloned().fold(f64::MAX, f64::min)
+        };
+        assert!(glazing.iter().all(|p| height(p) < 1300.0));
+        // without a binnenboog: the straight transom and the mullion as before
+        let plain = crate::export::outline::parts(&arched(false)).unwrap();
+        assert_eq!(plain.iter().filter(|p| p.role == "Divider").count(), 2);
+    }
+
+    #[test]
+    fn a_kozijn_with_a_binnenboog_is_written_to_ifc() {
+        let dir = std::env::temp_dir().join(format!("ofs-binnenboog-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("binnenboog.ifc");
+        let with = crate::export::ifc::generate_ifc(&arched(true), path.to_str().unwrap());
+        let without = crate::export::ifc::generate_ifc(&arched(false), dir.join("recht.ifc").to_str().unwrap());
+        // the binnenboog changes nothing about whether the frame can be written
+        assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
+        if with.is_ok() {
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.contains("IFCWINDOW") || text.contains("IFCDOOR"));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,7 +1,7 @@
 //! Export modules — replaces Python sidecar for file generation.
 
 pub mod gltf;
-mod outline;
+pub(crate) mod outline;
 
 /// Same elevation contours as the shaped IFC assembly. No project mutation.
 pub fn preview_parts(data: &str) -> Result<String, String> {

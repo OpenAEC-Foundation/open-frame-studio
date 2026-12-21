@@ -148,7 +148,14 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
             clip(day.clone(), r)
         }
     };
-    for (i, r) in g.v_dividers.iter().chain(&g.h_dividers).enumerate() {
+    // With a binnenboog (#17) the dividers are the pieces as they are cut:
+    // the bent transom, and each mullion under it and as a stub above it.
+    if g.inner_arch.is_some() {
+        for piece in &g.curved_divider_timber {
+            add("Divider", polygon_of(&piece.outline), vec![], d, 0.)
+        }
+    }
+    for (i, r) in g.v_dividers.iter().chain(&g.h_dividers).enumerate().filter(|_| g.inner_arch.is_none()) {
         // The grid rectangle starts at the spring line. Use the same head
         // contour as the viewer, including intentionally empty splitters.
         let path = g
@@ -236,7 +243,7 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
             depth,
             (d - depth) / 2.,
         );
-        let half = cell.roeden.as_ref().map_or(10., |r| r.width_mm / 2.);
+        let half = k.roeden_of(c).map_or(10., |r| r.width_mm / 2.);
         for bar in &c.roeden {
             for seg in bar.points.windows(2) {
                 let (a, b) = (seg[0], seg[1]);
