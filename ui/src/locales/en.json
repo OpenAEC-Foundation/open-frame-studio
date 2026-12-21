@@ -1907,5 +1907,8 @@
   "profileEditor.jointPlanesHint": "Finger joint layers across the depth; the room-side layer belongs to the through member.",
   "production.tenoningLength": "Tenoning length",
   "profileEditor.jointPlaneOffStep": "Profile steps inside a layer: {steps} mm. Counter-cutter joints close best with a plane at every step.",
-  "profileEditor.suggestJointPlanes": "Planes at profile steps"
+  "profileEditor.suggestJointPlanes": "Planes at profile steps",
+  "lang.es": "Español",
+  "profileEditor.rotateCw": "Rotate 90° clockwise",
+  "profileEditor.rotateCcw": "Rotate 90° counterclockwise"
 }

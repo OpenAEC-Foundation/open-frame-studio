@@ -1907,5 +1907,8 @@
   "profileEditor.jointPlanesHint": "Fingerlagen über die Tiefe; die raumseitige Lage gehört dem durchgehenden Holz.",
   "production.tenoningLength": "Zapfenmaß",
   "profileEditor.jointPlaneOffStep": "Profilstufen innerhalb einer Lage: {steps} mm. Konterprofil-Verbindungen schließen am besten mit einer Ebene an jeder Stufe.",
-  "profileEditor.suggestJointPlanes": "Ebenen an Profilstufen"
+  "profileEditor.suggestJointPlanes": "Ebenen an Profilstufen",
+  "lang.es": "Español",
+  "profileEditor.rotateCw": "90° im Uhrzeigersinn drehen",
+  "profileEditor.rotateCcw": "90° gegen den Uhrzeigersinn drehen"
 }

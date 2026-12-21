@@ -1901,5 +1901,8 @@
   "profileEditor.jointPlanesHint": "Vingerlaslagen over de diepte; de binnenste laag is van het doorgaande hout.",
   "production.tenoningLength": "Penmaat",
   "profileEditor.jointPlaneOffStep": "Profieltrappen binnen een laag: {steps} mm. Contramal-verbindingen sluiten het best met een vlak op elke trap.",
-  "profileEditor.suggestJointPlanes": "Vlakken op profieltrappen"
+  "profileEditor.suggestJointPlanes": "Vlakken op profieltrappen",
+  "lang.es": "Español",
+  "profileEditor.rotateCw": "90° rechtsom draaien",
+  "profileEditor.rotateCcw": "90° linksom draaien"
 }
