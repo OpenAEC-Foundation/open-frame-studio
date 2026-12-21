@@ -8,6 +8,7 @@ import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
 import {routeJamb,machineDoor} from "./jambRouting.js";
 import {hsBlanks} from "../../lib/hsBlanks.js";
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { roedenOf } from "../../lib/layout.js";
 import { trimRects } from "../../lib/trimParts.js";
 
 // How far a glazing bar reaches through the pane, front to back, in mm.
@@ -870,6 +871,17 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const outsideBand = fw * 0.46;
     const web = split ? insetPolygon(outer, outsideBand) : outer;
     const day = contourPoints(curve.day);
+    if (geometry.innerArch) {
+      // Binnenboog (#17): the lights above it are bounded by two arcs, which
+      // the rebated sweeps below cannot follow. Plain timber instead: the
+      // frame as one ring and each divider piece as it is cut, without rebates.
+      addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
+      for (const piece of geometry.curvedDividerTimber || []) {
+        const loop = contourPoints(piece.outline);
+        if (loop.length >= 3) addSlab(loop, [], frameInner-frameDepth, frameDepth, dividerMat, "divider");
+      }
+      return;
+    }
     const dividerParts=geometry.curvedDividerTimber ??
       (layoutTree && !geometry.cellRects?.length || geometry.curvedDividers?.every(c=>!c.segments.length) ? [] : null);
     const dividers = split && dividerParts?.map(dividerFootprint);
@@ -1353,6 +1365,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       const bead = ringSection(beadHeight, foot, 2, outside);
       const clipped = !paths && !outside && systemBeadSection(seats, hostInner, beadFace + sealDepth,
         (rebate.width - day.width) / 2, beadHeight, foot, sealHeight, (rebate.width - glass.width) / 2);
+      // A light above a binnenboog (#17) lies between two arcs: its bead is a
+      // flat band of that shape, since a sweep cannot go round it.
+      const arcRadii = paths ? paths.day.segments.filter(s => s.kind === "arc").map(s => s.radius) : [];
+      const ringSector = !!geometry.innerArch && arcRadii.some(r => Math.abs(r - arcRadii[0]) > 0.01);
+      if (ringSector) {
+        const start = beadFace + dir * sealDepth;
+        addSlab(contourPoints(paths.rebate), [contourPoints(paths.beadInner)], Math.min(start, start + dir * foot), foot, beadMat, "bead");
+        return;
+      }
       if (paths) addSweep(contourPoints(paths.rebate), contourPoints(paths.beadInner), [bead], z, beadMat, "bead");
       else if (!filling&&[0,1,2,3].some(i=>beadModel(kozijn,i))) addTimberBeads(rebate,bead,foot,beadFace+dir*sealDepth,outside);
       else if (clipped) addRing(insetRectBy(rebate, clipped.section.minU), clipped.section,
@@ -1638,7 +1659,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   // Roeden (#17): each bar a strip on the glass, stretch by stretch along
   // its centre line; it stands out a little on both faces of the pane.
   for (const cellRect of geometry.cellRects || []) {
-    const pattern = kozijn.cells?.[cellRect.cellIndex]?.roeden;
+    const pattern = roedenOf(kozijn, cellRect);
     if (!pattern || !cellRect.roeden?.length) continue;
     const width = pattern.widthMm || 22;
     for (const bar of cellRect.roeden) {

@@ -31,6 +31,7 @@
     // type-wissel — anders raakt de gebruiker zijn instellingen kwijt.
     const keep = (t) => ({
       ...(isGlazed(t) && v.glaslat != null ? { glaslat: v.glaslat } : {}),
+      ...(isGlazed(t) && v.roeden != null ? { roeden: v.roeden } : {}),
       ...(isOperable(t) && v.hingeSide != null ? { hingeSide: v.hingeSide } : {}),
       ...(isOperable(t) && v.opensOutward != null ? { opensOutward: v.opensOutward } : {}),
       ...(isOperable(t) && v.hardware != null ? { hardware: v.hardware } : {}),

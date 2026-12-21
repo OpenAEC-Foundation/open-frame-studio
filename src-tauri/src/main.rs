@@ -69,6 +69,7 @@ fn main() {
             commands::kozijn::update_frame_ornaments,
             commands::kozijn::update_trim_parts,
             commands::kozijn::update_cell_roeden,
+            commands::kozijn::update_inner_arch,
             commands::kozijn::update_carvings,
             commands::kozijn::update_perimeter_stop,
             commands::kozijn::update_corner_joints,
@@ -119,6 +120,7 @@ fn main() {
             // Calculation commands
             commands::calculation::get_cost_estimate,
             commands::calculation::get_cost_estimate_project,
+            commands::calculation::set_project_price_table,
             // Production export commands
             commands::export_production::export_production_lists,
             commands::export_production::export_labels_pdf,

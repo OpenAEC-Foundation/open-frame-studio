@@ -317,14 +317,15 @@ pub fn update_kozijn_layout(id: &str, layout_json: &str) -> Result<String, Strin
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         let trimmed = layout_json.trim();
-        p.kozijnen[idx].layout = if trimmed.is_empty() || trimmed == "null" {
+        let layout = if trimmed.is_empty() || trimmed == "null" {
             None
         } else {
-            Some(
-                serde_json::from_str::<ofs_core::layout::VakNode>(trimmed)
-                    .map_err(|e| e.to_string())?,
-            )
+            let tree = serde_json::from_str::<ofs_core::layout::VakNode>(trimmed).map_err(|e| e.to_string())?;
+            // nothing changes when a vak carries glazing bars that cannot be made
+            tree.check()?;
+            Some(tree)
         };
+        p.kozijnen[idx].layout = layout;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }
@@ -504,6 +505,16 @@ pub fn update_carvings(id: &str, carvings_json: &str) -> Result<String, String> 
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         p.kozijnen[idx].set_carvings(carvings_json)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+/// Sets or takes away the binnenboog of an arched kozijn (#17).
+#[wasm_bindgen]
+pub fn update_inner_arch(id: &str, offset_mm: Option<f64>, legs: Option<bool>) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_inner_arch_as(offset_mm, legs.unwrap_or(false))?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }
@@ -723,12 +734,25 @@ pub fn get_kozijn_geometry(id: &str) -> Result<String, String> {
 // ── Production ─────────────────────────────────────────────────
 
 #[wasm_bindgen]
-pub fn project_costs() -> Result<String, String> {
+pub fn project_costs(price_table_json: Option<String>) -> Result<String, String> {
     with_project(|p| {
-        let prices = ofs_core::calculation::PriceTable::default();
+        let prices = ofs_core::calculation::PriceTable::for_project(p, price_table_json.as_deref())?;
         let costs: Vec<_> = p.kozijnen.iter().map(|k| ofs_core::calculation::estimate_cost(k, &prices)).collect();
         serde_json::to_string(&costs).map_err(|e|e.to_string())
     })?
+}
+
+/// Give the project rates of its own, or (without a table) let it follow
+/// the rates of the computer again.
+#[wasm_bindgen]
+pub fn set_project_price_table(table_json: Option<String>) -> Result<(), String> {
+    with_project(|p| p.set_price_table(table_json.as_deref()))?
+}
+
+/// The standard rates, for the screen that edits them.
+#[wasm_bindgen]
+pub fn default_price_table() -> String {
+    serde_json::to_string(&ofs_core::calculation::PriceTable::default()).unwrap()
 }
 
 #[wasm_bindgen]

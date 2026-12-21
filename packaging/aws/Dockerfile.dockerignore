@@ -6,7 +6,11 @@
 !ofs-core/Cargo.toml
 !ofs-core/build.rs
 !ofs-core/src/**
+# The PDF export embeds its typeface.
+!ofs-core/assets/fonts/*.ttf
 !profiles/**/*.json
+# ofs-core reads the glazing bead models it shares with the interface.
+!ui/src/lib/beadModels.json
 # Cargo resolves the other workspace members; only their manifests and targets are needed.
 !ofs-sdk/Cargo.toml
 !ofs-sdk/src/lib.rs

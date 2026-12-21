@@ -1,7 +1,7 @@
 //! Export modules — replaces Python sidecar for file generation.
 
 pub mod gltf;
-mod outline;
+pub(crate) mod outline;
 
 /// Same elevation contours as the shaped IFC assembly. No project mutation.
 pub fn preview_parts(data: &str) -> Result<String, String> {
@@ -30,6 +30,8 @@ mod arch_joints;
 pub mod xlsx;
 #[cfg(feature = "export")]
 pub mod pdf;
+#[cfg(feature = "export")]
+pub(crate) mod pdf_font;
 #[cfg(feature = "export")]
 pub mod pdf_labels;
 #[cfg(feature = "export")]
@@ -62,7 +64,7 @@ mod tests {
         let pdf_path = dir.join("productie.pdf");
         pdf::generate_production_pdf(&data, pdf_path.to_str().unwrap()).unwrap();
         let doc = lopdf::Document::load(pdf_path).unwrap();
-        let text = doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>());
         for (suffix, timber, system) in [
             ("RSL", "Raamhout links", "Vleugelstijl links"),
             ("RSR", "Raamhout rechts", "Vleugelstijl rechts"),
@@ -110,7 +112,7 @@ mod tests {
         let pdf_path = dir.join("productie.pdf");
         pdf::generate_production_pdf(&prod, pdf_path.to_str().unwrap()).unwrap();
         let doc = lopdf::Document::load(pdf_path).unwrap();
-        let text = doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>());
         for label in ["Rubberlijst", "Netto modelomtrek", "Middendichting", "5080.0", "Beslag per vleugel", "Sluitplaat"] {
             assert!(text.contains(label), "{label}");
         }
@@ -135,7 +137,7 @@ mod tests {
         let path = dir.join("lijsten.pdf");
         pdf::generate_production_pdf(&lists, path.to_str().unwrap()).unwrap();
         let pdf = lopdf::Document::load(path).unwrap();
-        let text = pdf.extract_text(&pdf.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&pdf, &pdf.get_pages().into_keys().collect::<Vec<_>>());
         for (id, width, height, shape) in [
             ("K02-V1", "440.5", "562.2", "Boog R697.0"),
             ("K02-V4", "599.5", "769.6", "Rechthoek"),
@@ -233,9 +235,7 @@ mod tests {
         let pdf_path = dir.join("productie.pdf");
         pdf::generate_production_pdf(&production, pdf_path.to_str().unwrap()).unwrap();
         let document = lopdf::Document::load(&pdf_path).unwrap();
-        let text = document
-            .extract_text(&document.get_pages().into_keys().collect::<Vec<_>>())
-            .unwrap();
+        let text = pdf_font::page_text(&document, &document.get_pages().into_keys().collect::<Vec<_>>());
         assert!(text.contains("AFGEKEURD"));
         fs::remove_dir_all(dir).unwrap();
     }
@@ -262,7 +262,7 @@ mod tests {
         let path = dir.join("productie.pdf");
         pdf::generate_production_pdf(&data, path.to_str().unwrap()).unwrap();
         let doc = lopdf::Document::load(&path).unwrap();
-        let pdf = doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let pdf = pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>());
         for (mark, system, radius, half_face) in [("P", "VEKA", 527., 47.), ("A", "Reynaers", 549., 38.)] {
             for (suffix, net, cope) in [("TS1", 2.0 * radius, 15), ("TD1.1", radius - half_face, 15),
                                         ("TD1.2", radius - half_face, 16)] {
@@ -329,7 +329,7 @@ mod tests {
         let path = dir.join("lijsten.pdf");
         pdf::generate_production_pdf(&lists, path.to_str().unwrap()).unwrap();
         let doc = lopdf::Document::load(path).unwrap();
-        let text = doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>());
         assert!(text.contains("530.0") && text.contains("534.0") && text.contains("Bewerking T-profielen"));
         fs::remove_dir_all(dir).unwrap();
     }
@@ -368,15 +368,12 @@ mod tests {
             };
             let mut path = Vec::new();
             let mut filled = Vec::new();
-            let mut cursor = [0.; 2];
-            let mut captions = std::collections::HashMap::new();
+            let captions: std::collections::HashMap<String, [f64; 2]> = pdf_font::texts_at(&doc, 1).into_iter().collect();
             for op in &ops {
                 match op.operator.as_str() {
                     "m" => { path.clear(); path.push(coords(op)); }
                     "l" => path.push(coords(op)),
                     "B" | "b" | "f" | "f*" => filled.push(std::mem::take(&mut path)),
-                    "Td" => cursor = coords(op),
-                    "Tj" => { captions.insert(op.operands[0].as_str().unwrap(), cursor); }
                     _ => {}
                 }
             }
@@ -393,8 +390,8 @@ mod tests {
                     corners.iter().all(|corner| ring.iter().any(|point| near(point, corner)))),
                     "{}: divider missing from filled PDF paths: {r:?}", frame.mark);
             }
-            let top = captions[top_label.as_bytes()];
-            let bottom = captions[bottom_label.as_bytes()];
+            let top = captions[top_label];
+            let bottom = captions[bottom_label];
             let transom = &geometry.h_dividers[0];
             assert!(top[1] > to_pdf(0., transom.y)[1]);
             assert!(bottom[1] < to_pdf(0., transom.y + transom.height)[1]);
@@ -408,7 +405,7 @@ mod tests {
             pdf::generate_workshop_pdf(frame, &crate::kozijn::Project::new("Maatproef", ""), path.to_str().unwrap()).unwrap();
             let doc = lopdf::Document::load(&path).unwrap();
             fs::remove_file(path).unwrap();
-            doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap()
+            pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>())
         };
         let mut grid = Kozijn::new("Ongelijke vakken", "T1", 1200., 1200.);
         grid.add_column(400.);
@@ -466,7 +463,7 @@ mod tests {
             assert!(vertices.iter().any(|v| (f64::from(v[0])-pdf_x).abs()<0.02 &&
                 (f64::from(v[1])-pdf_y).abs()<0.02), "missing end point ({x}, {y}) on printed contour");
         }
-        let text = doc.extract_text(&[1]).unwrap();
+        let text = pdf_font::page_text(&doc, &[1]);
         assert!(text.contains("Koppen in aanzicht op de daglijn") && text.contains("1:8"));
         fs::remove_file(path).unwrap();
     }
@@ -514,7 +511,7 @@ mod tests {
         let pdf_path = dir.join("tussenhout.pdf");
         pdf::generate_production_pdf(&prod, pdf_path.to_str().unwrap()).unwrap();
         let pdf = lopdf::Document::load(pdf_path).unwrap();
-        let text = pdf.extract_text(&pdf.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&pdf, &pdf.get_pages().into_keys().collect::<Vec<_>>());
         assert!(text.contains("Kopprofielen van tussenstijlen en tussendorpels") && text.contains("Middelpunt X, Y"));
         assert!(text.contains(&format!("{angle:.2} / R683.0")));
         fs::remove_dir_all(dir).unwrap();
@@ -554,7 +551,7 @@ mod tests {
         let path = dir.join("pen-en-gat.pdf");
         pdf::generate_production_pdf(&prod, path.to_str().unwrap()).unwrap();
         let doc = lopdf::Document::load(path).unwrap();
-        let text = doc.extract_text(&doc.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&doc, &doc.get_pages().into_keys().collect::<Vec<_>>());
         let joinery = text.split_once("Pen-en-gatverbindingen tussenhout").unwrap().1;
         for label in ["Gatdiepte", "Bodemvrij", "R1-TS1", "R1-BO1", "R1-BO2", &format!("{:.1}", t.mortise_depth_mm)] {
             assert!(joinery.contains(label), "Missing {label}");
@@ -609,7 +606,7 @@ mod tests {
         let path = dir.join("boogvoeten.pdf");
         pdf::generate_production_pdf(&data, path.to_str().unwrap()).unwrap();
         let pdf = lopdf::Document::load(path).unwrap();
-        let text = pdf.extract_text(&pdf.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&pdf, &pdf.get_pages().into_keys().collect::<Vec<_>>());
         for label in ["Boogvoeten - pen en gat", "Schouderhoek", "Hart gatmond", "B1-BO1 / Eind",
             "B1-SR / Begin", "Onbepaald", "opgegeven pen 1000.0 mm"] { assert!(text.contains(label), "{label}"); }
         fs::remove_dir_all(dir).unwrap();
@@ -673,7 +670,7 @@ mod tests {
         let path = dir.join("productie.pdf");
         pdf::generate_production_pdf(&data, path.to_str().unwrap()).unwrap();
         let pdf = lopdf::Document::load(path).unwrap();
-        let text = pdf.extract_text(&pdf.get_pages().into_keys().collect::<Vec<_>>()).unwrap();
+        let text = pdf_font::page_text(&pdf, &pdf.get_pages().into_keys().collect::<Vec<_>>());
         for label in ["Ringnaden - pen en gat", "onderboog van rechts naar links", "R1-BO2 / Eind",
             "R1-BO1 / Begin", "R1-BO1 / Eind", "R1-BO2 / Begin", "Boogvoeten - pen en gat", "Onbepaald"] {
             assert!(text.contains(label), "{label}");
@@ -715,7 +712,7 @@ mod tests {
         pdf::generate_production_pdf(&data, pdf_path.to_str().unwrap()).unwrap();
         let pdf = lopdf::Document::load(pdf_path).unwrap();
         let pages: Vec<_> = pdf.get_pages().into_keys().collect();
-        let text = pdf.extract_text(&pages).unwrap();
+        let text = pdf_font::page_text(&pdf, &pages);
         for item in cuts { assert!(text.contains(&item.piece_id), "Missing {}", item.piece_id); }
         assert!(text.contains("1947.0") && text.contains("Vleugelboog boven"));
         fs::remove_dir_all(dir).unwrap();

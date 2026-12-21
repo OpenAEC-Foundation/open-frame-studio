@@ -30,6 +30,10 @@ pub enum Vakvulling {
         /// stay byte-equal (old bundles/.ofs files roundtrip unchanged).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         glaslat: Option<String>,
+        /// Glazing bars over the glass of this vak (roeden, #17); optional, so a
+        /// vak without them stays byte-equal on the roundtrip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        roeden: Option<crate::roeden::Roeden>,
     },
     Raam {
         #[serde(default, rename = "openType")]
@@ -50,6 +54,10 @@ pub enum Vakvulling {
         /// explicit `false` roundtrips as `false` (never silently dropped).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hardware: Option<bool>,
+        /// Glazing bars over the glass of this vak (roeden, #17); optional, so a
+        /// vak without them stays byte-equal on the roundtrip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        roeden: Option<crate::roeden::Roeden>,
     },
     Deur {
         #[serde(default, rename = "doorKind")]
@@ -68,6 +76,10 @@ pub enum Vakvulling {
         /// Hang- en sluitwerk toggle; optional, see `Raam::hardware`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hardware: Option<bool>,
+        /// Glazing bars over the glass of this vak (roeden, #17); optional, so a
+        /// vak without them stays byte-equal on the roundtrip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        roeden: Option<crate::roeden::Roeden>,
     },
     Paneel {
         /// Infill spec (sandwich/massief/…), same shape as
@@ -85,6 +97,17 @@ impl Vakvulling {
     /// A real vak contributes frame/geometry; `Buiten` does not.
     pub fn is_buiten(&self) -> bool {
         matches!(self, Vakvulling::Buiten)
+    }
+
+    /// The glazing bars of this vak, where it has glass and a pattern that
+    /// can be made.
+    pub fn roeden(&self) -> Option<&crate::roeden::Roeden> {
+        match self {
+            Vakvulling::Glas { roeden, .. } | Vakvulling::Raam { roeden, .. } | Vakvulling::Deur { roeden, .. } => {
+                roeden.as_ref().filter(|r| r.check().is_ok())
+            }
+            _ => None,
+        }
     }
 
     /// Serialized tag of this vulling ("glas", "raam", "deur", "paneel",
@@ -126,6 +149,25 @@ pub enum VakNode {
         id: Option<String>,
         vulling: Vakvulling,
     },
+}
+
+impl VakNode {
+    /// The number of vakken in the tree, `Buiten` included.
+    pub fn leaf_count(&self) -> usize {
+        match self {
+            VakNode::Leaf { .. } => 1,
+            VakNode::Split { children, .. } => children.iter().map(|c| c.node.leaf_count()).sum(),
+        }
+    }
+
+    /// Why the tree cannot be kept: a vak whose glazing bars cannot be made.
+    pub fn check(&self) -> Result<(), String> {
+        match self {
+            VakNode::Leaf { vulling: Vakvulling::Glas { roeden: Some(r), .. } | Vakvulling::Raam { roeden: Some(r), .. } | Vakvulling::Deur { roeden: Some(r), .. }, .. } => r.check(),
+            VakNode::Leaf { .. } => Ok(()),
+            VakNode::Split { children, .. } => children.iter().try_for_each(|c| c.node.check()),
+        }
+    }
 }
 
 // ── Geometry ────────────────────────────────────────────────────
@@ -352,7 +394,7 @@ pub fn leaf(vulling: Vakvulling) -> VakNode {
     VakNode::Leaf { id: None, vulling }
 }
 pub fn glas() -> VakNode {
-    leaf(Vakvulling::Glas { glaslat: None })
+    leaf(Vakvulling::Glas { glaslat: None, roeden: None })
 }
 pub fn raam(open_type: &str) -> VakNode {
     leaf(Vakvulling::Raam {
@@ -361,6 +403,7 @@ pub fn raam(open_type: &str) -> VakNode {
         glaslat: None,
         opens_outward: None,
         hardware: None,
+        roeden: None,
     })
 }
 pub fn deur(door_kind: &str) -> VakNode {
@@ -370,6 +413,7 @@ pub fn deur(door_kind: &str) -> VakNode {
         glaslat: None,
         opens_outward: None,
         hardware: None,
+        roeden: None,
     })
 }
 pub fn paneel() -> VakNode {
@@ -538,14 +582,14 @@ mod tests {
             other => panic!("expected split, got {:?}", other),
         };
         match &children[0].node {
-            VakNode::Leaf { vulling: Vakvulling::Glas { glaslat }, .. } => {
+            VakNode::Leaf { vulling: Vakvulling::Glas { glaslat, .. }, .. } => {
                 assert_eq!(glaslat.as_deref(), Some("binnen"));
             }
             other => panic!("expected glas leaf, got {:?}", other),
         }
         match &children[1].node {
             VakNode::Leaf {
-                vulling: Vakvulling::Raam { open_type, hinge_side, glaslat, opens_outward, hardware },
+                vulling: Vakvulling::Raam { open_type, hinge_side, glaslat, opens_outward, hardware, .. },
                 ..
             } => {
                 assert_eq!(open_type, "draaikiep");
@@ -587,7 +631,7 @@ mod tests {
             serde_json::from_str(r#"{"kind":"leaf","vulling":{"type":"glas"}}"#).unwrap();
         assert!(matches!(
             &node,
-            VakNode::Leaf { vulling: Vakvulling::Glas { glaslat: None }, .. }
+            VakNode::Leaf { vulling: Vakvulling::Glas { glaslat: None, .. }, .. }
         ));
         let paneel_node: VakNode =
             serde_json::from_str(r#"{"kind":"leaf","vulling":{"type":"paneel"}}"#).unwrap();

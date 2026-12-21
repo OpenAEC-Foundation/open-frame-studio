@@ -13,6 +13,8 @@ import { refreshCustomProfiles } from "../stores/profiles.js";
 import {projectWarnings} from "./orderControl.js";
 import { ifcPreflight } from "./ifcSupport.js";
 import { desktopDialogs } from "./desktopDialogs.js";
+import { getSetting } from "./settings.js";
+import { priceTableJson } from "./priceTable.js";
 
 // In web mode file export/import commands resolve to null (no filesystem);
 // be honest about it instead of showing a success toast. In Tauri mode
@@ -132,7 +134,9 @@ export async function exportQuotationPdf() {
     defaultPath: "offerte.pdf",
   });
   if (!path) return;
-  const result = await api("export_quotation_pdf", { outputPath: path });
+  // The quotation is priced at the rates that apply, like the calculation.
+  const rates = priceTableJson(get(project)?.priceTable, getSetting("price_table"));
+  const result = await api("export_quotation_pdf", { outputPath: path, priceTableJson: rates });
   if (exportUnavailable(result)) return;
   toast.success(get(_)("alert.exportSuccess", { values: { type: "Offerte PDF", path } }));
 }

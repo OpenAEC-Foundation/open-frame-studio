@@ -146,6 +146,8 @@ export function cellToVulling(cell) {
   if (dir === "left" || dir === "right") extra.hingeSide = dir === "left" ? "links" : "rechts";
   if (dir === "outward") extra.opensOutward = true;
   if (cell.hardwareSet) extra.hardware = true;
+  // Glazing bars go with the glass of the vak (#17).
+  if (cell.roeden) extra.roeden = cell.roeden;
   if (pt === "fixed_glass") return { type: "glas", ...extra };
   // Carry the panel specification along so converting matrix → tree does not
   // silently drop dikte/kleur/U-waarde (field name mirrors Rust Vakvulling).
@@ -346,6 +348,18 @@ export function splitLeafAt(root, id, direction, ratio) {
       children: [child(Math.round(r * 1000), node), child(Math.round((1 - r) * 1000), glas())],
     };
   });
+}
+
+/**
+ * The glazing bars of the vak a cell rect of the geometry is drawn for: those
+ * of its vak in the free layout, else those of its cell in the grid (mirrors
+ * `Kozijn::roeden_of` in ofs-core).
+ */
+export function roedenOf(kozijn, cellRect) {
+  if (!kozijn || !cellRect) return null;
+  if (cellRect.vulling?.roeden) return cellRect.vulling.roeden;
+  if (kozijn.layout && countLeaves(kozijn.layout) !== (kozijn.cells?.length ?? 0)) return null;
+  return kozijn.cells?.[cellRect.cellIndex]?.roeden ?? null;
 }
 
 /** Set the vulling of a leaf. */

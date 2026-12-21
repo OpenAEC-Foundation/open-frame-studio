@@ -577,7 +577,13 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     let columns = kozijn.grid.columns.iter().map(|c| c.size).sum::<f64>()
         + geometry.v_dividers.iter().map(|d| d.width).sum::<f64>();
     let rows = kozijn.grid.rows.iter().map(|r| r.size).sum::<f64>()
-        + geometry.h_dividers.iter().map(|d| d.height).sum::<f64>();
+        // a binnenboog (#17) is listed by the box round its bend: it takes its face width
+        + geometry
+            .h_dividers
+            .iter()
+            .enumerate()
+            .map(|(i, d)| geometry.inner_arch.as_ref().filter(|_| i == 0).map_or(d.height, |arch| arch.width_mm))
+            .sum::<f64>();
     if kozijn
         .grid
         .columns
@@ -1461,8 +1467,7 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
 
     // OFS_KozijnSnijwerk (#17): what is carved into which piece
     if !kozijn.carvings.is_empty() {
-        let frame_rects = compute_2d_geometry(kozijn).frame_rects;
-        let carved = kozijn.carving_lines(&frame_rects);
+        let carved = compute_2d_geometry(kozijn).carvings;
         if !carved.is_empty() {
             let mut props = vec![ifc.add_prop_int("Aantal", carved.len() as i64)];
             for (i, item) in carved.iter().enumerate() {

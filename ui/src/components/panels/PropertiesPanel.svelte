@@ -48,6 +48,7 @@
     updateMemberProfile,
     addFrameExtension,
     removeFrameExtension,
+    updateInnerArch,
   } from "../../stores/kozijn.js";
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
   import VakVullingPanel from "./VakVullingPanel.svelte";
@@ -121,6 +122,16 @@
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
+
+  async function setInnerArch(offsetMm, legs = false) {
+    try {
+      await updateInnerArch(offsetMm, legs);
+    } catch (error) {
+      toast.warning(String(error?.message || error));
+      // show the value that is still in force
+      currentKozijn.update((k) => k);
+    }
+  }
 
   function containsOutsideLeaf(node) {
     return node?.kind === "leaf" ? node.vulling?.type === "buiten" : node?.children?.some(c => containsOutsideLeaf(c.node));
@@ -560,6 +571,34 @@
           />
         </div>
       {/if}
+      {#if $currentKozijn.frame.shape?.shapeType === "arched" && woodBased && !$currentKozijn.layout}
+        <!-- Binnenboog (#17): the first transom parallel to the head -->
+        <div class="field">
+          <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+            <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={$currentKozijn.grid.innerArchOffset != null}
+              disabled={$currentKozijn.grid.rows.length < 2 && $currentKozijn.grid.innerArchOffset == null}
+              onchange={(e) => setInnerArch(e.currentTarget.checked ? 120 : null, !!$currentKozijn.grid.innerArchLegs)} />
+            {$_('props.innerArch')}
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+            <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!$currentKozijn.grid.innerArchLegs}
+              disabled={$currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length !== 2}
+              onchange={(e) => setInnerArch($currentKozijn.grid.innerArchOffset ?? 120, e.currentTarget.checked)} />
+            {$_('props.innerArchLegs')}
+          </label>
+          {#if $currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length !== 2}
+            <p class="hint-text">{$_('props.innerArchLegsNeeds')}</p>
+          {/if}
+          {#if $currentKozijn.grid.innerArchOffset != null}
+            <label>{$_('props.innerArchOffset')}</label>
+            <input type="number" min="40" step="1" value={$currentKozijn.grid.innerArchOffset}
+              onchange={(e) => setInnerArch(Number(e.currentTarget.value), !!$currentKozijn.grid.innerArchLegs)} />
+            {#if !$currentGeometry?.innerArch}<p class="hint-text">{$_('props.innerArchNotMade')}</p>{/if}
+          {:else if $currentKozijn.grid.rows.length < 2}
+            <p class="hint-text">{$_('props.innerArchNeedsTransom')}</p>
+          {/if}
+        </div>
+      {/if}
       {#if $currentKozijn.frame.shape?.shapeType === "trapezoid" || $currentKozijn.frame.shape?.shapeType === "arched_trapezoid"}
         {@const shape = $currentKozijn.frame.shape}
         {@const shapeType = shape.shapeType}
@@ -656,6 +695,7 @@
 
     {#if $currentKozijn.layout && $selectedLayoutLeafId}
       <VakVullingPanel />
+      <RoedenPanel visible={true} />
       <HardwareSchedule leaves={opening?.hardwareLeaves ?? []} />
     {/if}
     {#if opening?.fit && !$selectedMember}

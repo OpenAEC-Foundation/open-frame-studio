@@ -632,6 +632,8 @@ impl Kozijn {
             },
             grid: Grid {
                 rows_from_day: false,
+                inner_arch_offset: None,
+                inner_arch_legs: false,
                 columns: vec![GridDivision {
                     size: width - 2.0 * 67.0,
                     divider_profile: None,
@@ -714,6 +716,8 @@ impl Kozijn {
             },
             grid: Grid {
                 rows_from_day: false,
+                inner_arch_offset: None,
+                inner_arch_legs: false,
                 columns: vec![GridDivision {
                     size: width - 2.0 * fw,
                     divider_profile: None,
@@ -1703,6 +1707,64 @@ impl TrimKind {
 }
 
 impl Kozijn {
+    /// Sets or takes away the binnenboog (#17): the first transom of an
+    /// arched frame parallel to the head, `offset_mm` under its day line.
+    /// Nothing changes when the frame cannot carry one.
+    pub fn set_inner_arch(&mut self, offset_mm: Option<f64>) -> Result<(), String> {
+        self.set_inner_arch_as(offset_mm, false)
+    }
+
+    /// As [`Kozijn::set_inner_arch`]; with `legs` a hoefijzer: the binnenboog
+    /// comes down as two stiles of its own onto the sill, and the light round
+    /// it is one U. A hoefijzer asks for one column and two rows.
+    pub fn set_inner_arch_as(&mut self, offset_mm: Option<f64>, legs: bool) -> Result<(), String> {
+        let Some(offset) = offset_mm else {
+            self.grid.inner_arch_offset = None;
+            self.grid.inner_arch_legs = false;
+            return Ok(());
+        };
+        if !offset.is_finite() || offset < crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM {
+            return Err(format!(
+                "Binnenboog: de afstand tot de boog is ten minste {} mm",
+                crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM
+            ));
+        }
+        if self.frame.shape.shape_type != ShapeType::Arched {
+            return Err("Binnenboog: alleen in een getoogd kozijn".into());
+        }
+        if self.frame.material.is_profile_system() {
+            return Err("Binnenboog: alleen in een houten kozijn".into());
+        }
+        if self.layout.is_some() {
+            return Err("Binnenboog: niet in de vrije indeling".into());
+        }
+        if self.grid.rows.len() < 2 {
+            return Err("Binnenboog: zet eerst een tussendorpel in het kozijn; die wordt de binnenboog".into());
+        }
+        if legs && (self.grid.columns.len() != 1 || self.grid.rows.len() != 2) {
+            return Err("Hoefijzer: alleen in een kozijn met één kolom en één tussendorpel; die tussendorpel wordt het hoefijzer".into());
+        }
+        let before = (self.grid.inner_arch_offset.replace(offset), std::mem::replace(&mut self.grid.inner_arch_legs, legs));
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        if geometry.inner_arch.is_none() {
+            (self.grid.inner_arch_offset, self.grid.inner_arch_legs) = before;
+            if legs {
+                return Err("Hoefijzer: op deze afstand blijft er binnen het hoefijzer geen vak over; kies een kleinere afstand".into());
+            }
+            // the binnenboog shares the centre of the head: the flatter the head, the more room
+            let most = crate::curved_contour::FrameCurve::new(&self.frame)
+                .and_then(|curve| crate::curved_timber::InnerArch::max_offset(self, &curve, geometry.h_dividers.first().map_or(0.0, |h| h.height)))
+                .unwrap_or(0.0)
+                .floor();
+            return Err(if most >= crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM {
+                format!("Binnenboog: op deze afstand bereikt hij de stijlen niet, of hij raakt de volgende tussendorpel. De afstand tot de boog is hier ten hoogste {most:.0} mm")
+            } else {
+                "Binnenboog: deze boog is te hoog voor een binnenboog die de stijlen bereikt; dat kan bij een vlakkere (getoogde) boog".into()
+            });
+        }
+        Ok(())
+    }
+
     /// Sets the glazing bars of cell `cell_index` from `json` (a
     /// [`crate::roeden::Roeden`], or `null` to take them away). Nothing
     /// changes when the pattern cannot be made or the cell does not exist.
@@ -1990,6 +2052,15 @@ pub struct Grid {
     /// relative sizes below the spring until a divider is placed or dragged.
     #[serde(default, skip_serializing_if = "is_false")]
     pub rows_from_day: bool,
+    /// Binnenboog (#17): the first transom of an arched frame runs parallel
+    /// to the head, this far under its day line (mm), instead of straight
+    /// across. `None`: a straight transom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inner_arch_offset: Option<f64>,
+    /// Hoefijzer (#17): the binnenboog comes down as two stiles of its own
+    /// instead of ending on the jambs.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub inner_arch_legs: bool,
     pub columns: Vec<GridDivision>,
     pub rows: Vec<GridDivision>,
 }
@@ -2459,6 +2530,10 @@ pub struct Project {
     pub combinations: Vec<crate::combination::CombinationKozijn>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workshop: Option<crate::workshop::Workshop>,
+    /// Rates of the project's own for the cost estimate. Absent as long as
+    /// the project follows the rates of the computer it is opened on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_table: Option<crate::calculation::PriceTable>,
 }
 
 impl Serialize for Project {
@@ -2596,6 +2671,7 @@ impl Project {
             quotations: vec![],
             combinations: vec![],
             workshop: None,
+            price_table: None,
         }
     }
 }

@@ -212,7 +212,7 @@ pub(crate) fn glazing_fits(
     article_overlap_limit: Option<f64>,
 ) -> (Option<GlazingFit>, Option<GlazingFit>, Option<SashMount>) {
     let (sash, bead_side) = match vulling {
-        Some(Vakvulling::Glas { glaslat }) => (None, glaslat.as_deref()),
+        Some(Vakvulling::Glas { glaslat, .. }) => (None, glaslat.as_deref()),
         Some(Vakvulling::Raam {
             open_type,
             opens_outward,

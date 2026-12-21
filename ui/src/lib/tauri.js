@@ -266,6 +266,9 @@ function wasmCommand(cmd, args) {
       case "update_carvings":
         if (typeof wasm.update_carvings !== "function") throw new Error(tr("app.err.carvingsNewer", "Snijwerk vraagt een nieuwere versie van de app."));
         return J(wasm.update_carvings(args?.id, args?.carvingsJson));
+      case "update_inner_arch":
+        if (typeof wasm.update_inner_arch !== "function") throw new Error(tr("app.err.innerArchNewer", "De binnenboog vraagt een nieuwere versie van de app."));
+        return J(wasm.update_inner_arch(args?.id, args?.offsetMm ?? undefined, !!args?.legs));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));
@@ -377,8 +380,11 @@ function wasmCommand(cmd, args) {
         console.warn(`[web] vliesgevel command not available in web mode: ${cmd}`);
         return null;
       case "get_cost_estimate_project":
-        if(args?.priceTableJson) return unavailableInWeb(cmd);
-        return J(wasm.project_costs());
+        return J(wasm.project_costs(args?.priceTableJson ?? undefined));
+      case "set_project_price_table":
+        return typeof wasm.set_project_price_table === "function"
+          ? wasm.set_project_price_table(args?.tableJson ?? undefined)
+          : unavailableInWeb(cmd);
       case "get_cost_estimate": return unavailableInWeb(cmd);
       case "get_pricing_config": return defaultPricingConfig();
       case "update_pricing_config": return unavailableInWeb(cmd);
@@ -524,6 +530,7 @@ function browserFallback(cmd, args) {
     case "get_cnc_parts": return [];
     case "get_pricing_config": return defaultPricingConfig();
     case "update_pricing_config":
+    case "set_project_price_table":
     case "get_cost_estimate":
     case "get_cost_estimate_project":
       return unavailableInWeb(cmd);

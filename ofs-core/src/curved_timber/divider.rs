@@ -71,6 +71,14 @@ pub struct CurvedDividerMember {
     pub net_length_mm: f64,
     pub start: DividerEnd,
     pub end: DividerEnd,
+    /// Finished dimensions of a bent divider (a binnenboog, #17); `None` for
+    /// straight stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arc: Option<super::TimberArc>,
+    /// The joints of this piece are not worked out (the pieces of a
+    /// hoefijzer, #17): no tenon is fitted and none is reported missing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub joints_by_drawing: bool,
 }
 
 /// A single arc can form both ends at the tip of a narrow circular segment.
@@ -174,7 +182,7 @@ fn finish_end(segments: Vec<Segment>, axis: usize, long_point: f64) -> Option<Di
     })
 }
 
-fn member(
+pub(crate) fn member(
     outline: Contour,
     vertical: bool,
     source_index: usize,
@@ -197,6 +205,34 @@ fn member(
         end: finish_end(end, axis, lo + length)?,
         net_length_mm: length,
         outline,
+        arc: None,
+        joints_by_drawing: false,
+    })
+}
+
+/// A bent transom (a binnenboog, #17): its two long faces are arcs, so its
+/// ends cannot be told from its outline by where the outline rises. Its ends
+/// are given: the faces `start` (left) and `end` (right) it meets the jambs
+/// with, each running downward.
+pub(crate) fn bent_transom(
+    outline: Contour,
+    source_index: usize,
+    piece_index: usize,
+    start: Segment,
+    end: Segment,
+) -> Option<CurvedDividerMember> {
+    let b = outline.bounds();
+    Some(CurvedDividerMember {
+        vertical: false,
+        source_index,
+        piece_index,
+        profile: None,
+        start: finish_end(vec![start], 0, b.x)?,
+        end: finish_end(vec![end], 0, b.x + b.width)?,
+        net_length_mm: b.width,
+        outline,
+        arc: None,
+        joints_by_drawing: false,
     })
 }
 
