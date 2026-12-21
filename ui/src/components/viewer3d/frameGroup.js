@@ -875,7 +875,11 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       // Binnenboog (#17): the lights above it are bounded by two arcs, which
       // the rebated sweeps below cannot follow. Plain timber instead: the
       // frame as one ring and each divider piece as it is cut, without rebates.
-      addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
+      // the frame piece by piece where its pieces are known, so each can be
+      // told apart (and moved apart in the exploded view)
+      const framePieces = (geometry.curvedTimber || []).map(m => contourPoints(m.outline)).filter(loop => loop.length >= 3);
+      if (framePieces.length) for (const loop of framePieces) addSlab(loop, [], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
+      else addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
       for (const piece of geometry.curvedDividerTimber || []) {
         const loop = contourPoints(piece.outline);
         if (loop.length >= 3) addSlab(loop, [], frameInner-frameDepth, frameDepth, dividerMat, "divider");

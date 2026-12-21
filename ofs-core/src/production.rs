@@ -2363,12 +2363,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     let cover = fit.contours.as_ref().map_or((w - fit.day.width) / 2.0, |c| c.rebate_height - c.edge_clearance);
                     r.divided_panes(&fit.day, fit.contours.as_ref().map(|c| &c.day), cover)
                 }) {
-                    for (i, pane) in shaped.iter().enumerate() {
-                        let outline = Contour {
-                            segments: (0..pane.len())
-                                .map(|k| Segment::Line { from: pane[k], to: pane[(k + 1) % pane.len()] })
-                                .collect(),
-                        };
+                    for (i, outline) in shaped.iter().enumerate() {
                         let bounds = outline.bounds();
                         glass_list.push(GlassListItem {
                             piece_id: format!("{piece_id}.{}", i + 1),
@@ -2382,7 +2377,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                             quantity: 1,
                             production_ready: production_issue.is_none(),
                             production_issue: production_issue.clone(),
-                            cut_contour: piece_cut_contour(&outline),
+                            cut_contour: piece_cut_contour(outline),
                         });
                     }
                 } else {
@@ -3015,6 +3010,21 @@ mod tests {
         assert!(together < whole_m2 && together > whole_m2 * 0.8, "{together} of {whole_m2}");
         // every pane lies within the glass of the whole light
         assert!(fan.iter().all(|p| p.width_mm <= whole[0].width_mm + 1e-6 && p.height_mm <= whole[0].height_mm + 1e-6));
+        // a side along the ring is one arc about the middle of the fan, not a run of short lines:
+        // the four panes inside the ring have one bent side, of the four outside it the two
+        // between the rays as well
+        let bent = |p: &GlassListItem| p.cut_contour.as_ref().unwrap().segments.iter().filter(|s| matches!(s, Segment::Arc { .. })).count();
+        assert_eq!(fan.iter().filter(|p| bent(p) >= 1).count(), 8, "{:?}", fan.iter().map(|p| (bent(p), p.cut_contour.as_ref().unwrap().segments.len())).collect::<Vec<_>>());
+        assert!(fan.iter().all(|p| p.cut_contour.as_ref().unwrap().segments.len() <= 6), "few sides, not dozens");
+        let ring = (day.width / 2.0).min(day.height) / 2.0;
+        for pane in &fan {
+            for s in &pane.cut_contour.as_ref().unwrap().segments {
+                if let Segment::Arc { radius, .. } = s {
+                    // beside the ring, half a bar less the rebate away from its centre line
+                    assert!((radius - ring).abs() < 30.0 / 2.0 + 1.0, "{radius} beside a ring of {ring}");
+                }
+            }
+        }
 
         // two crossing lines of the user's own: four panes
         k.set_cell_roeden(0, r#"{"pattern":"free","kind":"dividing","widthMm":30,"lines":[[[0,0],[1,1]],[[0,1],[1,0]]]}"#).unwrap();

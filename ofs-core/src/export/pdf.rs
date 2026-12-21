@@ -893,7 +893,7 @@ pub fn generate_production_pdf(
             y = ensure_table_space(&mut doc, &mut ops, &prod.kozijn_mark, y, 16.0);
             ops.extend(text_ops("Stuklijst (BOM)", 12.0, margin, y, font_bold(), AMBER));
             y -= 6.0;
-            let h = ["Category","Description","Unit","Qty"];
+            let h = ["Soort","Omschrijving","Eenheid","Aantal"];
             // wide enough for "Aansluiting: Waterkering" and a full description
             let w = [44.0,88.0,16.0,18.0_f32];
             let rows: Vec<Vec<String>> = prod.bom.iter().map(|i| vec![

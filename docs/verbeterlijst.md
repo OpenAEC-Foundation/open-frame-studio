@@ -1,6 +1,6 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 21 december 2026. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 21 december 2026, na de release van 2026.52.1. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
@@ -27,6 +27,18 @@ Overig:
 - [x] De controle "Headless API" bouwt weer (het glaslatmodel ging niet mee
       in de Docker-build).
 
+## Na 2026.52.1 gedaan (nog niet uitgebracht)
+
+- [x] Glasdelende ruiten met gebogen zijden hebben echte bogen in hun
+      omtrek, in plaats van korte rechte stukjes.
+- [x] PDF-tabellen: tekst die niet in een kolom past, wordt afgekort; de
+      stuklijst heeft bredere kolommen ("Aansluiting: Waterkering" past) en
+      Nederlandse koppen.
+- [x] De rijmaten die bij een binnenboog of hoefijzer niet meedoen, staan
+      uitgeschakeld in het paneel.
+- [x] Binnenboog en hoefijzer in 3D: het kozijn is per onderdeel opgebouwd,
+      zodat de exploded view ook daar de delen uit elkaar schuift.
+
 ## Open: te bouwen
 
 Sierkozijnen:
@@ -41,9 +53,8 @@ Sierkozijnen:
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering: een stijl die boven in twee bogen splitst.
 - [ ] Zaaglijst voor vrije vormen (zweepslagkop, historische contouren).
-- [ ] Glasdelende ruiten met gebogen zijden als echte bogen in de omtrek. Nu
-      zijn de bogen van een waaier korte rechte stukjes.
-- [ ] Roeden van een vak in de vrije indeling als eigenschappen in IFC.
+- [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
+      roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.
 - [ ] Een sierdeel als gesneden vorm in plaats van een rechthoekig blok.
 - [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.
@@ -52,10 +63,6 @@ Calculatie en uitvoer:
 
 - [ ] De tarieven voor sierwerk laten bevestigen door een calculator; de
       standaardwaarden zijn schattingen.
-- [ ] De eerste rijmaat in het paneel verbergen bij een binnenboog: die maat
-      doet dan niet mee.
-- [ ] Productiestaat-PDF: "Aansluiting: Waterkering" loopt over de volgende
-      kolom heen.
 - [ ] Het PDF-lettertype bevat Latijn, Grieks en tekentekens. Andere schriften
       komen als vraagteken.
 - [ ] IFC van een kozijn met binnenboog of hoefijzer in een IFC-viewer
