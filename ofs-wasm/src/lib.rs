@@ -424,6 +424,18 @@ pub fn update_corner_joints(
     })?
 }
 
+/// Set (or clear with `null`) the corner joint of every timber sash.
+#[wasm_bindgen]
+pub fn update_sash_joint(id: &str, joint_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let joint: Option<ofs_core::joint::Joint> = serde_json::from_str(joint_json)
+            .map_err(|e| format!("Ongeldige joint JSON: {}", e))?;
+        p.kozijnen[idx].frame.sash_joint = joint;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 #[wasm_bindgen]
 pub fn update_frame_shape(
     id: &str,

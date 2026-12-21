@@ -22,6 +22,44 @@ const byHand = (profile) => {
   return free;
 };
 
+// Joint planes (liitostasot) are depths in section coordinates (y), sorted.
+const planesOf = (profile) => (Array.isArray(profile?.jointPlanes) ? profile.jointPlanes : [])
+  .filter(Number.isFinite);
+const withPlanes = (profile, planes) => {
+  const sorted = [...new Set(planes.map(roundMm))].sort((a, b) => a - b);
+  const { jointPlanes: _old, ...rest } = profile;
+  return sorted.length ? { ...rest, jointPlanes: sorted } : rest;
+};
+
+/** Depths where the outline changes width (profile steps), inside the profile. */
+export function profileSteps(vertices) {
+  const ys = (vertices || []).map(v => roundMm(v.y)).filter(Number.isFinite);
+  if (!ys.length) return [];
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  return [...new Set(ys)].filter(y => y > lo && y < hi).sort((a, b) => a - b);
+}
+
+/** Joint planes for counter-cutter fingers: one at every profile step, so
+ * each finger is a plain rectangle, and layers thicker than `maxLayer` split
+ * evenly. Values are rounded to 0.5 mm. */
+export function suggestJointPlanes(vertices, maxLayer = 40) {
+  const ys = (vertices || []).map(v => v.y).filter(Number.isFinite);
+  if (!ys.length) return [];
+  const levels = [Math.min(...ys), ...profileSteps(vertices), Math.max(...ys)];
+  const planes = [];
+  for (let i = 1; i < levels.length; i++) {
+    const a = levels[i - 1], gap = levels[i] - a, n = Math.max(1, Math.ceil(gap / maxLayer - 1e-9));
+    for (let k = 1; k < n; k++) planes.push(Math.round((a + gap * k / n) * 2) / 2);
+    if (i < levels.length - 1) planes.push(levels[i]);
+  }
+  return planes;
+}
+
+/** Profile steps that fall inside a finger layer instead of on a plane. */
+export function stepsOffPlanes(vertices, planes, tolerance = 0.25) {
+  return profileSteps(vertices).filter(y => !(planes || []).some(p => Math.abs(p - y) <= tolerance));
+}
+
 function snapshot(s) {
   return JSON.stringify({ vertices: s.vertices, innerWalls: s.innerWalls, sponning: s.sponning, profile: s.profile });
 }
@@ -234,6 +272,48 @@ function createProfileEditorStore() {
       });
     },
 
+    /** Add a joint plane at depth `y`, by default halfway the deepest gap. */
+    addJointPlane(y) {
+      const s = get({ subscribe });
+      const { minY, maxY } = boundsOf(s.vertices);
+      let depth = y;
+      if (!Number.isFinite(depth)) {
+        const levels = [minY, ...planesOf(s.profile).filter(v => v > minY && v < maxY), maxY];
+        let best = 0;
+        for (let i = 1; i < levels.length; i++) if (levels[i] - levels[i - 1] > levels[best + 1] - levels[best]) best = i - 1;
+        depth = (levels[best] + levels[best + 1]) / 2;
+      }
+      if (!(depth > minY && depth < maxY)) return false;
+      pushUndo();
+      update((s) => ({ ...s, profile: withPlanes(s.profile, [...planesOf(s.profile), depth]), isDirty: true }));
+      return true;
+    },
+
+    /** Replace the planes with ones at the profile steps (counter-cutter rule). */
+    suggestJointPlanes(maxLayer) {
+      const s = get({ subscribe });
+      const planes = suggestJointPlanes(s.vertices, maxLayer);
+      if (!planes.length) return false;
+      pushUndo();
+      update((s) => ({ ...s, profile: withPlanes(s.profile, planes), isDirty: true }));
+      return true;
+    },
+
+    setJointPlane(index, y) {
+      const s = get({ subscribe });
+      const { minY, maxY } = boundsOf(s.vertices);
+      const planes = planesOf(s.profile);
+      if (!(index >= 0 && index < planes.length && y > minY && y < maxY)) return false;
+      pushUndo();
+      update((s) => ({ ...s, profile: withPlanes(s.profile, planesOf(s.profile).map((v, i) => i === index ? y : v)), isDirty: true }));
+      return true;
+    },
+
+    removeJointPlane(index) {
+      pushUndo();
+      update((s) => ({ ...s, profile: withPlanes(s.profile, planesOf(s.profile).filter((_, i) => i !== index)), isDirty: true }));
+    },
+
     mirrorV() {
       pushUndo();
       update((s) => {
@@ -251,7 +331,8 @@ function createProfileEditorStore() {
           sponning.secondWidth = s.sponning.width;
           sponning.secondDepth = s.sponning.depth;
         }
-        return { ...s, vertices: verts, innerWalls: walls, sponning, profile: byHand(s.profile), isDirty: true };
+        const profile = withPlanes(byHand(s.profile), planesOf(s.profile).map((y) => maxY - y));
+        return { ...s, vertices: verts, innerWalls: walls, sponning, profile, isDirty: true };
       });
     },
 
@@ -294,8 +375,9 @@ function createProfileEditorStore() {
           x: Math.round((minX + (v.x - minX) * sx) * 10) / 10,
           y: Math.round((minY + (v.y - minY) * sy) * 10) / 10,
         })),
-        profile: { ...s.profile, sightline: roundMm((s.profile.sightline ?? oldW) * sx),
+        profile: withPlanes({ ...s.profile, sightline: roundMm((s.profile.sightline ?? oldW) * sx),
           glazingRebate: roundMm((s.profile.glazingRebate || 0) * (["wood", "wood_aluminum"].includes(s.profile.material) ? sy : sx)) },
+          planesOf(s.profile).map((y) => minY + (y - minY) * sy)),
         sponning: profileRebate({ ...s.sponning,
           width: roundMm(s.sponning.width * sy), depth: roundMm(s.sponning.depth * sx),
           secondWidth: s.sponning.secondWidth == null ? undefined : roundMm(s.sponning.secondWidth * sy),
@@ -442,6 +524,7 @@ export const editorSnap = derived(profileEditor, ($s) => $s.snap);
 export const editorSelectedVertex = derived(profileEditor, ($s) => $s.selectedVertex);
 export const editorIsDirty = derived(profileEditor, ($s) => $s.isDirty);
 export const editorProfile = derived(profileEditor, ($s) => $s.profile);
+export const editorJointPlanes = derived(profileEditor, ($s) => planesOf($s.profile));
 
 export const editorBounds = derived(profileEditor, ($s) => boundsOf($s.vertices));
 export const editorDimensions = derived(profileEditor, dimensionsFor);

@@ -1,7 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { roundedOutline } from "../../lib/sponningFiguur.js";
-  import { profileEditor, editorProfile, editorVertices, editorInnerWalls, editorBounds, editorSelectedVertex, editorSnap } from "../../stores/profileEditor.js";
+  import { profileEditor, editorProfile, editorVertices, editorInnerWalls, editorBounds, editorSelectedVertex, editorSnap, editorJointPlanes } from "../../stores/profileEditor.js";
   import { systemProfileSolids } from "../../lib/systemProfileSolids.js";
   import SystemProfileFill from "../panels/SystemProfileFill.svelte";
   import VertexHandles from "./VertexHandles.svelte";
@@ -48,7 +48,46 @@
     }
   }
 
+  // Joint planes (liitostasot): horizontal lines across the depth. A plane
+  // is dragged up and down; it snaps to the section's corner depths.
+  let planeDrag = $state(null); // { index, y }
+
+  function startPlaneDrag(e, index) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    planeDrag = { index, y: $editorJointPlanes[index] };
+  }
+
+  function planeDepthAt(clientY) {
+    const { y } = screenToModel(0, clientY);
+    const b = $editorBounds;
+    const near = $editorVertices.map(v => v.y).find(v => Math.abs(v - y) < 4 / zoom);
+    const value = near ?? ($editorSnap ? Math.round(y * 2) / 2 : Math.round(y * 10) / 10);
+    return Math.min(b.maxY - 0.5, Math.max(b.minY + 0.5, value));
+  }
+
+  // Layers between the planes, from the room side (largest y) outwards:
+  // the first belongs to the through member, then they alternate.
+  let fingerLayers = $derived.by(() => {
+    const planes = planeDrag
+      ? $editorJointPlanes.map((v, i) => i === planeDrag.index ? planeDrag.y : v).sort((a, b) => a - b)
+      : $editorJointPlanes;
+    if (!planes.length) return [];
+    const b = $editorBounds;
+    const levels = [b.minY, ...planes.filter(v => v > b.minY && v < b.maxY), b.maxY];
+    const layers = [];
+    for (let i = levels.length - 1; i > 0; i--) {
+      layers.push({ y0: levels[i - 1], y1: levels[i], through: (levels.length - 1 - i) % 2 === 0 });
+    }
+    return layers;
+  });
+
   function handleMouseMove(e) {
+    if (planeDrag) {
+      planeDrag = { ...planeDrag, y: planeDepthAt(e.clientY) };
+      return;
+    }
     if (isPanning) {
       pan = {
         x: panOffset.x + (e.clientX - panStart.x),
@@ -59,6 +98,11 @@
 
   function handleMouseUp() {
     isPanning = false;
+    if (planeDrag) {
+      const { index, y } = planeDrag;
+      planeDrag = null;
+      if (y !== $editorJointPlanes[index]) profileEditor.setJointPlane(index, y);
+    }
   }
 
   function handleCanvasClick(e) {
@@ -272,6 +316,31 @@
         {/if}
       {/if}
 
+      <!-- Joint planes (liitostasot) and the finger layers between them -->
+      {#if $editorVertices.length >= 3 && fingerLayers.length}
+        {@const b = $editorBounds}
+        {@const invZ = 1 / zoom}
+        <g class="joint-planes" data-testid="joint-planes">
+          <clipPath id="joint-layer-clip"><path d={profilePathD} /></clipPath>
+          {#each fingerLayers as layer}
+            <rect x={b.minX} y={layer.y0} width={b.width} height={layer.y1 - layer.y0}
+              fill={layer.through ? "#a855f7" : "#22c55e"} fill-opacity="0.16" pointer-events="none"
+              clip-path="url(#joint-layer-clip)" />
+          {/each}
+          {#each $editorJointPlanes as y, index}
+            {@const shown = planeDrag?.index === index ? planeDrag.y : y}
+            <line x1={b.minX - 4 * invZ} y1={shown} x2={b.maxX + 4 * invZ} y2={shown}
+              stroke="#a855f7" stroke-width={1.6 * invZ} stroke-dasharray="{5 * invZ} {3 * invZ}" pointer-events="none" />
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <line class="plane-hit" x1={b.minX - 4 * invZ} y1={shown} x2={b.maxX + 4 * invZ} y2={shown}
+              stroke="transparent" stroke-width={8 * invZ} onmousedown={(e) => startPlaneDrag(e, index)} />
+            <!-- the canvas is drawn Y-up; flip the label back so it reads upright -->
+            <text transform="translate(0 {2 * shown}) scale(1 -1)" x={b.minX - 6 * invZ} y={shown} text-anchor="end" dominant-baseline="middle" font-size={9 * invZ} font-family="Inter, sans-serif"
+              fill="#a855f7" pointer-events="none">{Math.round(shown * 100) / 100}</text>
+          {/each}
+        </g>
+      {/if}
+
       </g>
       <!-- Dimension labels -->
       {#if $editorVertices.length >= 3}
@@ -365,5 +434,9 @@
   }
   .zoom-btn:hover {
     color: var(--amber);
+  }
+
+  .plane-hit {
+    cursor: ns-resize;
   }
 </style>

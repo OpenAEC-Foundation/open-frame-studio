@@ -366,3 +366,102 @@ export function memberRuns(member, side, cells) {
     cell, rect: { ...member, [axis]: bounds[i], [span]: bounds[i + 1] - bounds[i] },
   }));
 }
+
+// ── Finger joints (sormiliitos) ─────────────────────────────────────
+//
+// WinMaster ADR-0018: at a finger-jointed corner the layers between the
+// joint planes alternate between the two members; the room-side layer
+// belongs to the through member. In every layer the member that does not own
+// it ends on the owner's profile at that depth (coped), so the joint follows
+// the profile. Depths here are `t`, measured from the room-side (inner) face
+// of the members, which the 3D builder aligns at one plane.
+
+/** Joint planes of a profile as distances from its inner face, scaled to
+ * the depth the member is built at. `jointPlanes` are depths in the
+ * profile's own cross-section coordinates (y, 0 = outside). */
+export function jointPlaneDepths(def, depth, flipped = false) {
+  const planes = Array.isArray(def?.jointPlanes) ? def.jointPlanes.filter(Number.isFinite) : [];
+  const ys = (def?.crossSection || []).map(p => Number(p?.[1])).filter(Number.isFinite);
+  if (!planes.length || ys.length < 3 || !(depth > 0)) return [];
+  const minY = Math.min(...ys), maxY = Math.max(...ys), d = maxY - minY;
+  if (!(d > 0)) return [];
+  return planes
+    .filter(y => y > minY && y < maxY)
+    .map(y => (flipped ? y - minY : maxY - y) * depth / d)
+    .sort((a, b) => a - b);
+}
+
+/** Layers of a finger joint from the room side outwards: [{t0, t1, through}].
+ * Without planes the through member owns the whole depth. */
+export function fingerBands(planes, depth) {
+  const cuts = [...new Set((planes || []).filter(t => t > 1e-6 && t < depth - 1e-6))].sort((a, b) => a - b);
+  const levels = [0, ...cuts, depth];
+  const bands = [];
+  for (let i = 1; i < levels.length; i++) bands.push({ t0: levels[i - 1], t1: levels[i], through: i % 2 === 1 });
+  return bands;
+}
+
+/** The part of a section between depths t0 and t1 from its inner face `innerV`. */
+export function sectionBand(section, innerV, t0, t1) {
+  const lo = innerV - t1, hi = innerV - t0;
+  const clip = r => clipRing(clipRing(r, 1, lo, true), 1, hi, false);
+  return { ...section, id: [section.id, "band", +t0.toFixed(3), +t1.toFixed(3)].join("|"),
+    pts: clip(section.pts),
+    outlines: section.outlines?.map(clip).filter(r => r.length >= 3),
+    solids: transformSectionSolids(section.solids, clip),
+    innerWalls: (section.innerWalls || []).map(clip).filter(r => r.length >= 3) };
+}
+
+/** How far the owner's material reaches from its outer edge (u = minU)
+ * between depths t0 and t1, split where the owner's profile steps, so the
+ * other member can end on the profile. Returns [{t0, t1, reach}]. */
+export function copeSteps(owner, innerV, t0, t1) {
+  if (!owner) return [{ t0, t1, reach: 0 }];
+  const rings = owner.outlines || [owner.pts];
+  const levels = new Set([t0, t1]);
+  for (const ring of rings) for (const [, v] of ring) {
+    const t = innerV - v;
+    if (t > t0 + 1e-6 && t < t1 - 1e-6) levels.add(t);
+  }
+  const ts = [...levels].sort((a, b) => a - b);
+  const steps = [];
+  for (let i = 1; i < ts.length; i++) {
+    // Between two steps the outline is straight: read it halfway.
+    const v = innerV - (ts[i - 1] + ts[i]) / 2;
+    let far = -Infinity;
+    for (const ring of rings) {
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k], b = ring[(k + 1) % ring.length];
+        if ((a[1] - v) * (b[1] - v) < 0) far = Math.max(far, a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]));
+      }
+    }
+    const reach = Number.isFinite(far) ? Math.max(0, far - owner.minU) : 0;
+    const last = steps.at(-1);
+    if (last && Math.abs(last.reach - reach) < 1e-6) last.t1 = ts[i];
+    else steps.push({ t0: ts[i - 1], t1: ts[i], reach });
+  }
+  return steps;
+}
+
+/** Per depth band of one member end: how far in from the ring's outer edge
+ * the member stops. `mine` is true when the member is the through member of
+ * the corner; `other` is the other member's stock. */
+export function fingerEndTrims(bands, mine, other, otherInnerV) {
+  const out = [];
+  for (const band of bands) {
+    const owns = band.through === mine;
+    if (owns) out.push({ t0: band.t0, t1: band.t1, trim: 0 });
+    else for (const step of copeSteps(other, otherInnerV, band.t0, band.t1)) out.push({ ...step, trim: step.reach });
+  }
+  return out;
+}
+
+/** Split a member piece at the depth bands of its finger-jointed ends and
+ * give every part the setback of each end. Returns [{section, start, end}]. */
+export function fingerPieces(piece, innerV, startTrims, endTrims) {
+  const split = (parts, trims, key) => !trims ? parts : parts.flatMap(part =>
+    trims.map(tr => ({ ...part, section: sectionBand(part.section, innerV, Math.max(tr.t0, 0), tr.t1),
+      [key]: tr.trim })));
+  const parts = split(split([{ section: piece, start: 0, end: 0 }], startTrims, "start"), endTrims, "end");
+  return parts.filter(p => p.section.pts.length >= 3);
+}

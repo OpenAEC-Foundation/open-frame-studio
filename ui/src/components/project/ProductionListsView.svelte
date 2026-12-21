@@ -202,6 +202,9 @@
                 {#if item.systemSawCutMm != null}
                   <small>{$_("production.glmCut", { values: { n: mm.format(item.systemSawCutMm) } })}</small>
                 {/if}
+                {#if item.tenoningLengthMm != null}
+                  <small class="tenoning">{$_("production.tenoningLength")} {mm.format(item.tenoningLengthMm)}</small>
+                {/if}
               </td>
               {#if hasTimberArcs}
                 <td class="num">{#if item.arc}{mm.format(item.arc.outerRadiusMm)}<small>{$_('production.centerline')} {mm.format(item.arc.centerlineRadiusMm)}</small>{:else}—{/if}</td>

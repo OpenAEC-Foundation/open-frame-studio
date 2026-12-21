@@ -1882,5 +1882,19 @@
   "app.err.trimNotSaved": "Sierdelen zijn niet opgeslagen",
   "ai.err.noAnswer": "Geen antwoord van de AI.",
   "ai.err.api": "API fout {status}: {text}",
-  "ai.err.generic": "Fout: {message}"
+  "ai.err.generic": "Fout: {message}",
+  "joint.finger.name": "Schlitz-Zapfen (Finger)",
+  "joint.finger.tenonShoulder": "Zapfenschulter (Zapfenholz)",
+  "joint.finger.throughShoulder": "Zapfenschulter (durchgehendes Holz)",
+  "joint.finger.endDeduction": "Endabzug",
+  "joint.finger.planesHint": "Die Lagen folgen den Verbindungsebenen des durchgehenden Profils (Profileditor).",
+  "joint.sash.title": "Flügeleckverbindungen",
+  "joint.sash.type": "Flügelverbindung",
+  "joint.sash.default": "Standard (Höhen durch)",
+  "profileEditor.jointPlanes": "Verbindungsebenen",
+  "profileEditor.addJointPlane": "Ebene hinzufügen",
+  "profileEditor.jointPlanesHint": "Fingerlagen über die Tiefe; die raumseitige Lage gehört dem durchgehenden Holz.",
+  "production.tenoningLength": "Zapfenmaß",
+  "profileEditor.jointPlaneOffStep": "Profilstufen innerhalb einer Lage: {steps} mm. Konterprofil-Verbindungen schließen am besten mit einer Ebene an jeder Stufe.",
+  "profileEditor.suggestJointPlanes": "Ebenen an Profilstufen"
 }

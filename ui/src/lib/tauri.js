@@ -246,6 +246,9 @@ function wasmCommand(cmd, args) {
         return typeof wasm.update_corner_joints === "function"
           ? J(wasm.update_corner_joints(args?.id, args?.jointsJson, args?.configured))
           : (args?.id ? J(wasm.get_kozijn(args.id)) : null);
+      case "update_sash_joint":
+        if (typeof wasm.update_sash_joint !== "function") throw new Error("Het raamhoutverband vraagt een nieuwere versie van de app.");
+        return J(wasm.update_sash_joint(args?.id, args?.jointJson));
       case "update_frame_shape":
         return typeof wasm.update_frame_shape === "function"
           ? J(wasm.update_frame_shape(args?.id, args?.shapeType, args?.archHeight, args?.topWidth, args?.leftAngle, args?.rightAngle, args?.polygonPoints == null ? null : JSON.stringify(args.polygonPoints)))

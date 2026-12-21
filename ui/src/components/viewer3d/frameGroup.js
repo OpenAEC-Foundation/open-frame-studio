@@ -19,6 +19,7 @@ import {
   expandBuitenRect, decomposeSteppedFrame, rectAdjacency,
   sectionFromPoints, preferredChannel, openingHalf, memberRuns, machineRebate, sashSides, closingStock, sashReturn,
   stoppedSection, machiningSpans, stockStrip,
+  jointPlaneDepths, fingerBands, fingerEndTrims, fingerPieces,
 } from "../../lib/frame3d.js";
 import { cellFits } from "../../lib/glazingFit.js";
 import { contourPoints, contourSide, contourSlab, clipByLine, clipToRect, dividerSweepCuts, insetPolygon, sweepRing, timberPlan, trimAtMasonry, splitTimberWeb } from "./curvedMesh.js";
@@ -635,12 +636,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       sashInner, sashParts, lip, lipContact, seatStop, clearance, seats: [], systemFit, hardwareLeaves:cr.hardwareLeaves };
   });
 
-  function rebateAtMember(section, job, side, fixedOrientation = false) {
+  // `probe` reads the machined section without recording glazing seats.
+  function rebateAtMember(section, job, side, fixedOrientation = false, probe = false) {
     if (!job || !job.fits.length) return [section];
     const fit = job.fits[0];
     if (!job.sash) {
       const stock = fixedOrientation ? section : orientPocket(section, job.outside);
-      job.seats.push({ section: stock, side });
+      if (!probe) job.seats.push({ section: stock, side });
       return [stock];
     }
     const last = job.fits.at(-1);
@@ -716,6 +718,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     return machineRebate(stock, cutHeight, v, job.opensOut);
   }
 
+  // The part of a span left when the member's ends (those of `member`) are
+  // set back by `start` / `end`; null when nothing is left.
+  function setBackWithin(span, member, vertical, start, end) {
+    const axis = vertical ? "y" : "x", len = vertical ? "height" : "width";
+    const lo = Math.max(span[axis], member[axis] + start);
+    const hi = Math.min(span[axis] + span[len], member[axis] + member[len] - end);
+    return hi - lo > 1e-6 ? { ...span, [axis]: lo, [len]: hi - lo } : null;
+  }
+
   const dts=geometry.dts?.blocks?.length ? geometry.dts : null;
   if(dts) addDts(THREE,kozijnGroup,dts,f.outerHeight);
   function trimForNeut(rect){
@@ -774,11 +785,23 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
           pocket = insetRectBy(pair, -(stock.def?.aanslagSponning?.clearance || 4));
         } else pocket = first.rebate;
       }
-      for (const part of machiningSpans(r, vertical, pocket, miterStart, miterEnd)) {
+      const fingerStart = i === 0 ? opts.fingerStart : null, fingerEnd = i === runs.length - 1 ? opts.fingerEnd : null;
+      // A finger-jointed member is profiled over its whole length and coped
+      // at the corner, so its rebate is not stopped short of the ends.
+      const spans = machiningSpans(r, vertical, fingerStart || fingerEnd ? null : pocket, miterStart, miterEnd);
+      for (const part of spans) {
         const pieces = part.cut ? cutParts : stoppedSection(stock);
         for (const piece of pieces) {
           const section = half ? openingHalf(piece) : piece;
           if (section.pts.length < 3) continue;
+          if (fingerStart || fingerEnd) {
+            for (const finger of fingerPieces(section, stock.minV + stock.d, fingerStart, fingerEnd)) {
+              const rect = setBackWithin(part.rect, r, vertical, finger.start, finger.end);
+              if (rect) addExtrudedMember(rect, finger.section, frameMat, orientation, mirrored,
+                { side, footprint: opts.footprint }, "frame-member");
+            }
+            continue;
+          }
           addExtrudedMember(part.rect, section, half ? dividerMat : frameMat, orientation, mirrored,
             { side, footprint: opts.footprint, miterStart: part.cut && miterStart, miterEnd: part.cut && miterEnd },
             half ? "divider" : "frame-member");
@@ -1035,6 +1058,71 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       addSlab(outer, [], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
     }
   }
+  // Finger-jointed frame corners (sormiliitos, WinMaster ADR-0018). Both
+  // members reach the outer corner; per depth layer one of them stops on the
+  // other's profile. Corners [TL, TR, BL, BR]; a member's start is its left
+  // (rails) or top (stiles) end.
+  // A frame member's section at one of its ends, after the rebate
+  // machining of the opening it borders; its outlines are all the pieces.
+  function machinedEnd(side, rect, atStart) {
+    const vertical = memberDefaults[side].orientation === "v";
+    const runs = memberRuns(rect, side, cells);
+    const run = atStart ? runs[0] : runs.at(-1);
+    const stock = fitSection(getSection(memberRefs[side]), vertical ? rect.width : rect.height,
+      undefined, !run?.cell?.sash && run?.cell?.fits[0]);
+    const parts = rebateAtMember(stock, run?.cell, side, false, true);
+    return { ...stock, outlines: parts.flatMap(part => part.outlines || [part.pts]) };
+  }
+
+  function frameFingerEnds(boxes) {
+    const settings = geometry.cornerSettings;
+    if (!Array.isArray(settings) || !settings.some(j => j?.jointType === "finger")) return null;
+    const outer = {
+      x0: Math.min(...Object.values(boxes).map(b => b.x)),
+      y0: Math.min(...Object.values(boxes).map(b => b.y)),
+      x1: Math.max(...Object.values(boxes).map(b => b.x + b.width)),
+      y1: Math.max(...Object.values(boxes).map(b => b.y + b.height)),
+    };
+    const stock = {};
+    for (const side of ["top", "bottom", "left", "right"]) {
+      const b = boxes[side], vertical = memberDefaults[side].orientation === "v";
+      stock[side] = fitSection(getSection(memberRefs[side]), vertical ? b.width : b.height);
+    }
+    const ends = { top: ["left", "right"], bottom: ["left", "right"], left: ["top", "bottom"], right: ["top", "bottom"] };
+    const corner = (a, b) => {
+      const top = a === "top" || b === "top", left = a === "left" || b === "left";
+      return (top ? 0 : 2) + (left ? 0 : 1);
+    };
+    const out = {};
+    for (const side of ["top", "bottom", "left", "right"]) {
+      const vertical = memberDefaults[side].orientation === "v";
+      const rect = { ...boxes[side] };
+      const res = { rect };
+      ends[side].forEach((other, k) => {
+        const joint = settings[corner(side, other)];
+        if (joint?.jointType !== "finger") return;
+        const through = joint.throughMember === "dorpel" ? !vertical : vertical;
+        const owner = through ? side : other;
+        const ownerStock = stock[owner];
+        const planes = jointPlaneDepths(getSection(memberRefs[owner])?.def, ownerStock.d);
+        const depth = Math.max(stock[side].d, stock[other].d);
+        const bands = fingerBands(planes, depth);
+        // Cope to the other member as it is really machined at this corner
+        // (sash stop included), so the joint closes without gaps.
+        const otherEnd = machinedEnd(other, boxes[other], ends[other].indexOf(side) === 0);
+        res[k === 0 ? "start" : "end"] = fingerEndTrims(bands, through, otherEnd, otherEnd.minV + otherEnd.d);
+        // Run the member out to the outer corner; the trims set it back.
+        if (vertical) {
+          if (k === 0) { rect.height += rect.y - outer.y0; rect.y = outer.y0; }
+          else rect.height = outer.y1 - rect.y;
+        } else if (k === 0) { rect.width += rect.x - outer.x0; rect.x = outer.x0; }
+        else rect.width = outer.x1 - rect.x;
+      });
+      out[side] = res;
+    }
+    return out;
+  }
+
   if (curve) {
     addCurvedFrame();
     machineTimberJoints(THREE, kozijnGroup, geometry.curvedDividerTimber, frameInner, geometry.archJoints);
@@ -1068,15 +1156,25 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       addMember(m, side, getSection(memberRefs[side]));
     }
   } else if (framePolys.length === 4) {
-    ["top", "bottom", "left", "right"].forEach((side, i) => {
+    const sides = ["top", "bottom", "left", "right"];
+    const boxes = Object.fromEntries(sides.map((side, i) => [side, ringBBox(framePolys[i])]));
+    const fingers = timber ? frameFingerEnds(boxes) : null;
+    sides.forEach((side, i) => {
       const poly = framePolys[i];
-      addMember(ringBBox(poly), side, getSection(memberRefs[side]),
-        miterEndsFor(poly, memberDefaults[side].orientation));
+      addMember(fingers?.[side]?.rect ?? boxes[side], side, getSection(memberRefs[side]),
+        { ...miterEndsFor(poly, memberDefaults[side].orientation),
+          fingerStart: fingers?.[side]?.start, fingerEnd: fingers?.[side]?.end });
     });
   } else {
-    (geometry.frameRects || []).forEach((rect, i) => {
-      const side = ["top", "bottom", "left", "right"][i];
-      if (side) addMember(rect, side, getSection(memberRefs[side]));
+    const rects = geometry.frameRects || [];
+    const sides = ["top", "bottom", "left", "right"];
+    const fingers = timber && rects.length === 4
+      ? frameFingerEnds(Object.fromEntries(sides.map((side, i) => [side, rects[i]])))
+      : null;
+    rects.forEach((rect, i) => {
+      const side = sides[i];
+      if (side) addMember(fingers?.[side]?.rect ?? rect, side, getSection(memberRefs[side]),
+        fingers ? { fingerStart: fingers[side]?.start, fingerEnd: fingers[side]?.end } : undefined);
     });
   }
 
@@ -1136,10 +1234,27 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     }
   }
 
+  // Corner joints of a rectangular sash. Systems keep their mitres; timber
+  // sashes follow the frame's sash joint (stiles through by default).
+  function sashCorners(job) {
+    const joint = kozijn.frame?.sashJoint;
+    if (miterCorners || !joint || job.systemFit) return { miter: miterCorners, stilesThrough: true };
+    const stilesThrough = joint.throughMember !== "dorpel";
+    if (joint.jointType === "verstek") return { miter: true, stilesThrough };
+    if (joint.jointType !== "finger") return { miter: false, stilesThrough };
+    const sash = job.sash, innerV = sash.minV + sash.d;
+    const flipped = String(sash.id).includes("|flipped");
+    const bands = fingerBands(jointPlaneDepths(sash.def, sash.d, flipped), sash.d);
+    return { miter: false, stilesThrough, finger: { stilesThrough,
+      through: fingerEndTrims(bands, true, sash, innerV),
+      tenon: fingerEndTrims(bands, false, sash, innerV) } };
+  }
+
   function addRing(rect, section, zInner, mat, role, miter = false, stilesThrough = false, sash = null) {
     const w = section.w;
-    const cutV = miter || stilesThrough ? 0 : w;
-    const cutH = !miter && stilesThrough ? w : 0;
+    const finger = sash?.finger;
+    const cutV = miter || stilesThrough || finger ? 0 : w;
+    const cutH = !miter && stilesThrough && !finger ? w : 0;
     const members = {
       top: { x: rect.x + cutH, y: rect.y, width: rect.width - 2*cutH, height: w },
       bottom: { x: rect.x + cutH, y: rect.y + rect.height-w, width: rect.width - 2*cutH, height: w },
@@ -1148,10 +1263,20 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     };
     for (const [side, r] of Object.entries(members)) {
       const { orientation, mirrored } = memberDefaults[side];
-      for (const part of machiningSpans(r, orientation === "v", sash?.pocket, miter, miter)) {
+      for (const part of machiningSpans(r, orientation === "v", finger ? null : sash?.pocket, miter, miter)) {
         const stocks = sash?.bySide?.get(side)?.parts ?? sash?.profiles;
         const pieces = !sash || sash.meetingSide===side ? [section] : part.cut ? stocks : stoppedSection(stocks.at(-1));
         for (const piece of pieces) {
+          if (finger) {
+            const vertical = orientation === "v";
+            const trims = vertical === finger.stilesThrough ? finger.through : finger.tenon;
+            const innerV = section.minV + section.d;
+            for (const p of fingerPieces(piece, innerV, trims, trims)) {
+              const piece = setBackWithin(part.rect, r, vertical, p.start, p.end);
+              if (piece) addExtrudedMember(piece, p.section, mat, orientation, mirrored, { side, zInner }, role);
+            }
+            continue;
+          }
           addExtrudedMember(part.rect, piece, mat, orientation, mirrored,
             { side, zInner, miterStart: miter, miterEnd: miter }, role);
         }
@@ -1460,9 +1585,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       for (const fit of job.fits) {
         if (job.sash && fit.sashOuter) {
           if (fit.contours) addCurvedSash(job, fit);
-          else addRing(fit.sashOuter, job.sash, job.sashInner, sashMat, "sash", miterCorners, true,
-            { pocket: fit.rebate, profiles: job.sashParts, bySide:job.joint?job.studySides:job.systemFit?.bySide,
-              meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null });
+          else {
+            // renovation study joints keep their own per-side contours
+            const corners = job.joint ? { miter: miterCorners, stilesThrough: true } : sashCorners(job);
+            addRing(fit.sashOuter, job.sash, job.sashInner, sashMat, "sash", corners.miter, corners.stilesThrough,
+              { pocket: fit.rebate, profiles: job.sashParts, bySide:job.joint?job.studySides:job.systemFit?.bySide, finger: corners.finger,
+                meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null });
+          }
         }
         addGlazing(job, fit);
       }

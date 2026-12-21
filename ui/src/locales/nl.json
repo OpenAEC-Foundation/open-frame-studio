@@ -1876,5 +1876,19 @@
   "app.err.trimNotSaved": "Sierdelen zijn niet opgeslagen",
   "ai.err.noAnswer": "Geen antwoord van de AI.",
   "ai.err.api": "API fout {status}: {text}",
-  "ai.err.generic": "Fout: {message}"
+  "ai.err.generic": "Fout: {message}",
+  "joint.finger.name": "Vingerlas",
+  "joint.finger.tenonShoulder": "Penschouder pendrager",
+  "joint.finger.throughShoulder": "Penschouder doorgaand hout",
+  "joint.finger.endDeduction": "Eindaftrek",
+  "joint.finger.planesHint": "De lagen volgen de verbindingsvlakken van het doorgaande profiel (profieleditor).",
+  "joint.sash.title": "Raamhoutverbindingen",
+  "joint.sash.type": "Verbinding raamhout",
+  "joint.sash.default": "Standaard (stijlen door)",
+  "profileEditor.jointPlanes": "Verbindingsvlakken",
+  "profileEditor.addJointPlane": "Vlak toevoegen",
+  "profileEditor.jointPlanesHint": "Vingerlaslagen over de diepte; de binnenste laag is van het doorgaande hout.",
+  "production.tenoningLength": "Penmaat",
+  "profileEditor.jointPlaneOffStep": "Profieltrappen binnen een laag: {steps} mm. Contramal-verbindingen sluiten het best met een vlak op elke trap.",
+  "profileEditor.suggestJointPlanes": "Vlakken op profieltrappen"
 }

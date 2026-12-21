@@ -343,6 +343,10 @@ pub struct CutListItem {
     /// Masonry cutouts in the elevation plane of the entire frame (mm).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub masonry_notches: Vec<crate::geometry::Rect2D>,
+    /// Tenoning length (tapitusmitta): the length between the tenon shoulders
+    /// of a member with at least one finger-jointed end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenoning_length_mm: Option<f64>,
 }
 
 fn blank_not_dimensioned(mm: &f64) -> bool {
@@ -788,7 +792,41 @@ fn push_sash_members(
     outer_width: f64,
     outer_height: f64,
     sash_w: f64,
+    joint: Option<&Joint>,
 ) {
+    if let Some(joint) = joint.filter(|_| !is_miter) {
+        // A configured timber sash corner: the same rules as the frame's
+        // corners, with the sash face width as the member width.
+        let members = [
+            ("SL", MemberType::SashLeft, FrameOrientation::Stijl, outer_height),
+            ("SR", MemberType::SashRight, FrameOrientation::Stijl, outer_height),
+            ("DB", MemberType::SashTop, FrameOrientation::Dorpel, outer_width),
+            ("DO", MemberType::SashBottom, FrameOrientation::Dorpel, outer_width),
+        ];
+        for (suffix, member_type, orientation, span) in members {
+            let cut = frame_member_cut(orientation, span, Some((joint, joint)), material, sash_w, false, angle);
+            cut_list.push(CutListItem {
+                piece_id: format!("{}-{}{}", cell_id, id_prefix, suffix),
+                member_type,
+                profile_name: sash_profile_name.to_string(),
+                material: material_name.to_string(),
+                net_length_mm: cut.net.max(0.0),
+                gross_length_mm: cut.gross.max(0.0),
+                miter_left_deg: cut.angle_start,
+                miter_right_deg: cut.angle_end,
+                quantity: 1,
+                arc: None,
+                profile_side: None,
+                start_cope_radius_mm: None,
+                end_cope_radius_mm: None,
+                divider_start: None,
+                divider_end: None,
+                masonry_notches: Vec::new(),
+                tenoning_length_mm: cut.tenoning,
+            });
+        }
+        return;
+    }
     let stile_net = if is_miter {
         (outer_height - 2.0 * sash_w).max(0.0)
     } else {
@@ -826,6 +864,7 @@ fn push_sash_members(
             divider_start: None,
             divider_end: None,
             masonry_notches: Vec::new(),
+            tenoning_length_mm: None,
         });
     }
 }
@@ -856,10 +895,37 @@ struct MemberCut {
     angle_start: f64,
     /// Cut angle at the second end (bottom end for stijlen, right end for dorpels).
     angle_end: f64,
+    /// Length between the tenon shoulders when an end is finger-jointed.
+    tenoning: Option<f64>,
+}
+
+fn runs_through(orientation: FrameOrientation, joint: &Joint) -> bool {
+    matches!(
+        (orientation, joint.through_member),
+        (FrameOrientation::Stijl, ThroughMember::Stijl)
+            | (FrameOrientation::Dorpel, ThroughMember::Dorpel)
+    )
+}
+
+/// Tenoning length (tapitusmitta) of a member cut to `net`: the length
+/// between its tenon shoulders at the finger-jointed ends. `None` when no end
+/// is a finger joint.
+fn tenoning_length(orientation: FrameOrientation, net: f64, ends: [&Joint; 2]) -> Option<f64> {
+    let shoulders: Vec<f64> = ends
+        .iter()
+        .filter_map(|j| j.finger_end(runs_through(orientation, j)))
+        .map(|end| end.shoulder_from_cut_mm)
+        .collect();
+    (!shoulders.is_empty()).then(|| (net - shoulders.iter().sum::<f64>()).max(0.0))
 }
 
 /// How much a member's net length is reduced at one end by the joint there.
 fn joint_end_reduction(orientation: FrameOrientation, joint: &Joint, fw: f64) -> f64 {
+    if let Some(end) = joint.finger_end(runs_through(orientation, joint)) {
+        // Finger joint: both members run over the corner square; only a
+        // tenon member under the through member's lip ends short of it.
+        return end.cut_setback_mm;
+    }
     match joint.joint_type {
         // Miter: both members stop at the diagonal; net = short (inner) edge.
         JointType::Verstek => fw,
@@ -915,7 +981,7 @@ fn joint_end_allowance(
                     _ => 0.0,
                 }
         }
-        JointType::Contramal | JointType::Stomp => 0.0,
+        JointType::Contramal | JointType::Stomp | JointType::Finger => 0.0,
     }
 }
 
@@ -963,6 +1029,7 @@ fn frame_member_cut(
                 gross,
                 angle_start: joint_end_angle(start),
                 angle_end: joint_end_angle(end),
+                tenoning: tenoning_length(orientation, net, [start, end]),
             }
         }
         None => {
@@ -989,6 +1056,7 @@ fn frame_member_cut(
                 gross,
                 angle_start: default_angle,
                 angle_end: default_angle,
+                tenoning: None,
             }
         }
     }
@@ -1128,6 +1196,7 @@ fn formed_timber_cut(
         divider_start: None,
         divider_end: None,
         masonry_notches: member.masonry_notches.clone(),
+        tenoning_length_mm: None,
     }
 }
 
@@ -1402,6 +1471,7 @@ fn curved_divider_cuts(
                 arc: None,
                 profile_side: None,
                 masonry_notches: Vec::new(),
+                tenoning_length_mm: None,
             }
         })
         .collect()
@@ -1553,6 +1623,7 @@ fn rectangular_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Vec<CutListIte
                 divider_start: None,
                 divider_end: None,
                 masonry_notches: Vec::new(),
+                tenoning_length_mm: cut.tenoning,
             }
         })
         .collect()
@@ -1763,6 +1834,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        tenoning_length_mm: None,
                     });
                 }
             } else {
@@ -1818,6 +1890,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        tenoning_length_mm: None,
                     });
                 }
             }
@@ -1957,6 +2030,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     divider_start: None,
                     divider_end: None,
                     masonry_notches: Vec::new(),
+                    tenoning_length_mm: None,
                 });
             }
         }
@@ -2003,6 +2077,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        tenoning_length_mm: None,
                     });
                 }
             }
@@ -2195,6 +2270,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         outer.width,
                         outer.height,
                         sash_width,
+                        kozijn.frame.sash_joint.as_ref(),
                     );
                 }
                 if !is_system {
@@ -3650,6 +3726,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 90.0,
             pen_length: 30.0, // non-default → joint-driven path
+            finger: None,
         };
         k.frame.corner_joints = vec![pen.clone(), pen.clone(), pen.clone(), pen];
 
@@ -3677,6 +3754,92 @@ mod tests {
     }
 
     #[test]
+    fn finger_joints_cut_both_members_over_the_corner() {
+        // ADR-0018 (WinMaster): without shoulders the frame members run to
+        // the outer edge with square cuts and tenoning length = cut length.
+        let mut k = Kozijn::new("Test", "F01", 1190.0, 1190.0);
+        let finger = crate::joint::Joint::finger(ThroughMember::Dorpel);
+        k.frame.corner_joints = vec![finger.clone(), finger.clone(), finger.clone(), finger];
+        k.frame.joints_configured = true;
+        let prod = compute_production_data(&k);
+        for mt in [MemberType::FrameLeft, MemberType::FrameRight, MemberType::FrameTop, MemberType::FrameBottom] {
+            let m = find(&prod, mt);
+            assert!((m.net_length_mm - 1190.0).abs() < 1e-9, "{mt:?} {}", m.net_length_mm);
+            assert!((m.gross_length_mm - (1190.0 + SAW_KERF_MM)).abs() < 1e-9);
+            assert_eq!((m.miter_left_deg, m.miter_right_deg), (90.0, 90.0));
+            assert_eq!(m.tenoning_length_mm, Some(1190.0));
+        }
+    }
+
+    #[test]
+    fn finger_joint_shoulders_and_end_deduction_match_the_mser_inner_sash() {
+        // MSER inner sash (WinMaster data/models/mser): 1145 × 1145, stiles
+        // through, shoulders 43 on both members, rails end 10 mm short.
+        // Rails 1125, stiles 1145, tenoning 1059 for both.
+        let mut k = Kozijn::new("Test", "F02", 1190.0, 1190.0);
+        k.cells[0].panel_type = PanelType::Turn;
+        let spec = crate::joint::FingerSpec {
+            tenon_shoulder_mm: 43.0,
+            through_shoulder_mm: 43.0,
+            end_deduction_mm: 10.0,
+        };
+        k.frame.sash_joint = Some(crate::joint::Joint {
+            finger: Some(spec),
+            ..crate::joint::Joint::finger(ThroughMember::Stijl)
+        });
+        let prod = compute_production_data(&k);
+        let sash: Vec<_> = prod
+            .cut_list
+            .iter()
+            .filter(|c| matches!(c.member_type, MemberType::SashLeft | MemberType::SashRight
+                | MemberType::SashTop | MemberType::SashBottom))
+            .collect();
+        assert_eq!(sash.len(), 4);
+        let stile = sash.iter().find(|c| c.member_type == MemberType::SashLeft).unwrap();
+        let rail = sash.iter().find(|c| c.member_type == MemberType::SashTop).unwrap();
+        let geometry = crate::geometry::compute_2d_geometry(&k);
+        let outer = geometry.cell_rects[0].fit.as_ref().unwrap().sash_outer.clone().unwrap();
+        assert!((stile.net_length_mm - outer.height).abs() < 1e-9);
+        assert!((rail.net_length_mm - (outer.width - 20.0)).abs() < 1e-9);
+        assert!((stile.tenoning_length_mm.unwrap() - (outer.height - 86.0)).abs() < 1e-9);
+        assert!((rail.tenoning_length_mm.unwrap() - (outer.width - 86.0)).abs() < 1e-9);
+        assert_eq!((rail.miter_left_deg, rail.miter_right_deg), (90.0, 90.0));
+    }
+
+    #[test]
+    fn sash_joint_can_put_the_rails_through_or_mitre_the_corners() {
+        let mut k = Kozijn::new("Test", "F03", 900.0, 1400.0);
+        k.cells[0].panel_type = PanelType::Turn;
+        let base = compute_production_data(&k);
+        let sash = |p: &ProductionData, mt| p.cut_list.iter().find(|c| c.member_type == mt).unwrap().clone();
+        let stile0 = sash(&base, MemberType::SashLeft);
+        let rail0 = sash(&base, MemberType::SashTop);
+        // Historic default: stiles through, rails between, no tenoning length.
+        assert!(rail0.tenoning_length_mm.is_none() && stile0.tenoning_length_mm.is_none());
+
+        k.frame.sash_joint = Some(crate::joint::Joint::finger(ThroughMember::Dorpel));
+        let p = compute_production_data(&k);
+        let (stile, rail) = (sash(&p, MemberType::SashLeft), sash(&p, MemberType::SashTop));
+        // Finger without deduction: both members over the corner square.
+        assert!((stile.net_length_mm - stile0.net_length_mm).abs() < 1e-9);
+        assert!(rail.net_length_mm > rail0.net_length_mm);
+        assert_eq!(rail.tenoning_length_mm, Some(rail.net_length_mm));
+
+        k.frame.sash_joint = Some(crate::joint::Joint {
+            joint_type: JointType::Verstek,
+            through_member: ThroughMember::Stijl,
+            angle: 45.0,
+            pen_length: 0.0,
+            finger: None,
+        });
+        let p = compute_production_data(&k);
+        let (stile, rail) = (sash(&p, MemberType::SashLeft), sash(&p, MemberType::SashTop));
+        assert_eq!((stile.miter_left_deg, rail.miter_right_deg), (45.0, 45.0));
+        assert!(stile.net_length_mm < stile0.net_length_mm);
+        assert!(stile.tenoning_length_mm.is_none());
+    }
+
+    #[test]
     fn test_verstek_joints_give_45_degree_cuts() {
         // (c) Verstek joints on a wood kozijn: joints beat the material
         // default — 45° cuts on both ends of every member. Netmaat = korte
@@ -3688,6 +3851,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         k.frame.corner_joints = vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
 
@@ -3728,6 +3892,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         k.frame.corner_joints = vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
         assert!((k.frame.frame_width - 67.0).abs() < 1e-9);
@@ -3752,6 +3917,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         k.frame.corner_joints = vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
 
@@ -3807,6 +3973,7 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 45.0,
             pen_length: 0.0,
+            finger: None,
         };
         k_configured.frame.corner_joints =
             vec![verstek.clone(), verstek.clone(), verstek.clone(), verstek];
@@ -3842,12 +4009,14 @@ mod tests {
             through_member: ThroughMember::Stijl,
             angle: 90.0,
             pen_length: 20.0,
+            finger: None,
         };
         let bottom = crate::joint::Joint {
             joint_type: JointType::PenSlis,
             through_member: ThroughMember::Dorpel,
             angle: 90.0,
             pen_length: 20.0,
+            finger: None,
         };
         // Order: [top-left, top-right, bottom-left, bottom-right]
         k.frame.corner_joints = vec![top.clone(), top, bottom.clone(), bottom];
