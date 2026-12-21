@@ -734,12 +734,25 @@ pub fn get_kozijn_geometry(id: &str) -> Result<String, String> {
 // ── Production ─────────────────────────────────────────────────
 
 #[wasm_bindgen]
-pub fn project_costs() -> Result<String, String> {
+pub fn project_costs(price_table_json: Option<String>) -> Result<String, String> {
     with_project(|p| {
-        let prices = ofs_core::calculation::PriceTable::default();
+        let prices = ofs_core::calculation::PriceTable::for_project(p, price_table_json.as_deref())?;
         let costs: Vec<_> = p.kozijnen.iter().map(|k| ofs_core::calculation::estimate_cost(k, &prices)).collect();
         serde_json::to_string(&costs).map_err(|e|e.to_string())
     })?
+}
+
+/// Give the project rates of its own, or (without a table) let it follow
+/// the rates of the computer again.
+#[wasm_bindgen]
+pub fn set_project_price_table(table_json: Option<String>) -> Result<(), String> {
+    with_project(|p| p.set_price_table(table_json.as_deref()))?
+}
+
+/// The standard rates, for the screen that edits them.
+#[wasm_bindgen]
+pub fn default_price_table() -> String {
+    serde_json::to_string(&ofs_core::calculation::PriceTable::default()).unwrap()
 }
 
 #[wasm_bindgen]

@@ -2530,6 +2530,10 @@ pub struct Project {
     pub combinations: Vec<crate::combination::CombinationKozijn>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workshop: Option<crate::workshop::Workshop>,
+    /// Rates of the project's own for the cost estimate. Absent as long as
+    /// the project follows the rates of the computer it is opened on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_table: Option<crate::calculation::PriceTable>,
 }
 
 impl Serialize for Project {
@@ -2667,6 +2671,7 @@ impl Project {
             quotations: vec![],
             combinations: vec![],
             workshop: None,
+            price_table: None,
         }
     }
 }

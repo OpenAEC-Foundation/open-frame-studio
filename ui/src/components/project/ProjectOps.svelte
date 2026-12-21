@@ -5,6 +5,8 @@
  import {activeWorkspaceView} from "../../stores/ui.js";
  import {emptyWorkshop} from "../../lib/workshop.js";
  import {invoke,isTauri} from "../../lib/tauri.js";
+ import {getSetting} from "../../lib/settings.js";
+ import {priceTableJson} from "../../lib/priceTable.js";
  import {scheduleCsv} from "../../lib/frameSchedule.js";
  import {count,mm,fingerprint} from "../../lib/contourDesk.js";
  import {splitInstances,assemblyOrder,racks,rackIssues,swing,hardware,renovation,optimise,capacity,costs,changeOrder,offers,erp} from "../../lib/projectOps.js";
@@ -149,7 +151,7 @@
   const n=++request;loaded=false;fault="";
   if(!list.length)return;
   try{
-   const [prod,prices,phases]=await Promise.all([invoke("get_production_data_project",{}),invoke("get_cost_estimate_project",{priceTableJson:null}),invoke("get_production_plan",{hoursPerDay:8,workers:1})]);
+   const [prod,prices,phases]=await Promise.all([invoke("get_production_data_project",{}),invoke("get_cost_estimate_project",{priceTableJson:priceTableJson($project?.priceTable,getSetting("price_table"))}),invoke("get_production_plan",{hoursPerDay:8,workers:1})]);
    const next={};
    if(prod.length!==list.length||prices.length!==list.length||phases.jobs.length!==list.length)throw Error("Projectdata verouderd");
    for(const a of list){

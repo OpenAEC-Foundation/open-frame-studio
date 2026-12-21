@@ -3,6 +3,10 @@
   import { onMount } from "svelte";
   import { invoke } from "../../lib/tauri.js";
   import { toast } from "../../stores/toast.js";
+  import { project } from "../../stores/project.js";
+  import { getSetting } from "../../lib/settings.js";
+  import { priceTableJson } from "../../lib/priceTable.js";
+  import PriceRates from "./PriceRates.svelte";
 
   let estimates = [];
   let kozijnList = [];
@@ -31,13 +35,18 @@
     loadPricing();
   });
 
+  // The rates that apply: the project's own, else this computer's, else the standard ones.
+  function rates() {
+    return priceTableJson($project?.priceTable, getSetting("price_table"));
+  }
+
   async function loadEstimates() {
     loading = true;
     expandedIndex = -1;
     detailEstimate = null;
     try {
       const [ests, koz] = await Promise.all([
-        invoke("get_cost_estimate_project", { priceTableJson: null }),
+        invoke("get_cost_estimate_project", { priceTableJson: rates() }),
         invoke("get_all_kozijnen", {}),
       ]);
       estimates = ests || [];
@@ -90,7 +99,7 @@
     if (!kozijn?.id) return;
     detailLoading = true;
     try {
-      const est = await invoke("get_cost_estimate", { id: kozijn.id, priceTableJson: null });
+      const est = await invoke("get_cost_estimate", { id: kozijn.id, priceTableJson: rates() });
       if (expandedIndex === i) detailEstimate = est;
     } catch (e) {
       console.error("Kostendetail laden mislukt:", e);
@@ -170,6 +179,9 @@
       </div>
     {/if}
   </div>
+
+  <!-- The rates the estimate is made with -->
+  <PriceRates onchange={loadEstimates} />
 
   {#if loading}
     <p class="hint">{$_('calculation.calculating')}</p>
