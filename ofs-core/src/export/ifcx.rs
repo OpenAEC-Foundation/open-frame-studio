@@ -53,6 +53,15 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
         attributes.insert("openaec::frame::declaration".into(), declared);
     }
+    let used: BTreeSet<String> = project.kozijnen.iter().flat_map(crate::ifc_marks::profile_ids).collect();
+    let library = project.custom_profiles.iter().filter(|p| used.contains(&p.id)).map(|p| Ok(json!({
+        "id": p.id, "name": p.name, "material": p.material, "widthMm": p.width, "depthMm": p.depth, "crossSectionMm": p.cross_section,
+        // all the editor keeps with it, for a program that has the same editor
+        "definition": serde_json::to_string(p).map_err(|e| e.to_string())?,
+    }))).collect::<Result<Vec<_>, String>>()?;
+    if !library.is_empty() {
+        attributes.insert("openaec::frame::profileLibrary".into(), json!(library));
+    }
     nodes.add(project.id, one("Bouwlocatie", site), attributes)?;
     nodes.add(site, one("Gebouw", building), labelled("IfcSite", "Bouwlocatie"))?;
     nodes.add(building, one("Kozijnen", storey), labelled("IfcBuilding", "Gebouw"))?;
@@ -304,6 +313,16 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         if let Some(colours) = colours(&k.studio["cells"][r.cell_index.to_string()]["colors"]) {
             value["colors"] = colours;
         }
+        if cell.panel_type.is_operable() {
+            value["sash"] = without_null(json!(crate::ifc_marks::Sash {
+                profile: cell.sash_profile.clone(),
+                top: cell.sash_top_profile.clone(),
+                bottom: cell.sash_bottom_profile.clone(),
+                width_mm: cell.sash_width,
+                depth_mm: cell.sash_depth,
+                dimensions: cell.sash_profile_snapshot.clone(),
+            }));
+        }
         if let Some(bars) = &cell.roeden {
             value["bars"] = json!(bars);
         }
@@ -395,6 +414,12 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         }
     }
     a.insert("openaec::frame::frame".into(), value);
+    let mut articles = without_null(json!(crate::ifc_marks::FrameProfiles::of(k)));
+    if let Some(p) = articles.as_object_mut() {
+        // the section stands with the frame; what is empty says nothing
+        p.retain(|key, v| !matches!(key.as_str(), "width" | "depth") && *v != json!({}) && *v != json!([]));
+    }
+    a.insert("openaec::frame::profiles".into(), articles);
     a.insert("openaec::material".into(), json!({ "name": f.material.label_nl() }));
     let u = crate::thermal::calculate_uw(k, profiles);
     a.insert("openaec::frame::thermal".into(), json!({

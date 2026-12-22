@@ -16,7 +16,8 @@ use uuid::Uuid;
 
 use super::ifc_import::IfcCandidate;
 use crate::export::ifcx::colours;
-use crate::ifc_marks::{CellDetail, FrameColours};
+use crate::ifc_marks::{CellDetail, FrameColours, FrameProfiles, Measure};
+use crate::profile::ProfileDefinition;
 use crate::roeden::Roeden;
 use crate::kozijn::{FrameShape, Glazing, Grid, GridDivision, Placement, ShapeType};
 
@@ -39,6 +40,9 @@ pub struct IfcxImport {
     pub fits: BTreeMap<String, Fit>,
     pub parts: Vec<ScenePart>,
     pub notes: Vec<String>,
+    /// The sections of the user's own that the frames refer to.
+    #[serde(skip)]
+    pub library: Vec<ProfileDefinition>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -60,6 +64,7 @@ pub struct Fit {
     pub shape_known: bool,
     /// The grid, where the file gives it.
     pub grid: Option<Grid>,
+    pub profiles: Option<FrameProfiles>,
     /// The width of the frame timber, where the file gives it.
     pub face: Option<f64>,
     /// The colours of the frame, where the file gives them.
@@ -113,6 +118,15 @@ pub fn read_files(paths: &[String]) -> Result<IfcxImport, String> {
         texts.push(std::fs::read_to_string(path).map_err(|e| format!("Bestand niet leesbaar: {e}"))?);
     }
     read(&texts.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// Adds the chosen frames to the project, with the sections they are made of.
+pub fn add_frames(p: &mut crate::kozijn::Project, found: &IfcxImport, selection: &[(String, i8)], measures: &HashMap<String, Measure>, path: &str) -> Result<Uuid, String> {
+    let before = p.kozijnen.len();
+    let first = crate::ifc_marks::import(p, &found.candidates, selection, measures, path)?;
+    let added = before..p.kozijnen.len();
+    crate::ifc_marks::adopt_profiles(p, added, &found.library);
+    Ok(first)
 }
 
 #[derive(Default)]
@@ -304,6 +318,7 @@ impl Model {
             hardware_shown: h["shown"].as_bool(),
             colors: colours(&c["colors"]),
             is_escape: c["isEscape"] == true,
+            sash: kept(&c["sash"], "Vleugelprofiel", lost),
         }
     }
 
@@ -389,6 +404,13 @@ pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
 
     let paths = find(&model, &elements, &mut out);
     scene(&elements, &paths, &mut out);
+    let shelves = model.order.iter().filter_map(|path| model.nodes[path].attributes.get("openaec::frame::profileLibrary"));
+    for given in shelves.filter_map(Value::as_array).flatten() {
+        match given["definition"].as_str().and_then(|d| serde_json::from_str::<ProfileDefinition>(d).ok()) {
+            Some(own) if given["id"] == own.id.as_str() => out.library.push(own),
+            _ => out.notes.push(format!("Profiel {} is niet overgenomen.", given["name"].as_str().unwrap_or("zonder naam"))),
+        }
+    }
     Ok(out)
 }
 
@@ -536,11 +558,20 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             outside: f["colorOutside"].as_str().map(str::to_string),
             parts: colours(&f["colors"]),
         });
-        for what in &e.lost {
+        let mut lost = e.lost.clone();
+        let profiles = own.and_then(|f| {
+            let mut p: FrameProfiles = kept(model.attr(&e.path, "openaec::frame::profiles")?, "Profielen", &mut lost)?;
+            let size = |key: &str, max: f64| f[key].as_f64().filter(|v| *v >= 20. && *v <= max);
+            (p.width, p.depth) = (size("frameWidthMm", 300.)?, size("frameDepthMm", 500.)?);
+            Some(p)
+        });
+        for what in &lost {
             note += &format!("{}{what} niet overgenomen", if note.is_empty() { "" } else { " · " });
         }
         let grid = own.and_then(|f| own_grid(&f["division"], e.cells.len()));
-        let (width, height) = (mm(at.hi[0] - at.lo[0]), mm(at.hi[2] - at.lo[2]));
+        // with its profiles a frame gives its size in fractions as well
+        let size = |key: &str, seen: f64| own.filter(|_| profiles.is_some()).and_then(|f| f[key].as_f64()).filter(|v| (v - seen).abs() <= 0.6).unwrap_or(seen);
+        let (width, height) = (size("outerWidthMm", mm(at.hi[0] - at.lo[0])), size("outerHeightMm", mm(at.hi[2] - at.lo[2])));
         let depth = Some(mm(at.hi[1] - at.lo[1])).filter(|d| *d > 0.);
         let external = |path: &str| model.attr(path, "bsi::ifc::prop::IsExternal").and_then(Value::as_bool);
         let type_name = Some(model.text(&e.path, "bsi::ifc::prop::TypeName")).filter(|t| !t.is_empty())
@@ -570,7 +601,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             }),
             layers: host.map(|h| model.layers(&h.path)).unwrap_or_default(),
         });
-        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, colors, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
+        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, colors, profiles, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
     }
     if unsized_openings > 0 {
         out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of plaats in het bestand zijn overgeslagen."));
@@ -1476,6 +1507,72 @@ mod tests {
                     json!([b.panel_type, b.glazing, b.glaslat, b.roeden, b.hardware_set, b.hardware, b.is_escape]));
             }
         }
+    }
+
+    #[test]
+    fn our_own_profiles_and_material_come_back() {
+        use crate::kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, WoodType};
+        let there_and_back = |p: &Project, q: &mut Project| {
+            let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
+            crate::export::ifcx::generate_ifcx(p, path.to_str().unwrap()).unwrap();
+            let found = read_files(&[path.to_str().unwrap().into()]);
+            std::fs::remove_file(&path).unwrap();
+            let found = found.unwrap();
+            assert!(found.notes.is_empty(), "{:?}", found.notes);
+            let ids: Vec<_> = p.kozijnen.iter().map(|k| crate::ifc_guid::uuid_to_ifc_guid(&k.id)).collect();
+            let measures = ids.iter().map(|id| {
+                let fit = &found.fits[id];
+                let kind = |c: &Cell| format!("{}:{}:{}", if c.panel_type == "fixed_glass" { "fixed" } else { &c.panel_type }, c.hinge_side, c.opening_direction);
+                (id.clone(), Measure { grid: fit.grid.clone(), panels: fit.cells.iter().map(kind).collect(), details: fit.cells.iter().map(|c| Some(c.detail.clone())).collect(),
+                    colors: fit.colors.clone(), profiles: fit.profiles.clone(), face: fit.face, width: fit.width, height: fit.height, depth: fit.depth.unwrap(), ..Default::default() })
+            }).collect();
+            let from = q.kozijnen.len();
+            add_frames(q, &found, &ids.iter().map(|id| (id.clone(), 0)).collect::<Vec<_>>(), &measures, "x").unwrap();
+            from
+        };
+        let mut p = Project::new("Test", "1");
+        for (i, set) in crate::template::builtin_sjablonen().iter().enumerate() {
+            let mut k = Kozijn::new_with_sjabloon(&set.name, &format!("K{i}"), 2400., 1500., set);
+            k.add_column(1100.);
+            k.cells[0].change_panel_opening(PanelType::TurnTilt, Some(OpeningDirection::Left), &k.frame);
+            p.kozijnen.push(k);
+        }
+        // a section of the user's own, and another timber for one member
+        let own: ProfileDefinition = serde_json::from_value(json!({ "id": "eigen-1", "name": "Eigen stijl", "material": "wood", "materialSubtype": null, "width": 71, "depth": 121.5, "sightline": 54,
+            "glazingRebate": 17, "crossSection": [[0, 0], [71, 0], [71, 100], [54, 100], [54, 121.5], [0, 121.5]], "ufValue": 1.6, "applicableAs": [], "chambers": [[1, 2]] })).unwrap();
+        let mut k = Kozijn::new("Eigen", "E1", 1200.4, 1500.);
+        k.frame.profile = crate::profile::ProfileRef { id: own.id.clone(), name: own.name.clone() };
+        (k.frame.frame_width, k.frame.frame_depth) = (71., 121.5);
+        (k.grid.columns[0].size, k.grid.rows[0].size) = (1200.4 - 142., 1500. - 142.);
+        k.frame.bottom_material = Some(Material::Wood(WoodType::Eiken));
+        p.kozijnen.push(k);
+        p.set_custom_profile(own.clone());
+
+        let mut q = Project::new("Terug", "2");
+        there_and_back(&p, &mut q);
+        for (was, k) in p.kozijnen.iter().zip(&q.kozijnen) {
+            // the corner joints are not in the file yet, only the usual ones of the material
+            if !matches!(was.frame.material, Material::Wood(_)) {
+                assert_eq!(json!(k.frame.corner_joints), json!(was.frame.corner_joints), "{}", was.name);
+            }
+            let frame = |k: &Kozijn| { let mut f = json!(k.frame); f["cornerJoints"] = Value::Null; f };
+            assert_eq!(frame(k), frame(was), "{}", was.name);
+            assert_eq!(json!([k.grid.columns, k.grid.rows]), json!([was.grid.columns, was.grid.rows]), "{}", was.name);
+            for (a, b) in was.cells.iter().zip(&k.cells) {
+                let sash = |c: &crate::kozijn::Cell| json!([c.sash_profile, c.sash_top_profile, c.sash_bottom_profile, c.sash_width, c.sash_depth, c.sash_profile_snapshot]);
+                assert_eq!(sash(b), sash(a), "{}", was.name);
+            }
+            assert!(!k.studio["ifcReview"].as_str().unwrap_or_default().contains("rofiel"), "{}", k.studio["ifcReview"]);
+        }
+        assert_eq!(json!(q.custom_profiles), json!([own]));
+        // the section the project already has stays, and that is said
+        let mut other = own.clone();
+        other.width = 80.;
+        let mut q = Project::new("Eigen versie", "3");
+        q.set_custom_profile(other.clone());
+        there_and_back(&p, &mut q);
+        assert_eq!(json!(q.custom_profiles), json!([other]));
+        assert!(q.kozijnen.last().unwrap().studio["ifcReview"].as_str().unwrap().contains("andere doorsnede"));
     }
 
     #[test]

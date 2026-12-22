@@ -34,10 +34,16 @@ klaar is en zet erbij in welke versie.
     en getekende stijlen. In andere bestanden herkent OFS een getoogde kop, cirkel, ellips en contour met rechte
     zijden aan de omtrek; een sparing met zo'n vorm krijgt een kozijn dat rondom evenveel ruimte houdt.
     Niet herkend, met melding: spitsboog, getoogd trapezium en contouren met een inspringende hoek.
+  - **Profielen en materiaal.** Uit een OFS-bestand komen materiaal (ook aluminium, kunststof en hout-aluminium),
+    de profielen van stijlen, dorpels, tussenstijlen en vleugels, afwijkend materiaal per zijde, de profielset en
+    kozijnmaten in tienden van millimeters terug. Eigen profielen die een kozijn gebruikt reizen mee. Heeft het
+    project al een ander profiel met hetzelfde nummer, dan geldt dat van het project en staat dat bij het kozijn.
+    Een eigen profielset die niet in het project staat geeft een melding; de profielen zelf komen wel mee.
+    Nog niet: de hoekverbindingen; OFS neemt de gebruikelijke van het materiaal.
   - **Kleuren, glas en beslag.** Uit een OFS-bestand komen terug: kleuren van kozijn, onderdelen en vakken, glasopbouw,
     glaslat, roeden, beslag, vluchtraam en houtsoort. Kan OFS een onderdeel niet lezen, dan staat dat bij het kozijn.
-  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de profielen en het materiaal van
-    aluminium en kunststof (met melding), paneelvulling, houtverbindingen, sierdelen en dorpel; en de webversie.
+  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de
+    paneelvulling, houtverbindingen, sierdelen en dorpel; en de webversie.
 
 ## In de release na 2026.52.0
 

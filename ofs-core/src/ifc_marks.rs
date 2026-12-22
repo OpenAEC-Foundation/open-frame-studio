@@ -1,7 +1,9 @@
 //! An IFC mark owns one editable design and one or more immutable source references.
 use crate::{
     import::ifc_import::IfcCandidate,
-    kozijn::{Kozijn, PanelType, Placement, Project},
+    kozijn::{Kozijn, Material, PanelType, Placement, Project, WoodType},
+    profile::{ProfileRef, ProfileSnapshot},
+    template::KozijnSjabloon,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -42,6 +44,75 @@ pub struct Measure {
     /// One for each cell, or for each leaf of the layout.
     pub details: Vec<Option<CellDetail>>,
     pub colors: Option<FrameColours>,
+    pub profiles: Option<FrameProfiles>,
+}
+/// The articles a frame is made of, as `openaec::frame::profiles` holds them.
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FrameProfiles {
+    pub frame: Option<ProfileRef>,
+    pub top: Option<ProfileRef>,
+    pub bottom: Option<ProfileRef>,
+    pub left: Option<ProfileRef>,
+    pub right: Option<ProfileRef>,
+    pub sill: Option<ProfileRef>,
+    /// Of members in another material than the frame.
+    pub materials: std::collections::BTreeMap<String, String>,
+    /// Of the mullions and the transoms, in their order.
+    pub columns: Vec<Divider>,
+    pub rows: Vec<Divider>,
+    pub set: Option<ProfileRef>,
+    pub dimensions: Option<ProfileSnapshot>,
+    /// The section of the frame, which the file gives elsewhere.
+    pub width: f64,
+    pub depth: f64,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Divider {
+    pub profile: Option<ProfileRef>,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Sash {
+    pub profile: Option<ProfileRef>,
+    pub top: Option<ProfileRef>,
+    pub bottom: Option<ProfileRef>,
+    pub width_mm: Option<f64>,
+    pub depth_mm: Option<f64>,
+    pub dimensions: Option<ProfileSnapshot>,
+}
+impl FrameProfiles {
+    pub fn of(k: &Kozijn) -> Self {
+        let f = &k.frame;
+        let list = |lane: &[crate::kozijn::GridDivision]| if k.layout.is_some() { vec![] } else {
+            lane.iter().skip(1).map(|d| Divider { profile: d.divider_profile.clone() }).collect()
+        };
+        Self {
+            frame: Some(f.profile.clone()),
+            top: f.top_profile.clone(),
+            bottom: f.bottom_profile.clone(),
+            left: f.left_profile.clone(),
+            right: f.right_profile.clone(),
+            sill: f.sill_profile.clone(),
+            materials: [("top", f.top_material), ("bottom", f.bottom_material), ("left", f.left_material), ("right", f.right_material)]
+                .into_iter().filter_map(|(side, m)| Some((side.to_string(), m?.label_nl().to_string()))).collect(),
+            columns: list(&k.grid.columns),
+            rows: list(&k.grid.rows),
+            set: f.profile_set.as_ref().map(|s| ProfileRef { id: s.id.clone(), name: s.name.clone() }),
+            dimensions: f.profile_snapshot.clone(),
+            width: f.frame_width,
+            depth: f.frame_depth,
+        }
+    }
+}
+/// Every article a frame refers to.
+pub(crate) fn profile_ids(k: &Kozijn) -> std::collections::BTreeSet<String> {
+    let f = &k.frame;
+    let cells = k.cells.iter().flat_map(|c| [&c.sash_profile, &c.sash_top_profile, &c.sash_bottom_profile]);
+    let dividers = k.grid.columns.iter().chain(&k.grid.rows).map(|d| &d.divider_profile);
+    [&f.top_profile, &f.bottom_profile, &f.left_profile, &f.right_profile, &f.sill_profile].into_iter()
+        .chain(cells).chain(dividers).flatten().chain([&f.profile]).map(|p| p.id.clone()).collect()
 }
 /// What a cell holds besides its kind: each part only where the source gives it.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
@@ -56,6 +127,8 @@ pub struct CellDetail {
     pub hardware_shown: Option<bool>,
     pub colors: Option<Value>,
     pub is_escape: bool,
+    /// None: the source does not say, the sash follows the frame.
+    pub sash: Option<Sash>,
 }
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -127,22 +200,33 @@ pub fn detach(p: &mut Project, id: Uuid, which: Uuid, mark: &str) -> Result<Uuid
     p.kozijnen.push(n);
     Ok(which)
 }
-fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance), String> {
+fn build(c: &IfcCandidate, order: i8, m: &Measure, sets: &[KozijnSjabloon]) -> Result<(Kozijn, Instance), String> {
     let mut source = c.clone();
     let measured = m.width > 0. && m.height > 0.;
     if measured {
-        source.width = Some(m.width.round());
-        source.height = Some(m.height.round());
+        // a frame of our own fits its grid to a tenth of a millimetre
+        let size = |v: f64| if m.profiles.is_some() { (v * 10.).round() / 10. } else { v.round() };
+        source.width = Some(size(m.width));
+        source.height = Some(size(m.height));
     }
     let mut k = source.to_kozijn(order)?;
     let origin = k.placement.clone();
     let mut note = m.note.clone();
-    set_material(&mut k, &c.material, &mut note);
+    match &m.profiles {
+        Some(p) => set_profiles(&mut k, &c.material, p, sets, &mut note),
+        None => set_material(&mut k, &c.material, &mut note),
+    }
+    let exact = m.profiles.as_ref().map(|p| (p.width, p.depth));
     if measured {
-        let [x, y, z] = m.offset;
+        let [x, mut y, z] = m.offset;
+        // the size given in whole millimetres may differ a little
+        let depth = exact.map(|(_, d)| d).filter(|d| (d - m.depth).abs() <= 0.5).unwrap_or(m.depth.round());
+        if exact.is_some() {
+            y += depth - m.depth;
+        }
         k.placement.orientation = m.orientation.unwrap_or(origin.orientation);
-        if let Some(face) = m.face.filter(|v| (20.0..=140.).contains(v)) {
-            k.frame.frame_width = face.round();
+        if let Some(face) = exact.map(|(w, _)| w).or(m.face.filter(|v| (20.0..=140.).contains(v)).map(f64::round)) {
+            k.frame.frame_width = face;
             k.fit_grid_to_frame();
         }
         let (s, co) = k.placement.orientation.to_radians().sin_cos();
@@ -150,7 +234,7 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
         k.placement.y += s * x + co * y;
         k.placement.z += z;
         if (30.0..=500.).contains(&m.depth) {
-            k.frame.frame_depth = m.depth.round()
+            k.frame.frame_depth = depth
         }
     }
     if let Some(shape) = &m.shape {
@@ -174,9 +258,10 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
         }
         let first = k.cells[0].clone();
         k.grid = grid.clone();
-        for lane in [&mut k.grid.columns, &mut k.grid.rows] {
-            for d in lane.iter_mut().skip(1) {
-                d.divider_profile = Some(k.frame.profile.clone());
+        let given = m.profiles.as_ref();
+        for (lane, given) in [(&mut k.grid.columns, given.map(|p| &p.columns)), (&mut k.grid.rows, given.map(|p| &p.rows))] {
+            for (i, d) in lane.iter_mut().skip(1).enumerate() {
+                d.divider_profile = given.and_then(|g| g.get(i)).map_or_else(|| Some(k.frame.profile.clone()), |g| g.profile.clone());
             }
         }
         k.cells = vec![first; count];
@@ -249,15 +334,72 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     };
     Ok((k, i))
 }
-/// The timber an OFS file names. Other materials need a set of profiles.
-fn set_material(k: &mut Kozijn, name: &str, note: &mut String) {
-    use crate::kozijn::{Material, WoodType};
-    let known = [WoodType::Meranti, WoodType::Accoya, WoodType::Vuren, WoodType::Eiken].map(Material::Wood);
-    if let Some(wood) = known.into_iter().find(|m| m.label_nl() == name) {
-        k.frame.material = wood;
-    } else if let Some(other) = [Material::Aluminum, Material::Pvc, Material::WoodAluminum].iter().find(|m| m.label_nl() == name) {
-        *note += &format!("{}Materiaal in het bestand is {}: kies de profielset", if note.is_empty() { "" } else { " · " }, other.label_nl());
+fn material_named(name: &str) -> Option<Material> {
+    [WoodType::Meranti, WoodType::Accoya, WoodType::Vuren, WoodType::Eiken].map(Material::Wood).into_iter()
+        .chain([Material::Aluminum, Material::Pvc, Material::WoodAluminum]).find(|m| m.label_nl() == name)
+}
+fn remark(note: &mut String, text: &str) {
+    if !note.is_empty() {
+        *note += " · ";
     }
+    *note += text;
+}
+/// The timber an OFS file names. Other materials need their profiles, which
+/// older files lack.
+fn set_material(k: &mut Kozijn, name: &str, note: &mut String) {
+    match material_named(name) {
+        Some(wood @ Material::Wood(_)) => k.frame.material = wood,
+        Some(other) => remark(note, &format!("Materiaal in het bestand is {}: kies de profielset", other.label_nl())),
+        None => {}
+    }
+}
+fn set_profiles(k: &mut Kozijn, material: &str, p: &FrameProfiles, sets: &[KozijnSjabloon], note: &mut String) {
+    let Some((material, frame)) = material_named(material).zip(p.frame.clone()) else {
+        return remark(note, "Profielen niet overgenomen");
+    };
+    let f = &mut k.frame;
+    if std::mem::replace(&mut f.material, material) != material && !matches!(material, Material::Wood(_)) {
+        // the corners of the new material, as when it is chosen on the screen
+        f.corner_joints = vec![Default::default(); 4];
+        f.joints_configured = false;
+    }
+    f.profile = frame;
+    f.profile_snapshot = p.dimensions.clone();
+    (f.top_profile, f.bottom_profile, f.left_profile, f.right_profile, f.sill_profile) =
+        (p.top.clone(), p.bottom.clone(), p.left.clone(), p.right.clone(), p.sill.clone());
+    let of = |side: &str| p.materials.get(side).and_then(|name| material_named(name));
+    (f.top_material, f.bottom_material, f.left_material, f.right_material) = (of("top"), of("bottom"), of("left"), of("right"));
+    if let Some(set) = &p.set {
+        f.profile_set = crate::template::builtin_sjablonen().into_iter().chain(sets.iter().cloned()).find(|s| s.id == set.id);
+        if f.profile_set.is_none() {
+            remark(note, &format!("Profielset {} staat niet in dit project; de profielen zelf zijn overgenomen", set.name));
+        }
+    }
+}
+/// The sections of the user's own that the added frames refer to. One the
+/// project already has or uses in another form stays as it is.
+pub(crate) fn adopt_profiles(p: &mut Project, added: std::ops::Range<usize>, library: &[crate::profile::ProfileDefinition]) {
+    for own in library {
+        let users: Vec<usize> = added.clone().filter(|i| profile_ids(&p.kozijnen[*i]).contains(&own.id)).collect();
+        if users.is_empty() {
+            continue;
+        }
+        let held = p.custom_profiles.iter().find(|q| q.id == own.id);
+        if held.is_some_and(|q| json!(q) == json!(own)) {
+            continue;
+        }
+        if held.is_none() && !p.kozijnen[..added.start].iter().any(|k| profile_ids(k).contains(&own.id)) {
+            p.set_custom_profile(own.clone());
+            continue;
+        }
+        for i in users {
+            let k = &mut p.kozijnen[i];
+            let mut note = k.studio["ifcReview"].as_str().unwrap_or_default().to_string();
+            remark(&mut note, &format!("Profiel {} heeft in dit project een andere doorsnede dan in het bestand; die van het project geldt", own.name));
+            k.studio["ifcReview"] = json!(note);
+        }
+    }
+    p.refresh_member_profiles();
 }
 fn set_details(k: &mut Kozijn, m: &Measure) -> Result<(), String> {
     use crate::layout::Vakvulling as V;
@@ -306,6 +448,11 @@ fn set_details(k: &mut Kozijn, m: &Measure) -> Result<(), String> {
         cell.hardware_set = d.hardware_set.clone();
         cell.hardware = d.hardware.clone();
         cell.is_escape = d.is_escape;
+        if let (Some(s), true) = (&d.sash, cell.panel_type.is_operable()) {
+            (cell.sash_profile, cell.sash_top_profile, cell.sash_bottom_profile) = (s.profile.clone(), s.top.clone(), s.bottom.clone());
+            (cell.sash_width, cell.sash_depth) = (s.width_mm, s.depth_mm);
+            cell.sash_profile_snapshot = s.dimensions.clone();
+        }
         if let Some(colours) = &d.colors {
             k.studio["cells"][j.to_string()]["colors"] = colours.clone();
         }
@@ -340,7 +487,7 @@ pub fn import(
             .ok_or("Selectie ontbreekt in IFC")?;
         if included.contains(&c.express_id) { continue; }
         let m = measures.get(guid).cloned().unwrap_or_default();
-        let (k, mut i) = build(c, *order, &m)?;
+        let (k, mut i) = build(c, *order, &m, &p.custom_sjablonen)?;
         // Persist stable identities for un-nested leaves, not file-specific line numbers.
         i.component_guids = candidates.iter()
             .filter(|child| m.component_ids.contains(&child.express_id) && !child.guid.is_empty())

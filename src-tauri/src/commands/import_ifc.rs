@@ -79,7 +79,7 @@ pub async fn add_ifcx_frames(
     }
     let found = ofs_core::import::ifcx::read_files(&file_paths)?;
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    ofs_core::ifc_marks::import(&mut project, &found.candidates, &selection, &measures, &file_paths.join("; "))
+    ofs_core::import::ifcx::add_frames(&mut project, &found, &selection, &measures, &file_paths.join("; "))
         .map(|id| id.to_string())
 }
 

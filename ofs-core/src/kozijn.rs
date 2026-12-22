@@ -2718,7 +2718,7 @@ impl<'de> Deserialize<'de> for Project {
 }
 
 impl Project {
-    fn refresh_member_profiles(&mut self) {
+    pub(crate) fn refresh_member_profiles(&mut self) {
         if self.kozijnen.is_empty() {
             return;
         }

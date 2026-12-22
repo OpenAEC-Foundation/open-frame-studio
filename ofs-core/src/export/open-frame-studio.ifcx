@@ -330,6 +330,170 @@
                 }
               },
               "optional": true
+            },
+            "sash": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "profile": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "id": {
+                          "dataType": "String"
+                        },
+                        "name": {
+                          "dataType": "String"
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "top": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "id": {
+                          "dataType": "String"
+                        },
+                        "name": {
+                          "dataType": "String"
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bottom": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "id": {
+                          "dataType": "String"
+                        },
+                        "name": {
+                          "dataType": "String"
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "widthMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "depthMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "dimensions": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "systemId": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "minGlassThickness": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "maxGlassThickness": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "minGlassThicknessFixed": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "maxGlassThicknessFixed": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "minGlassThicknessVent": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "maxGlassThicknessVent": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "dividerFaceWidth": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sealingLevels": {
+                          "dataType": "Integer",
+                          "optional": true
+                        },
+                        "meetingGap": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sashFaceWidth": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sashBuildDepth": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "beadWidthBase": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sashOverlap": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sashClearance": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sashSeatDepth": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "beadPosition": {
+                          "dataType": "Enum",
+                          "enumRestrictions": {
+                            "options": [
+                              "binnen",
+                              "buiten"
+                            ]
+                          },
+                          "optional": true
+                        },
+                        "sponningDiepte": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "sponningHoogte": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "glaslatBreedte": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "aanzichtbreedte": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "glasinval": {
+                          "dataType": "Real",
+                          "optional": true
+                        },
+                        "glaslatHoogte": {
+                          "dataType": "Real",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
             }
           }
         }
@@ -1077,6 +1241,341 @@
             },
             "quantity": {
               "dataType": "Integer"
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::profileLibrary": {
+      "value": {
+        "dataType": "Array",
+        "arrayRestrictions": {
+          "value": {
+            "dataType": "Object",
+            "objectRestrictions": {
+              "values": {
+                "id": {
+                  "dataType": "String"
+                },
+                "name": {
+                  "dataType": "String"
+                },
+                "material": {
+                  "dataType": "String"
+                },
+                "widthMm": {
+                  "dataType": "Real"
+                },
+                "depthMm": {
+                  "dataType": "Real"
+                },
+                "crossSectionMm": {
+                  "dataType": "Array",
+                  "arrayRestrictions": {
+                    "value": {
+                      "dataType": "Array",
+                      "arrayRestrictions": {
+                        "value": {
+                          "dataType": "Real"
+                        }
+                      }
+                    }
+                  }
+                },
+                "definition": {
+                  "dataType": "String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::profiles": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "frame": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              }
+            },
+            "top": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "bottom": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "left": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "right": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "sill": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "materials": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "top": {
+                    "dataType": "String",
+                    "optional": true
+                  },
+                  "bottom": {
+                    "dataType": "String",
+                    "optional": true
+                  },
+                  "left": {
+                    "dataType": "String",
+                    "optional": true
+                  },
+                  "right": {
+                    "dataType": "String",
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
+            "columns": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "profile": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "id": {
+                              "dataType": "String"
+                            },
+                            "name": {
+                              "dataType": "String"
+                            }
+                          }
+                        },
+                        "optional": true
+                      }
+                    }
+                  }
+                }
+              },
+              "optional": true
+            },
+            "rows": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "profile": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "id": {
+                              "dataType": "String"
+                            },
+                            "name": {
+                              "dataType": "String"
+                            }
+                          }
+                        },
+                        "optional": true
+                      }
+                    }
+                  }
+                }
+              },
+              "optional": true
+            },
+            "set": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "dimensions": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "systemId": {
+                    "dataType": "String",
+                    "optional": true
+                  },
+                  "minGlassThickness": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "maxGlassThickness": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "minGlassThicknessFixed": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "maxGlassThicknessFixed": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "minGlassThicknessVent": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "maxGlassThicknessVent": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "dividerFaceWidth": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sealingLevels": {
+                    "dataType": "Integer",
+                    "optional": true
+                  },
+                  "meetingGap": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sashFaceWidth": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sashBuildDepth": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "beadWidthBase": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sashOverlap": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sashClearance": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sashSeatDepth": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "beadPosition": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "binnen",
+                        "buiten"
+                      ]
+                    },
+                    "optional": true
+                  },
+                  "sponningDiepte": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "sponningHoogte": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "glaslatBreedte": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "aanzichtbreedte": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "glasinval": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "glaslatHoogte": {
+                    "dataType": "Real",
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
             }
           }
         }
