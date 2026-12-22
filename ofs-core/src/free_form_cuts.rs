@@ -25,6 +25,8 @@ pub(crate) enum Place {
     Head,
 }
 
+// the frame builder measures the finished piece; these sizes serve the tests
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone)]
 pub(crate) struct FreeFormPiece {
     pub place: Place,
@@ -38,6 +40,10 @@ pub(crate) struct FreeFormPiece {
     /// The board a shaped piece is sawn out of: length along its chord and
     /// width across it. `None` for a straight member.
     pub blank_mm: Option<[f64; 2]>,
+    /// The points of its outer face, as indexes into the cleaned outline.
+    pub run: Vec<usize>,
+    /// The outline turns a corner where the piece starts.
+    pub sharp_start: bool,
 }
 
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -95,10 +101,10 @@ pub(crate) fn pieces(outline: &[[f64; 2]], face_width: f64) -> Vec<FreeFormPiece
             !corner[i] && turns[i].abs() > 0.5 && long >= STRAIGHT_MM && long >= 3.0 * short
         })
         .collect();
-    let Some(first_corner) = (0..n).find(|&i| corner[i]) else {
-        // no corner at all: one closed bent piece is no frame we can cut
-        return Vec::new();
-    };
+    // no corner at all: a closed bend, cut in quarters from its highest point
+    let first_corner = (0..n)
+        .find(|&i| corner[i])
+        .unwrap_or_else(|| (0..n).min_by(|&a, &b| points[a][1].total_cmp(&points[b][1])).unwrap_or(0));
     // first the cuts the outline itself asks for: its corners, where a long
     // straight side runs on into a bend, and where a bend turns back
     let mut hard = vec![first_corner];
@@ -198,6 +204,8 @@ pub(crate) fn pieces(outline: &[[f64; 2]], face_width: f64) -> Vec<FreeFormPiece
             start_angle_deg: end_angle(from),
             end_angle_deg: end_angle(to),
             blank_mm: blank,
+            run: (0..=count).map(|s| (from + s) % n).collect(),
+            sharp_start: corner[from],
         });
     }
     out

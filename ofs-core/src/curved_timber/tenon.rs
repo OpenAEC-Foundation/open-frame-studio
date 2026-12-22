@@ -825,7 +825,8 @@ pub(crate) fn fit_timber_tenons(
             joints.push(Some(joint));
         }
     }
-    let arch_joints = arch::arch_joints(frame, &hosts, settings, &pockets, &mut occupied);
+    let mut arch_joints = arch::arch_joints(frame, &hosts, settings, &pockets, &mut occupied);
+    arch_joints.extend(arch::free_joints(frame, &super::free_corners(&k.frame), &hosts, &pockets, &mut occupied));
     for (end, joint) in pieces
         .iter_mut()
         .flat_map(|p| [&mut p.start, &mut p.end])

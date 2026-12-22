@@ -11,6 +11,7 @@ pub mod validation;
 pub mod hardware;
 pub mod production;
 mod free_form_cuts;
+pub mod shaped_pieces;
 pub mod calculation;
 pub mod sill;
 pub mod panel_filling;

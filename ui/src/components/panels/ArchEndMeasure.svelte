@@ -14,6 +14,9 @@
     {@const tenon = joint.tenon}
     <span>{$_(received ? "joinery.mortiseDepth" : "joinery.tenonLength")} {tenon.zFromInsideMm.length} × {mm.format(received ? tenon.mortiseDepthMm : tenon.tenonLengthMm)} mm</span>
     {#if mate}<span>{$_(received ? "archJoint.tenonOn" : "joinery.receiver")} {mate}</span>{/if}
+  {:else if joint.kind === "finger_scarf"}
+    <span>{$_("freeJoint.fingerLength")} {mm.format(joint.requestedLengthMm)} mm</span>
+    {#if mate}<span>{$_("joinery.receiver")} {mate}</span>{/if}
   {:else if joint.issue}
     <span>{$_("archJoint.requested")} {mm.format(joint.requestedLengthMm)} mm</span>
     <span class="joint-issue">{$_("joinery.issue." + joint.issue)}</span>

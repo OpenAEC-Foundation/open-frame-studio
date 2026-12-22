@@ -687,17 +687,37 @@ pub fn generate_production_pdf(
                 let w = [28.0, 98.0, 98.0, 40.0];
                 y = pdf_table(&mut doc, &mut ops, &prod.kozijn_mark, margin, y, &h, &w, &wrap_details(&system_heads)) - 4.0;
             }
+            if !prod.shape_checks.is_empty() {
+                y = ensure_table_space(&mut doc, &mut ops, &prod.kozijn_mark, y, 24.0);
+                ops.extend(text_ops("Controle gebogen en gevormde stukken", 12.0, margin, y, font_bold(), AMBER));
+                y -= 5.0;
+                ops.extend(text_ops("Richtwaarden, geen norm: de werkplaats beslist.", 8.0, margin, y, font(), DEEP_FORGE));
+                y -= 3.5;
+                let rows: Vec<_> = prod.shape_checks.iter().map(|c| vec![c.piece_id.clone(), c.text_nl()]).collect();
+                y = pdf_table(&mut doc, &mut ops, &prod.kozijn_mark, margin, y, &["Pos.", "Aandachtspunt"], &[40.0, 200.0], &rows) - 4.0;
+            }
             for kind in super::arch_joints::KINDS {
                 let joints: Vec<_> = prod.arch_joints.iter().filter(|j| j.joint.kind == kind).collect();
                 if joints.is_empty() { continue; }
                 let ring = kind == crate::curved_timber::ArchJointKind::RingSeam;
-                let side = if ring { "Naad" } else { "Voet" };
+                use crate::curved_timber::ArchJointKind::{FingerScarf, LooseTongue};
+                let side = if ring { "Naad" } else if kind.is_free() { "Hoek" } else { "Voet" };
                 y = ensure_table_space(&mut doc, &mut ops, &prod.kozijn_mark, y, if ring { 67.0 } else { 62.0 });
-                let title = format!("{} - pen en gat", super::arch_joints::table_name(kind));
+                let title = match kind {
+                    LooseTongue => "Hoeken in verstek - losse tong".to_owned(),
+                    FingerScarf => "Vingerlassen - vingers 15 mm, steek 3,8 mm, vingertop 0,42 mm".to_owned(),
+                    k if k.is_free() => "Haakse hoeken - pen en gat".to_owned(),
+                    _ => format!("{} - pen en gat", super::arch_joints::table_name(kind)),
+                };
                 ops.extend(text_ops(&title, 12.0, margin, y, font_bold(), AMBER));
                 y -= 5.0;
                 if ring {
                     ops.extend(text_ops("De bovenboog loopt van links naar rechts, de onderboog van rechts naar links. Begin en eind volgen de eigen boog.",
+                        8.0, margin, y, font(), DEEP_FORGE));
+                    y -= 4.5;
+                }
+                if kind == LooseTongue {
+                    ops.extend(text_ops("De tong is een los deel: beide stukken krijgen een sleuf. Penlengte en gatdiepte gelden per zijde, haaks op het verstek.",
                         8.0, margin, y, font(), DEEP_FORGE));
                     y -= 4.5;
                 }
@@ -714,10 +734,10 @@ pub fn generate_production_pdf(
                 let xy = |[x, y]: [f64; 2]| format!("{x:.1}, {y:.1}");
                 for row in &joints {
                     let j = &row.joint;
-                    let mut dims = vec![row.side_nl().into(), format!("{} / {}", row.piece_id, row.end.label_nl()),
+                    let mut dims = vec![row.side_nl(), format!("{} / {}", row.piece_id, row.end.label_nl()),
                         format!("{} / {}", row.receiver_piece_id, row.receiver_end.label_nl()),
                         format!("{:.2}", j.source_angle_deg), format!("{:.2}", j.receiver_angle_deg)];
-                    let mut loc = vec![row.side_nl().into(), xy(j.shoulder_face[0]), xy(j.shoulder_face[1])];
+                    let mut loc = vec![row.side_nl(), xy(j.shoulder_face[0]), xy(j.shoulder_face[1])];
                     if let Some(t) = &j.tenon {
                         let [a, b] = t.tip;
                         dims.push(t.z_from_inside_mm.len().to_string());

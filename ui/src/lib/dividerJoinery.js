@@ -6,7 +6,11 @@ export function endLabel(t, vertical, side) {
   return t(side === "start" ? "divider.left" : "divider.right");
 }
 
+const FREE_JOINTS = ["free_tenon", "loose_tongue", "finger_scarf"];
+
 export function archJointLabel(t, corner, kind) {
+  // the corners of a free contour are numbered as in the drawing
+  if (FREE_JOINTS.includes(kind)) return t("freeJoint.corner", { values: { n: corner + 1 } }) + " · " + t("freeJoint." + kind);
   const group = kind === "ring_seam" ? "ringJoint" : "archJoint";
   return t(group + (corner === 0 ? ".left" : ".right"));
 }

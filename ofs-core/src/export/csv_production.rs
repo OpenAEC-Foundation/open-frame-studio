@@ -223,6 +223,9 @@ fn write_kortlijst(data: &[ProductionData], dir: &str) -> Result<(), String> {
         headers.extend(match kind {
             ArchJointKind::Springing => ["Boogvoet_begin", "Boogvoet_eind"],
             ArchJointKind::RingSeam => ["Ringnaad_begin", "Ringnaad_eind"],
+            ArchJointKind::FreeTenon => ["Pen_en_gat_begin", "Pen_en_gat_eind"],
+            ArchJointKind::LooseTongue => ["Losse_tong_begin", "Losse_tong_eind"],
+            ArchJointKind::FingerScarf => ["Vingerlas_begin", "Vingerlas_eind"],
         });
     }
     if with_system_heads {

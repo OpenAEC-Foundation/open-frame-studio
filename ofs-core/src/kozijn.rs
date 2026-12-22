@@ -1718,6 +1718,22 @@ impl Kozijn {
         self.set_inner_arch_as(offset_mm, false)
     }
 
+    /// Choose the joint of one corner of a free contour, a trapezium or a
+    /// triangle; `None` gives the corner the joint that suits it.
+    pub fn set_free_corner(&mut self, corner: usize, kind: Option<crate::curved_timber::FreeJointKind>) -> Result<(), String> {
+        use crate::curved_timber::{free_corners, FreeCornerChoice, FreeJointKind};
+        let corners = free_corners(&self.frame);
+        let found = corners.get(corner).ok_or("Deze hoek bestaat niet in het kozijn")?;
+        if kind == Some(FreeJointKind::PenSlis) && !found.tenon_possible {
+            return Err("Pen-en-gat kan alleen waar twee rechte delen onder 45 tot 135 graden samenkomen".into());
+        }
+        self.frame.shape.free_corners.retain(|c| c.corner != corner);
+        if let Some(kind) = kind.filter(|k| *k != found.usual) {
+            self.frame.shape.free_corners.push(FreeCornerChoice { corner, kind });
+        }
+        Ok(())
+    }
+
     /// As [`Kozijn::set_inner_arch`]; with `legs` a hoefijzer: the binnenboog
     /// comes down as two stiles of its own onto the sill, and the light round
     /// it is one U. A hoefijzer asks for one column and two rows.
@@ -2103,6 +2119,10 @@ pub struct FrameShape {
     /// Triangle: apex horizontal offset from center in mm (for Triangle shape)
     #[serde(default)]
     pub apex_offset: Option<f64>,
+    /// The joint chosen for a corner of a free contour, a trapezium or a
+    /// triangle; a corner not named here gets the joint that suits it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free_corners: Vec<crate::curved_timber::FreeCornerChoice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]

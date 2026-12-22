@@ -484,6 +484,7 @@ pub fn update_frame_shape(
             ellipse_ry: prev.ellipse_ry,
             polygon_points: polygon_points.or(prev.polygon_points),
             apex_offset: prev.apex_offset,
+            free_corners: Vec::new(),
         };
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
@@ -525,6 +526,26 @@ pub fn update_sub_arches(id: &str, on: bool) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         p.kozijnen[idx].set_sub_arches(on)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+/// The bent and shaped pieces of a frame as DXF text, 1:1 on their boards.
+#[wasm_bindgen]
+pub fn shaped_pieces_dxf(id: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        ofs_core::shaped_pieces::dxf(&p.kozijnen[idx])
+    })?
+}
+
+/// The joint of one corner of a free contour; without a kind the usual one.
+#[wasm_bindgen]
+pub fn update_free_corner(id: &str, corner: usize, kind: Option<String>) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let kind = kind.map(|k| serde_json::from_value(serde_json::Value::String(k)).map_err(|e| e.to_string())).transpose()?;
+        p.kozijnen[idx].set_free_corner(corner, kind)?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }

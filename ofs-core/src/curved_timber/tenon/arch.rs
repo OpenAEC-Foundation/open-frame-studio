@@ -26,6 +26,19 @@ pub enum ArchJointKind {
     #[default]
     Springing,
     RingSeam,
+    /// Pen-en-gat at a square corner of a free contour.
+    FreeTenon,
+    /// Verstek with a loose tongue: a slot in both pieces.
+    LooseTongue,
+    /// Vingerlas between two pieces that run on into each other.
+    FingerScarf,
+}
+
+impl ArchJointKind {
+    /// Joints of a free contour are numbered by their corner, not by side.
+    pub fn is_free(self) -> bool {
+        matches!(self, Self::FreeTenon | Self::LooseTongue | Self::FingerScarf)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -239,6 +252,7 @@ fn fit(
     source_stock: &Stock,
     receiver_stock: &Stock,
     length: f64,
+    loose: bool,
     pockets: &[Pocket],
     occupied: &mut Vec<Occupied>,
 ) -> Option<ArchTenon> {
@@ -246,7 +260,16 @@ fn fit(
         return None;
     }
     let face = source.cut();
-    let axes = Axes::new(face[0], source.direction());
+    // a loose tongue stands square on the mitre, a tenon runs along its piece
+    let along = if loose {
+        let across = sub(face[1], face[0]);
+        let normal = [-across[1] / norm(across), across[0] / norm(across)];
+        let sign = if dot(normal, source.direction()) < 0. { -1. } else { 1. };
+        normal.map(|v| v * sign)
+    } else {
+        source.direction()
+    };
+    let axes = Axes::new(face[0], along);
     let local_face = face.map(|p| axes.local(p));
     let shoulder = [line(local_face[0], local_face[1])];
     let dx = local_face[1][0];
@@ -284,7 +307,7 @@ fn fit(
         if host_exit(&receiver_path, &[], &shoulder, 1, 1., range)
             .map_or(true, |limit| limit < bottom_v + WEB - TOL)
             || host_exit(&source_path, &[], &shoulder, 1, -1., range)
-                .map_or(true, |limit| limit < -low + WEB - TOL)
+                .map_or(true, |limit| limit < if loose { bottom_v + WEB } else { -low + WEB } - TOL)
         {
             continue;
         }
@@ -305,10 +328,11 @@ fn fit(
         let mouth = face_at(us, &axial);
         let tip = face_at(us, &|_| tip_v);
         let bottom = face_at(us, &|_| bottom_v);
-        let Some(blank_extension_mm) = blank_extension(source, &axes, &quad(mouth, tip)) else {
-            continue;
+        let blank_extension_mm = if loose { 0. } else {
+            let Some(extra) = blank_extension(source, &axes, &quad(mouth, tip)) else { continue };
+            extra
         };
-        let volume = quad(face_at(us, &|u| axial(u) - WEB), bottom).bounds();
+        let volume = quad(face_at(us, &|u| if loose { -bottom_v } else { axial(u) - WEB }), bottom).bounds();
         let Some(bands) = z_bands(source_stock, receiver_stock, &volume, pockets, occupied) else {
             continue;
         };
@@ -405,6 +429,7 @@ pub(super) fn arch_joints(
                     s,
                     r,
                     setting.pen_length,
+                    false,
                     pockets,
                     occupied,
                 )
@@ -424,6 +449,67 @@ pub(super) fn arch_joints(
             source_angle_deg: source.angle(),
             receiver_angle_deg: receiver.angle(),
             requested_length_mm: setting.pen_length,
+            tenon,
+            issue,
+        });
+    }
+    result
+}
+
+/// The corners of a free contour. Corner `k` lies between the piece that ends
+/// there and the one that starts there, going round clockwise.
+pub(super) fn free_joints(
+    pieces: &[CurvedTimberMember],
+    corners: &[super::super::FreeCorner],
+    hosts: &[Host],
+    pockets: &[Pocket],
+    occupied: &mut Vec<Occupied>,
+) -> Vec<ArchJoint> {
+    use super::super::FreeJointKind;
+    const PEN: f64 = 20.;
+    let mut result = Vec::new();
+    for corner in corners {
+        let ends: Vec<_> = pieces.iter().filter_map(|m| MemberEnd::at_corner(m, corner.corner)).collect();
+        // a wall can have taken either of them away
+        let [a, b] = ends[..] else { continue };
+        if a.cut().iter().zip(b.cut()).any(|(p, q)| norm(sub(*p, q)) > TOL) {
+            continue;
+        }
+        let kind = match corner.kind {
+            FreeJointKind::PenSlis => ArchJointKind::FreeTenon,
+            FreeJointKind::LooseTongue => ArchJointKind::LooseTongue,
+            FreeJointKind::FingerScarf => ArchJointKind::FingerScarf,
+        };
+        // the piece that runs on reaches past the shared face to the corner
+        let runs_on = |e: MemberEnd| e.piece.outline.segments.iter().any(|s| norm(sub(s.from(), corner.point)) < TOL);
+        let (source, receiver) = if kind == ArchJointKind::FreeTenon && runs_on(a) { (b, a) } else { (a, b) };
+        let stock_of = |end: MemberEnd| {
+            let key = TenonReceiver::Frame { role: end.piece.role, index: end.piece.index };
+            hosts.iter().find(|h| h.key == key).ok_or(TenonIssue::NoReceiver)?.stock.as_ref().map_err(|e| *e)
+        };
+        let (s, r) = (stock_of(source), stock_of(receiver));
+        if matches!(s, Err(TenonIssue::NoReceiver)) || matches!(r, Err(TenonIssue::NoReceiver)) {
+            continue;
+        }
+        let (tenon, issue) = if kind == ArchJointKind::FingerScarf {
+            (None, None)
+        } else {
+            match s.and_then(|s| r.and_then(|r| {
+                fit(source, receiver, s, r, PEN, kind == ArchJointKind::LooseTongue, pockets, occupied).ok_or(TenonIssue::InsufficientStock)
+            })) {
+                Ok(t) => (Some(t), None),
+                Err(e) => (None, Some(e)),
+            }
+        };
+        result.push(ArchJoint {
+            kind,
+            corner: corner.corner,
+            source: source.piece.into(),
+            receiver: receiver.piece.into(),
+            shoulder_face: source.cut(),
+            source_angle_deg: source.angle(),
+            receiver_angle_deg: receiver.angle(),
+            requested_length_mm: if kind == ArchJointKind::FingerScarf { super::super::FINGER_LENGTH_MM } else { PEN },
             tenon,
             issue,
         });

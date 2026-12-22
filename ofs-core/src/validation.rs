@@ -60,7 +60,7 @@ pub enum ValidationError {
     },
     #[error("{location}, gevraagde pen {length:.1} mm: {reason}.")]
     ArchJoint {
-        location: &'static str,
+        location: String,
         length: f64,
         reason: crate::curved_timber::TenonIssue,
     },
@@ -117,10 +117,11 @@ fn validate_curved_frame(
         if let Some(reason) = joint.issue {
             use crate::curved_timber::ArchJointKind;
             let location = match (joint.kind, joint.corner) {
-                (ArchJointKind::RingSeam, 0) => "Linker ringnaad",
-                (ArchJointKind::RingSeam, _) => "Rechter ringnaad",
-                (ArchJointKind::Springing, 0) => "Linker boogvoet",
-                (ArchJointKind::Springing, _) => "Rechter boogvoet",
+                (kind, corner) if kind.is_free() => format!("Hoek {}", corner + 1),
+                (ArchJointKind::RingSeam, 0) => "Linker ringnaad".to_owned(),
+                (ArchJointKind::RingSeam, _) => "Rechter ringnaad".to_owned(),
+                (_, 0) => "Linker boogvoet".to_owned(),
+                _ => "Rechter boogvoet".to_owned(),
             };
             errors.push(ValidationError::ArchJoint {
                 location,

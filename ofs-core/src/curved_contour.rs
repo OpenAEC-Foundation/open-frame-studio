@@ -338,6 +338,83 @@ pub(crate) enum FrameCurve {
         bottom: f64,
         slopes: [f64; 2],
     },
+    /// A free contour, a trapezium or a triangle: clockwise, no point twice.
+    Polygon {
+        points: Vec<Point>,
+    },
+}
+
+/// The points of a closed outline, clockwise in elevation (y down) and
+/// without repeated points. Empty where it encloses nothing.
+pub(crate) fn clockwise(outline: &[Point]) -> Vec<Point> {
+    let mut points: Vec<Point> = Vec::with_capacity(outline.len());
+    for p in outline {
+        if p.iter().all(|v| v.is_finite()) && points.last().is_none_or(|q| distance(*p, *q) > 1e-6) {
+            points.push(*p);
+        }
+    }
+    while points.len() > 1 && distance(points[0], points[points.len() - 1]) <= 1e-6 {
+        points.pop();
+    }
+    if points.len() < 3 {
+        return Vec::new();
+    }
+    let area: f64 = points.iter().zip(points.iter().cycle().skip(1)).map(|(p, q)| p[0] * q[1] - q[0] * p[1]).sum();
+    if area.abs() < 1e-6 {
+        return Vec::new();
+    }
+    if area < 0.0 {
+        points.reverse();
+    }
+    points
+}
+
+/// Each point of a clockwise outline moved inward by `inset` along the
+/// bisector of its corner. A side the offset swallows disappears: both its
+/// points land where the neighbouring sides meet. `None` where nothing is left.
+pub(crate) fn inset_points(points: &[Point], inset: f64) -> Option<Vec<Point>> {
+    let n = points.len();
+    if n < 3 {
+        return None;
+    }
+    let side = |i: usize| [points[(i + 1) % n][0] - points[i][0], points[(i + 1) % n][1] - points[i][1]];
+    let unit: Vec<Point> = (0..n).map(|i| { let d = side(i); let l = d[0].hypot(d[1]); [d[0] / l, d[1] / l] }).collect();
+    // the inner line of side i passes through this point
+    let base: Vec<Point> = (0..n).map(|i| [points[i][0] - unit[i][1] * inset, points[i][1] + unit[i][0] * inset]).collect();
+    let meet = |a: usize, b: usize| -> Option<Point> {
+        let cross = unit[a][0] * unit[b][1] - unit[a][1] * unit[b][0];
+        let d = [base[b][0] - base[a][0], base[b][1] - base[a][1]];
+        if cross.abs() < 1e-9 {
+            // one line runs on into the next; opposite lines never meet
+            return (unit[a][0] * unit[b][0] + unit[a][1] * unit[b][1] > 0.0).then_some([(base[a][0] + unit[a][0] * (d[0] * unit[a][0] + d[1] * unit[a][1]) + base[b][0]) / 2.0,
+                (base[a][1] + unit[a][1] * (d[0] * unit[a][0] + d[1] * unit[a][1]) + base[b][1]) / 2.0]);
+        }
+        let t = (d[0] * unit[b][1] - d[1] * unit[b][0]) / cross;
+        Some([base[a][0] + unit[a][0] * t, base[a][1] + unit[a][1] * t])
+    };
+    let mut sides: Vec<usize> = (0..n).collect();
+    loop {
+        let m = sides.len();
+        if m < 3 {
+            return None;
+        }
+        // corner j lies between side j-1 and side j of those still there
+        let corners = (0..m).map(|j| meet(sides[(j + m - 1) % m], sides[j])).collect::<Option<Vec<_>>>()?;
+        let run = |j: usize| {
+            let (a, b) = (corners[j], corners[(j + 1) % m]);
+            (b[0] - a[0]) * unit[sides[j]][0] + (b[1] - a[1]) * unit[sides[j]][1]
+        };
+        let worst = (0..m).min_by(|&a, &b| run(a).total_cmp(&run(b)))?;
+        if inset > 0.0 && run(worst) < -1e-7 {
+            sides.remove(worst);
+            continue;
+        }
+        // point i lies between side i-1 and side i of the outline
+        return Some((0..n).map(|i| {
+            let j = sides.iter().position(|&s| s >= i).unwrap_or(0);
+            corners[j]
+        }).collect());
+    }
 }
 
 impl FrameCurve {
@@ -394,11 +471,42 @@ impl FrameCurve {
                     slopes,
                 })
             }
+            ShapeType::Polygon | ShapeType::Trapezoid | ShapeType::Triangle => {
+                let points = clockwise(&Self::free_outline(frame)?);
+                (!points.is_empty()).then_some(Self::Polygon { points })
+            }
+            _ => None,
+        }
+    }
+
+    /// The outer face of a frame made of straight sides that is no rectangle.
+    pub(crate) fn free_outline(frame: &Frame) -> Option<Vec<Point>> {
+        let (w, h, shape) = (frame.outer_width, frame.outer_height, &frame.shape);
+        match shape.shape_type {
+            ShapeType::Polygon => shape.polygon_points.clone(),
+            ShapeType::Triangle => Some(vec![[0.0, h], [w, h], [w / 2.0 + shape.apex_offset.unwrap_or(0.0), 0.0]]),
+            ShapeType::Trapezoid => {
+                // how far each jamb leans inward over the height of the frame
+                let lean = |angle: Option<f64>| match angle.unwrap_or(90.0) {
+                    a if a >= 89.9 => 0.0,
+                    a => h * (90.0 - a).to_radians().tan(),
+                };
+                Some(vec![[0.0, h], [w, h], [w - lean(shape.right_angle), 0.0], [lean(shape.left_angle), 0.0]])
+            }
             _ => None,
         }
     }
     pub(crate) fn outline(&self, inset: f64) -> Contour {
         match self {
+            Self::Polygon { points } => {
+                let Some(inner) = inset_points(points, inset) else { return Contour::default() };
+                let segments: Vec<_> = inner.iter().zip(inner.iter().cycle().skip(1))
+                    .filter(|(a, b)| distance(**a, **b) > EPS)
+                    .map(|(a, b)| Segment::Line { from: *a, to: *b })
+                    .collect();
+                let twice: f64 = segments.iter().map(|s| { let (a, b) = (s.from(), s.to()); a[0] * b[1] - b[0] * a[1] }).sum();
+                if segments.len() < 3 || twice < EPS { Contour::default() } else { Contour { segments } }
+            }
             Self::Round { center, radius } => {
                 let r = radius - inset;
                 if r <= EPS {

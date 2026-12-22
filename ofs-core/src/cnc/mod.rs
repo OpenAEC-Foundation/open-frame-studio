@@ -56,10 +56,10 @@ pub fn generate_cnc_parts(kozijn: &crate::kozijn::Kozijn) -> Vec<CncPart> {
         let planar = |end: &Option<crate::curved_timber::DividerEnd>| end.as_ref()
             .map_or(true, |e| e.tenon.is_none() && e.tenon_issue.is_none()
                 && matches!(e.segments.as_slice(), [crate::curved_contour::Segment::Line { .. }]));
-        if gross.is_some() && cut.arc.is_none() && cut.start_cope_radius_mm.is_none() && planar(&cut.divider_start) && !arch_end(Start) {
+        if gross.is_some() && cut.blank_mm.is_none() && cut.arc.is_none() && cut.start_cope_radius_mm.is_none() && planar(&cut.divider_start) && !arch_end(Start) {
             ops.push(CncOperation::CrossCut { position_mm: 0.0, angle_deg: cut.miter_left_deg });
         }
-        if let Some(blank) = gross.filter(|_| cut.arc.is_none() && cut.end_cope_radius_mm.is_none() && planar(&cut.divider_end) && !arch_end(End)) {
+        if let Some(blank) = gross.filter(|_| cut.blank_mm.is_none() && cut.arc.is_none() && cut.end_cope_radius_mm.is_none() && planar(&cut.divider_end) && !arch_end(End)) {
             ops.push(CncOperation::CrossCut {
                 position_mm: cut.system_saw_cut_mm().unwrap_or(blank),
                 angle_deg: cut.miter_right_deg,

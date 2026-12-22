@@ -27,6 +27,19 @@ Overig:
 - [x] De controle "Headless API" bouwt weer (het glaslatmodel ging niet mee
       in de Docker-build).
 
+## In de release na 2026.52.2
+
+- [x] Vrije vormen (veelhoek, trapezium, driehoek, kielboog en zelf getekend):
+      tussenstijlen en -dorpels korten af tegen de schuine of gebogen
+      contour, met pen-en-gat in het kozijnhout; ruiten en vakken volgen de
+      vorm.
+- [x] Vrije vormen: elke hoek krijgt de passende verbinding (pen-en-gat,
+      verstek met losse tong of vingerlas), per hoek aan te passen.
+- [x] DXF van de gebogen en gevormde stukken, 1:1 op de plank, met echte
+      bogen, pennen, gaten en sleuven op lagen per diepte.
+- [x] Controle van gebogen stukken in de productielijst en op de PDF: uit de
+      draad, plankbreedte, binnenradius en lengte (richtwaarden).
+
 ## In release 2026.52.2
 
 - [x] Glasdelende ruiten met gebogen zijden hebben echte bogen in hun
@@ -72,16 +85,12 @@ Sierkozijnen:
 
 - [ ] Binnenboog en hoefijzer in de vrije indeling en in kunststof of
       aluminium.
-- [ ] Vrije vormen: de verbindingen tussen de delen (nu alleen de zaaghoek),
-      de tussenstijlen en -dorpels die tegen een vrije contour afkorten, en
-      de vormstukken als contour naar DXF voor de plank.
 - [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering verder: een draaiend deel onder een boogje, één zwikvak
       over de hele breedte (zonder doorlopende stijl), en spitsboogjes.
 - [ ] Zweepslag verder: samen met een tussendorpel, in een recht kozijn, een
-      draaiend deel naast een S-stijl, de kitvoeg in 3D, en de S als contour
-      naar DXF voor de plank.
+      draaiend deel naast een S-stijl, en de kitvoeg in 3D.
 - [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
       roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.

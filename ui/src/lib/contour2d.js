@@ -58,6 +58,23 @@ export function battenElevationPaths(rect, edges = []) {
   return result;
 }
 
+/** Centre of gravity of a pane, for its label; the rectangle's centre without a contour. */
+export function contourCenter(contour, rect) {
+  const points = (contour?.segments ?? []).flatMap(s => {
+    if (s.kind === "line") return [s.from];
+    return [0, 1, 2, 3].map(i => {
+      const a = s.startAngle + s.sweepAngle * i / 4;
+      return [s.center[0] + s.radius * Math.cos(a), s.center[1] + s.radius * Math.sin(a)];
+    });
+  });
+  let area = 0, x = 0, y = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length], c = p[0] * q[1] - p[1] * q[0];
+    area += c; x += (p[0] + q[0]) * c; y += (p[1] + q[1]) * c;
+  });
+  return Math.abs(area) > 1e-6 ? [x / (3 * area), y / (3 * area)] : [rect.x + rect.width / 2, rect.y + rect.height / 2];
+}
+
 export function circleDiameter(contour) {
   const edges = contour?.segments;
   if (!edges?.length) return null;

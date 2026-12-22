@@ -848,6 +848,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   const framePolys = Array.isArray(geometry.framePolygons) ? geometry.framePolygons : [];
   const steppedFrame = framePolys.length > 0 && layoutTree && layoutHasBuiten(layoutTree);
   const curve = geometry.curvedFrame;
+  // a free contour, a trapezium or a triangle: pieces with straight or sampled sides
+  const freeForm = !!curve && ["polygon", "trapezoid", "triangle"].includes(f.shape?.shapeType);
   const polygonDay = f.shape?.shapeType === "polygon" && geometry.trapezoidInner?.length >= 3
     ? geometry.trapezoidInner : null;
   const timberCuts = geometry.curvedTimber?.length ? timberPlan(geometry.curvedTimber) : null;
@@ -872,7 +874,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const outsideBand = fw * 0.46;
     const web = split ? insetPolygon(outer, outsideBand) : outer;
     const day = contourPoints(curve.day);
-    if (geometry.innerArch) {
+    if (geometry.innerArch || freeForm) {
       // Binnenboog (#17): the lights above it are bounded by two arcs, which
       // the rebated sweeps below cannot follow. Each piece is a slab of its
       // own outline instead (so the exploded view can move it), and the

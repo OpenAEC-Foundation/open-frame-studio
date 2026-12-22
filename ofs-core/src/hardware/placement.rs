@@ -962,7 +962,8 @@ mod tests {
             .any(|p| p.side == HingeSide::Top && p.tangent[1].abs() > 0.05));
         k.frame.shape.shape_type = ShapeType::Triangle;
         let row = leaves(&k).pop().unwrap();
-        assert_eq!(row.issue, Some(HardwareFitIssue::UnsupportedShape));
+        // a triangle has no upright edge to hang a leaf on
+        assert_eq!(row.issue, Some(HardwareFitIssue::InsufficientMountingEdge));
         assert!(row.components.is_empty());
     }
 

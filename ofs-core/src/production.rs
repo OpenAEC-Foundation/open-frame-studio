@@ -36,6 +36,9 @@ pub struct ProductionData {
     pub divider_joints: Vec<DividerJointItem>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arch_joints: Vec<ArchJointItem>,
+    /// What to look at before a bent or shaped piece is sawn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shape_checks: Vec<crate::shaped_pieces::ShapeCheck>,
     pub glass_list: Vec<GlassListItem>,
     pub hardware_list: Vec<HardwareListItem>,
     pub gasket_list: Vec<GasketListItem>,
@@ -136,11 +139,13 @@ pub struct ArchJointItem {
 }
 
 impl ArchJointItem {
-    pub fn side_nl(&self) -> &'static str {
-        if self.joint.corner == 0 {
-            "Links"
+    pub fn side_nl(&self) -> String {
+        if self.joint.kind.is_free() {
+            format!("Hoek {}", self.joint.corner + 1)
+        } else if self.joint.corner == 0 {
+            "Links".into()
         } else {
-            "Rechts"
+            "Rechts".into()
         }
     }
 }
@@ -235,6 +240,16 @@ impl ProductionData {
                     } else {
                         return None;
                     };
+                use crate::curved_timber::ArchJointKind::{FingerScarf, LooseTongue};
+                match kind {
+                    FingerScarf => return Some(format!("Vingerlas {:.0} mm / {partner} {}", row.joint.requested_length_mm, partner_end.label_nl())),
+                    LooseTongue => {
+                        let slot = row.joint.tenon.as_ref().map(|t| format!("{:.1} mm", t.mortise_depth_mm))
+                            .or_else(|| row.joint.issue.map(|issue| issue.to_string())).unwrap_or_default();
+                        return Some(format!("Sleuf {slot} / {partner} {}", partner_end.label_nl()));
+                    }
+                    _ => {}
+                }
                 let measure = row
                     .joint
                     .tenon
@@ -343,6 +358,10 @@ pub struct CutListItem {
     /// Masonry cutouts in the elevation plane of the entire frame (mm).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub masonry_notches: Vec<crate::geometry::Rect2D>,
+    /// The board a shaped piece is sawn out of: length and width in mm,
+    /// allowances for its joints included.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank_mm: Option<[f64; 2]>,
     /// Tenoning length (tapitusmitta): the length between the tenon shoulders
     /// of a member with at least one finger-jointed end.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -823,6 +842,7 @@ fn push_sash_members(
                 divider_start: None,
                 divider_end: None,
                 masonry_notches: Vec::new(),
+                blank_mm: None,
                 tenoning_length_mm: cut.tenoning,
             });
         }
@@ -873,6 +893,7 @@ fn push_sash_members(
             divider_start: None,
             divider_end: None,
             masonry_notches: Vec::new(),
+            blank_mm: None,
             tenoning_length_mm: None,
         });
     }
@@ -1205,6 +1226,7 @@ fn formed_timber_cut(
         divider_start: None,
         divider_end: None,
         masonry_notches: member.masonry_notches.clone(),
+        blank_mm: None,
         tenoning_length_mm: None,
     }
 }
@@ -1480,6 +1502,7 @@ fn curved_divider_cuts(
                 arc: member.arc.clone(),
                 profile_side: None,
                 masonry_notches: Vec::new(),
+                blank_mm: None,
                 tenoning_length_mm: None,
             }
         })
@@ -1536,50 +1559,65 @@ fn divider_joints(
     joints
 }
 
-/// The frame of a free contour (a polygon, a zweepslag or kielboog head):
-/// a member for each side of its outline, a shaped piece where a side bends.
-/// `None` where the frame has no such outline.
-fn free_form_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Option<Vec<CutListItem>> {
-    use crate::free_form_cuts::Place;
+/// The frame of a free contour (a polygon, a trapezium, a sampled head): the
+/// pieces of the drawing, a shaped piece where a side bends. `None` where the
+/// frame has no such outline.
+fn free_form_frame_cuts(kozijn: &Kozijn, geometry: &crate::geometry::KozijnGeometry2D) -> Option<Vec<CutListItem>> {
+    use crate::curved_timber::{ArchJointKind, FINGER_LENGTH_MM};
+    crate::curved_contour::FrameCurve::free_outline(&kozijn.frame)?;
     let frame = &kozijn.frame;
-    if frame.shape.shape_type != crate::kozijn::ShapeType::Polygon {
-        return None;
-    }
-    let pieces = crate::free_form_cuts::pieces(frame.shape.polygon_points.as_deref()?, frame.frame_width);
+    let pieces = &geometry.curved_timber;
     if pieces.is_empty() {
         return None;
     }
-    let count = |place: Place, shaped: bool| pieces.iter().filter(|p| p.place == place && p.blank_mm.is_some() == shaped).count();
+    let count = |role: TimberRole| pieces.iter().filter(|p| p.role == role && p.blank_mm.is_none()).count();
     let mut seen = std::collections::HashMap::new();
     Some(
         pieces
             .iter()
             .map(|piece| {
-                let shaped = piece.blank_mm.is_some();
-                let (member_type, code) = match (piece.place, shaped) {
-                    (_, true) => (MemberType::FrameTop, "VS"),
-                    (Place::Sill, _) => (MemberType::FrameBottom, "DO"),
-                    (Place::Left, _) => (MemberType::FrameLeft, "SL"),
-                    (Place::Right, _) => (MemberType::FrameRight, "SR"),
-                    (Place::Head, _) => (MemberType::FrameTop, "DB"),
+                let (member_type, code, profile, material) = match piece.role {
+                    TimberRole::Bottom => (MemberType::FrameBottom, "DO", frame.bottom_profile.as_ref().or(frame.sill_profile.as_ref()), &frame.bottom_material),
+                    TimberRole::Left => (MemberType::FrameLeft, "SL", frame.left_profile.as_ref(), &frame.left_material),
+                    TimberRole::Right => (MemberType::FrameRight, "SR", frame.right_profile.as_ref(), &frame.right_material),
+                    TimberRole::Top | TimberRole::Arc => (MemberType::FrameTop, "DB", frame.top_profile.as_ref(), &frame.top_material),
                 };
+                let shaped = piece.blank_mm.is_some();
+                let code = if shaped { "VS" } else { code };
                 let number = seen.entry(code).or_insert(0);
                 *number += 1;
-                let many = shaped || count(piece.place, false) > 1;
+                let many = shaped || count(piece.role) > 1;
                 let piece_id = if many { format!("{}-{code}{number}", kozijn.mark) } else { format!("{}-{code}", kozijn.mark) };
+                let material = material.as_ref().unwrap_or(&frame.material);
+                // half a finger at each vingerlas, the tenon at a square corner
+                let extra: f64 = geometry
+                    .arch_joints
+                    .iter()
+                    .map(|j| {
+                        let is = |r: &FrameMemberRef| r.role == piece.role && r.index == piece.index;
+                        match j.kind {
+                            ArchJointKind::FingerScarf if is(&j.source) || is(&j.receiver) => FINGER_LENGTH_MM / 2.0,
+                            ArchJointKind::FreeTenon if is(&j.source) => j.tenon.as_ref().map_or(0.0, |t| t.blank_extension_mm),
+                            _ => 0.0,
+                        }
+                    })
+                    .sum::<f64>()
+                    + if matches!(material, Material::Pvc) { 2.0 * PVC_WELD_OVERMEASURE_MM } else { 0.0 };
+                let stock = system_stock_name(frame, material, profile);
                 // a shaped piece is sawn out of a board; a straight one off the length
-                let (profile, gross) = match piece.blank_mm {
+                let blank = piece.blank_mm.map(|[length, width]| [length + extra, width]);
+                let (profile_name, gross) = match blank {
                     Some([length, width]) => (
-                        format!("{profile_name} · vormstuk uit plank {:.0} × {:.0} mm", length.ceil(), width.ceil()),
+                        format!("{stock} · vormstuk uit plank {:.0} × {:.0} mm", length.ceil(), width.ceil()),
                         length + 2.0 * SAW_KERF_MM,
                     ),
-                    None => (profile_name.to_owned(), piece.net_length_mm + 2.0 * SAW_KERF_MM),
+                    None => (stock, piece.net_length_mm + extra + 2.0 * SAW_KERF_MM),
                 };
                 CutListItem {
                     piece_id,
                     member_type,
-                    profile_name: profile,
-                    material: frame.material.label_nl().to_owned(),
+                    profile_name,
+                    material: material.label_nl().to_owned(),
                     net_length_mm: piece.net_length_mm,
                     gross_length_mm: gross,
                     miter_left_deg: piece.start_angle_deg,
@@ -1591,7 +1629,8 @@ fn free_form_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Option<Vec<CutLi
                     end_cope_radius_mm: None,
                     divider_start: None,
                     divider_end: None,
-                    masonry_notches: Vec::new(),
+                    masonry_notches: piece.masonry_notches.clone(),
+                    blank_mm: blank,
                     tenoning_length_mm: None,
                 }
             })
@@ -1695,6 +1734,7 @@ fn rectangular_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Vec<CutListIte
                 divider_start: None,
                 divider_end: None,
                 masonry_notches: Vec::new(),
+                blank_mm: None,
                 tenoning_length_mm: cut.tenoning,
             }
         })
@@ -1778,10 +1818,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let hs_installation=geometry.hs_study.as_ref().filter(|h|h.input.mount.is_some()).cloned();
     let mounted=hs_installation.as_ref().and_then(|h|h.installed.as_ref());
     let mut cut_list = if geometry.curved_frame.is_some() {
-        let mut pieces = curved_frame_cuts(kozijn, &geometry);
+        let mut pieces = free_form_frame_cuts(kozijn, &geometry).unwrap_or_else(|| curved_frame_cuts(kozijn, &geometry));
         pieces.extend(curved_divider_cuts(kozijn, &geometry));
-        pieces
-    } else if let Some(pieces) = free_form_frame_cuts(kozijn, &profile_name) {
         pieces
     } else {
         rectangular_frame_cuts(kozijn, &profile_name)
@@ -1908,6 +1946,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        blank_mm: None,
                         tenoning_length_mm: None,
                     });
                 }
@@ -1964,6 +2003,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        blank_mm: None,
                         tenoning_length_mm: None,
                     });
                 }
@@ -2104,6 +2144,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     divider_start: None,
                     divider_end: None,
                     masonry_notches: Vec::new(),
+                    blank_mm: None,
                     tenoning_length_mm: None,
                 });
             }
@@ -2151,6 +2192,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         divider_start: None,
                         divider_end: None,
                         masonry_notches: Vec::new(),
+                        blank_mm: None,
                         tenoning_length_mm: None,
                     });
                 }
@@ -2766,6 +2808,16 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             });
             continue;
         }
+        if let Some([length, width]) = cut.blank_mm {
+            // a board, not a length of moulded stock
+            bom.push(BomItem {
+                category: "Profiel".into(),
+                description: format!("{} · {} plank {:.0} × {:.0} × {:.0} mm", cut.piece_id, cut.material, length.ceil(), width.ceil(), kozijn.frame.frame_depth),
+                unit: "stuk".into(),
+                quantity: f64::from(cut.quantity),
+            });
+            continue;
+        }
         let stock_length = cut.gross_length_mm * cut.quantity as f64;
         let sash = matches!(
             cut.member_type,
@@ -2890,7 +2942,9 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
         });
     }
 
+    let shape_checks = crate::shaped_pieces::pieces_of(&geometry, &cut_list).iter().flat_map(|p| p.checks()).collect();
     ProductionData {
+        shape_checks,
         hs_installation,
         kozijn_id: kozijn.id,
         kozijn_mark: kozijn.mark.clone(),

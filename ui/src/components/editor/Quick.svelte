@@ -3,7 +3,8 @@
 </script>
 <script>
  import {onDestroy} from "svelte";
- import {currentKozijn,currentGeometry,updateMemberProfile,updateCornerJoints,selectedCellIndex,selectedLayoutLeafId} from "../../stores/kozijn.js";
+ import {_} from "svelte-i18n";
+ import {currentKozijn,currentGeometry,updateMemberProfile,updateCornerJoints,updateFreeCorner,selectedCellIndex,selectedLayoutLeafId} from "../../stores/kozijn.js";
  import {allProfiles} from "../../stores/profiles.js";
  import {toast} from "../../stores/toast.js";
  import {projectSaveToken,hostFileRef} from "../../stores/project.js";
@@ -90,7 +91,13 @@
 {#if k && $menu && !$hostFileRef?.readOnly}
  <aside class="quick" style:left={Math.max(4,Math.min(innerWidth-293,$menu.x+16))+"px"} style:top={Math.max(4,Math.min(innerHeight-442,$menu.y+10))+"px"}>
  <button style="float:right" onclick={()=>menu.set(null)}>Sluiten</button>
- {#if $menu.kind==="corner"}
+ {#if $menu.kind==="corner" && $currentGeometry?.freeCorners?.length}
+ {@const corner=$currentGeometry.freeCorners[$menu.key]}
+ <strong>{$_("freeJoint.corner",{values:{n:$menu.key+1}})}</strong>
+ {#each [["pen_slis","free_tenon"],["loose_tongue","loose_tongue"],["finger_scarf","finger_scarf"]] as [kind,name]}
+ {#if kind!=="pen_slis"||corner?.tenonPossible}<button class:chosen={corner?.kind===kind} onclick={()=>{updateFreeCorner($menu.key,kind);reset()}}>{$_("freeJoint."+name)}</button>{/if}
+ {/each}
+ {:else if $menu.kind==="corner"}
  <strong>Hoekverbinding</strong><p><label><input type="checkbox" bind:checked={all}/> Alle hoeken</label></p>
  {#each Object.entries({contramal:"Contramal + deuvels",pen_slis:"Pen/slis",verstek:"Verstek",stomp:"Stomp"}) as [id,title]}
  {#if k.frame.material?.wood||["verstek","stomp"].includes(id)}<button onclick={()=>joint(id)}>{title}</button>{/if}

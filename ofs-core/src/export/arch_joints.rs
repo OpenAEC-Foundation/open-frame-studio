@@ -1,14 +1,21 @@
 use crate::curved_timber::ArchJointKind;
 use crate::production::{z_band_text, ArchJointItem, ProductionData};
 
-pub(super) const KINDS: [ArchJointKind; 2] = [ArchJointKind::Springing, ArchJointKind::RingSeam];
+pub(super) const KINDS: [ArchJointKind; 5] = [ArchJointKind::Springing, ArchJointKind::RingSeam,
+    ArchJointKind::FreeTenon, ArchJointKind::LooseTongue, ArchJointKind::FingerScarf];
 
 pub(super) fn present(data: &[ProductionData], kind: ArchJointKind) -> bool {
     data.iter().flat_map(|p| &p.arch_joints).any(|j| j.joint.kind == kind)
 }
 
 pub(super) fn table_name(kind: ArchJointKind) -> &'static str {
-    match kind { ArchJointKind::Springing => "Boogvoeten", ArchJointKind::RingSeam => "Ringnaden" }
+    match kind {
+        ArchJointKind::Springing => "Boogvoeten",
+        ArchJointKind::RingSeam => "Ringnaden",
+        ArchJointKind::FreeTenon => "Hoeken_pen_en_gat",
+        ArchJointKind::LooseTongue => "Hoeken_losse_tong",
+        ArchJointKind::FingerScarf => "Vingerlassen",
+    }
 }
 
 #[cfg(feature = "export")]
@@ -16,12 +23,24 @@ pub(super) fn cut_headers(kind: ArchJointKind) -> [&'static str; 2] {
     match kind {
         ArchJointKind::Springing => ["Boogvoet begin", "Boogvoet eind"],
         ArchJointKind::RingSeam => ["Ringnaad begin", "Ringnaad eind"],
+        ArchJointKind::FreeTenon => ["Pen en gat begin", "Pen en gat eind"],
+        ArchJointKind::LooseTongue => ["Losse tong begin", "Losse tong eind"],
+        ArchJointKind::FingerScarf => ["Vingerlas begin", "Vingerlas eind"],
     }
 }
 
 pub(super) fn headers(kind: ArchJointKind) -> [&'static str; 28] {
     let mut h = HEADERS;
     if kind == ArchJointKind::RingSeam { h[1] = "Ringnaad"; }
+    if kind.is_free() { h[1] = "Hoek"; }
+    if kind == ArchJointKind::LooseTongue {
+        // the tongue is a piece of its own: a slot in both pieces
+        (h[2], h[3], h[4], h[5]) = ("Deel 1", "Kop deel 1", "Deel 2", "Kop deel 2");
+        (h[8], h[13], h[14], h[15]) = ("Gevraagde tong per zijde (mm)", "Aantal tongen", "Tong per zijde (mm)", "Sleufdiepte per zijde (mm)");
+    }
+    if kind == ArchJointKind::FingerScarf {
+        (h[2], h[3], h[4], h[5], h[8]) = ("Deel 1", "Kop deel 1", "Deel 2", "Kop deel 2", "Vingerlengte (mm)");
+    }
     h
 }
 
@@ -58,7 +77,7 @@ pub(super) fn fields(mark: &str, row: &ArchJointItem) -> Vec<Field> {
     let [outer, day] = j.shoulder_face;
     let mm = |n| Number(n, 1);
     let deg = |n| Number(n, 2);
-    let mut cells = vec![Text(mark.into()), Text(row.side_nl().into()), Text(row.piece_id.clone()),
+    let mut cells = vec![Text(mark.into()), Text(row.side_nl()), Text(row.piece_id.clone()),
         Text(row.end.label_nl().into()), Text(row.receiver_piece_id.clone()), Text(row.receiver_end.label_nl().into()),
         deg(j.source_angle_deg), deg(j.receiver_angle_deg), mm(j.requested_length_mm),
         mm(outer[0]), mm(outer[1]), mm(day[0]), mm(day[1])];

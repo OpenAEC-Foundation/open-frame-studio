@@ -1,6 +1,6 @@
 <script>
   import { _ } from "svelte-i18n";
-  import { currentGeometry, currentKozijn, updateCornerJoints, updateSashJoint } from "../../stores/kozijn.js";
+  import { currentGeometry, currentKozijn, updateCornerJoints, updateFreeCorner, updateSashJoint } from "../../stores/kozijn.js";
   import { archJointLabel, ringSeamCorners } from "../../lib/dividerJoinery.js";
 
   let { visible = true } = $props();
@@ -86,7 +86,13 @@
     { value: "dorpel", labelKey: "joint.throughRail" },
   ];
 
+  // a free contour, a trapezium or a triangle has as many corners as its shape
+  let freeForm = $derived(["polygon", "trapezoid", "triangle"].includes(shape) && !!$currentGeometry?.curvedFrame);
+  const FREE_KINDS = { pen_slis: "free_tenon", loose_tongue: "loose_tongue", finger_scarf: "finger_scarf" };
+  const freeName = kind => $_("freeJoint." + FREE_KINDS[kind]);
+
   let indexes = $derived.by(() => {
+    if (freeForm) return [];
     if (!round) return [0, 1, 2, 3];
     const frame = $currentKozijn.frame;
     const timber = m => m?.wood != null || m === "wood_aluminum";
@@ -149,10 +155,29 @@
   }
 </script>
 
-{#if visible && $currentKozijn && !(system && round)}
+{#if visible && $currentKozijn && !(system && (round || freeForm))}
   <div class="joint-panel">
-    <h3>{round ? $_("ringJoint.title") : $_("joint.title")}</h3>
-    {#if round}
+    <h3>{freeForm ? $_("freeJoint.title") : round ? $_("ringJoint.title") : $_("joint.title")}</h3>
+    {#if freeForm}
+      <p class="joint-note">{$_("freeJoint.hint")}</p>
+      {#each $currentGeometry.freeCorners ?? [] as c (c.corner)}
+        <div class="corner-config">
+          <div class="corner-header">
+            <span class="corner-indicator" style="background: {c.kind === 'pen_slis' ? '#22c55e' : c.kind === 'loose_tongue' ? '#3b82f6' : '#a855f7'}"></span>
+            <span class="corner-name">{$_("freeJoint.corner", { values: { n: c.corner + 1 } })} · {$_("freeJoint.turn", { values: { n: Math.round(180 - c.turnDeg) } })}</span>
+          </div>
+          <div class="corner-fields">
+            <select aria-label={$_("freeJoint.corner", { values: { n: c.corner + 1 } })} value={c.kind === c.usual ? "" : c.kind}
+              onchange={(e) => updateFreeCorner(c.corner, e.currentTarget.value || null)}>
+              <option value="">{$_("freeJoint.usual", { values: { joint: freeName(c.usual) } })}</option>
+              {#each Object.keys(FREE_KINDS).filter(k => k !== c.usual && (k !== "pen_slis" || c.tenonPossible)) as kind}
+                <option value={kind}>{freeName(kind)}</option>
+              {/each}
+            </select>
+          </div>
+        </div>
+      {/each}
+    {:else if round}
       <p class="joint-note">{$_("member.radialJoints")}</p>
     {:else}
     {#if arched}<p class="joint-note">{$_("member.archConnections")}</p>{/if}

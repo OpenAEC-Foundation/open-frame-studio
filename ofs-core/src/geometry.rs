@@ -6,43 +6,6 @@ use crate::layout::{
 };
 use serde::{Deserialize, Serialize};
 
-/// Offset a simple polygon toward its interior by a constant distance. Unlike
-/// a centroid pull, this preserves parallel edges and behaves predictably on
-/// the concave, sampled contours used for decorative window heads.
-fn inward_polygon_offset(points: &[[f64; 2]], distance: f64) -> Vec<[f64; 2]> {
-    if points.len() < 3 || distance <= 0.0 { return points.to_vec(); }
-    let area2: f64 = points.iter().enumerate().map(|(i, p)| {
-        let q = points[(i + 1) % points.len()]; p[0] * q[1] - q[0] * p[1]
-    }).sum();
-    if area2.abs() < 1e-8 { return points.to_vec(); }
-    let sign = if area2 > 0.0 { 1.0 } else { -1.0 };
-    let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
-    points.iter().enumerate().map(|(i, current)| {
-        let previous = points[(i + points.len() - 1) % points.len()];
-        let next = points[(i + 1) % points.len()];
-        let incoming = [current[0] - previous[0], current[1] - previous[1]];
-        let outgoing = [next[0] - current[0], next[1] - current[1]];
-        let unit_normal = |edge: [f64; 2]| {
-            let len = (edge[0] * edge[0] + edge[1] * edge[1]).sqrt().max(1e-9);
-            [-sign * edge[1] / len, sign * edge[0] / len]
-        };
-        let n1 = unit_normal(incoming);
-        let n2 = unit_normal(outgoing);
-        let p = [current[0] + n1[0] * distance, current[1] + n1[1] * distance];
-        let q = [current[0] + n2[0] * distance, current[1] + n2[1] * distance];
-        let denominator = cross(incoming, outgoing);
-        if denominator.abs() < 1e-8 {
-            let bisector = [n1[0] + n2[0], n1[1] + n2[1]];
-            let len = (bisector[0] * bisector[0] + bisector[1] * bisector[1]).sqrt().max(1e-9);
-            [current[0] + bisector[0] / len * distance, current[1] + bisector[1] / len * distance]
-        } else {
-            let delta = [q[0] - p[0], q[1] - p[1]];
-            let t = cross(delta, outgoing) / denominator;
-            [p[0] + incoming[0] * t, p[1] + incoming[1] * t]
-        }
-    }).collect()
-}
-
 /// 2D rectangle for SVG rendering
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,6 +50,9 @@ pub struct KozijnGeometry2D {
     /// Wooden tenon joints at physical head-to-jamb and half-ring seams.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arch_joints: Vec<crate::curved_timber::ArchJoint>,
+    /// The corners of a free contour with the joint each one gets.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free_corners: Vec<crate::curved_timber::FreeCorner>,
     /// Analytic frame boundaries and clipped divider faces, in elevation mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curved_frame: Option<CurvedFrame>,
@@ -1320,90 +1286,14 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     // Trapezoid / Triangle / Polygon polygon computation
     let mut trapezoid_outer = Vec::new();
     let mut trapezoid_inner = Vec::new();
-    if kozijn.frame.shape.shape_type == ShapeType::Triangle {
-        // Triangle: 3 vertices — bottom-left, bottom-right, apex
-        let apex_offset = kozijn.frame.shape.apex_offset.unwrap_or(0.0);
-        let apex_x = ow / 2.0 + apex_offset;
-        let apex_y = 0.0;
-
-        trapezoid_outer = vec![
-            [0.0, oh],        // bottom-left
-            [ow, oh],         // bottom-right
-            [apex_x, apex_y], // apex
-        ];
-
-        // Inner polygon (offset inward by frame width)
-        // Left slope angle
-        let left_dx = apex_x - 0.0;
-        let left_dy = oh;
-        let left_len = (left_dx * left_dx + left_dy * left_dy).sqrt();
-        let _left_nx = left_dy / left_len; // normal x
-        let _left_ny = -left_dx / left_len; // normal y (inward)
-
-        // Right slope angle
-        let right_dx = ow - apex_x;
-        let right_dy = oh;
-        let right_len = (right_dx * right_dx + right_dy * right_dy).sqrt();
-        let _right_nx = -right_dy / right_len;
-        let _right_ny = -right_dx / right_len;
-
-        // Simplified inner triangle offset by fw
-        let inner_bottom_y = oh - fw;
-        let inner_left_x = fw;
-        let inner_right_x = ow - fw;
-        // Apex shifts down by fw / sin(half-angle) approximately
-        let inner_apex_y = fw * left_len / left_dy;
-        let inner_apex_x = apex_x;
-
-        trapezoid_inner = vec![
-            [inner_left_x, inner_bottom_y],
-            [inner_right_x, inner_bottom_y],
-            [inner_apex_x, inner_apex_y],
-        ];
-    } else if kozijn.frame.shape.shape_type == ShapeType::Polygon {
-        // Custom polygon: use provided points, or fall back to rectangular
-        if let Some(ref points) = kozijn.frame.shape.polygon_points {
-            if points.len() >= 3 {
-                trapezoid_outer = points.clone();
-
-                trapezoid_inner = inward_polygon_offset(points, fw);
-            }
+    if let Some(FrameCurve::Polygon { points }) = &frame_curve {
+        trapezoid_outer = points.clone();
+        trapezoid_inner = crate::curved_contour::inset_points(points, fw).unwrap_or_default();
+        // point for point as the outline was given, also when drawn the other way
+        if FrameCurve::free_outline(&kozijn.frame).is_some_and(|given| given.get(1) != points.get(1)) {
+            trapezoid_outer.reverse();
+            trapezoid_inner.reverse();
         }
-    } else if kozijn.frame.shape.shape_type == ShapeType::Trapezoid
-        || kozijn.frame.shape.shape_type == ShapeType::ArchedTrapezoid
-    {
-        let _top_w = kozijn.frame.shape.top_width.unwrap_or(ow * 0.6);
-        let left_angle_deg = kozijn.frame.shape.left_angle.unwrap_or(90.0);
-        let right_angle_deg = kozijn.frame.shape.right_angle.unwrap_or(90.0);
-
-        // Offset from bottom edge to top edge based on angle
-        // At 90°: offset = 0 (vertical). At <90°: offset > 0 (leaning inward)
-        let left_offset = if left_angle_deg >= 89.9 {
-            0.0
-        } else {
-            oh * (90.0 - left_angle_deg).to_radians().tan()
-        };
-        let right_offset = if right_angle_deg >= 89.9 {
-            0.0
-        } else {
-            oh * (90.0 - right_angle_deg).to_radians().tan()
-        };
-
-        // Outer polygon (clockwise from bottom-left)
-        trapezoid_outer = vec![
-            [0.0, oh],                // bottom-left
-            [ow, oh],                 // bottom-right
-            [ow - right_offset, 0.0], // top-right
-            [left_offset, 0.0],       // top-left
-        ];
-
-        // Inner polygon (inside frame members)
-        trapezoid_inner = vec![
-            [fw, oh - fw],                                           // bottom-left inner
-            [ow - fw, oh - fw],                                      // bottom-right inner
-            [ow - right_offset - fw + (fw * right_offset / oh), fw], // top-right inner
-            [left_offset + fw - (fw * left_offset / oh), fw],        // top-left inner
-        ];
     }
 
     // Profile snapshot (resolved at selection time): sponning/glaslat values
@@ -1461,6 +1351,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         ),
         corner_settings,
         arch_joints,
+        free_corners: crate::curved_timber::free_corners(&kozijn.frame),
         curved_timber,
         curved_frame,
         curved_divider_timber,
@@ -2319,21 +2210,19 @@ mod free_contour_tests {
         assert!((a[0] - b[0]).abs() < 1e-6 && (a[1] - b[1]).abs() < 1e-6, "{a:?} is not {b:?}");
     }
 
+    use crate::curved_contour::{clockwise, inset_points};
+
     /// The inner contour of a free frame (#17) lies the frame's width inside
     /// the outer one, whichever way round the points are given.
     #[test]
     fn a_rectangle_is_offset_inward_either_way_round() {
-        let clockwise = [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
-        let inner = [[67.0, 67.0], [933.0, 67.0], [933.0, 1333.0], [67.0, 1333.0]];
-        for (got, want) in inward_polygon_offset(&clockwise, 67.0).into_iter().zip(inner) {
-            near(got, want);
-        }
-        let mut other_way = clockwise;
-        other_way.reverse();
-        let mut want = inner;
-        want.reverse();
-        for (got, want) in inward_polygon_offset(&other_way, 67.0).into_iter().zip(want) {
-            near(got, want);
+        let mut points = [[0.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
+        for _ in 0..2 {
+            let round = clockwise(&points);
+            for (got, from) in inset_points(&round, 67.0).unwrap().into_iter().zip(&round) {
+                near(got, [if from[0] == 0.0 { 67.0 } else { 933.0 }, if from[1] == 0.0 { 67.0 } else { 1333.0 }]);
+            }
+            points.reverse();
         }
     }
 
@@ -2341,7 +2230,7 @@ mod free_contour_tests {
     #[test]
     fn a_point_on_a_straight_edge_moves_straight_in() {
         let sampled = [[0.0, 0.0], [500.0, 0.0], [1000.0, 0.0], [1000.0, 1400.0], [0.0, 1400.0]];
-        near(inward_polygon_offset(&sampled, 67.0)[1], [500.0, 67.0]);
+        near(inset_points(&sampled, 67.0).unwrap()[1], [500.0, 67.0]);
     }
 
     /// A hollow corner (a waisted fanlight) moves away from the frame's body.
@@ -2349,19 +2238,20 @@ mod free_contour_tests {
     fn a_hollow_corner_is_offset_into_the_opening() {
         // an L: the hollow corner is at (600, 600)
         let l = [[0.0, 0.0], [600.0, 0.0], [600.0, 600.0], [1200.0, 600.0], [1200.0, 1400.0], [0.0, 1400.0]];
-        let inner = inward_polygon_offset(&l, 67.0);
+        let inner = inset_points(&l, 67.0).unwrap();
         near(inner[2], [533.0, 667.0]);
         near(inner[1], [533.0, 67.0]);
     }
 
+    /// A chamfer shorter than the offset can hold leaves one day corner.
     #[test]
-    fn too_few_points_no_distance_or_no_area_change_nothing() {
-        let line = [[0.0, 0.0], [10.0, 0.0]];
-        assert_eq!(inward_polygon_offset(&line, 5.0), line.to_vec());
-        let square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
-        assert_eq!(inward_polygon_offset(&square, 0.0), square.to_vec());
-        let flat = [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]];
-        assert_eq!(inward_polygon_offset(&flat, 5.0), flat.to_vec());
+    fn a_side_the_offset_swallows_disappears() {
+        let chamfer = [[0.0, 0.0], [990.0, 0.0], [1000.0, 10.0], [1000.0, 1000.0], [0.0, 1000.0]];
+        let inner = inset_points(&chamfer, 67.0).unwrap();
+        near(inner[1], [933.0, 67.0]);
+        near(inner[2], [933.0, 67.0]);
+        assert!(inset_points(&[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]], 67.0).is_none());
+        assert!(clockwise(&[[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]]).is_empty());
     }
 
     /// The geometry of a frame with a free contour carries the contour and its

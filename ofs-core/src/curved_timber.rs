@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use std::f64::consts::TAU;
 
 mod divider;
+mod free_form;
+pub use free_form::{FreeCorner, FreeCornerChoice, FreeJointKind, FINGER_LENGTH_MM};
+pub(crate) use free_form::corners as free_corners;
 mod system_heads;
 mod tenon;
 mod sash;
@@ -88,6 +91,10 @@ pub struct CurvedTimberMember {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub end_tenon: bool,
     pub arc: Option<TimberArc>,
+    /// A shaped piece of a free contour is sawn out of a board of this length
+    /// and width.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blank_mm: Option<[f64; 2]>,
 }
 
 fn sub(a: Point, b: Point) -> Point {
@@ -189,6 +196,7 @@ pub(crate) fn arc_member(
             centerline_length_mm: mid_radius * mid_sweep,
             sweep_deg: sweep_angle.to_degrees(),
         }),
+        blank_mm: None,
     })
 }
 
@@ -294,10 +302,14 @@ fn straight(
         start_angle_deg: cut_angle(axis, end_axes[0]),
         end_angle_deg: cut_angle(axis, end_axes[1]),
         arc: None,
+        blank_mm: None,
     })
 }
 
 fn whole_members(frame: &Frame, ring: &CurvedFrame) -> Vec<CurvedTimberMember> {
+    if crate::curved_contour::FrameCurve::free_outline(frame).is_some() {
+        return free_form::members(frame);
+    }
     if frame.shape.shape_type == ShapeType::Round {
         // Concentric circle outlines are bottom half (right→left), then top half.
         return [1, 0]
@@ -685,7 +697,8 @@ pub(crate) fn frame_members(
         };
         members = members
             .into_iter()
-            .flat_map(|m| interrupt_at_wall(m, &wall))
+            // a shaped piece keeps its full board; the wall is a notch in it
+            .flat_map(|m| if m.blank_mm.is_some() { vec![m] } else { interrupt_at_wall(m, &wall) })
             .collect();
         walls.push(wall);
     }
@@ -700,6 +713,7 @@ pub(crate) fn frame_members(
     }
     for role in [
         TimberRole::Arc,
+        TimberRole::Top,
         TimberRole::Bottom,
         TimberRole::Left,
         TimberRole::Right,

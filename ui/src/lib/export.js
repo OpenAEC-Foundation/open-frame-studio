@@ -71,6 +71,30 @@ export async function exportDxf() {
   toast.success(get(_)("alert.exportSuccess", { values: { type: "DXF", path } }));
 }
 
+/** The bent and shaped pieces, 1:1 on their boards. */
+export async function exportShapedDxf() {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const name = `${k.mark}-vormstukken.dxf`;
+  try {
+    let path = name;
+    if (isWeb) {
+      const text = await api("shaped_pieces_dxf", { id: k.id });
+      const url = URL.createObjectURL(new Blob([text], { type: "application/dxf" }));
+      Object.assign(document.createElement("a"), { href: url, download: name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } else {
+      const { save } = await getSaveDialog();
+      path = await save({ filters: [{ name: "DXF", extensions: ["dxf"] }], defaultPath: name });
+      if (!path) return;
+      await api("export_shaped_dxf", { id: k.id, outputPath: path });
+    }
+    toast.success(get(_)("alert.exportSuccess", { values: { type: "DXF", path } }));
+  } catch (e) {
+    toast.warning(String(e?.message ?? e));
+  }
+}
+
 export async function exportKozijnstaat(format) {
   const ext = format === "xlsx" ? "xlsx" : "pdf";
   const { save } = await getSaveDialog();

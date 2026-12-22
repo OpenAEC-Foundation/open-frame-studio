@@ -7,7 +7,7 @@
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds, roedenOf } from "../../lib/layout.js";
   import { ralToHex } from "../../lib/ral-colors.js";
   import { cellFits, insetOpening, moveFit } from "../../lib/glazingFit.js";
-  import { battenElevationPaths, circleDiameter, contourPath, openingPath, sawAllowancePath } from "../../lib/contour2d.js";
+  import { battenElevationPaths, circleDiameter, contourCenter, contourPath, openingPath, sawAllowancePath } from "../../lib/contour2d.js";
   import { timberMemberType, memberLabel, dividerPieceLabel } from "../../lib/labels.js";
   import { jointPaths } from "../../lib/dividerJoinery.js";
   import { fittingDrawing } from "../../lib/hardwareDrawing.js";
@@ -15,7 +15,7 @@
 
   let { geometry, kozijn, zoom = 0.35, oncellcontextmenu, dividerClipId } = $props();
   let customContour = $derived(
-    kozijn?.frame?.shape?.shapeType === "polygon" &&
+    !geometry?.curvedFrame && kozijn?.frame?.shape?.shapeType === "polygon" &&
     geometry?.trapezoidOuter?.length >= 3 &&
     geometry?.trapezoidInner?.length >= 3
   );
@@ -1132,9 +1132,11 @@
     {/if}
 
     <!-- Cell label (GA Kozijn style: type + vakmaat + glasspec) -->
+    {#if true}
+    {@const [tx, ty] = contourCenter(cellRect.openingContour, r)}
     <!-- Type label (DK, VG, etc) -->
     <text
-      x={cx} y={cy - cellFs * 1.5}
+      x={tx} y={ty - cellFs * 1.5}
       text-anchor="middle" dominant-baseline="central"
       fill="var(--text-secondary)"
       font-size={cellFs * 1.4}
@@ -1147,7 +1149,7 @@
     </text>
     <!-- Vakmaat -->
     <text
-      x={cx} y={cy}
+      x={tx} y={ty}
       text-anchor="middle" dominant-baseline="central"
       fill="#DC2626"
       font-size={smallFs}
@@ -1161,7 +1163,7 @@
     <!-- Glass spec -->
     {#if cell?.glazing && !(cell.panelType === "door" && cell.panelFilling)}
       <text
-        x={cx} y={cy + cellFs * 1.2}
+        x={tx} y={ty + cellFs * 1.2}
         text-anchor="middle" dominant-baseline="central"
         fill="#16A34A"
         font-size={smallFs * 0.9}
@@ -1172,6 +1174,7 @@
       >
         {cell.glazing.glassType} {cell.glazing.thicknessMm}mm
       </text>
+    {/if}
     {/if}
     </g>
   {/each}
@@ -1291,6 +1294,18 @@
     {/each}
   {/if}
 
+  <!-- The corners of a free contour, numbered as in the joint panel -->
+  {#each geometry.freeCorners ?? [] as c (c.corner)}
+    {@const x = (c.point[0] + c.dayPoint[0]) / 2}
+    {@const y = (c.point[1] + c.dayPoint[1]) / 2}
+    <g role="button" tabindex="0" style="cursor:pointer" aria-label={$_("freeJoint.corner", { values: { n: c.corner + 1 } })}
+      onclick={e=>{e.stopPropagation();choose("corner",c.corner,e)}} onkeydown={e=>e.key==="Enter"&&choose("corner",c.corner,e)}>
+      <circle cx={x} cy={y} r={7 / zoom} opacity="0.9"
+        fill={c.kind === "pen_slis" ? "#22c55e" : c.kind === "loose_tongue" ? "#3b82f6" : "#a855f7"} />
+      <text {x} {y} text-anchor="middle" dominant-baseline="central" font-size={9 / zoom} font-weight="700" fill="#fff" pointer-events="none">{c.corner + 1}</text>
+    </g>
+  {/each}
+
   <!-- Trapezoid outline -->
   {#if !geometry.curvedFrame && !customContour && geometry.trapezoidOuter && geometry.trapezoidOuter.length >= 3}
     <polygon
@@ -1374,7 +1389,7 @@
        skipped for zero-size members (round/elliptical: all four; arched: top),
        and for polygon frames (verstek/melkmeisje) whose members don't map to
        the 4 rect slots. -->
-  {#if !geometry.framePolygons?.length && kozijn.frame.shape?.shapeType !== "arched_trapezoid"}
+  {#if !geometry.framePolygons?.length && !geometry.freeCorners?.length && kozijn.frame.shape?.shapeType !== "arched_trapezoid"}
   {#each geometry.frameRects as rect, i}
     {@const memberName = FRAME_MEMBER_NAMES[i]}
     {@const isVertical = memberName === "frame_left" || memberName === "frame_right"}

@@ -12,13 +12,14 @@
     duplicateKozijn,
     removeKozijn,
     applyProfileSet,
+    currentGeometry as shapedGeometry,
   } from "../../stores/kozijn.js";
   import { createVgFromTemplate, createVliesgevel } from "../../stores/vliesgevel.js";
   import { onMount } from "svelte";
   import { registerShortcuts } from "../../lib/shortcuts.js";
   import { fileNew, fileOpen, fileSave, fileSaveAs } from "../../lib/project-actions.js";
   import {
-    exportDxf, exportKozijnstaat, exportWorkshop,
+    exportDxf, exportShapedDxf, exportKozijnstaat, exportWorkshop,
     exportGltf, exportProduction, sendToBlender,
     importDxfProfile, importCatalog,
     exportLabels, exportIfcWithLod, exportIfcProjectWithLod, exportIfcLibrary, exportIfcPartsProject, exportManufacturerHandoff, restoreOwnIfcProject,
@@ -212,6 +213,9 @@
       onSaveAs: fileSaveAs,
     });
   });
+  // bent or shaped stock, or a mullion with a shaped head
+  let hasShapedPieces = $derived(!!$shapedGeometry && [...($shapedGeometry.curvedTimber ?? []), ...($shapedGeometry.curvedDividerTimber ?? [])]
+    .some(p => p.arc || p.blankMm || [p.start, p.end].some(e => e && (e.radiusMm != null || e.segments?.length > 1 || Math.abs(e.angleDeg - 90) > 0.01))));
 </script>
 <svelte:window onofs-ifc-marks={()=>workset="marks"} onofs-project-reset={()=>workset=false}/>
 {#if sheets}<FrameSheets frames={$project.kozijnen} close={()=>sheets=false}/>{/if}
@@ -407,6 +411,10 @@
         <button class="ribbon-btn" onclick={exportDxf} disabled={!$currentKozijn}>
           <BlueprintIcon name="file.export" size={24} />
           <span>DXF</span>
+        </button>
+        <button class="ribbon-btn" onclick={exportShapedDxf} disabled={!hasShapedPieces} title={$_("ribbon.shapedDxfTitle")}>
+          <BlueprintIcon name="file.export" size={24} />
+          <span>{$_("ribbon.shapedDxf")}</span>
         </button>
       </div>
       <select class="sjabloon-select" aria-label="IFC LOD" bind:value={ifcLod}>

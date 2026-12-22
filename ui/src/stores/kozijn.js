@@ -510,6 +510,19 @@ export async function updateSubArches(on) {
   markDirty();
 }
 
+/** The joint of one corner of a free contour; without a kind the usual one. */
+export async function updateFreeCorner(corner, kind) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_free_corner", { id: k.id, corner, kind: kind ?? null });
+  if (!updated?.id) throw new Error(tr("app.err.freeCornerNotSaved", "De hoekverbinding is niet opgeslagen"));
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
 export async function updateWhiplash(amplitudeMm) {
   const k = get(currentKozijn);
   if (!k) return;

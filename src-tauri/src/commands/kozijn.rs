@@ -645,6 +645,8 @@ pub fn update_frame_shape(
         ellipse_ry: prev.ellipse_ry,
         polygon_points: polygon_points.or(prev.polygon_points),
         apex_offset: apex_offset.or(prev.apex_offset),
+        // the corners are counted anew along another outline
+        free_corners: Vec::new(),
     };
 
     Ok(kozijn.clone())
@@ -695,6 +697,16 @@ pub fn update_sub_arches(state: State<'_, AppState>, id: String, on: bool) -> Re
     let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
     let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
     kozijn.set_sub_arches(on)?;
+    Ok(kozijn.clone())
+}
+
+/// The joint of one corner of a free contour; without a kind the usual one.
+#[tauri::command]
+pub fn update_free_corner(state: State<'_, AppState>, id: String, corner: usize, kind: Option<ofs_core::curved_timber::FreeJointKind>) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+    kozijn.set_free_corner(corner, kind)?;
     Ok(kozijn.clone())
 }
 

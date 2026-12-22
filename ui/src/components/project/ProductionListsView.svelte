@@ -67,6 +67,7 @@
   $: hasDividerJoinery = ($productionDataProject || []).some(p => p.dividerJoints?.length);
   $: hasArchJoinery = ($productionDataProject || []).some(p => p.archJoints?.length);
   $: hasRingJoints = ($productionDataProject || []).some(p => p.archJoints?.some(j => j.kind === "ring_seam"));
+  $: shapeChecks = ($productionDataProject || []).flatMap(p => p.shapeChecks ?? []);
   $: allGlass = ($productionDataProject || []).flatMap(p =>
     (p.glassList || []).map(i => ({ ...i, mark: p.kozijnMark }))
   );
@@ -159,6 +160,15 @@
       {#if hasDividerJoinery}<p class="cut-reference">{$_("joinery.reference")}</p>{/if}
       {#if hasArchJoinery}
         <p class="cut-reference">{#if hasRingJoints}{$_("ringJoint.endOrder")} {/if}{$_("archJoint.reference")} {$_("production.frameOrigin")}</p>
+      {/if}
+      {#if shapeChecks.length}
+        <details class="cut-reference" open>
+          <summary>{$_("production.shapeChecks")} ({shapeChecks.length})</summary>
+          <p>{$_("production.shapeChecksHint")}</p>
+          {#each shapeChecks as c}
+            <div>{c.pieceId}: {$_("shapeCheck." + c.kind, { values: { value: Math.round(c.value), limit: Math.round(c.limit) } })}</div>
+          {/each}
+        </details>
       {/if}
       <table class:timber-table={hasTimberArcs}>
         {#if !hasTimberArcs}

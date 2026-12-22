@@ -164,7 +164,12 @@ export function machineTimberJoints(THREE, group, members, frameInner, archJoint
     const joint = {jointKind:kind,corner,source,receiver,direction:tenon.direction,tenonLengthMm:tenon.tenonLengthMm};
     for (const [near,far] of tenon.zFromInsideMm) {
       const z = [frameInner-far,frameInner-near];
-      cut(donorStock, orientedEndTool(tenon.shoulder,tenon.direction,tenon.tip[0],z,false),
+      if (kind === "loose_tongue") {
+        // the tongue is a piece of its own: the same slot in this piece too
+        const back = tenon.direction.map(v => -v);
+        const end = tenon.bottom[0].map((v,i) => v-2*tenon.direction[i]*tenon.mortiseDepthMm);
+        cut(donorStock, orientedEndTool([...tenon.shoulder].reverse(),back,end,z,true), {...joint,kind:"mortise"});
+      } else cut(donorStock, orientedEndTool(tenon.shoulder,tenon.direction,tenon.tip[0],z,false),
         {...joint,kind:"tenon"});
       cut(receiverStock, orientedEndTool(tenon.shoulder,tenon.direction,tenon.bottom[0],z,true),
         {...joint,kind:"mortise"});
