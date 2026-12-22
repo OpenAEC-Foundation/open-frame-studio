@@ -4,23 +4,6 @@ Bijgewerkt op 22 december 2026, bij de release van 2026.52.4. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Klaar voor de volgende release
-
-- **Vliesgevels en kozijncombinaties naar IFCX.** OFS weigert ze niet meer.
-  - Een vliesgevel gaat als `IfcCurtainWall` met een vorm per stijl, regel en paneel, zaaglijst, glasopbouw, ankers en
-    stijl- en regelprofiel. Een project met alleen vliesgevels kan nu ook naar IFCX.
-  - Een kozijncombinatie gaat als `IfcElementAssembly` met de kozijnen op hun plaats en de koppelingen als gegevens. Heeft een
-    kozijn al een plaats in het model, dan houdt het die en volgen de andere. Staat hetzelfde kozijn er vaker in, dan is
-    elk volgend exemplaar een verwijzing met een eigen plaats.
-  - De nieuwe begrippen (`openaec::frame::curtainWall`, `curtainPanel` en `combination`) reizen mee in het bestand.
-  - Nog niet: teruglezen. Vliesgevels worden overgeslagen en kozijnen uit een combinatie komen los over; het venster meldt dat.
-    Een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
-    De dikte van een dicht paneel (24 mm) en de plaats van het glas (midden in de stijl) zijn aannames.
-- **Vliesgevel: randstijlen binnen de buitenmaat.** De randstijlen en de onder- en bovenregel telden wel mee in de zaaglijst,
-  maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
-  bestaande projecten**. De tekening toont de randen en staat niet meer op zijn kop. De zaaglijst noemt het
-  gekozen materiaal in plaats van altijd aluminium.
-
 ## In release 2026.52.4
 
 - **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.1:
@@ -63,6 +46,23 @@ klaar is en zet erbij in welke versie.
     snijwerk en motieven, houtverbindingen en de aansluiting op de wand.
   - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de scharnierfreesplaatsen en
     voorraadmaten; en de webversie.
+
+## Klaar voor de volgende release
+
+- **Vliesgevels en kozijncombinaties naar IFCX.** OFS weigert ze niet meer.
+  - Een vliesgevel gaat als `IfcCurtainWall` met een vorm per stijl, regel en paneel, zaaglijst, glasopbouw, ankers en
+    stijl- en regelprofiel. Een project met alleen vliesgevels kan nu ook naar IFCX.
+  - Een kozijncombinatie gaat als `IfcElementAssembly` met de kozijnen op hun plaats en de koppelingen als gegevens. Heeft een
+    kozijn al een plaats in het model, dan houdt het die en volgen de andere. Staat hetzelfde kozijn er vaker in, dan is
+    elk volgend exemplaar een verwijzing met een eigen plaats.
+  - De nieuwe begrippen (`openaec::frame::curtainWall`, `curtainPanel` en `combination`) reizen mee in het bestand.
+  - Nog niet: teruglezen. Vliesgevels worden overgeslagen en kozijnen uit een combinatie komen los over; het venster meldt dat.
+    Een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
+    De dikte van een dicht paneel (24 mm) en de plaats van het glas (midden in de stijl) zijn aannames.
+- **Vliesgevel: randstijlen binnen de buitenmaat.** De randstijlen en de onder- en bovenregel telden wel mee in de zaaglijst,
+  maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
+  bestaande projecten**. De tekening toont de randen en staat niet meer op zijn kop. De zaaglijst noemt het
+  gekozen materiaal in plaats van altijd aluminium.
 
 ## In de release na 2026.52.0
 
