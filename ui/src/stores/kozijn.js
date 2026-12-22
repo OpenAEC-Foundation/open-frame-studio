@@ -498,6 +498,18 @@ export async function updateCarvings(carvings) {
  * Sets the binnenboog of an arched kozijn (#17), or takes it away with `null`.
  * With `legs` it is a hoefijzer: it comes down as two stiles of its own.
  */
+export async function updateSubArches(on) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_sub_arches", { id: k.id, on: !!on });
+  if (!updated?.id) throw new Error(tr("app.err.subArchesNotSaved", "De vorktracering is niet opgeslagen"));
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
 export async function updateInnerArch(offsetMm, legs = false) {
   const k = get(currentKozijn);
   if (!k) return;

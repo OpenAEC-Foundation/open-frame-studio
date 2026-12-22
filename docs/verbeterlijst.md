@@ -54,6 +54,11 @@ Overig:
       recht deel met verstek op de halve hoek; een gebogen zijde is een
       vormstuk met de plank waar het uit gezaagd wordt (lengte × breedte),
       in gelijke delen van ten hoogste een kwartslag.
+- [x] Vorktracering als vaste vorm: de bovenste tussendorpel wordt een
+      rondboogje boven elke kolom. De tussenstijlen lopen door tot de boog,
+      onder elk boogje ligt een rondboogvak en erboven een zwikvak. De
+      boogjes zijn gebogen delen (TD1.1, TD1.2, ...) met pen-en-gat in de
+      stijlen.
 
 ## Open: te bouwen
 
@@ -66,7 +71,9 @@ Sierkozijnen:
       de vormstukken als contour naar DXF voor de plank.
 - [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
-- [ ] Vorktracering: een stijl die boven in twee bogen splitst.
+- [ ] Vorktracering verder: een draaiend deel onder een boogje, één zwikvak
+      over de hele breedte (zonder doorlopende stijl), en spitsboogjes.
+- [ ] Zweepslag-tussenstijl als vaste vorm (een stijl met een S-bocht).
 - [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
       roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.

@@ -634,6 +634,7 @@ impl Kozijn {
                 rows_from_day: false,
                 inner_arch_offset: None,
                 inner_arch_legs: false,
+                sub_arches: false,
                 columns: vec![GridDivision {
                     size: width - 2.0 * 67.0,
                     divider_profile: None,
@@ -718,6 +719,7 @@ impl Kozijn {
                 rows_from_day: false,
                 inner_arch_offset: None,
                 inner_arch_legs: false,
+                sub_arches: false,
                 columns: vec![GridDivision {
                     size: width - 2.0 * fw,
                     divider_profile: None,
@@ -1717,6 +1719,36 @@ impl Kozijn {
     /// As [`Kozijn::set_inner_arch`]; with `legs` a hoefijzer: the binnenboog
     /// comes down as two stiles of its own onto the sill, and the light round
     /// it is one U. A hoefijzer asks for one column and two rows.
+    /// Turns the first transom of an arched kozijn into a row of small round
+    /// arches, one over each column (vorktracering), or back into a straight
+    /// transom. Refused where the arches cannot be made; the kozijn is then
+    /// left as it was.
+    pub fn set_sub_arches(&mut self, on: bool) -> Result<(), String> {
+        if !on {
+            self.grid.sub_arches = false;
+            return Ok(());
+        }
+        if self.frame.shape.shape_type != ShapeType::Arched {
+            return Err("Vorktracering: alleen in een getoogd kozijn".into());
+        }
+        if self.frame.material.is_profile_system() {
+            return Err("Vorktracering: alleen in een houten kozijn".into());
+        }
+        if self.layout.is_some() {
+            return Err("Vorktracering: niet in de vrije indeling".into());
+        }
+        if self.grid.rows.len() < 2 {
+            return Err("Vorktracering: zet eerst een tussendorpel in het kozijn; die wordt de rij boogjes".into());
+        }
+        let before = (self.grid.sub_arches, self.grid.inner_arch_offset.take(), std::mem::take(&mut self.grid.inner_arch_legs));
+        self.grid.sub_arches = true;
+        if !crate::geometry::compute_2d_geometry(self).inner_arch.is_some_and(|a| a.sub_arches) {
+            (self.grid.sub_arches, self.grid.inner_arch_offset, self.grid.inner_arch_legs) = before;
+            return Err("Vorktracering: de boogjes passen niet onder de boog. Zet de tussendorpel lager, of maak de kolommen smaller: boven elk boogje moet hout overblijven, en eronder een vak".into());
+        }
+        Ok(())
+    }
+
     pub fn set_inner_arch_as(&mut self, offset_mm: Option<f64>, legs: bool) -> Result<(), String> {
         let Some(offset) = offset_mm else {
             self.grid.inner_arch_offset = None;
@@ -1741,10 +1773,12 @@ impl Kozijn {
         if self.grid.rows.len() < 2 {
             return Err("Binnenboog: zet eerst een tussendorpel in het kozijn; die wordt de binnenboog".into());
         }
+        let arches_before = std::mem::take(&mut self.grid.sub_arches);
         let before = (self.grid.inner_arch_offset.replace(offset), std::mem::replace(&mut self.grid.inner_arch_legs, legs));
         let geometry = crate::geometry::compute_2d_geometry(self);
         if geometry.inner_arch.is_none() {
             (self.grid.inner_arch_offset, self.grid.inner_arch_legs) = before;
+            self.grid.sub_arches = arches_before;
             if legs {
                 return Err("Hoefijzer: op deze afstand blijft er binnen het hoefijzer geen vak over, of een tussenstijl of tussendorpel zit te dicht bij het hoefijzer; kies een kleinere afstand".into());
             }
@@ -2058,6 +2092,10 @@ pub struct Grid {
     /// instead of ending on the jambs.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inner_arch_legs: bool,
+    /// Vorktracering (#17): the first transom of an arched frame becomes a
+    /// small round arch over each column; the mullions run on to the head.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sub_arches: bool,
     pub columns: Vec<GridDivision>,
     pub rows: Vec<GridDivision>,
 }

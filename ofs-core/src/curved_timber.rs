@@ -13,6 +13,8 @@ mod system_heads;
 mod tenon;
 mod sash;
 mod inner_arch;
+mod sub_arches;
+pub(crate) use sub_arches::SubArches;
 pub(crate) use inner_arch::InnerArch;
 pub use inner_arch::MIN_OFFSET_MM as INNER_ARCH_MIN_OFFSET_MM;
 pub(crate) use divider::member as divider_member;

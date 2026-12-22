@@ -519,6 +519,16 @@ pub fn update_inner_arch(id: &str, offset_mm: Option<f64>, legs: Option<bool>) -
     })?
 }
 
+/// Turns the first transom into a row of small round arches, or back (#17).
+#[wasm_bindgen]
+pub fn update_sub_arches(id: &str, on: bool) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_sub_arches(on)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 /// Sets or takes away the glazing bars of a cell (#17).
 #[wasm_bindgen]
 pub fn update_cell_roeden(id: &str, cell_index: usize, roeden_json: &str) -> Result<String, String> {
