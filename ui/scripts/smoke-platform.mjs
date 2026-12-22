@@ -13,7 +13,7 @@ const wasm = await import(pathToFileURL(join(dist, "wasm/ofs_wasm.js")));
 wasm.initSync({ module: await readFile(join(dist, "wasm/ofs_wasm_bg.wasm")) });
 wasm.new_project("Docs rookproef", "SMOKE");
 wasm.create_kozijn("Voorgevel", "K01", 1200, 1500);
-const model = wasm.save_project_json();
+const model = {legacy:wasm.save_project_json(),ifcx:wasm.save_project_ifcx()};
 const types = { ".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json",
   ".wasm": "application/wasm", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png" };
 
@@ -62,12 +62,12 @@ try {
     window.openaecHost = {
       initialFileId: "first", taal: "nl", thema: "dark",
       settings: { get: async k => settings.get(k), set: async (k,v) => { preferences.push([k,v]); settings.set(k,v); } },
-      list: async () => [{ id: "first", name: "Project.ofs" }, { id: "old", name: "Historisch.ofs" }],
-      open: async id => { reads.push(id); return { id, name: id === "old" ? "Historisch.ofs" : "Project.ofs", version: 1,
-        readOnly: id === "old", bytes: new TextEncoder().encode(model) }; },
+      list: async () => [{ id: "first", name: "Project.ifcx" }, { id: "old", name: "Historisch.ofs" }],
+      open: async id => { reads.push(id); return { id, name: id === "old" ? "Historisch.ofs" : "Project.ifcx", version: 1,
+        readOnly: id === "old", bytes: new TextEncoder().encode(id === "old" ? model.legacy : model.ifcx) }; },
       save: async (bytes, ref) => {
-        saves.push({ ref, project: JSON.parse(new TextDecoder().decode(bytes)).projectInfo.name });
-        return ref.id ? { id: "conflict", name: "Project (conflict).ofs", version: 2 } : { id: "copy", name: ref.name, version: 1 };
+        saves.push({ ref, project: JSON.parse(new TextDecoder().decode(bytes)).data[0].attributes["openaec::frame::project"].projectInfo.name });
+        return ref.id ? { id: "conflict", name: "Project (conflict).ifcx", version: 2 } : { id: "copy", name: ref.name, version: 1 };
       },
     };
   }, model);
@@ -101,7 +101,7 @@ try {
   await frame.waitForFunction(async () => (await window.__OPDS_APP__.run("frame_stand")).file?.id === "conflict");
   const actions = await frame.evaluate(() => window.testDocs);
   assert.deepEqual(actions.reads, ["first", "old"]);
-  assert.deepEqual(actions.saves.map(s => s.ref), [{ name: "Eigen kopie.ofs" }, { id: "copy", expectedVersion: 1 }]);
+  assert.deepEqual(actions.saves.map(s => s.ref), [{ name: "Eigen kopie.ifcx" }, { id: "copy", expectedVersion: 1 }]);
   assert.ok(actions.saves.every(s => s.project === "Docs rookproef"));
   await frame.evaluate(() => {
     Object.assign(window.openaecHost, { taal: "en", thema: "light" });
