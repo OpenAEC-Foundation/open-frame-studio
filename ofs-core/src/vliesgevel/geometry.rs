@@ -50,17 +50,19 @@ pub fn compute_vliesgevel_2d(vg: &Vliesgevel) -> VliesgevelGeometry2D {
     let tw = vg.transom_width;
 
     // Mullion rectangles (full height)
-    let mullion_rects: Vec<Rect> = vg.mullions.iter().map(|m| Rect {
-        x: m.x_position - mw / 2.0,
+    let lines = vg.mullions.iter().map(|m| m.x_position - mw / 2.0);
+    let mullion_rects: Vec<Rect> = [0.0].into_iter().chain(lines).chain([vg.overall_width - mw]).map(|x| Rect {
+        x,
         y: 0.0,
         width: mw,
         height: vg.overall_height,
     }).collect();
 
     // Transom rectangles (span between mullions / edges)
-    let transom_rects: Vec<Rect> = vg.transoms.iter().map(|t| Rect {
+    let lines = vg.transoms.iter().map(|t| t.y_position - tw / 2.0);
+    let transom_rects: Vec<Rect> = [0.0].into_iter().chain(lines).chain([vg.overall_height - tw]).map(|y| Rect {
         x: 0.0,
-        y: t.y_position - tw / 2.0,
+        y,
         width: vg.overall_width,
         height: tw,
     }).collect();

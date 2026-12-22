@@ -251,7 +251,8 @@ impl Model {
                 name: name.into(),
                 class: class.clone(),
                 level: level.clone(),
-                host: owner,
+                // a combination holds frames, it is no wall
+                host: owner.and_then(|o| if out[o].class == "IfcElementAssembly" { out[o].host } else { Some(o) }),
                 matrix,
                 points: vec![],
                 idx: vec![],
@@ -422,6 +423,15 @@ pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
     }
 
     let paths = find(&model, &elements, &mut out);
+    let count = |key: &str| elements.iter().filter(|e| model.attr(&e.path, key).is_some()).count();
+    let walls = count("openaec::frame::curtainWall");
+    if walls > 0 {
+        out.notes.push(format!("Vliesgevels in het bestand: {walls}. Die neemt OFS nog niet over."));
+    }
+    let combinations = count("openaec::frame::combination");
+    if combinations > 0 {
+        out.notes.push(format!("Kozijncombinaties in het bestand: {combinations}. De kozijnen komen los over, op hun plaats."));
+    }
     scene(&elements, &paths, &mut out);
     let shelves = model.order.iter().filter_map(|path| model.nodes[path].attributes.get("openaec::frame::profileLibrary"));
     for given in shelves.filter_map(Value::as_array).flatten() {
@@ -531,6 +541,10 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
     let mut nth = HashMap::<&str, usize>::new();
     for (i, e) in elements.iter().enumerate() {
         let opening = e.class == "IfcOpeningElement";
+        // a door of our own curtain wall is no frame of its own
+        if e.host.is_some_and(|h| model.attr(&elements[h].path, "openaec::frame::curtainWall").is_some()) {
+            continue;
+        }
         if !(opening && !filled.contains(&i)) && !is_frame(&e.class) {
             continue;
         }
@@ -1173,7 +1187,9 @@ fn scene(elements: &[Element], paths: &[String], out: &mut IfcxImport) {
         out.parts.push(ScenePart { guid: Some(c.guid.clone()), glass: false, xyz, idx });
     }
     let near: HashSet<&str> = out.candidates.iter().filter_map(|c| c.placement.as_ref()?.wall_id.as_deref()).collect();
-    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !is_frame(&e.class)
+    // the door of a curtain wall is no choice, but part of the picture
+    let chosen: HashSet<&str> = paths.iter().map(String::as_str).collect();
+    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !(is_frame(&e.class) && chosen.contains(e.path.as_str()))
         && !matches!(e.class.as_str(), "IfcOpeningElement" | "IfcSpace" | "IfcSpatialZone" | "IfcVirtualElement");
     let (hosts, rest): (Vec<_>, Vec<_>) = elements.iter().filter(around).partition(|e| near.contains(e.path.as_str()));
     let mut left_out = 0;

@@ -1815,7 +1815,7 @@
   "ribbon.ifcRestoreTitle": "Herstel een bewerkbaar basisproject uit een eigen OFS-onderdelen-IFC; begin in een leeg project",
   "ribbon.gcodeTitle": "G-code is niet vrijgegeven zonder gevalideerde producent- en machineconfiguratie",
   "ribbon.partsIfcTitle": "Kozijnsamenstellingen met losse profielen en ruiten; nog geen productie-IFC",
-  "ribbon.ifcxTitle": "Projekt als IFCX (IFC5 in Entwicklung): Rahmen, Felder, Glas und Zuschnittliste im gemeinsamen OpenAEC-Schema",
+  "ribbon.ifcxTitle": "Projekt als IFCX (IFC5 in Entwicklung): Rahmen, Kombinationen, Vorhangfassaden, Felder, Glas und Zuschnittliste im gemeinsamen OpenAEC-Schema",
   "ribbon.handoffTitle": "IFC, JSON en CSV met gekoppelde onderdeel-ID's en indicatieve lijsten",
   "ribbon.typeLibTitle": "Herbruikbare IFC4 kozijn typen",
   "ribbon.lod400": "LOD 400 (in ontwikkeling)",

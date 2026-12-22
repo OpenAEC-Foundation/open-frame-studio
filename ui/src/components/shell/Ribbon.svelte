@@ -404,7 +404,7 @@
           <BlueprintIcon name="ifc.export" size={24} />
           <span>{$_("ribbon.partsIfc")}</span>
         </button>
-        <button class="ribbon-btn" onclick={exportIfcx} disabled={!$project?.kozijnen?.length} title={$_("ribbon.ifcxTitle")}>
+        <button class="ribbon-btn" onclick={exportIfcx} disabled={!$project?.kozijnen?.length && !$project?.vliesgevels?.length} title={$_("ribbon.ifcxTitle")}>
           <BlueprintIcon name="ifc.export" size={24} />
           <span>IFCX</span>
         </button>

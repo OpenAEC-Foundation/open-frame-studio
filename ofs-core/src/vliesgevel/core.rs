@@ -167,29 +167,31 @@ impl Vliesgevel {
         self.transoms.len() + 1
     }
 
-    /// Get the X boundaries of each column zone.
+    /// Get the X boundaries of each column zone, between the mullions. Those at
+    /// the edges lie within the overall width.
     /// Returns (start_x, end_x) pairs for each column.
     pub fn column_zones(&self) -> Vec<(f64, f64)> {
         let mut zones = Vec::new();
-        let mut x = 0.0;
+        let mut x = self.mullion_width;
         for m in &self.mullions {
             zones.push((x, m.x_position - self.mullion_width / 2.0));
             x = m.x_position + self.mullion_width / 2.0;
         }
-        zones.push((x, self.overall_width));
+        zones.push((x, self.overall_width - self.mullion_width));
         zones
     }
 
-    /// Get the Y boundaries of each row zone.
+    /// Get the Y boundaries of each row zone, between the transoms. Those at
+    /// the bottom and the top lie within the overall height.
     /// Returns (start_y, end_y) pairs for each row.
     pub fn row_zones(&self) -> Vec<(f64, f64)> {
         let mut zones = Vec::new();
-        let mut y = 0.0;
+        let mut y = self.transom_width;
         for t in &self.transoms {
             zones.push((y, t.y_position - self.transom_width / 2.0));
             y = t.y_position + self.transom_width / 2.0;
         }
-        zones.push((y, self.overall_height));
+        zones.push((y, self.overall_height - self.transom_width));
         zones
     }
 
@@ -228,7 +230,9 @@ impl Vliesgevel {
 
     /// Add a mullion at the given x position, maintaining sorted order.
     pub fn add_mullion(&mut self, x_position: f64) {
-        if x_position > self.mullion_width && x_position < self.overall_width - self.mullion_width {
+        // half of it lies beside the line, and the edge has one of its own
+        let edge = 1.5 * self.mullion_width;
+        if x_position > edge && x_position < self.overall_width - edge {
             let line = MullionLine {
                 x_position,
                 profile: None,
@@ -244,7 +248,8 @@ impl Vliesgevel {
 
     /// Add a transom at the given y position, maintaining sorted order.
     pub fn add_transom(&mut self, y_position: f64) {
-        if y_position > self.transom_width && y_position < self.overall_height - self.transom_width {
+        let edge = 1.5 * self.transom_width;
+        if y_position > edge && y_position < self.overall_height - edge {
             let line = TransomLine {
                 y_position,
                 profile: None,
@@ -316,11 +321,11 @@ mod tests {
 
         let cols = vg.column_zones();
         assert_eq!(cols.len(), 4);
-        assert!((cols[0].0 - 0.0).abs() < 0.01);
-        assert!((cols[0].1 - 1475.0).abs() < 0.01); // 1500 - 50/2
+        assert_eq!(cols[0], (50.0, 1475.0)); // behind the edge mullion, to 1500 - 50/2
+        assert_eq!(cols[3], (4525.0, 5950.0));
 
         let rows = vg.row_zones();
-        assert_eq!(rows.len(), 3);
+        assert_eq!(rows, [(50.0, 1175.0), (1225.0, 2375.0), (2425.0, 3550.0)]);
     }
 
     #[test]

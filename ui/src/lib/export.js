@@ -283,7 +283,7 @@ export async function exportIfcPartsProject(ids=null) {
 
 export async function exportIfcx() {
   const p = get(project);
-  if (!p?.kozijnen?.length) return;
+  if (!p?.kozijnen?.length && !p?.vliesgevels?.length) return;
   const warning = projectWarnings(p.kozijnen)[0];
   if (warning) return toast.error(warning);
   const { save } = await getSaveDialog();

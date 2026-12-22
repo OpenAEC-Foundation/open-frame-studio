@@ -24,6 +24,7 @@ pub mod dxf;
 pub(crate) mod dxf_r12;
 pub mod ifc;
 pub mod ifcx;
+mod ifcx_facade;
 pub mod csv_production;
 pub mod manufacturer_handoff;
 mod arch_joints;

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
-use super::{ifc, outline};
+use super::{ifc, ifcx_facade, outline};
 use crate::{
     frame_detail::{self, FrameDetail},
     geometry::{compute_2d_geometry, KozijnGeometry2D},
@@ -31,22 +31,27 @@ pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String>
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
-fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
-    if project.kozijnen.is_empty() {
-        return Err("IFCX-export: het project bevat geen kozijnen".into());
-    }
-    if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
-        return Err("IFCX-export ondersteunt nog geen vliesgevels of kozijncombinaties".into());
+pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
+    if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
+        return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
     }
     let mut nodes = Nodes::default();
     // The path of what is in the IFC too is the UUID of its GlobalId.
     let [root, site, building, storey] = ifc::spatial_ids(&project.id);
 
     let mut frames = Map::new();
-    for k in &crate::ifc_marks::expand(&project.kozijnen)? {
+    let mut all = crate::ifc_marks::expand(&project.kozijnen)?;
+    let inside = ifcx_facade::add_combinations(&mut nodes, &project.combinations, &project.kozijnen, &mut all, &mut frames)?;
+    for k in &all {
         ifc::validate_ifc_export(k, ifc::LodLevel::Lod300).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
         add_frame(&mut nodes, k, &project.custom_profiles).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
-        child(&mut frames, &k.mark, k.id);
+        if !inside.contains(&k.id) {
+            child(&mut frames, &k.mark, k.id);
+        }
+    }
+    for vg in &project.vliesgevels {
+        ifcx_facade::add_curtain_wall(&mut nodes, vg, &project.custom_profiles).map_err(|e| format!("Vliesgevel {}: {e}", vg.mark))?;
+        child(&mut frames, &vg.mark, vg.id);
     }
 
     let name = &project.project_info.name;
@@ -94,12 +99,12 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
 }
 
 #[derive(Default)]
-struct Nodes {
+pub(super) struct Nodes {
     data: Vec<Value>,
     seen: BTreeSet<Uuid>,
 }
 impl Nodes {
-    fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
+    pub(super) fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
         if !self.seen.insert(id) {
             return Err("IFCX-export: dubbel ID in het project".into());
         }
@@ -110,10 +115,17 @@ impl Nodes {
         self.data.push(node);
         Ok(())
     }
+
+    /// The same element once more, at another place.
+    pub(super) fn occurrence(&mut self, id: Uuid, of: Uuid, transform: Value) -> Result<(), String> {
+        self.add(id, Map::new(), Map::from_iter([("usd::xformop".into(), transform)]))?;
+        self.data.last_mut().ok_or("IFCX-export: leeg")?["inherits"] = json!({ "type": of.to_string() });
+        Ok(())
+    }
 }
 
 /// Names of children are unique within their parent.
-fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
+pub(super) fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
     // A slash separates the steps of a path.
     let name = name.replace('/', "-");
     let mut key = name.clone();
@@ -130,7 +142,7 @@ fn one(name: &str, id: Uuid) -> Map<String, Value> {
     children
 }
 
-fn labelled(class: &str, label: &str) -> Map<String, Value> {
+pub(super) fn labelled(class: &str, label: &str) -> Map<String, Value> {
     let mut a = Map::new();
     a.insert("bsi::ifc::class".into(), json!({
         "code": class,
@@ -140,7 +152,7 @@ fn labelled(class: &str, label: &str) -> Map<String, Value> {
     a
 }
 
-fn without_null(v: Value) -> Value {
+pub(super) fn without_null(v: Value) -> Value {
     match v {
         Value::Object(o) => o.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, without_null(v))).collect(),
         Value::Array(a) => a.into_iter().map(without_null).collect(),
@@ -282,16 +294,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));
         if let Some(cell) = solid.cell.and_then(|c| vakken.get(&c)).filter(|_| glass) {
-            let z = &cell.glazing;
-            a.insert("openaec::frame::glazing".into(), json!({
-                "glassType": z.glass_type,
-                "thicknessMm": z.thickness_mm,
-                "ugValue": z.ug_value,
-                "spacerType": z.spacer_type,
-                "panes": z.panes.iter()
-                    .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
-                    .collect::<Vec<_>>(),
-            }));
+            a.insert("openaec::frame::glazing".into(), glazing(&cell.glazing));
             a.insert("openaec::material".into(), json!({ "name": "Glas" }));
         } else if let Some(item) = item {
             a.insert("openaec::material".into(), json!({ "name": item.material }));
@@ -487,11 +490,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         "areaTotalM2": u.area_total_m2, "areaGlassM2": u.area_glass_m2, "areaFrameM2": u.area_frame_m2,
         "glassPerimeterM": u.glass_perimeter_m, "notes": u.notes,
     }));
-    let (sin, cos) = k.placement.orientation.to_radians().sin_cos();
-    a.insert("usd::xformop".into(), json!({ "transform": [
-        [cos, sin, 0., 0.], [-sin, cos, 0., 0.], [0., 0., 1., 0.],
-        [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
-    ] }));
+    a.insert("usd::xformop".into(), ifcx_facade::transform(&k.placement));
     nodes.add(k.id, children, a)
 }
 
@@ -592,7 +591,19 @@ fn cut_of_solids(k: &Kozijn, g: &KozijnGeometry2D, solids: &[outline::Part], lis
     cuts
 }
 
-fn piece(item: &CutListItem) -> Value {
+pub(super) fn glazing(z: &crate::kozijn::Glazing) -> Value {
+    json!({
+        "glassType": z.glass_type,
+        "thicknessMm": z.thickness_mm,
+        "ugValue": z.ug_value,
+        "spacerType": z.spacer_type,
+        "panes": z.panes.iter()
+            .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+pub(super) fn piece(item: &CutListItem) -> Value {
     let mut v = json!({
         "pieceId": item.piece_id,
         "memberType": item.member_type,
@@ -630,11 +641,11 @@ fn declaration(d: &crate::dop::Declaration) -> Option<Value> {
     Some(v)
 }
 
-fn round(v: f64) -> f64 {
+pub(super) fn round(v: f64) -> f64 {
     (v * 1000.).round() / 1000.
 }
 
-fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
+pub(super) fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
     let (mut points, mut faces) = (vec![], vec![]);
     for solid in solids {
         let (corners, triangles) = solid.mesh(height)?;
@@ -647,7 +658,7 @@ fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     fn project() -> Project {
@@ -755,7 +766,7 @@ mod tests {
         }
     }
 
-    fn follows_our_schema(p: Project) {
+    pub(in crate::export) fn follows_our_schema(p: Project) {
         let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
         assert!(doc["header"].get("openaecSchema").is_none());
         assert!(doc["imports"][0]["uri"].as_str().unwrap().contains(&format!("/v{SCHEMA_VERSION}/")));
@@ -859,6 +870,9 @@ mod tests {
         let mut p = project();
         p.kozijnen.clear();
         assert!(document(&p, "").unwrap_err().contains("geen kozijnen"));
+        p.vliesgevels.push(crate::vliesgevel::grid::create_regular_grid(1200., 1200., 1200., 1200.));
+        p.vliesgevels[0].mullion_width = 700.;
+        assert!(document(&p, "").unwrap_err().contains("geen ruimte"));
         let mut p = project();
         p.kozijnen[0].cells[0].glazing.ug_value = f64::NAN;
         assert!(document(&p, "").unwrap_err().contains("ongeldig"));
