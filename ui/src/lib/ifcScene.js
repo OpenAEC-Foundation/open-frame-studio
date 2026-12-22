@@ -160,7 +160,7 @@ export function selectionRows(rows,valid,parts=[]){
     motion==="outward"?"naar buiten":motion==="inward"?"naar binnen":""].filter(Boolean).join(" ")];
   });
   const label=door&&sash?"Kozijn met raam en deur":door?"Kozijn met deur":sash?"Kozijn met raam":
-    c.kind==="Raam"?"Raamkozijn":codes.length&&codes.every(v=>v.startsWith("fixed:"))?"Kozijn met vast glas":"Kozijn";
+    c.kind==="Raam"?"Raamkozijn":c.kind==="Sparing"?"Sparing":codes.length&&codes.every(v=>v.startsWith("fixed:"))?"Kozijn met vast glas":"Kozijn";
   return {...c,tags,label,movements};
  });
 }

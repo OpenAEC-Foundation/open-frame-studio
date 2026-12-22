@@ -3,3 +3,4 @@
 pub mod dxf_profile;
 pub mod catalog;
 pub mod ifc_import;
+pub mod ifcx;

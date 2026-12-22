@@ -1,0 +1,723 @@
+//! Openings, windows and doors out of IFCX files (the JSON form of IFC5, alpha).
+//!
+//! Three ways of writing them are read: as a tree (the opening under its wall,
+//! as buildingSMART and Open BIM Suite do), by `openaec::opening` with its host
+//! and fills (IFCX Explorer), and as a distance along the wall with a type
+//! (Open BIM Studio). Files are layers: several together form one model.
+//! Lengths in the files are metres, Z up; what comes out is in mm.
+//!
+//! A frame is drawn from the outside with X to the right, so with X along the
+//! wall and Z up the outside lies at -Y.
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+use uuid::Uuid;
+
+use super::ifc_import::IfcCandidate;
+use crate::kozijn::Placement;
+
+type P3 = [f64; 3];
+type M4 = [[f64; 4]; 4];
+const UNIT: M4 = [[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]];
+const MAX_BYTES: u64 = 300 << 20;
+/// What the viewer gets at most: numbers in points.
+const MAX_SCENE: usize = 3_000_000;
+const STUDIO: &str = "openaec::open-bim-studio::";
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IfcxImport {
+    /// The release of the shared OpenAEC schema the files refer to.
+    pub schema_version: Option<String>,
+    /// The placement is the lower left corner seen from the outside, on the
+    /// outside face.
+    pub candidates: Vec<IfcCandidate>,
+    pub fits: BTreeMap<String, Fit>,
+    pub parts: Vec<ScenePart>,
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fit {
+    pub width: f64,
+    pub height: f64,
+    /// Of the wall for an opening, of the element itself for a window or door.
+    pub depth: Option<f64>,
+    /// A hole without a frame in it: the new frame is made to fit.
+    pub opening: bool,
+    pub note: String,
+}
+
+/// Triangles for the viewer: metres, Y up.
+#[derive(Debug, Serialize)]
+pub struct ScenePart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub guid: Option<String>,
+    pub xyz: Vec<f32>,
+    pub idx: Vec<u32>,
+}
+
+pub fn read_files(paths: &[String]) -> Result<IfcxImport, String> {
+    let mut texts = vec![];
+    let mut total = 0;
+    for path in paths {
+        total += std::fs::metadata(path).map_err(|e| format!("Bestand niet leesbaar: {e}"))?.len();
+        if total > MAX_BYTES {
+            return Err("De IFCX-bestanden zijn samen groter dan 300 MB".into());
+        }
+        texts.push(std::fs::read_to_string(path).map_err(|e| format!("Bestand niet leesbaar: {e}"))?);
+    }
+    read(&texts.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+#[derive(Default)]
+struct Node {
+    attributes: Map<String, Value>,
+    children: Vec<(String, String)>,
+    inherits: Vec<(String, String)>,
+}
+
+#[derive(Default)]
+struct Model {
+    nodes: HashMap<String, Node>,
+    /// In the order of the files, so that the outcome is always the same.
+    order: Vec<String>,
+}
+
+/// One place of a node in the tree; a type gives its parts to every instance.
+struct Element {
+    path: String,
+    name: String,
+    class: String,
+    level: String,
+    host: Option<usize>,
+    matrix: M4,
+    points: Vec<P3>,
+    idx: Vec<u32>,
+}
+
+impl Model {
+    fn attr<'a>(&'a self, path: &str, key: &str) -> Option<&'a Value> {
+        self.attr_at(path, key, 0)
+    }
+    fn attr_at<'a>(&'a self, path: &str, key: &str, depth: usize) -> Option<&'a Value> {
+        let node = self.nodes.get(path).filter(|_| depth < 32)?;
+        match node.attributes.get(key) {
+            Some(Value::Null) => None,
+            Some(v) => Some(v),
+            None => node.inherits.iter().rev().find_map(|(_, t)| self.attr_at(t, key, depth + 1)),
+        }
+    }
+    fn children(&self, path: &str) -> Vec<(String, String)> {
+        let mut all = vec![];
+        self.children_at(path, 0, &mut all);
+        all
+    }
+    fn children_at(&self, path: &str, depth: usize, all: &mut Vec<(String, String)>) {
+        let Some(node) = self.nodes.get(path).filter(|_| depth < 32) else { return };
+        for (_, t) in &node.inherits {
+            self.children_at(t, depth + 1, all);
+        }
+        for (name, child) in &node.children {
+            all.retain(|(n, _)| n != name);
+            all.push((name.clone(), child.clone()));
+        }
+    }
+    fn text(&self, path: &str, key: &str) -> String {
+        self.attr(path, key).and_then(Value::as_str).unwrap_or_default().trim().to_string()
+    }
+    fn class(&self, path: &str) -> String {
+        self.attr(path, "bsi::ifc::class").and_then(|c| c["code"].as_str()).unwrap_or_default().to_string()
+    }
+    fn label(&self, path: &str) -> String {
+        ["openaec::label", "bsi::ifc::prop::Name"].iter().map(|k| self.text(path, k)).find(|s| !s.is_empty()).unwrap_or_default()
+    }
+
+    /// All elements in the tree, each with the geometry of its parts.
+    fn walk(&self, path: &str, name: &str, at: &M4, owner: Option<usize>, level: &str, route: &mut Vec<String>, out: &mut Vec<Element>) -> Result<(), String> {
+        if route.len() > 200 || route.iter().any(|p| p == path) {
+            return Err("IFCX: de boomstructuur verwijst naar zichzelf".into());
+        }
+        if out.len() > 500_000 {
+            return Err("IFCX: het model is te groot".into());
+        }
+        let class = self.class(path);
+        // definitions are used by their instances
+        if class.ends_with("Type") || class.ends_with("Style") {
+            return Ok(());
+        }
+        let matrix = match self.attr(path, "usd::xformop").and_then(|x| matrix(&x["transform"])) {
+            Some(own) => multiply(&own, at),
+            None => *at,
+        };
+        let level = if class == "IfcBuildingStorey" {
+            Some(self.label(path)).filter(|l| !l.is_empty()).unwrap_or_else(|| name.to_string())
+        } else {
+            level.to_string()
+        };
+        // the glass and timber of a window are parts of that window
+        let inside_frame = owner.is_some_and(|o| is_frame(&out[o].class));
+        let owner = if !class.is_empty() && !inside_frame {
+            out.push(Element {
+                path: path.into(),
+                name: name.into(),
+                class: class.clone(),
+                level: level.clone(),
+                host: owner,
+                matrix,
+                points: vec![],
+                idx: vec![],
+            });
+            Some(out.len() - 1)
+        } else {
+            owner
+        };
+        if let (Some(owner), Some(mesh)) = (owner, self.attr(path, "usd::usdgeom::mesh")) {
+            let hidden = self.attr(path, "usd::usdgeom::visibility").is_some_and(|v| v["visibility"] == "invisible");
+            // an opening is a hole: writers hide its volume
+            if !hidden || out[owner].class == "IfcOpeningElement" {
+                add_mesh(mesh, &matrix, &mut out[owner]);
+            }
+        }
+        route.push(path.into());
+        for (name, child) in self.children(path) {
+            self.walk(&child, &name, &matrix, owner, &level, route, out)?;
+        }
+        route.pop();
+        Ok(())
+    }
+
+    /// The layers of a wall: name and thickness in mm.
+    fn layers(&self, wall: &str) -> Vec<(String, f64)> {
+        if let Some(list) = self.attr(wall, &format!("{STUDIO}walltype")).and_then(|t| t["layers"].as_array()) {
+            return list.iter().filter_map(|l| Some((l[0].as_str()?.to_string(), l[1].as_f64()? * 1000.))).collect();
+        }
+        let set = self.text(wall, "openaec::materialLayerSet");
+        let list = self.attr(&set, "openaec::materialLayers").and_then(|t| t["layers"].as_array());
+        list.into_iter().flatten().filter_map(|l| {
+            let material = l["material"].as_str()?;
+            let name = self.attr(material, "openaec::material").and_then(|m| m["name"].as_str()).map(str::to_string);
+            Some((name.unwrap_or_else(|| self.label(material)), l["thicknessM"].as_f64()? * 1000.))
+        }).collect()
+    }
+}
+
+fn is_frame(class: &str) -> bool {
+    matches!(class, "IfcWindow" | "IfcDoor" | "IfcWindowStandardCase" | "IfcDoorStandardCase")
+}
+
+pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
+    let mut model = Model::default();
+    let mut out = IfcxImport::default();
+    let mut partial = 0;
+    for text in texts {
+        let doc: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("Geen leesbaar IFCX-bestand: {e}"))?;
+        let header = &doc["header"];
+        let kind = header["ifcxVersion"].as_str().or(header["version"].as_str()).unwrap_or_default();
+        let Some(data) = doc["data"].as_array().filter(|_| kind.starts_with("ifcx")) else {
+            return Err("Dit is geen IFCX-bestand: de IFCX-versie of de gegevens ontbreken".into());
+        };
+        schema_version(&doc, &mut out);
+        for entry in data {
+            let path = entry["path"].as_str().ok_or("IFCX: een onderdeel heeft geen pad")?;
+            if !model.nodes.contains_key(path) {
+                model.order.push(path.into());
+            }
+            let node = model.nodes.entry(path.into()).or_default();
+            for (key, v) in entry["attributes"].as_object().into_iter().flatten() {
+                node.attributes.insert(key.clone(), v.clone());
+            }
+            for (field, list) in [("children", &mut node.children), ("inherits", &mut node.inherits)] {
+                for (name, target) in entry[field].as_object().into_iter().flatten() {
+                    list.retain(|(n, _)| n != name);
+                    if let Some(target) = target.as_str() {
+                        list.push((name.clone(), target.into()));
+                    }
+                }
+            }
+        }
+    }
+    for path in &model.order {
+        partial += usize::from(path.split_once('/').is_some_and(|(first, _)| model.nodes.contains_key(first)));
+    }
+    if partial > 0 {
+        out.notes.push(format!("{partial} aanpassing(en) op onderdelen binnen een type zijn niet meegelezen."));
+    }
+
+    let used: HashSet<&str> = model.nodes.values().flat_map(|n| n.children.iter().chain(&n.inherits)).map(|(_, t)| t.as_str()).collect();
+    let mut elements = vec![];
+    for path in model.order.iter().filter(|p| !used.contains(p.as_str())) {
+        model.walk(path, "", &UNIT, None, "", &mut vec![], &mut elements)?;
+    }
+
+    find(&model, &elements, &mut out);
+    scene(&elements, &mut out);
+    Ok(out)
+}
+
+fn schema_version(doc: &Value, out: &mut IfcxImport) {
+    let imported = doc["imports"].as_array().into_iter().flatten().filter_map(|i| i["uri"].as_str()).find_map(|uri| {
+        Some(uri.split_once("/ifcx-schema/releases/download/v")?.1.split('/').next()?.to_string())
+    });
+    let header = doc["header"]["openaecSchema"].as_str().map(str::to_string);
+    if let (Some(a), Some(b)) = (&imported, &header) {
+        if a != b {
+            out.notes.push(format!("Het bestand noemt schemaversie {b}, maar gebruikt {a}."));
+        }
+    }
+    let version = imported.or(header);
+    match (&out.schema_version, &version) {
+        (Some(a), Some(b)) if a != b => out.notes.push(format!("De bestanden gebruiken verschillende schemaversies: {a} en {b}.")),
+        (None, _) => out.schema_version = version,
+        _ => {}
+    }
+}
+
+/// What an element measures along its wall. u along the wall, v towards the inside.
+struct Box3 {
+    angle: f64,
+    lo: P3,
+    hi: P3,
+}
+impl Box3 {
+    fn of(points: &[P3], angle: f64) -> Option<Self> {
+        let (s, c) = angle.sin_cos();
+        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+        for [x, y, z] in points {
+            for (i, v) in [c * x + s * y, c * y - s * x, *z].into_iter().enumerate() {
+                lo[i] = lo[i].min(v);
+                hi[i] = hi[i].max(v);
+            }
+        }
+        (!points.is_empty()).then_some(Self { angle, lo, hi })
+    }
+    fn world(&self, u: f64, v: f64) -> (f64, f64) {
+        let (s, c) = self.angle.sin_cos();
+        (c * u - s * v, s * u + c * v)
+    }
+}
+
+fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) {
+    let by_path: HashMap<&str, usize> = elements.iter().enumerate().rev().map(|(i, e)| (e.path.as_str(), i)).collect();
+    let mut places = HashMap::<&str, usize>::new();
+    for e in elements {
+        *places.entry(&e.path).or_default() += 1;
+    }
+    // An opening with a window or door in it is that window or door.
+    let mut filled = HashSet::new();
+    let mut hosts = HashMap::new();
+    for (i, e) in elements.iter().enumerate() {
+        if is_frame(&e.class) {
+            if let Some(o) = e.host.filter(|o| elements[*o].class == "IfcOpeningElement") {
+                filled.insert(o);
+                if let Some(wall) = elements[o].host {
+                    hosts.insert(i, wall);
+                }
+            }
+        }
+        if let Some(link) = model.attr(&e.path, "openaec::opening") {
+            let host = link["host"].as_str().and_then(|h| by_path.get(h)).copied();
+            if let Some(host) = host {
+                hosts.insert(i, host);
+            }
+            for fill in link["fills"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                filled.insert(i);
+                if let (Some(&fill), Some(host)) = (by_path.get(fill), host) {
+                    hosts.insert(fill, host);
+                }
+            }
+        }
+    }
+
+    let (mut unsized_openings, mut unsized_frames) = (0, 0);
+    let mut nth = HashMap::<&str, usize>::new();
+    for (i, e) in elements.iter().enumerate() {
+        let opening = e.class == "IfcOpeningElement";
+        if !(opening && !filled.contains(&i)) && !is_frame(&e.class) {
+            continue;
+        }
+        let host = hosts.get(&i).copied().or(e.host).map(|h| &elements[h]).filter(|h| !matches!(h.class.as_str(), "IfcBuildingStorey" | "IfcBuilding" | "IfcSite" | "IfcProject"));
+        let Some((at, note)) = along_wall(model, e, host).or_else(|| measured(model, e, host, opening)) else {
+            *(if opening { &mut unsized_openings } else { &mut unsized_frames }) += 1;
+            continue;
+        };
+        let number = nth.entry(&e.path).or_default();
+        *number += 1;
+        let mut id = uuid_of(&e.path);
+        if places[e.path.as_str()] > 1 {
+            id = Uuid::new_v5(&id, format!("plaats:{number}").as_bytes());
+        }
+        if opening {
+            // the frame is a new element, not the hole itself
+            id = Uuid::new_v5(&id, b"kozijn");
+        }
+        let guid = crate::ifc_guid::uuid_to_ifc_guid(&id);
+        let mm = |v: f64| (v * 1000.).round();
+        let fine = |v: f64| (v * 1e5).round() / 100. + 0.;
+        let (x, y) = at.world(at.lo[0], at.lo[1]);
+        let (width, height) = (mm(at.hi[0] - at.lo[0]), mm(at.hi[2] - at.lo[2]));
+        let depth = Some(mm(at.hi[1] - at.lo[1])).filter(|d| *d > 0.);
+        let external = |path: &str| model.attr(path, "bsi::ifc::prop::IsExternal").and_then(Value::as_bool);
+        let type_name = Some(model.text(&e.path, "bsi::ifc::prop::TypeName")).filter(|t| !t.is_empty())
+            .or_else(|| Some(model.attr(&e.path, &format!("{STUDIO}openingtype"))?["name"].as_str()?.to_string()))
+            .unwrap_or_else(|| model.label(&model.text(&e.path, "openaec::elementType")));
+        out.candidates.push(IfcCandidate {
+            express_id: out.candidates.len() as u32 + 1,
+            children: vec![],
+            operation: String::new(),
+            interior: external(&e.path).or_else(|| external(&host?.path)) == Some(false),
+            guid: guid.clone(),
+            name: Some(model.label(&e.path)).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone()),
+            tag: String::new(),
+            kind: if opening { "Sparing" } else if e.class.starts_with("IfcDoor") { "Deur" } else { "Raam" }.into(),
+            type_name,
+            level: e.level.clone(),
+            material: String::new(),
+            width: Some(width),
+            height: Some(height),
+            placement: Some(Placement {
+                wall_id: host.map(|h| h.path.clone()),
+                x: fine(x),
+                y: fine(y),
+                z: fine(at.lo[2]),
+                orientation: ((at.angle.to_degrees() * 1e4).round() / 1e4).rem_euclid(360.),
+            }),
+            layers: host.map(|h| model.layers(&h.path)).unwrap_or_default(),
+        });
+        out.fits.insert(guid, Fit { width, height, depth, opening, note });
+    }
+    if unsized_openings > 0 {
+        out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of vorm in het bestand zijn overgeslagen."));
+    }
+    if unsized_frames > 0 {
+        out.notes.push(format!("{unsized_frames} raam of deur zonder maat of plaats in het bestand is overgeslagen."));
+    }
+}
+
+/// Open BIM Studio: the middle of the opening lies `offset` along the centreline
+/// of the wall, the outside on the right. The hole is the clear size plus the
+/// frame on both sides and at the head.
+fn along_wall(model: &Model, e: &Element, host: Option<&Element>) -> Option<(Box3, String)> {
+    let number = |v: &Value| v.as_f64().filter(|n| n.is_finite());
+    let kind = model.attr(&e.path, &format!("{STUDIO}openingtype"))?;
+    let offset = number(&model.attr(&e.path, &format!("{STUDIO}opening"))?["offset"])?;
+    let host = host?;
+    let wall = model.attr(&host.path, &format!("{STUDIO}wall"))?;
+    let point = |key: &str| Some([number(&wall[key][0])?, number(&wall[key][1])?]);
+    let ([x0, y0], [x1, y1]) = (point("start")?, point("finish")?);
+    let zero = |key: &str| number(&wall[key]).unwrap_or(0.).abs() < 1e-9;
+    // a bent or leaning wall has no flat opening
+    if !zero("bulge") || !zero("lean") || !zero("rise") || (x1 - x0).hypot(y1 - y0) < 1e-6 {
+        return None;
+    }
+    let storey = model.order.iter().filter_map(|p| model.attr(p, &format!("{STUDIO}level"))).find(|l| l["id"] == wall["level"])?;
+    let base = number(&storey["elevation"])? + number(&wall["baseOffset"]).unwrap_or(0.) + number(&kind["sill"])?;
+    let frame = number(&kind["frame"])?;
+    let (width, height) = (number(&kind["width"])? + 2. * frame, number(&kind["height"])? + frame);
+    let half = model.layers(&host.path).iter().map(|l| l.1).sum::<f64>() / 2000.;
+    let angle = (y1 - y0).atan2(x1 - x0);
+    let start = Box3::of(&[[x0, y0, 0.]], angle)?.lo;
+    let u = start[0] + offset - width / 2.;
+    let at = Box3 { angle, lo: [u, start[1] - half, base], hi: [u + width, start[1] + half, base + height] };
+    (width > 0. && height > 0.).then_some((at, String::new()))
+}
+
+/// The size out of the shape, or out of the overall size that is given.
+fn measured(model: &Model, e: &Element, host: Option<&Element>, opening: bool) -> Option<(Box3, String)> {
+    let source = model.attr(&e.path, "openaec::sourcePlacement").and_then(|m| {
+        // columns: the axes and the origin
+        let n = |r: usize, c: usize| m[r][c].as_f64();
+        Some(([n(0, 0)?, n(1, 0)?], [n(0, 3)?, n(1, 3)?, n(2, 3)?]))
+    });
+    let placed = e.matrix != UNIT;
+    let axis = source.map(|s| s.0).or(placed.then_some([e.matrix[0][0], e.matrix[0][1]])).filter(|a| a[0].hypot(a[1]) > 0.9);
+    let own = axis.map(|[x, y]| y.atan2(x));
+    let wall = host.and_then(|h| direction(&h.points, &h.idx));
+    let mut notes = vec![];
+    let angle = match (wall, own) {
+        // along the wall, and the way round of the element where it runs along
+        (Some(w), Some(o)) if (o - w).cos() < -0.7 => w + std::f64::consts::PI,
+        (Some(w), _) => w,
+        (None, Some(o)) => o,
+        (None, None) => {
+            let d = direction(&e.points, &e.idx)?;
+            let b = Box3::of(&e.points, d)?;
+            notes.push("Wandrichting onbekend: controleer de breedte");
+            if b.hi[0] - b.lo[0] < b.hi[1] - b.lo[1] { d + std::f64::consts::FRAC_PI_2 } else { d }
+        }
+    };
+    if let (Some(a), Some(b)) = (wall, direction(&e.points, &e.idx)) {
+        if ((a - b) * 2.).sin().abs() > 0.035 {
+            notes.push("Loopt niet evenwijdig aan de wand: controleer de maat");
+        }
+    }
+    let mut at = match Box3::of(&e.points, angle) {
+        Some(b) => b,
+        None => {
+            let size = model.attr(&e.path, "openaec::parameters")?;
+            let (w, h) = (size["OverallWidthM"].as_f64()?, size["OverallHeightM"].as_f64()?);
+            let origin = source.map(|s| s.1).or(placed.then_some([e.matrix[3][0], e.matrix[3][1], e.matrix[3][2]]))?;
+            let lo = Box3::of(&[origin], angle)?.lo;
+            Box3 { angle, lo, hi: [lo[0] + w, lo[1], lo[2] + h] }
+        }
+    };
+    if opening {
+        // The volume that cuts the hole often sticks out of the wall.
+        if let Some(wall) = host.and_then(|h| Box3::of(&h.points, angle)) {
+            for i in 0..3 {
+                at.lo[i] = at.lo[i].max(wall.lo[i]);
+                at.hi[i] = at.hi[i].min(wall.hi[i]);
+            }
+        }
+        notes.push("Buitenkant niet vastgelegd: controleer de draairichting");
+    }
+    ((0..3).all(|i| at.hi[i] - at.lo[i] >= if i == 1 { 0. } else { 1e-3 })).then(|| (at, notes.join(" · ")))
+}
+
+/// The horizontal direction most of the edges run in, between 0 and 180 degrees.
+fn direction(points: &[P3], idx: &[u32]) -> Option<f64> {
+    let mut lengths = HashMap::<i64, (f64, f64, f64)>::new();
+    for t in idx.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            let (a, b) = (points[a as usize], points[b as usize]);
+            let (mut dx, mut dy) = (b[0] - a[0], b[1] - a[1]);
+            let len = dx.hypot(dy);
+            if len < 0.01 || (b[2] - a[2]).abs() > 1e-4 {
+                continue;
+            }
+            if dy < -1e-6 * len || (dy.abs() <= 1e-6 * len && dx < 0.) {
+                (dx, dy) = (-dx, -dy);
+            }
+            // tenths of a degree; 180 is 0
+            let key = (dy.atan2(dx).to_degrees() * 10.).round() as i64 % 1800;
+            let sum = lengths.entry(key).or_default();
+            sum.0 += len;
+            // around the seam the directions are opposite
+            let sign = if key == 0 && dx < 0. { -1. } else { 1. };
+            sum.1 += sign * dx;
+            sum.2 += sign * dy;
+        }
+    }
+    let best = lengths.into_iter().max_by(|a, b| a.1 .0.total_cmp(&b.1 .0).then(b.0.cmp(&a.0)))?;
+    Some(best.1 .2.atan2(best.1 .1))
+}
+
+fn uuid_of(path: &str) -> Uuid {
+    let last = path.rsplit('/').next().unwrap_or(path);
+    Uuid::parse_str(last).unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("ifcx:{path}").as_bytes()))
+}
+
+fn matrix(v: &Value) -> Option<M4> {
+    let mut m = UNIT;
+    for (r, row) in m.iter_mut().enumerate() {
+        for (c, n) in row.iter_mut().enumerate() {
+            *n = v[r][c].as_f64().filter(|n| n.is_finite())?;
+        }
+    }
+    Some(m)
+}
+/// Row vectors: first `a`, then `b`.
+fn multiply(a: &M4, b: &M4) -> M4 {
+    std::array::from_fn(|r| std::array::from_fn(|c| (0..4).map(|k| a[r][k] * b[k][c]).sum()))
+}
+
+fn add_mesh(mesh: &Value, m: &M4, to: &mut Element) {
+    let Some(list) = mesh["points"].as_array() else { return };
+    let number = |v: &Value| v.as_f64().filter(|n| n.is_finite());
+    // triplets, or all numbers in a row
+    let points: Option<Vec<P3>> = if list.first().is_some_and(Value::is_number) {
+        list.chunks_exact(3).map(|p| Some([number(&p[0])?, number(&p[1])?, number(&p[2])?])).collect()
+    } else {
+        list.iter().map(|p| Some([number(&p[0])?, number(&p[1])?, number(&p[2])?])).collect()
+    };
+    let indices: Option<Vec<u32>> = mesh["faceVertexIndices"].as_array()
+        .and_then(|a| a.iter().map(|i| i.as_u64().and_then(|i| u32::try_from(i).ok())).collect());
+    let (Some(points), Some(indices)) = (points, indices) else { return };
+    if indices.iter().any(|i| *i as usize >= points.len()) {
+        return;
+    }
+    let base = to.points.len() as u32;
+    to.points.extend(points.iter().map(|p| std::array::from_fn(|c| (0..3).map(|r| p[r] * m[r][c]).sum::<f64>() + m[3][c])));
+    let counts: Vec<usize> = match mesh["faceVertexCounts"].as_array() {
+        Some(counts) => counts.iter().map(|c| c.as_u64().unwrap_or(0) as usize).collect(),
+        None => vec![3; indices.len() / 3],
+    };
+    let mut at = 0usize;
+    for n in counts {
+        let Some(face) = indices.get(at..at.saturating_add(n)) else { break };
+        for i in 2..n {
+            to.idx.extend([face[0], face[i - 1], face[i]].map(|i| i + base));
+        }
+        at += n;
+    }
+}
+
+/// The model for the viewer: what can be chosen first, then what is around it.
+fn scene(elements: &[Element], out: &mut IfcxImport) {
+    // to a tenth of a millimetre
+    let up = |p: &P3| [p[0], p[2], -p[1]].map(|v| ((v * 1e4).round() / 1e4) as f32);
+    let mut size = 0;
+    for c in &out.candidates {
+        // The block between the faces of the wall, also where the file has no shape.
+        let (Some(p), fit) = (&c.placement, &out.fits[&c.guid]) else { continue };
+        let (s, co) = p.orientation.to_radians().sin_cos();
+        let depth = fit.depth.unwrap_or(114.);
+        let xyz: Vec<f32> = (0..8).flat_map(|i| {
+            let (u, v, z) = (if i & 1 > 0 { fit.width } else { 0. }, if i & 2 > 0 { depth } else { 0. }, if i & 4 > 0 { fit.height } else { 0. });
+            up(&[(p.x + co * u - s * v) / 1000., (p.y + s * u + co * v) / 1000., (p.z + z) / 1000.])
+        }).collect();
+        let idx = vec![0, 1, 5, 0, 5, 4, 3, 2, 6, 3, 6, 7, 2, 0, 4, 2, 4, 6, 1, 3, 7, 1, 7, 5, 4, 5, 7, 4, 7, 6, 2, 3, 1, 2, 1, 0];
+        size += xyz.len();
+        out.parts.push(ScenePart { guid: Some(c.guid.clone()), xyz, idx });
+    }
+    let near: HashSet<&str> = out.candidates.iter().filter_map(|c| c.placement.as_ref()?.wall_id.as_deref()).collect();
+    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !is_frame(&e.class)
+        && !matches!(e.class.as_str(), "IfcOpeningElement" | "IfcSpace" | "IfcSpatialZone" | "IfcVirtualElement");
+    let (hosts, rest): (Vec<_>, Vec<_>) = elements.iter().filter(around).partition(|e| near.contains(e.path.as_str()));
+    let mut left_out = 0;
+    for e in hosts.into_iter().chain(rest) {
+        if size + e.points.len() * 3 > MAX_SCENE {
+            left_out += 1;
+            continue;
+        }
+        size += e.points.len() * 3;
+        out.parts.push(ScenePart { guid: None, xyz: e.points.iter().flat_map(up).collect(), idx: e.idx.clone() });
+    }
+    if left_out > 0 {
+        out.notes.push(format!("{left_out} onderdeel of onderdelen van de omgeving zijn niet in beeld: het model is te groot."));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A box as IFCX writes it: corner, size.
+    fn cuboid(lo: P3, size: P3) -> Value {
+        let points: Vec<_> = (0..8).map(|i| [0, 1, 2].map(|a| lo[a] + if i >> a & 1 > 0 { size[a] } else { 0. })).collect();
+        json!({ "points": points, "faceVertexIndices": [0,1,5,0,5,4,3,2,6,3,6,7,2,0,4,2,4,6,1,3,7,1,7,5,4,5,7,4,7,6,2,3,1,2,1,0] })
+    }
+    fn file(data: Value) -> String {
+        json!({ "header": { "ifcxVersion": "ifcx_alpha" }, "imports": [
+            { "uri": "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.0/openaec.ifcx" }
+        ], "data": data }).to_string()
+    }
+    fn class(code: &str) -> Value {
+        json!({ "code": code })
+    }
+
+    /// A wall of 5 x 0.3 x 3 m turned 30 degrees, with a hole that sticks out
+    /// on both sides and below, and one with a door in it.
+    fn tree() -> Value {
+        let (s, c) = 30f64.to_radians().sin_cos();
+        json!([
+            { "path": "storey", "children": { "Wand": "wall" }, "attributes": { "bsi::ifc::class": class("IfcBuildingStorey"), "openaec::label": "Begane grond" } },
+            { "path": "wall", "children": { "Body": "body", "Gat": "hole", "Deurgat": "doorway" }, "attributes": {
+                "bsi::ifc::class": class("IfcWall"),
+                "usd::xformop": { "transform": [[c, s, 0, 0], [-s, c, 0, 0], [0, 0, 1, 0], [10, 20, 1, 1]] } } },
+            { "path": "body", "attributes": { "usd::usdgeom::mesh": cuboid([0., 0., 0.], [5., 0.3, 3.]) } },
+            { "path": "hole", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"),
+                "usd::usdgeom::visibility": { "visibility": "invisible" },
+                "usd::usdgeom::mesh": cuboid([1., -0.5, -0.2], [1.2, 1.5, 2.6]) } },
+            { "path": "doorway", "children": { "Deur": "door" }, "attributes": { "bsi::ifc::class": class("IfcOpeningElement"),
+                "usd::usdgeom::mesh": cuboid([3., -0.5, 0.], [1., 1.5, 2.3]) } },
+            { "path": "door", "children": { "Blad": "leaf" }, "attributes": { "bsi::ifc::class": class("IfcDoor") } },
+            { "path": "leaf", "attributes": { "bsi::ifc::class": class("IfcPlate"), "usd::usdgeom::mesh": cuboid([3.01, 0.1, 0.], [0.98, 0.09, 2.29]) } },
+        ])
+    }
+
+    #[test]
+    fn a_hole_is_measured_within_its_wall() {
+        let found = read(&[&file(tree())]).unwrap();
+        assert_eq!(found.schema_version.as_deref(), Some("2026.52.0"));
+        assert!(found.notes.is_empty(), "{:?}", found.notes);
+        let [door, hole] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+        assert_eq!((hole.kind.as_str(), hole.width, hole.height, hole.level.as_str()), ("Sparing", Some(1200.), Some(2400.), "Begane grond"));
+        let p = hole.placement.as_ref().unwrap();
+        // one metre along the wall, on its outside face, at its foot
+        assert_eq!((p.x, p.y, p.z, p.orientation), (10866.03, 20500., 1000., 30.));
+        assert_eq!(p.wall_id.as_deref(), Some("wall"));
+        assert_eq!(found.fits[&hole.guid].depth, Some(300.));
+        assert_eq!((door.kind.as_str(), door.width, door.height, found.fits[&door.guid].depth), ("Deur", Some(980.), Some(2290.), Some(90.)));
+        // the frame is another element than the hole
+        assert_ne!(hole.guid, crate::ifc_guid::uuid_to_ifc_guid(&uuid_of("hole")));
+        assert_eq!(door.guid, crate::ifc_guid::uuid_to_ifc_guid(&uuid_of("door")));
+    }
+
+    #[test]
+    fn a_relation_reaches_across_the_files() {
+        let mut wall = json!([{ "path": "/elements/w", "attributes": { "bsi::ifc::class": class("IfcWall"), "bsi::ifc::prop::IsExternal": false,
+            "usd::usdgeom::mesh": cuboid([0., 0., 0.], [0.2, 4., 3.]) } },
+            { "path": "/elements/d", "attributes": { "bsi::ifc::class": class("IfcDoor"),
+              "openaec::sourcePlacement": [[0, 1, 0, 0.2], [-1, 0, 0, 3], [0, 0, 1, 0], [0, 0, 0, 1]],
+              "openaec::parameters": { "OverallWidthM": 0.9, "OverallHeightM": 2.1 } } }]);
+        let links = json!([
+            { "path": "/openings/a", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "openaec::opening": { "host": "/elements/w", "fills": ["/elements/d"] } } },
+            { "path": "/openings/b", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "openaec::opening": { "host": "/elements/w", "fills": [] } } },
+        ]);
+        let found = read(&[&file(links.clone()), &file(wall.clone())]).unwrap();
+        let [door] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+        let p = door.placement.as_ref().unwrap();
+        // turned the way the door itself is
+        assert_eq!((door.width, door.height, p.x, p.y, p.orientation), (Some(900.), Some(2100.), 200., 3000., 270.));
+        // it says nothing about inside itself; its wall is an inner wall
+        assert!(door.interior && found.notes[0].contains("1 sparing(en) zonder maat"), "{:?}", found.notes);
+        // a later file adds to what an earlier one says
+        wall[1]["attributes"] = json!({ "bsi::ifc::prop::IsExternal": false });
+        assert!(read(&[&file(links), &file(json!([])), &file(wall)]).unwrap().candidates.is_empty());
+    }
+
+    /// As Open BIM Studio writes it: the outside on the right of start to finish.
+    #[test]
+    fn a_distance_along_the_wall_gives_the_place() {
+        let studio = |bulge: f64| file(json!([
+            { "path": "l", "children": { "Wall_1": "w" }, "attributes": { "bsi::ifc::class": class("IfcBuildingStorey"), "bsi::ifc::prop::Name": "Verdieping",
+                "openaec::open-bim-studio::level": { "id": 7, "elevation": 3.0 } } },
+            { "path": "wt", "attributes": { "bsi::ifc::class": class("IfcWallType"),
+                "openaec::open-bim-studio::walltype": { "layers": [["Metselwerk", 0.1], ["Isolatie", 0.14], ["Kalkzandsteen", 0.1]] } } },
+            { "path": "w", "inherits": { "type": "wt" }, "children": { "Opening_9": "o" }, "attributes": { "bsi::ifc::class": class("IfcWall"),
+                "openaec::open-bim-studio::wall": { "level": 7, "start": [0, 0], "finish": [0, 6], "bulge": bulge, "baseOffset": 0.1 } } },
+            { "path": "ot", "attributes": { "bsi::ifc::class": class("IfcWindowType"),
+                "openaec::open-bim-studio::openingtype": { "name": "Raam A", "width": 1.0, "height": 1.2, "sill": 0.8, "frame": 0.05 } } },
+            { "path": "o", "inherits": { "type": "ot" }, "attributes": { "bsi::ifc::class": class("IfcWindow"), "openaec::open-bim-studio::opening": { "offset": 2.0 } } },
+        ]));
+        let found = read(&[&studio(0.)]).unwrap();
+        let [window] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+        let p = window.placement.as_ref().unwrap();
+        // the wall runs along +Y, so its outside is at +X
+        assert_eq!((p.x, p.y, p.z, p.orientation), (170., 1450., 3900., 90.));
+        assert_eq!((window.width, window.height, window.type_name.as_str(), window.level.as_str()), (Some(1100.), Some(1250.), "Raam A", "Verdieping"));
+        assert_eq!(window.layers.iter().map(|l| l.1).collect::<Vec<_>>(), [100., 140., 100.]);
+        // a bent wall is left out, and that is said
+        let bent = read(&[&studio(0.4)]).unwrap();
+        assert!(bent.candidates.is_empty() && bent.notes[0].contains("overgeslagen"));
+    }
+
+    #[test]
+    fn a_chosen_hole_becomes_a_frame_in_the_wall() {
+        let found = read(&[&file(tree())]).unwrap();
+        let hole = found.candidates.iter().find(|c| c.kind == "Sparing").unwrap();
+        let measure = crate::ifc_marks::Measure { width: 1180., height: 2380., depth: 114., offset: [10., 114., 10.], signature: "ifcx".into(), ..Default::default() };
+        let mut project = crate::kozijn::Project::new("Test", "1");
+        let id = crate::ifc_marks::import(&mut project, &found.candidates, &[(hole.guid.clone(), 0)], &HashMap::from([(hole.guid.clone(), measure)]), "bron.ifcx").unwrap();
+        let k = &project.kozijnen[0];
+        assert_eq!((k.id, k.frame.outer_width, k.frame.outer_height, k.placement.z), (id, 1180., 2380., 1010.));
+        assert_eq!(k.placement.wall_id.as_deref(), Some("wall"));
+        // from the outside face 10 along the wall and the depth inwards
+        let (s, c) = 30f64.to_radians().sin_cos();
+        assert!((k.placement.x - (10866.03 + 10. * c - 114. * s)).abs() < 0.01 && (k.placement.y - (20500. + 10. * s + 114. * c)).abs() < 0.01);
+        // the same hole a second time is refused
+        assert!(crate::ifc_marks::import(&mut project, &found.candidates, &[(hole.guid.clone(), 0)], &HashMap::new(), "bron.ifcx").is_err());
+    }
+
+    #[test]
+    fn what_is_no_model_is_refused() {
+        assert!(read(&["ISO-10303-21;"]).unwrap_err().contains("Geen leesbaar IFCX"));
+        assert!(read(&["{}"]).unwrap_err().contains("geen IFCX"));
+        let loops = json!([{ "path": "r", "children": { "a": "a" } }, { "path": "a", "children": { "b": "b" } }, { "path": "b", "children": { "a": "a" } }]);
+        assert!(read(&[&file(loops)]).unwrap_err().contains("zichzelf"));
+    }
+}

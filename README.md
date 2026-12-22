@@ -287,7 +287,8 @@ Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter gro
 
 ## Changelog v2026.46.0 (installer-prerelease, 2026-11-09)
 
-- IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, vakken, glas en zaaglijst met vormen per onderdeel. Inlezen kan nog niet.
+- IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, vakken, glas en zaaglijst met vormen per onderdeel.
+- IFCX-import van sparingen, ramen en deuren in de IFC-selectie, ook uit een model dat over meer bestanden is verdeeld. Een sparing wordt een kozijn met instelbare ruimte rondom en afstand tot de buitenkant van de wand. Vakken en draairichting vult de gebruiker zelf in.
 - IFC4-export voor één kozijn, projectkozijnen, een beperkte `IfcWindowType`-bibliotheek en een onderdelenproject met stabiele `GlobalId`'s. Ongeschikte vormen en indelingen worden vóór bestandsschrijven afgewezen; LOD400 is uitgeschakeld totdat profiel- en verbindingsdetails zijn uitgewerkt.
 - Indicatieve producentenoverdracht met onderdelen-IFC, `overdracht.json` en `onderdelen.csv`. De kruisverwijzing koppelt IFC-onderdelen aan zaag- en glaslijstregels; zij is geen importadapter of CNC-vrijgave.
 - Normcontroles zijn een indicatieve voorcontrole. De CNC-weergave toont zaagsneden als preview; generieke G-code-export is geblokkeerd totdat producentprofielen en machinebewerkingen zijn gevalideerd.

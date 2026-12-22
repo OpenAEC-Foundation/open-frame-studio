@@ -10,8 +10,18 @@ klaar is en zet erbij in welke versie.
   kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
   dezelfde ID's als in de onderdelen-IFC. Het bestand legt de schemaversie vast in de header en de import.
   `scripts/check-ifc-geometry.py` vergelijkt elk lichaam met de IFC van dezelfde naam.
-  Nog niet: IFCX inlezen, de schemaversie in het openvenster, vliesgevels, kozijncombinaties, beslag,
-  houtverbindingen en de gevelaansluiting; ook niet in de webversie, net als de andere bestandsexports.
+  Nog niet: vliesgevels, kozijncombinaties, beslag, houtverbindingen en de gevelaansluiting; ook niet in
+  de webversie, net als de andere bestandsexports.
+- **IFCX inlezen: sparingen, ramen en deuren.** In de IFC-selectie, knop "IFCX openen". Meer bestanden van
+  één model gaan samen. Leest de boomvorm (buildingSMART, Open BIM Suite), `openaec::opening` met wand en
+  vulling (IFCX Explorer) en de afstand langs de wand (Open BIM Studio). Een sparing krijgt een kozijn met
+  ruimte rondom (standaard 5 mm) en een afstand achter de buitenkant van de wand (standaard 0). Het venster
+  toont de schemaversie en zegt wat het heeft overgeslagen.
+  - Een sparing zonder maat of vorm in het bestand kan niet worden overgenomen. In de proefexport van een
+    school uit IFCX Explorer zijn dat er 296 van de 296 lege sparingen.
+  - Een sparing zegt zelf niet wat buiten is; controleer de draairichting.
+  - Nog niet: vakken en draairichting overnemen, gebogen of scheve wanden van Open BIM Studio, een OFS-kozijn
+    met al zijn eigenschappen teruglezen, en de webversie.
 
 ## In de release na 2026.52.0
 

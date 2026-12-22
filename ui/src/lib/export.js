@@ -341,6 +341,17 @@ export async function importIfcFile() {
   return {...parsed,filePath:path};
 }
 
+/** The files of one IFCX model: they can lie on top of each other as layers. */
+export async function importIfcxFiles() {
+  const { open } = await getOpenDialog();
+  const picked = await open({ filters: [{ name: "IFCX", extensions: ["ifcx"] }], multiple: true });
+  const filePaths = [picked ?? []].flat();
+  if (!filePaths.length) return;
+  const found = await api("import_ifcx_files", { filePaths });
+  if (importUnavailable(found)) return;
+  return { ...found, filePaths };
+}
+
 export async function restoreOwnIfcProject() {
   const { open } = await getOpenDialog();
   const path = await open({

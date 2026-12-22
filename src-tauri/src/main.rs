@@ -198,6 +198,8 @@ fn main() {
             // IFC import commands
             commands::import_ifc::import_ifc_file,
             commands::import_ifc::add_ifc_frames,
+            commands::import_ifc::import_ifcx_files,
+            commands::import_ifc::add_ifcx_frames,
             commands::import_ifc::detach_ifc_frame,
             commands::import_ifc::restore_own_ifc_project,
             // Combination commands

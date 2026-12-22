@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { frameMeasure, frameMeasures, sceneParts } from "./ifcxOpenings.js";
+
+test("a frame in a hole leaves room all round and stands behind the outside of the wall", () => {
+  const m = frameMeasure({ width: 1200, height: 1500, depth: 330, opening: true, note: "Let op" }, { gap: 10, reveal: 70 });
+  assert.deepEqual([m.width, m.height, m.depth, m.offset, m.note], [1180, 1480, 114, [10, 184, 10], "Let op"]);
+});
+
+test("a window or door keeps its own size and place", () => {
+  const door = { width: 965, height: 2358, depth: 90, opening: false, note: "" };
+  const m = frameMeasures({ a: door, b: { ...door, depth: null } }, { gap: 10, reveal: 70 });
+  assert.deepEqual([m.a.width, m.a.height, m.a.depth, m.a.offset], [965, 2358, 90, [0, 90, 0]]);
+  assert.deepEqual([m.b.depth, m.b.offset], [114, [0, 114, 0]]);
+});
+
+test("the viewer gets typed arrays", () => {
+  const [p] = sceneParts([{ guid: "g", xyz: [0, 1, 2], idx: [0, 0, 0] }]);
+  assert.ok(p.xyz instanceof Float32Array && p.idx instanceof Uint32Array && p.guid === "g");
+});

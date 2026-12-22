@@ -5,12 +5,13 @@
  import {clearVliesgevelSelection} from "../../stores/vliesgevel.js";
  import {activeWorkspaceView} from "../../stores/ui.js";
  import {invoke} from "../../lib/tauri.js";
- import {importIfcFile,exportIfcPartsProject} from "../../lib/export.js";
+ import {importIfcFile,importIfcxFiles,exportIfcPartsProject} from "../../lib/export.js";
  import {makeScene,ifcScene,occurrences,amount} from "../../lib/ifcSession.js";
  import {unsupported,selectionRows} from "../../lib/ifcScene.js";
+ import {frameMeasures,sceneParts} from "../../lib/ifcxOpenings.js";
  import IfcModel from "./IfcModel.svelte";
  export let close,mode="import";
- let dialog,tab=mode,query="",ids=[],order=0,busy=false,error="",chosen="",newMark="",request=new AbortController();
+ let dialog,tab=mode,query="",ids=[],order=0,busy=false,error="",chosen="",newMark="",request=new AbortController(),gap=5,reveal=0;
  const epoch=projectSaveToken().epoch;
  const valid=c=>!unsupported(c)&&!!(c.guid&&c.placement&&c.width>=200&&c.width<=12000&&c.height>=200&&c.height<=12000);
  const guid=k=>occurrences(k).map(i=>i.guid);
@@ -40,6 +41,21 @@
   ifcScene.set({...scene,projectId:$project.id,path:parsed.filePath,rows:selectionRows(rows,valid,scene.parts)});
   ids=[];query="";
  }
+ const asRows=(candidates,measures,parts)=>selectionRows(candidates.map(c=>({...c,width:measures[c.guid].width,height:measures[c.guid].height,m:measures[c.guid]})),valid,parts);
+ async function loadIfcx(){
+  const found=await importIfcxFiles();if(!found||request.signal.aborted||epoch!==projectSaveToken().epoch)return;
+  const {candidates,fits,filePaths,notes,schemaVersion}=found,parts=sceneParts(found.parts),measures=frameMeasures(fits,{gap,reveal});
+  ifcScene.set({projectId:$project.id,parts,measures,rows:asRows(candidates,measures,parts),ifcx:{candidates,fits,filePaths,notes,schemaVersion}});
+  ids=[];query="";
+  if(!candidates.length)error="Geen sparingen, ramen of deuren met een maat gevonden.";
+ }
+ function remeasure(){
+  gap=Math.min(100,Math.max(0,Number(gap)||0));reveal=Math.min(500,Math.max(0,Number(reveal)||0));
+  const {candidates,fits}=source.ifcx,measures=frameMeasures(fits,{gap,reveal});
+  const rows=asRows(candidates,measures,source.parts);
+  ids=ids.filter(id=>rows.some(c=>c.guid===id&&valid(c)));
+  ifcScene.set({...source,measures,rows});
+ }
  function toggle(id){ids=ids.includes(id)?ids.filter(i=>i!==id):[...ids,id]}
  async function select(k,ref=""){
   clearVliesgevelSelection();await selectKozijn(k.id);chosen=ref;newMark="";
@@ -51,7 +67,7 @@
   if(tab==="marks")run(()=>select(k,occurrences(k).find(i=>i.guid===g).id));else toggle(k.id)
  }
  async function add(){
-  const first=await invoke("add_ifc_frames",{filePath:source.path,selection:ids.map(id=>[id,order]),measures:Object.fromEntries(ids.filter(id=>source.measures[id]).map(id=>[id,source.measures[id]]))});
+  const first=await invoke(source.ifcx?"add_ifcx_frames":"add_ifc_frames",{...(source.ifcx?{filePaths:source.ifcx.filePaths}:{filePath:source.path}),selection:ids.map(id=>[id,order]),measures:Object.fromEntries(ids.filter(id=>source.measures[id]).map(id=>[id,source.measures[id]]))});
   markDirty();await refreshProject();await select({id:first});activeWorkspaceView.set("editor");switchTo("marks");
  }
  async function detach(){
@@ -67,12 +83,20 @@
  <main>
  <section>
  {#if source?.parts.length}
-  {#key source}<IfcModel parts={source.parts} highlighted={marks} selectable={allowed} {choose}/>{/key}
- {:else}<div class="empty"><strong>Gebouwmodel</strong><p>Open het bronbestand om kozijnen in 3D aan te wijzen.</p><button disabled={busy} onclick={()=>run(load)}>IFC openen</button></div>{/if}
+  {#key source.parts}<IfcModel parts={source.parts} highlighted={marks} selectable={allowed} {choose}/>{/key}
+ {:else}<div class="empty"><strong>Gebouwmodel</strong><p>Open het bronbestand om kozijnen in 3D aan te wijzen.</p><button disabled={busy} onclick={()=>run(load)}>IFC openen</button><button disabled={busy} onclick={()=>run(loadIfcx)}>IFCX openen</button></div>{/if}
  </section>
  <fieldset disabled={busy}>
  {#if tab==="import"}
-  <button onclick={()=>run(load)}>IFC openen</button>
+  <div><button onclick={()=>run(load)}>IFC openen</button><button title="Kies alle bestanden van het model tegelijk" onclick={()=>run(loadIfcx)}>IFCX openen</button></div>
+  {#if source?.ifcx}
+   <p>IFCX · schema {source.ifcx.schemaVersion||"niet vermeld"}</p>
+   {#each source.ifcx.notes as note}<small>{note}</small>{/each}
+   <div>
+    <span class="size">Ruimte rondom in een sparing (mm) <input class="mm" type="number" min="0" max="100" aria-label="Ruimte rondom in een sparing (mm)" bind:value={gap} onchange={remeasure}/></span>
+    <span class="size">Achter de buitenkant van de wand (mm) <input class="mm" type="number" min="0" max="500" aria-label="Achter de buitenkant van de wand (mm)" bind:value={reveal} onchange={remeasure}/></span>
+   </div>
+  {/if}
   <select bind:value={order} aria-label="Wandlagen"><option value={0}>Geen wandlagen overnemen</option><option value={1}>Eerste laag buitenblad</option><option value={-1}>Laatste laag buitenblad</option></select>
   <p>Selecteer het hele kozijn inclusief ramen en deuren. Controleer vakken, scharnierzijde en laagvolgorde.</p>
  {:else if tab==="marks"}
@@ -121,6 +145,7 @@
  main{display:grid;grid-template-columns:1.55fr 1fr;height:76vh;gap:16px}section,fieldset{display:flex;flex-direction:column;min-width:0;min-height:0;gap:7px}fieldset{border:0;overflow:auto;padding:0 6px}
  .empty{margin:auto;text-align:center}.rows{overflow:auto;flex:1;min-height:100px}
  label,.mark{display:block;width:100%;text-align:left;padding:9px;border-bottom:1px solid #465260;overflow-wrap:anywhere}
+ .size{display:flex;align-items:center;justify-content:space-between;max-width:380px}.mm{width:75px}
  small{display:block;color:#ffdc95;margin-top:3px}input,button,select{background:#303c4d;border:1px solid #586578;color:white;border-radius:4px;padding:7px;margin:2px;max-width:100%}input[type=checkbox]{accent-color:#ffb42c}button:disabled{opacity:.55}.primary,.on{background:#704407;border-color:#ffc44f}button:hover{border-color:#ffc44f}p{line-height:1.4;margin:4px 0}[role=alert]{color:#ffb5a4}
  @media(max-width:850px){main{grid-template-columns:1fr;grid-template-rows:42% 58%}.empty{margin:0}header{flex-wrap:wrap}}
 </style>

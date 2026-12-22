@@ -58,6 +58,31 @@ pub async fn add_ifc_frames(
     .map(|id| id.to_string())
 }
 
+/// The openings, windows and doors in IFCX files that together form one model.
+#[tauri::command]
+pub async fn import_ifcx_files(file_paths: Vec<String>) -> Result<ofs_core::import::ifcx::IfcxImport, String> {
+    ofs_core::import::ifcx::read_files(&file_paths)
+}
+
+#[tauri::command]
+pub async fn add_ifcx_frames(
+    state: tauri::State<'_, crate::state::AppState>,
+    file_paths: Vec<String>,
+    selection: Vec<(String, i8)>,
+    measures: std::collections::HashMap<String, ofs_core::ifc_marks::Measure>,
+) -> Result<String, String> {
+    if selection.is_empty() || selection.len() > 2000 {
+        return Err("Selecteer 1 tot 2000 kozijnen".into());
+    }
+    if selection.iter().any(|(guid, _)| !measures.contains_key(guid)) {
+        return Err("Een maat ontbreekt; open het bestand opnieuw".into());
+    }
+    let found = ofs_core::import::ifcx::read_files(&file_paths)?;
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    ofs_core::ifc_marks::import(&mut project, &found.candidates, &selection, &measures, &file_paths.join("; "))
+        .map(|id| id.to_string())
+}
+
 #[tauri::command]
 pub fn detach_ifc_frame(
     state: tauri::State<'_, crate::state::AppState>,
