@@ -10,6 +10,7 @@ pub mod grid;
 pub mod validation;
 pub mod hardware;
 pub mod production;
+mod free_form_cuts;
 pub mod calculation;
 pub mod sill;
 pub mod panel_filling;

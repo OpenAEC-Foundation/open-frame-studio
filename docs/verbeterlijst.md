@@ -44,20 +44,29 @@ Overig:
       vast vak is uit de onderdelen eromheen gesneden.
 - [x] Hoefijzer met meer tussendorpels: de dorpels binnen het hoefijzer
       lopen recht van stijl tot stijl, met pen-en-gat in de stijlen.
+- [x] Hoefijzer met tussenstijlen erbinnen: de stijl loopt als stomp door de
+      U, en de U is één ruit per kolom. De stijlen van het hoefijzer heten
+      dan TS met het eerstvolgende nummer na de tussenstijlen.
+- [x] In 3D bij binnenboog en hoefijzer: ook de sponning waar een draaiend
+      deel in sluit, en de pennen en gaten zelf.
+- [x] Zaaglijst voor vrije vormen (zweepslag, kielboog, korfboog, veelhoek):
+      de omtrek wordt in delen geknipt op de hoeken. Een rechte zijde is een
+      recht deel met verstek op de halve hoek; een gebogen zijde is een
+      vormstuk met de plank waar het uit gezaagd wordt (lengte × breedte),
+      in gelijke delen van ten hoogste een kwartslag.
 
 ## Open: te bouwen
 
 Sierkozijnen:
 
-- [ ] Hoefijzer met tussenstijlen erbinnen (meer kolommen); binnenboog en
-      hoefijzer in de vrije indeling en in kunststof of aluminium.
-- [ ] De sponning voor een draaiend deel onder een binnenboog of in een
-      hoefijzer in 3D (nu alleen de glassponning van vaste vakken), en de
-      pennen zelf zichtbaar in 3D.
+- [ ] Binnenboog en hoefijzer in de vrije indeling en in kunststof of
+      aluminium.
+- [ ] Vrije vormen: de verbindingen tussen de delen (nu alleen de zaaghoek),
+      de tussenstijlen en -dorpels die tegen een vrije contour afkorten, en
+      de vormstukken als contour naar DXF voor de plank.
 - [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering: een stijl die boven in twee bogen splitst.
-- [ ] Zaaglijst voor vrije vormen (zweepslagkop, historische contouren).
 - [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
       roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.
