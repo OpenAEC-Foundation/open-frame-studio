@@ -75,8 +75,9 @@ pub struct CurvedDividerMember {
     /// straight stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arc: Option<super::TimberArc>,
-    /// The joints of this piece are not worked out (the pieces of a
-    /// hoefijzer, #17): no tenon is fitted and none is reported missing.
+    /// This piece has no tenons of its own (the bent head of a hoefijzer,
+    /// #17, which takes the tenons of its stiles): none is fitted and none is
+    /// reported missing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub joints_by_drawing: bool,
 }
@@ -230,6 +231,30 @@ pub(crate) fn bent_transom(
         start: finish_end(vec![start], 0, b.x)?,
         end: finish_end(vec![end], 0, b.x + b.width)?,
         net_length_mm: b.width,
+        outline,
+        arc: None,
+        joints_by_drawing: false,
+    })
+}
+
+/// A stile of a hoefijzer (#17): it stands on the sill and meets the bent
+/// head with the face `top`. Both faces run from left to right.
+pub(crate) fn upright_stile(
+    outline: Contour,
+    source_index: usize,
+    piece_index: usize,
+    top: Segment,
+    bottom: Segment,
+) -> Option<CurvedDividerMember> {
+    let b = outline.bounds();
+    Some(CurvedDividerMember {
+        vertical: true,
+        source_index,
+        piece_index,
+        profile: None,
+        start: finish_end(vec![top], 1, b.y)?,
+        end: finish_end(vec![bottom], 1, b.y + b.height)?,
+        net_length_mm: b.height,
         outline,
         arc: None,
         joints_by_drawing: false,

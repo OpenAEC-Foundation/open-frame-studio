@@ -8,6 +8,7 @@ import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
 import {routeJamb,machineDoor} from "./jambRouting.js";
 import {hsBlanks} from "../../lib/hsBlanks.js";
 import { addOrnament, addPanelDetail } from "./ornamentMesh.js";
+import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { roedenOf } from "../../lib/layout.js";
 import { trimRects } from "../../lib/trimParts.js";
 
@@ -873,16 +874,61 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const day = contourPoints(curve.day);
     if (geometry.innerArch) {
       // Binnenboog (#17): the lights above it are bounded by two arcs, which
-      // the rebated sweeps below cannot follow. Plain timber instead: the
-      // frame as one ring and each divider piece as it is cut, without rebates.
-      // the frame piece by piece where its pieces are known, so each can be
-      // told apart (and moved apart in the exploded view)
-      const framePieces = (geometry.curvedTimber || []).map(m => contourPoints(m.outline)).filter(loop => loop.length >= 3);
-      if (framePieces.length) for (const loop of framePieces) addSlab(loop, [], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
+      // the rebated sweeps below cannot follow. Each piece is a slab of its
+      // own outline instead (so the exploded view can move it), and the
+      // rebate of every light round it is cut out of it: the glazing rebate
+      // of a fixed light, the rebate a sash closes into.
+      const rebates = [];
+      for (const job of openings) {
+        const fit = job.fits[0], paths = fit?.contours;
+        if (job.sash) {
+          // the rebate a sash closes into: as deep as the sash, open to the
+          // side it swings to
+          const seat = paths?.sashSeat?.segments.length ? contourPoints(paths.sashSeat) : [];
+          if (seat.length < 3 || !(job.sash.d > 0) || !Number.isFinite(job.sashInner)) continue;
+          const outward = !!paths.sashOpensOutward;
+          const from = outward ? frameInner - frameDepth - 1 : job.sashInner - job.sash.d;
+          const to = outward ? job.sashInner : frameInner + 1;
+          if (to - from > 0.5) rebates.push({ loop: seat, from, depth: to - from, box: ringBBox(seat) });
+          continue;
+        }
+        if (!paths?.rebate?.segments.length) continue;
+        const { lo, hi, outside } = glazingChannel(job, fit);
+        if (!(hi - lo > 0.5)) continue;
+        const loop = contourPoints(paths.rebate);
+        if (loop.length < 3) continue;
+        // through the open face of the timber, so no skin is left there
+        const from = outside ? frameInner - frameDepth - 1 : lo;
+        const to = outside ? hi : frameInner + 1;
+        rebates.push({ loop, from, depth: to - from, box: ringBBox(loop) });
+      }
+      const csg = new Evaluator(); csg.useGroups = false;
+      const addPiece = (loop, mat, role, owner) => {
+        const slab = contourSlab(THREE, loop, [], frameInner-frameDepth, frameDepth, mat);
+        if (!slab) return;
+        const own = ringBBox(loop);
+        for (const cut of rebates) {
+          const b = cut.box;
+          if (b.x + b.width < own.x || b.x > own.x + own.width || b.y + b.height < own.y || b.y > own.y + own.height) continue;
+          const tool = contourSlab(THREE, cut.loop, [], cut.from, cut.depth, mat);
+          if (!tool) continue;
+          try {
+            const bake = mesh => { mesh.geometry.translate(0, 0, mesh.position.z); mesh.position.z = 0; mesh.updateMatrixWorld(true); return mesh.geometry; };
+            const next = csg.evaluate(new Brush(bake(slab)), new Brush(bake(tool)), SUBTRACTION).geometry;
+            if (next.getAttribute("position")?.count) { slab.geometry.dispose(); slab.geometry = next; }
+          } catch { /* the piece keeps its plain shape */ }
+          tool.geometry.dispose();
+        }
+        // named, so the pen-en-gat of the core is machined into it
+        Object.assign(slab.userData, owner);
+        kozijnGroup.add(tag(slab, role));
+      };
+      const framePieces = (geometry.curvedTimber || []).map(m => [contourPoints(m.outline), m]).filter(([loop]) => loop.length >= 3);
+      if (framePieces.length) for (const [loop, m] of framePieces) addPiece(loop, frameMat, "frame-member", { timber: { role: m.role, index: m.index } });
       else addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
       for (const piece of geometry.curvedDividerTimber || []) {
         const loop = contourPoints(piece.outline);
-        if (loop.length >= 3) addSlab(loop, [], frameInner-frameDepth, frameDepth, dividerMat, "divider");
+        if (loop.length >= 3) addPiece(loop, dividerMat, "divider", { divider: { vertical: piece.vertical, sourceIndex: piece.sourceIndex, pieceIndex: piece.pieceIndex } });
       }
       return;
     }
@@ -1325,9 +1371,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     }
   }
 
-  function addGlazing(job, fit) {
-    const { day, glass, rebate } = fit;
-    if (!(glass?.width > 0 && glass.height > 0 && day?.width > 0 && day.height > 0)) return;
+  // Where the pane of `fit` sits in the depth of its host: the glazing
+  // channel from `lo` to `hi`, open to the outside or to the inside.
+  function glazingChannel(job, fit) {
+    const { day, glass } = fit;
     const hostInner = job.sash ? job.sashInner : frameInner;
     const seats = job.sash ? [{ section: job.sash }] : job.seats;
     if (!seats.length) seats.push({ section: fitSection(defaultSection, fw) });
@@ -1349,6 +1396,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const outside = job.outside ?? (channels.length ? channels.every(c => c.outside) : fit.beadPosition === "buiten");
     const lo = channels.length ? Math.max(...channels.map(c => c.lo)) : hostInner;
     const hi = channels.length ? Math.min(...channels.map(c => c.hi)) : hostInner;
+    return { hostInner, seats, paths, paneCover, filling, thickness, sealDepth, fixedSeat, outside, lo, hi };
+  }
+
+  function addGlazing(job, fit) {
+    const { day, glass, rebate } = fit;
+    if (!(glass?.width > 0 && glass.height > 0 && day?.width > 0 && day.height > 0)) return;
+    const { hostInner, seats, paths, paneCover, filling, thickness, sealDepth, fixedSeat, outside, lo, hi } = glazingChannel(job, fit);
     const face = outside ? hi - sealDepth : lo + sealDepth;
     const dir = outside ? -1 : 1;
     const beadFace = face + dir * thickness;

@@ -38,21 +38,35 @@ Overig:
       uitgeschakeld in het paneel.
 - [x] Binnenboog en hoefijzer in 3D: het kozijn is per onderdeel opgebouwd,
       zodat de exploded view ook daar de delen uit elkaar schuift.
+- [x] Hoefijzer: de stijlen staan met pen-en-gat in de gebogen kop en in de
+      onderdorpel. Op de zaaglijst heten ze TS1.1 en TS1.2, de kop TD1.
+- [x] Binnenboog en hoefijzer in 3D met glassponningen: de sponning van elk
+      vast vak is uit de onderdelen eromheen gesneden.
+- [x] Hoefijzer met meer tussendorpels: de dorpels binnen het hoefijzer
+      lopen recht van stijl tot stijl, met pen-en-gat in de stijlen.
+- [x] Hoefijzer met tussenstijlen erbinnen: de stijl loopt als stomp door de
+      U, en de U is één ruit per kolom. De stijlen van het hoefijzer heten
+      dan TS met het eerstvolgende nummer na de tussenstijlen.
+- [x] In 3D bij binnenboog en hoefijzer: ook de sponning waar een draaiend
+      deel in sluit, en de pennen en gaten zelf.
+- [x] Zaaglijst voor vrije vormen (zweepslag, kielboog, korfboog, veelhoek):
+      de omtrek wordt in delen geknipt op de hoeken. Een rechte zijde is een
+      recht deel met verstek op de halve hoek; een gebogen zijde is een
+      vormstuk met de plank waar het uit gezaagd wordt (lengte × breedte),
+      in gelijke delen van ten hoogste een kwartslag.
 
 ## Open: te bouwen
 
 Sierkozijnen:
 
-- [ ] Hoefijzer: verbindingen tussen de stijlen, de gebogen kop en de
-      onderdorpel uitwerken. Nu wordt er geen pen geclaimd.
-- [ ] Hoefijzer en binnenboog in een kozijn met meer kolommen of meer
-      tussendorpels, in de vrije indeling en in kunststof of aluminium.
-- [ ] Binnenboog en hoefijzer in 3D met sponningen. Nu massief hout zonder
-      sponningen, omdat de sponningopbouw een vak tussen twee bogen niet volgt.
+- [ ] Binnenboog en hoefijzer in de vrije indeling en in kunststof of
+      aluminium.
+- [ ] Vrije vormen: de verbindingen tussen de delen (nu alleen de zaaghoek),
+      de tussenstijlen en -dorpels die tegen een vrije contour afkorten, en
+      de vormstukken als contour naar DXF voor de plank.
 - [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering: een stijl die boven in twee bogen splitst.
-- [ ] Zaaglijst voor vrije vormen (zweepslagkop, historische contouren).
 - [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
       roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.

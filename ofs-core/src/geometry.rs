@@ -616,9 +616,19 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     let inner_arch = frame_curve.as_ref().and_then(|shape| {
         let arch = crate::curved_timber::InnerArch::new(kozijn, shape, h_dividers.first()?.height)?;
         let lowered = arch.lowered(shape)?;
-        // a second transom must lie clear under the binnenboog
-        if h_dividers.get(1).is_some_and(|next| next.y <= arch.foot() + 1.0) {
+        // a second transom must lie clear under the binnenboog; inside a
+        // hoefijzer it leaves a light under the bent head
+        let clear = if arch.legs { arch.crown() + 2.0 * crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM } else { arch.foot() + 1.0 };
+        if h_dividers.get(1).is_some_and(|next| next.y <= clear) {
             return None;
+        }
+        // the mullions of a hoefijzer stand inside it, clear of its stiles
+        if arch.legs {
+            let inside = arch.inner_window();
+            let room = crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM;
+            if v_dividers.iter().any(|v| v.x < inside.x + room || v.x + v.width > inside.x + inside.width - room) {
+                return None;
+            }
         }
         Some((arch, lowered))
     });
@@ -629,12 +639,31 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         curved_dividers[nv] = member;
         for (i, v) in v_dividers.iter().enumerate() {
             let under = Rect2D { y: arch.crown(), height: v.y + v.height - arch.crown(), ..v.clone() };
-            curved_dividers[i] = lowered.window(fw, &under);
+            curved_dividers[i] = lowered.window(arch.under_fw(), &under);
         }
+        if arch.legs {
+            // the transoms inside a hoefijzer run from stile to stile
+            let inside = arch.inner_window();
+            for (i, h) in h_dividers.iter_mut().enumerate().skip(1) {
+                h.x = inside.x;
+                h.width = inside.width;
+                curved_dividers[nv + i] = lowered.window(arch.under_fw(), h);
+            }
+        }
+        let first_inside = h_dividers.get(1).map(|h| h.y);
         for cr in &mut cell_rects {
             if arch.legs {
-                // the U lies round the whole day; the light inside has its own box
-                cr.rect = if cr.row == 0 { Rect2D { x: fw, y: fw, width: ow - 2.0 * fw, height: oh - 2.0 * fw } } else { arch.inner_window() };
+                // the U lies round the whole day; the lights inside have their own box
+                let inside = arch.inner_window();
+                // the outer columns end on the stiles, not on the jambs
+                let x0 = if cr.col == 0 { inside.x } else { cr.rect.x };
+                let x1 = if cr.col + 1 == kozijn.grid.columns.len() { inside.x + inside.width } else { cr.rect.x + cr.rect.width };
+                cr.rect = match cr.row {
+                    // the part of the U over this column
+                    0 => Rect2D { y: fw, height: oh - 2.0 * fw, ..cr.rect.clone() },
+                    1 => Rect2D { x: x0, width: x1 - x0, y: inside.y, height: first_inside.map_or(inside.height, |y| y - inside.y) },
+                    _ => Rect2D { x: x0, width: x1 - x0, ..cr.rect.clone() },
+                };
             } else if cr.row == 0 {
                 cr.rect = arch.band_rect(cr.rect.x, cr.rect.width);
             } else if cr.row == 1 {
@@ -664,12 +693,23 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         let mut stubbed = vec![false; v_dividers.len()];
         for mut piece in curved_divider_timber.drain(..) {
             if arch.legs && !piece.vertical && piece.source_index == 0 {
-                // a hoefijzer is two stiles and a bent head; their joints are not worked out
-                for (i, (outline, start, end, length, arc)) in arch.horseshoe_pieces().into_iter().enumerate() {
-                    if let Some(mut part) = crate::curved_timber::bent_transom(outline, 0, i, start, end) {
+                // a hoefijzer is two stiles and a bent head: the stiles are
+                // tenoned into the head and into the sill
+                let mut stiles = 0;
+                for (outline, start, end, length, arc) in arch.horseshoe_pieces() {
+                    let part = if arc.is_some() {
+                        crate::curved_timber::bent_transom(outline, 0, 0, start, end).map(|mut head| {
+                            head.joints_by_drawing = true;
+                            head
+                        })
+                    } else {
+                        stiles += 1;
+                        // numbered after the mullions, as a stile of their own
+                        crate::curved_timber::upright_stile(outline, v_dividers.len(), stiles - 1, start, end)
+                    };
+                    if let Some(mut part) = part {
                         part.net_length_mm = length;
                         part.arc = arc;
-                        part.joints_by_drawing = true;
                         with_stubs.push(part);
                     }
                 }
@@ -761,15 +801,15 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     }
     for cr in &mut cell_rects {
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
-        let under_inner_arch = inner_arch.as_ref().filter(|_| cr.row <= 1);
+        let under_inner_arch = inner_arch.as_ref().filter(|(arch, _)| cr.row <= 1 || arch.legs);
         let window = match under_inner_arch {
             // the U of a hoefijzer is fitted by its levels alone
-            Some((arch, _)) if arch.legs && cr.row == 0 => arch.band_rect(0.0, 0.0),
+            Some((arch, _)) if arch.legs && cr.row == 0 => arch.band_rect(cr.rect.x, cr.rect.width),
             Some(_) => cr.rect.clone(),
             None => curved_window(&cr.rect, cr.row == 0),
         };
         // the lights inside a hoefijzer see its inner face as their frame
-        let fw_here = under_inner_arch.filter(|_| cr.row == 1).map_or(fw, |(arch, _)| arch.under_fw());
+        let fw_here = under_inner_arch.filter(|_| cr.row >= 1).map_or(fw, |(arch, _)| arch.under_fw());
         let mount;
         let article_overlap_limit = cell
             .and_then(|c| c.sash_profile.as_ref())

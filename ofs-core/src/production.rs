@@ -1536,6 +1536,69 @@ fn divider_joints(
     joints
 }
 
+/// The frame of a free contour (a polygon, a zweepslag or kielboog head):
+/// a member for each side of its outline, a shaped piece where a side bends.
+/// `None` where the frame has no such outline.
+fn free_form_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Option<Vec<CutListItem>> {
+    use crate::free_form_cuts::Place;
+    let frame = &kozijn.frame;
+    if frame.shape.shape_type != crate::kozijn::ShapeType::Polygon {
+        return None;
+    }
+    let pieces = crate::free_form_cuts::pieces(frame.shape.polygon_points.as_deref()?, frame.frame_width);
+    if pieces.is_empty() {
+        return None;
+    }
+    let count = |place: Place, shaped: bool| pieces.iter().filter(|p| p.place == place && p.blank_mm.is_some() == shaped).count();
+    let mut seen = std::collections::HashMap::new();
+    Some(
+        pieces
+            .iter()
+            .map(|piece| {
+                let shaped = piece.blank_mm.is_some();
+                let (member_type, code) = match (piece.place, shaped) {
+                    (_, true) => (MemberType::FrameTop, "VS"),
+                    (Place::Sill, _) => (MemberType::FrameBottom, "DO"),
+                    (Place::Left, _) => (MemberType::FrameLeft, "SL"),
+                    (Place::Right, _) => (MemberType::FrameRight, "SR"),
+                    (Place::Head, _) => (MemberType::FrameTop, "DB"),
+                };
+                let number = seen.entry(code).or_insert(0);
+                *number += 1;
+                let many = shaped || count(piece.place, false) > 1;
+                let piece_id = if many { format!("{}-{code}{number}", kozijn.mark) } else { format!("{}-{code}", kozijn.mark) };
+                // a shaped piece is sawn out of a board; a straight one off the length
+                let (profile, gross) = match piece.blank_mm {
+                    Some([length, width]) => (
+                        format!("{profile_name} · vormstuk uit plank {:.0} × {:.0} mm", length.ceil(), width.ceil()),
+                        length + 2.0 * SAW_KERF_MM,
+                    ),
+                    None => (profile_name.to_owned(), piece.net_length_mm + 2.0 * SAW_KERF_MM),
+                };
+                CutListItem {
+                    piece_id,
+                    member_type,
+                    profile_name: profile,
+                    material: frame.material.label_nl().to_owned(),
+                    net_length_mm: piece.net_length_mm,
+                    gross_length_mm: gross,
+                    miter_left_deg: piece.start_angle_deg,
+                    miter_right_deg: piece.end_angle_deg,
+                    quantity: 1,
+                    arc: None,
+                    profile_side: None,
+                    start_cope_radius_mm: None,
+                    end_cope_radius_mm: None,
+                    divider_start: None,
+                    divider_end: None,
+                    masonry_notches: Vec::new(),
+                    tenoning_length_mm: None,
+                }
+            })
+            .collect(),
+    )
+}
+
 fn rectangular_frame_cuts(kozijn: &Kozijn, profile_name: &str) -> Vec<CutListItem> {
     let frame = &kozijn.frame;
     let fw = frame.frame_width;
@@ -1717,6 +1780,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
     let mut cut_list = if geometry.curved_frame.is_some() {
         let mut pieces = curved_frame_cuts(kozijn, &geometry);
         pieces.extend(curved_divider_cuts(kozijn, &geometry));
+        pieces
+    } else if let Some(pieces) = free_form_frame_cuts(kozijn, &profile_name) {
         pieces
     } else {
         rectangular_frame_cuts(kozijn, &profile_name)

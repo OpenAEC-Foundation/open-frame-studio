@@ -81,11 +81,6 @@ impl InnerArch {
             outer_height: *bottom,
         };
         if legs {
-            // one light inside and one round it: one column, two rows; and
-            // room inside the hoefijzer for a light of its own
-            if kozijn.grid.columns.len() != 1 || kozijn.grid.rows.len() != 2 {
-                return None;
-            }
             let inside = arch.member().bounds();
             let clear = arch.outer_width - 2.0 * (fw + offset + width);
             if arch.member().segments.is_empty() || clear < 2.0 * MIN_OFFSET_MM || inside.height < 2.0 * MIN_OFFSET_MM {
@@ -196,7 +191,9 @@ impl InnerArch {
         let stile = |o: Point, i: Point| {
             let outline = Contour { segments: vec![line(o, i), line(i, [i[0], floor]), line([i[0], floor], [o[0], floor]), line([o[0], floor], o)] };
             let length = floor - o[1].min(i[1]);
-            (outline, line(o, i), line([o[0], floor], [i[0], floor]), length, None)
+            // both faces from left to right, as the ends of a stile are read
+            let (a, b) = if o[0] <= i[0] { (o, i) } else { (i, o) };
+            (outline, line(a, b), line([a[0], floor], [b[0], floor]), length, None)
         };
         let Segment::Arc { from, to, center, radius, start_angle, sweep_angle } = &inn else { return Vec::new() };
         let back = Segment::Arc { from: *to, to: *from, center: *center, radius: *radius, start_angle: start_angle + sweep_angle, sweep_angle: -sweep_angle };
@@ -243,10 +240,8 @@ impl InnerArch {
     /// The straight rectangle of a light above the binnenboog, between `x`
     /// and `x + width`.
     pub(crate) fn band_rect(&self, x: f64, width: f64) -> Rect2D {
-        if self.legs {
-            // only its levels count: the U is as wide as the offset all round
-            return Rect2D { x: self.fw, y: self.fw, width: self.offset, height: self.offset };
-        }
+        // round a hoefijzer its levels say how far the U lies inward; `x`
+        // and `width` cut the part of one column out of it
         Rect2D { x, y: self.fw, width, height: self.offset }
     }
 
@@ -283,7 +278,18 @@ impl InnerArch {
             // round a hoefijzer the same holds for the whole outline of the
             // frame: the level under the top is how far it is moved inward,
             // and the U stands that much deeper in the sill
-            return self.between(rect.y, rect.y + rect.height, self.outer_height - rect.y);
+            let u = self.between(rect.y, rect.y + rect.height, self.outer_height - rect.y);
+            // the part of one column: cut where a mullion bounds it, not
+            // where the U itself ends
+            let (x0, x1) = (rect.x, rect.x + rect.width);
+            let (cut_left, cut_right) = (x0 > rect.y + 1e-6, x1 < self.outer_width - rect.y - 1e-6);
+            if u.segments.is_empty() || !(cut_left || cut_right) {
+                return u;
+            }
+            let far = 4.0 * (self.outer_width + self.outer_height);
+            let left = if cut_left { x0 } else { -far };
+            let right = if cut_right { x1 } else { far };
+            return u.clipped(&Rect2D { x: left, y: -far, width: right - left, height: 2.0 * far });
         }
         let (outer, inner) = (self.radius_at(rect.y), self.radius_at(rect.y + rect.height));
         let (x0, x1) = (rect.x, rect.x + rect.width);
@@ -380,6 +386,7 @@ mod tests {
     use crate::geometry::compute_2d_geometry;
     use crate::kozijn::{Kozijn, ShapeType};
     use crate::production::compute_production_data;
+    use crate::curved_timber::{TenonReceiver, TimberRole};
 
     /// An arched frame of 1200 x 1500 with a rise of 150 (a radius of 1275
     /// about (600, 1275)), three columns and two rows.
@@ -508,7 +515,6 @@ mod tests {
     /// the head, the binnenboog and the sill.
     #[test]
     fn the_binnenboog_is_tenoned_into_the_jambs() {
-        use crate::curved_timber::{TenonReceiver, TimberRole};
         let mut k = frame();
         k.set_inner_arch(Some(150.0)).unwrap();
         let g = compute_2d_geometry(&k);
@@ -560,7 +566,8 @@ mod tests {
         // three pieces: the left stile, the bent head, the right stile
         let pieces: Vec<_> = g.curved_divider_timber.iter().collect();
         assert_eq!(pieces.len(), 3);
-        assert!(pieces.iter().all(|p| !p.vertical && p.source_index == 0 && p.joints_by_drawing));
+        assert!(pieces[0].vertical && pieces[2].vertical && !pieces[1].vertical);
+        assert!(pieces[1].joints_by_drawing && !pieces[0].joints_by_drawing && !pieces[2].joints_by_drawing);
         let (left, head, right) = (pieces[0].outline.bounds(), pieces[1].outline.bounds(), pieces[2].outline.bounds());
         // the stiles stand 120 inside the jambs, on the sill, as wide as the binnenboog
         assert!((left.x - (fw + 120.0)).abs() < 1e-6 && (left.width - w).abs() < 1e-6, "{left:?}");
@@ -575,12 +582,129 @@ mod tests {
         assert!(pieces[0].arc.is_none() && pieces[2].arc.is_none());
         // on the cut list: two straight stiles and a bent head
         let prod = compute_production_data(&k);
-        let cuts: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-TD1")).collect();
-        assert_eq!(cuts.iter().map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TD1.1", "K12-TD1.2", "K12-TD1.3"]);
+        let cuts: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).collect();
+        assert_eq!(cuts.iter().map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TS1.1", "K12-TD1", "K12-TS1.2"]);
         assert!((cuts[0].net_length_mm - left.height).abs() < 1e-6);
         assert!(cuts[1].arc.is_some() && (cuts[1].net_length_mm - arc.outer_length_mm).abs() < 1e-6);
-        // no joint is claimed and none is reported missing
-        assert!(prod.divider_joints.iter().all(|j| !j.piece_id.starts_with("K12-TD1")));
+        // each stile is tenoned up into the bent head and down into the sill
+        for stile in [pieces[0], pieces[2]] {
+            let up = stile.start.tenon.as_ref().unwrap_or_else(|| panic!("a tenon into the head: {:?}", stile.start.tenon_issue));
+            assert!(matches!(up.receiver, TenonReceiver::Divider { vertical: false, source_index: 0, piece_index: 0 }), "{:?}", up.receiver);
+            assert!(up.tip_axis_mm < up.shoulder_center[1] && up.tenon_length_mm >= 12.5);
+            let b = stile.outline.bounds();
+            assert!(up.cross_range_mm[0] >= b.x && up.cross_range_mm[1] <= b.x + b.width);
+            let down = stile.end.tenon.as_ref().unwrap_or_else(|| panic!("a tenon into the sill: {:?}", stile.end.tenon_issue));
+            assert!(matches!(down.receiver, TenonReceiver::Frame { role: TimberRole::Bottom, .. }), "{:?}", down.receiver);
+        }
+        assert!(pieces[1].start.tenon.is_none() && pieces[1].start.tenon_issue.is_none());
+        let joints: Vec<_> = prod.divider_joints.iter().filter(|j| j.piece_id.starts_with("K12-TS1")).collect();
+        assert_eq!(joints.len(), 4);
+        assert!(joints.iter().all(|j| j.tenon.is_some() && j.receiver_piece_id.is_some()));
+        assert_eq!(joints.iter().filter(|j| j.receiver_piece_id.as_deref() == Some("K12-TD1")).count(), 2);
+    }
+
+    /// Under a getoogd head the stiles meet the bent head on a sloping cut;
+    /// the tenon still goes straight up into it.
+    #[test]
+    fn the_stiles_of_a_hoefijzer_under_a_getoogd_head_are_tenoned_too() {
+        let mut k = Kozijn::new("Hoefijzer", "K13", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(300.0);
+        k.add_row(900.0);
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let stiles: Vec<_> = g.curved_divider_timber.iter().filter(|p| p.vertical).collect();
+        assert_eq!(stiles.len(), 2);
+        for stile in stiles {
+            assert!(stile.start.angle_deg > 1.0, "a sloping cut: {}", stile.start.angle_deg);
+            for end in [&stile.start, &stile.end] {
+                assert!(end.tenon.is_some(), "{:?}", end.tenon_issue);
+            }
+        }
+        assert!(crate::validation::validate(&k).iter().all(|e| !matches!(e, crate::validation::ValidationError::DividerJoint { .. })));
+    }
+
+    /// More transoms inside a hoefijzer run straight from stile to stile and
+    /// are tenoned into the stiles; the lights inside are stacked.
+    #[test]
+    fn transoms_inside_a_hoefijzer_run_from_stile_to_stile() {
+        let mut k = half_round();
+        k.add_row(600.0);
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let w = g.inner_arch.as_ref().expect("still a hoefijzer").width_mm;
+        let (left, right) = (fw + 120.0 + w, 1200.0 - fw - 120.0 - w);
+        // the U, the arched light under the bent head and the light under the transom
+        assert_eq!(g.cell_rects.len(), 3);
+        assert!(g.cell_rects.iter().all(|c| c.fit.is_some() && c.missing_glass_panes == 0));
+        let transom = &g.h_dividers[1];
+        assert!((transom.x - left).abs() < 1e-6 && (transom.x + transom.width - right).abs() < 1e-6, "{transom:?}");
+        let (upper, lower) = (g.cell_rects[1].opening_bounds.as_ref().unwrap(), g.cell_rects[2].opening_bounds.as_ref().unwrap());
+        assert!((upper.y + upper.height - transom.y).abs() < 1e-6);
+        assert!((lower.y - (transom.y + transom.height)).abs() < 1e-6 && (lower.x - left).abs() < 1e-6 && (lower.width - (right - left)).abs() < 1e-6, "{lower:?}");
+        assert!((lower.y + lower.height - (1800.0 - fw)).abs() < 1e-6);
+        // five pieces: two stiles, the bent head, and the transom between the stiles
+        assert_eq!(g.curved_divider_timber.len(), 4);
+        let piece = g.curved_divider_timber.iter().find(|p| !p.vertical && p.source_index == 1).expect("the transom");
+        assert!((piece.net_length_mm - (right - left)).abs() < 1e-6);
+        for end in [&piece.start, &piece.end] {
+            let tenon = end.tenon.as_ref().unwrap_or_else(|| panic!("{:?}", end.tenon_issue));
+            assert!(matches!(tenon.receiver, TenonReceiver::Divider { vertical: true, source_index: 0, .. }), "{:?}", tenon.receiver);
+        }
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TS1.1", "K12-TD1", "K12-TS1.2", "K12-TD2"]);
+        assert_eq!(prod.glass_list.len(), 3);
+    }
+
+    /// Mullions stand inside a hoefijzer, with a stub through the U above
+    /// it; the U is one light per column.
+    #[test]
+    fn a_mullion_inside_a_hoefijzer_divides_the_u_and_the_light_inside() {
+        let mut k = half_round();
+        k.add_column(500.0);
+        let plain = k.clone();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let w = g.inner_arch.as_ref().expect("a hoefijzer").width_mm;
+        let v = g.v_dividers[0].clone();
+        assert_eq!(g.cell_rects.len(), 4);
+        assert!(g.cell_rects.iter().all(|c| c.fit.is_some() && c.missing_glass_panes == 0), "{:?}", g.cell_rects.iter().map(|c| (c.row, c.col, c.missing_glass_panes)).collect::<Vec<_>>());
+        // the two halves of the U: each from its jamb to the stub of the mullion
+        let day = |i: usize| g.cell_rects[i].fit.as_ref().unwrap().contours.as_ref().unwrap().day.clone();
+        let (left, right) = (day(0), day(1));
+        assert!((left.bounds().x - fw).abs() < 1e-6 && (left.bounds().x + left.bounds().width - v.x).abs() < 1e-6, "{:?}", left.bounds());
+        assert!((right.bounds().x - (v.x + v.width)).abs() < 1e-6 && (right.bounds().x + right.bounds().width - (1200.0 - fw)).abs() < 1e-6);
+        assert!((left.bounds().y + left.bounds().height - (1800.0 - fw)).abs() < 1e-6, "its leg stands on the sill");
+        // together with the stub they fill the U of the single light
+        let mut single = half_round();
+        single.set_inner_arch_as(Some(120.0), true).unwrap();
+        let whole = compute_2d_geometry(&single).cell_rects[0].fit.as_ref().unwrap().contours.as_ref().unwrap().day.area();
+        let stub = g.curved_divider_timber.iter().find(|p| p.vertical && p.source_index == 0 && p.piece_index == 0).expect("the stub");
+        assert!((left.area() + right.area() + stub.outline.area() - whole).abs() < 1.0, "{} + {} + {} against {whole}", left.area(), right.area(), stub.outline.area());
+        // inside: two lights from the stiles to the mullion
+        let inner = |i: usize| g.cell_rects[i].opening_bounds.clone().unwrap();
+        assert!((inner(2).x - (fw + 120.0 + w)).abs() < 1e-6 && (inner(2).x + inner(2).width - v.x).abs() < 1e-6, "{:?}", inner(2));
+        assert!((inner(3).x + inner(3).width - (1200.0 - fw - 120.0 - w)).abs() < 1e-6);
+        // the pieces: stub and mullion (TS1), the stiles (TS2) and the bent head, all tenoned
+        let prod = compute_production_data(&k);
+        let mut ids: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).map(|c| c.piece_id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, ["K12-TD1", "K12-TS1.1", "K12-TS1.2", "K12-TS2.1", "K12-TS2.2"]);
+        for piece in g.curved_divider_timber.iter().filter(|p| p.vertical) {
+            assert!(piece.start.tenon.is_some() && piece.end.tenon.is_some(), "{} {}: {:?} {:?}", piece.source_index, piece.piece_index, piece.start.tenon_issue, piece.end.tenon_issue);
+        }
+        assert_eq!(prod.glass_list.len(), 4);
+        // and it goes to the exports as the plain frame does
+        let parts = crate::export::outline::parts(&k).unwrap();
+        assert_eq!(parts.iter().filter(|p| p.role == "Glazing").count(), 4);
+        let dir = std::env::temp_dir().join(format!("ofs-hoefijzer-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let with = crate::export::ifc::generate_ifc(&k, dir.join("a.ifc").to_str().unwrap());
+        let without = crate::export::ifc::generate_ifc(&plain, dir.join("b.ifc").to_str().unwrap());
+        assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -635,8 +759,20 @@ mod tests {
         let mut k = half_round();
         assert!(k.set_inner_arch_as(Some(480.0), true).is_err(), "nothing left inside");
         assert!(k.grid.inner_arch_offset.is_none() && !k.grid.inner_arch_legs);
-        k.add_column(500.0);
-        assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("één kolom"));
+        // a mullion that would stand in a stile of the hoefijzer
+        k.add_column(190.0);
+        assert_eq!(compute_2d_geometry(&k).v_dividers.len(), 1);
+        assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("tussenstijl"));
+        // a transom too close under the bent head leaves no light there
+        let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(150.0);
+        k.add_row(900.0);
+        k.add_row(400.0);
+        (k.grid.rows[0].size, k.grid.rows[1].size, k.grid.rows[2].size) = (60.0, 40.0, 1432.0);
+        let second = compute_2d_geometry(&k).h_dividers[1].y;
+        assert!(second < 334.0, "the second transom at {second}");
+        assert!(k.set_inner_arch_as(Some(120.0), true).is_err());
         // saved and read again; a binnenboog without stiles writes no key for them
         let mut k = half_round();
         k.set_inner_arch_as(Some(120.0), true).unwrap();
@@ -728,6 +864,27 @@ mod export_tests {
         // without a binnenboog: the straight transom and the mullion as before
         let plain = crate::export::outline::parts(&arched(false)).unwrap();
         assert_eq!(plain.iter().filter(|p| p.role == "Divider").count(), 2);
+    }
+
+    /// A hoefijzer with a transom inside goes to the exports as its pieces.
+    #[test]
+    fn a_hoefijzer_with_a_transom_inside_is_exported() {
+        let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(600.0);
+        k.add_row(900.0);
+        k.add_row(600.0);
+        let plain = k.clone();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let parts = crate::export::outline::parts(&k).unwrap();
+        assert_eq!(parts.iter().filter(|p| p.role == "Divider").count(), 4, "two stiles, the bent head and the transom");
+        assert_eq!(parts.iter().filter(|p| p.role == "Glazing").count(), 3);
+        let dir = std::env::temp_dir().join(format!("ofs-hoefijzer-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let with = crate::export::ifc::generate_ifc(&k, dir.join("hoefijzer.ifc").to_str().unwrap());
+        let without = crate::export::ifc::generate_ifc(&plain, dir.join("recht.ifc").to_str().unwrap());
+        assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
