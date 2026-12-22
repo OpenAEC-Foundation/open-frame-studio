@@ -37,7 +37,8 @@ pub fn calculate_project_energy(
         let uw_result = crate::thermal::calculate_uw(kozijn, profiles);
         let uw = uw_result.uw_value;
 
-        let area = uw_result.area_total_m2;
+        // the area of every position of this mark
+        let area = uw_result.area_total_m2 * crate::ifc_marks::count(kozijn) as f64;
 
         // g-value: default for HR++ glass
         let g = 0.60;

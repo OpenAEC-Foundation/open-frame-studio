@@ -6,3 +6,6 @@ export function frameEnvelopeAreaM2(frame) {
   const area = width * height / 1e6;
   return Number.isFinite(area) ? area : null;
 }
+
+/** How many positions a frame has in the building. */
+export const framePositions = (kozijn) => kozijn?.studio?.ifcInstances?.length || 1;

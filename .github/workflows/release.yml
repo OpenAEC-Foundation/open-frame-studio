@@ -481,3 +481,14 @@ jobs:
               draft: false,
               prerelease: process.env.release_prerelease === 'true'
             });
+
+  check-update-feed:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    needs: [create-release, publish-release]
+
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check what the Windows updater gets
+        run: node scripts/check-update-feed.mjs "${{ needs.create-release.outputs.version }}"

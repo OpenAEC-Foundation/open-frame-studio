@@ -149,6 +149,9 @@ fn main() {
             commands::profiles::load_profile_library,
             commands::settings::load_settings,
             commands::settings::save_settings,
+            commands::installations::list_installations,
+            commands::company_library::read_company_library,
+            commands::company_library::write_company_library,
             commands::import_profile::import_dxf_profile,
             commands::import_profile::import_catalog,
             // Blender commands

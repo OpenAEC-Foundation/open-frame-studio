@@ -447,6 +447,9 @@ pub fn joint_details(k: &Kozijn) -> (Vec<JointDetail>, Vec<String>) {
 pub fn dxf(k: &Kozijn) -> Result<String, String> {
     let pieces = shaped_pieces(k);
     if pieces.is_empty() {
+        if k.frame.shape.shape_type == crate::kozijn::ShapeType::Elliptical {
+            return Err("Voor een ellips zijn er nog geen productiecontouren: de rand bestaat niet uit cirkelbogen".into());
+        }
         return Err("Dit kozijn heeft geen gebogen of gevormde stukken".into());
     }
     let mut out = crate::export::dxf_r12::Dxf::default();

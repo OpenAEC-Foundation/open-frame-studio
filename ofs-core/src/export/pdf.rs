@@ -82,69 +82,70 @@ fn save_doc(doc: &PdfDocument, path: &str) -> Result<(), String> {
 // ══════════════════════════════════════════════════════════════
 
 pub fn generate_kozijnstaat_pdf(project: &Project, output_path: &str) -> Result<(), String> {
+    const HEADERS: [&str; 11] = ["Merk", "Naam", "B (mm)", "H (mm)", "Materiaal", "Indeling", "Aantal", "Vaktypen", "Vulling", "Binnen", "Buiten"];
+    const WIDTHS: [f32; 11] = [18.0, 48.0, 16.0, 16.0, 30.0, 22.0, 13.0, 30.0, 34.0, 20.0, 20.0];
     let mut doc = pdf_font::document("Kozijnstaat");
     let margin: f32 = 15.0;
-    let mut ops = Vec::new();
-    let mut y = A4_H - margin;
-
-    ops.extend(text_ops(
-        &format!("Kozijnstaat - {}", project.project_info.name),
-        18.0, margin, y, font_bold(), DEEP_FORGE,
-    ));
-    y -= 8.0;
-    ops.extend(text_ops(
-        &format!("Nr: {} | {}", project.project_info.number, project.project_info.client),
-        10.0, margin, y, font(), (0.5, 0.5, 0.5),
-    ));
-    y -= 12.0;
-
-    let col_w: [f32; 12] = [12.0,18.0,14.0,14.0,18.0,10.0,10.0,10.0,35.0,20.0,16.0,16.0];
     let rh: f32 = 6.0;
-    let tw: f32 = col_w.iter().sum();
+    let tw: f32 = WIDTHS.iter().sum();
+    let first_row = A4_H - margin - 20.0;
+    let per_page = ((first_row - rh - margin - 8.0) / rh) as usize;
+    let frames: Vec<&Kozijn> = project.kozijnen.iter().collect();
+    let pages: Vec<&[&Kozijn]> = if frames.is_empty() { vec![&[]] } else { frames.chunks(per_page).collect() };
+    let info: Vec<&str> = [&project.project_info.number, &project.project_info.client]
+        .into_iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
 
-    ops.extend(fill_rect_ops(margin, y - rh, tw, rh, DEEP_FORGE));
-    let headers = ["Merk","Naam","B (mm)","H (mm)","Materiaal","Kol.","Rij","Aantal","Vaktypen","Glas","Binnen","Buiten"];
-    let mut x = margin;
-    for (i, h) in headers.iter().enumerate() {
-        ops.extend(text_ops(h, 7.0, x + 1.0, y - rh + 1.5, font_bold(), WHITE_C));
-        x += col_w[i];
-    }
-    ops.extend(line_ops(margin, y - rh, margin + tw, y - rh, AMBER, 1.5));
-    y -= rh;
-
-    for (ri, kozijn) in project.kozijnen.iter().enumerate() {
-        if y < margin + rh { break; }
-        if ri % 2 == 1 {
-            ops.extend(fill_rect_ops(margin, y - rh, tw, rh, ALT_ROW));
-        }
-        let f = &kozijn.frame;
-        let vals = [
-            kozijn.mark.clone(), kozijn.name.clone(),
-            format!("{}", f.outer_width as i64), format!("{}", f.outer_height as i64),
-            mat_label(&f.material),
-            format!("{}", kozijn.grid.columns.len()), format!("{}", kozijn.grid.rows.len()),
-            crate::ifc_marks::count(kozijn).to_string(),
-            cell_types(kozijn), cell_infills(kozijn),
-            f.color_inside.clone(), f.color_outside.clone(),
-        ];
+    for (page, rows) in pages.iter().enumerate() {
+        let mut ops = Vec::new();
+        ops.extend(text_ops(&format!("Kozijnstaat - {}", project.project_info.name), 18.0, margin, A4_H - margin, font_bold(), DEEP_FORGE));
+        ops.extend(text_ops(&info.join(" | "), 10.0, margin, A4_H - margin - 8.0, font(), (0.5, 0.5, 0.5)));
+        let mut y = first_row;
+        ops.extend(fill_rect_ops(margin, y - rh, tw, rh, DEEP_FORGE));
         let mut x = margin;
-        for (i, v) in vals.iter().enumerate() {
-            let short=v.chars().take((col_w[i]/1.48) as usize).collect::<String>();let s=short.as_str();
-            ops.extend(text_ops(s, 7.0, x + 1.0, y - rh + 1.5, font(), DEEP_FORGE));
-            x += col_w[i];
+        for (header, width) in HEADERS.iter().zip(WIDTHS) {
+            ops.extend(text_ops(header, 7.0, x + 1.0, y - rh + 1.5, font_bold(), WHITE_C));
+            x += width;
         }
-        ops.extend(line_ops(margin, y - rh, margin + tw, y - rh, GRID_CLR, 0.3));
+        ops.extend(line_ops(margin, y - rh, margin + tw, y - rh, AMBER, 1.5));
         y -= rh;
+        for (ri, kozijn) in rows.iter().enumerate() {
+            if ri % 2 == 1 {
+                ops.extend(fill_rect_ops(margin, y - rh, tw, rh, ALT_ROW));
+            }
+            let f = &kozijn.frame;
+            let values = [
+                kozijn.mark.clone(), kozijn.name.clone(),
+                format!("{}", f.outer_width as i64), format!("{}", f.outer_height as i64),
+                mat_label(&f.material), layout_label(kozijn),
+                crate::ifc_marks::count(kozijn).to_string(),
+                cell_types(kozijn), cell_infills(kozijn),
+                f.color_inside.clone(), f.color_outside.clone(),
+            ];
+            let mut x = margin;
+            for (value, width) in values.iter().zip(WIDTHS) {
+                ops.extend(text_ops(&fitted_cell(value, width), 7.0, x + 1.0, y - rh + 1.5, font(), DEEP_FORGE));
+                x += width;
+            }
+            ops.extend(line_ops(margin, y - rh, margin + tw, y - rh, GRID_CLR, 0.3));
+            y -= rh;
+        }
+        let total: usize = frames.iter().map(|k| crate::ifc_marks::count(k)).sum();
+        ops.extend(text_ops(
+            &format!("{} merken, {total} kozijnen   |   blad {} van {}   |   Open Frame Studio", frames.len(), page + 1, pages.len()),
+            8.0, margin, margin, font(), (0.5, 0.5, 0.5),
+        ));
+        doc.pages.push(PdfPage::new(Mm(A4_W), Mm(A4_H), ops));
     }
-
-    y -= 6.0;
-    ops.extend(text_ops(
-        "Open Frame Studio - OpenAEC Foundation",
-        8.0, margin, y, font(), (0.5, 0.5, 0.5),
-    ));
-
-    doc.pages.push(PdfPage::new(Mm(A4_W), Mm(A4_H), ops));
     save_doc(&doc, output_path)
+}
+
+/// The division of a frame: columns by rows, or the number of cells of a free one.
+fn layout_label(kozijn: &Kozijn) -> String {
+    if kozijn.layout.is_some() {
+        let n = kozijn.vakken().len();
+        return format!("vrij, {n} {}", if n == 1 { "vak" } else { "vakken" });
+    }
+    format!("{} × {}", kozijn.grid.columns.len(), kozijn.grid.rows.len())
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -628,6 +629,11 @@ pub fn generate_production_pdf(
             &format!("Productiestaten - {} {}", prod.kozijn_mark, prod.kozijn_name),
             16.0, margin, y, font_bold(), DEEP_FORGE,
         ));
+        if prod.frame_count > 1 {
+            y -= 5.5;
+            ops.extend(text_ops(&format!("{} kozijnen. De aantallen gelden voor alle kozijnen samen.", prod.frame_count),
+                9.0, margin, y, font_bold(), AMBER));
+        }
         y -= 10.0;
 
         if !prod.cut_list.is_empty() {
@@ -1022,7 +1028,7 @@ fn pdf_table(doc: &mut PdfDocument, ops: &mut Vec<Op>, mark: &str, x0: f32, y0: 
 /// The text of a table cell as it fits a column `width` mm wide at the size
 /// the tables are set in: cut short with an ellipsis where it would run into
 /// the next column.
-fn fitted_cell(text: &str, width: f32) -> String {
+pub(super) fn fitted_cell(text: &str, width: f32) -> String {
     let room = width - 2.0;
     if super::pdf_font::width_mm(text, 7.0, false) <= room {
         return text.to_string();
@@ -1041,7 +1047,7 @@ fn fitted_cell(text: &str, width: f32) -> String {
 /// The kinds of cells of a kozijn, each once, in the order they occur: `VG, DR`.
 fn cell_types(kozijn: &Kozijn) -> String {
     let mut seen: Vec<&str> = Vec::new();
-    for cell in &kozijn.cells {
+    for (_, cell) in kozijn.vakken() {
         let label = panel_label(cell.panel_type);
         if !seen.contains(&label) {
             seen.push(label);
@@ -1052,9 +1058,9 @@ fn cell_types(kozijn: &Kozijn) -> String {
 
 /// What fills the cells of a kozijn, each once: the glass types, and the panel
 /// of a panel cell, a grille or a door whose leaf holds a panel (#14).
-fn cell_infills(kozijn: &Kozijn) -> String {
+pub(super) fn cell_infills(kozijn: &Kozijn) -> String {
     let mut seen: Vec<String> = Vec::new();
-    for cell in &kozijn.cells {
+    for (_, cell) in kozijn.vakken() {
         let filled = matches!(cell.panel_type, PanelType::Panel | PanelType::Ventilation);
         let label = match (cell.door_panel(), filled) {
             (Some(filling), _) => filling.filling_type.label_nl().to_string(),
@@ -1083,7 +1089,7 @@ fn panel_label(pt: PanelType) -> &'static str {
     }
 }
 
-fn mat_label(m: &Material) -> String {
+pub(super) fn mat_label(m: &Material) -> String {
     match m {
         Material::Wood(w) => format!("Hout ({})", match w {
             WoodType::Meranti => "meranti", WoodType::Accoya => "accoya",

@@ -52,9 +52,10 @@ export function connectHostSettings(host) {
   return loadingHost;
 }
 
+/** Keeps a setting; `false` when it only lasts for this session. */
 export async function saveSetting(key, value) {
   if (!cache) cache = { ...DEFAULTS };
-  if (cache[key] === value) return;
+  if (cache[key] === value) return true;
   cache[key] = value;
   revisions.set(key, (revisions.get(key) || 0) + 1);
 
@@ -63,7 +64,8 @@ export async function saveSetting(key, value) {
       await invoke("save_settings", { settingsJson: JSON.stringify(cache) });
     } else if (isPlatformBuild || getOpenAecHost()) {
       const host = getOpenAecHost();
-      if (host?.settings?.set && canStoreWorkspaceSetting(key, value)) {
+      if (!host?.settings?.set || !canStoreWorkspaceSetting(key, value)) return false;
+      {
         const revision = revisions.get(key);
         const write = (pendingWrites.get(key) || Promise.resolve()).catch(() => {}).then(() => {
           if (revisions.get(key) === revision) return host.settings.set("frame." + key, value);
@@ -74,8 +76,10 @@ export async function saveSetting(key, value) {
     } else {
       localStorage.setItem("ofs-settings", JSON.stringify(cache));
     }
+    return true;
   } catch (e) {
     console.warn("Settings save failed:", e);
+    return false;
   }
 }
 

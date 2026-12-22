@@ -90,7 +90,7 @@
               <td>{job.kozijnName || job.name || "\u2014"}</td>
               <td class="phases">
                 {#if Array.isArray(job.phases)}
-                  {#each job.phases as phase}<div>{phase.name} · {phase.estimatedHours.toFixed(2)} u</div>{/each}
+                  {#each job.phases as phase}<div>{phase.name} · {(phase.estimatedHours * (job.quantity || 1)).toFixed(2)} u</div>{/each}
                 {:else if job.phases}
                   <div class="phase-bars">
                     {#each Object.entries(job.phases) as [name, phase]}

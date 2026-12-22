@@ -333,3 +333,44 @@ fn import_edit_and_split_preserve_references() {
     assert_eq!(out[1].frame.color_outside, "RAL6009");
     assert!(import(&mut p, &rows, &sel, &measures, "test.ifc").is_err());
 }
+
+#[cfg(test)]
+mod quantities {
+    use crate::kozijn::{Kozijn, Project};
+
+    #[test]
+    fn a_mark_with_more_positions_counts_for_all_of_them_in_every_project_list() {
+        let project = |positions: usize, marks: usize| {
+            let mut p = Project::new("Aantallen", "A1");
+            for i in 0..marks {
+                let mut k = Kozijn::new("Kozijn", &format!("K{i}"), 1200., 1500.);
+                k.add_column(500.);
+                if positions > 1 {
+                    k.studio["ifcInstances"] = serde_json::Value::Array(vec![serde_json::json!({}); positions]);
+                }
+                p.kozijnen.push(k);
+            }
+            p
+        };
+        // one mark three times is the same building as three marks once
+        let (one, three) = (project(3, 1), project(1, 3));
+        let close = |a: f64, b: f64, what: &str| assert!((a - b).abs() < 0.05, "{what}: {a} / {b}");
+        let bought = |p: &Project| crate::procurement::generate_purchase_proposals(p).iter().map(|c| c.total_excl_btw).sum::<f64>();
+        close(bought(&one), bought(&three), "inkoop");
+        let hours = |p: &Project| crate::planning::generate_production_plan(p, 8., 2).total_hours;
+        close(hours(&one), hours(&three), "planning");
+        let loss = |p: &Project| crate::energy::calculate_project_energy(p, &[], 1.65).total_transmission_loss;
+        close(loss(&one), loss(&three), "warmteverlies");
+        let mass = |p: &Project| crate::circularity::calculate_project_circularity(p).total_mass_kg;
+        close(mass(&one), mass(&three), "massa");
+        let bars = |p: &Project| crate::optimization::optimize_frame_cuts(&p.kozijnen, 6000.).total_bars_used;
+        assert_eq!(bars(&one), bars(&three));
+        let cost = |p: &Project| crate::calculation::estimate_project(p, &Default::default()).iter().map(|(e, n)| e.total_cost * *n as f64).sum::<f64>();
+        close(cost(&one), cost(&three), "calculatie");
+        let made = crate::production::compute_production_total(&one.kozijnen[0]);
+        let single = crate::production::compute_production_data(&one.kozijnen[0]);
+        assert_eq!((made.frame_count, single.frame_count), (3, 1));
+        assert_eq!(made.cut_list[0].quantity, 3 * single.cut_list[0].quantity);
+        assert_eq!(made.glass_list[0].quantity, 3 * single.glass_list[0].quantity);
+    }
+}

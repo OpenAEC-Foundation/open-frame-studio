@@ -79,14 +79,11 @@ pub fn optimize_frame_cuts(kozijnen: &[crate::kozijn::Kozijn], stock_length_mm: 
                     inside: kozijn.frame.color_inside.trim().to_owned(),
                     outside: kozijn.frame.color_outside.trim().to_owned(),
                 });
+                let piece = (cut.piece_id.clone(), prod.kozijn_mark.clone(), cut.gross_length_mm);
                 groups
                     .entry((cut.material.clone(), profile_id, profile_name, colors, section))
                     .or_default()
-                    .push((
-                        cut.piece_id.clone(),
-                        prod.kozijn_mark.clone(),
-                        cut.gross_length_mm,
-                    ));
+                    .extend(std::iter::repeat_n(piece, crate::ifc_marks::count(kozijn)));
             }
         }
     }

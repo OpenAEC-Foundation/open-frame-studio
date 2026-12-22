@@ -1,5 +1,5 @@
 use crate::state::AppState;
-use ofs_core::production::compute_production_data;
+use ofs_core::production::compute_production_total;
 use ofs_core::export::pdf_labels::LabelConfig;
 use tauri::State;
 
@@ -14,7 +14,7 @@ pub async fn export_production_lists(
         project
             .kozijnen
             .iter()
-            .map(|k| compute_production_data(k))
+            .map(|k| compute_production_total(k))
             .collect::<Vec<_>>()
     };
 

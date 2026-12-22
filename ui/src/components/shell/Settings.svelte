@@ -1,9 +1,10 @@
 <script>
   import { _, locale, locales } from "svelte-i18n";
   import BlueprintIcon from "./BlueprintIcon.svelte";
+  import LibrarySettings from "./LibrarySettings.svelte";
   import { showSettings, theme, setTheme, THEMES, profileSetsEnabled, setProfileSetsEnabled } from "../../stores/ui.js";
   import { APP_VERSION } from "../../lib/version.js";
-  import { isPlatformBuild } from "../../lib/tauri.js";
+  import { invoke, isPlatformBuild, isTauri } from "../../lib/tauri.js";
   import { openProjectLink } from "../../lib/shell-actions.js";
   import { saveSetting } from "../../lib/settings.js";
 
@@ -16,6 +17,7 @@
   const pages = [
     { id: "general", label: "settings.cat.general", icon: "ui.settings" },
     { id: "appearance", label: "shell.appearance", icon: "ui.settings" },
+    { id: "library", label: "library.title", icon: "ui.settings" },
     { id: "about", label: "settings.cat.about", icon: "ui.about" },
   ];
   let activePage = pages[0];
@@ -105,11 +107,23 @@
               {#each THEMES as name}<option value={name}>{$_('settings.theme.' + name)}</option>{/each}
             </select>
           </label>
+        {:else if activePage.id === "library"}
+          <LibrarySettings />
         {:else}
           <div class="about">
             <img src={import.meta.env.BASE_URL + "icon.png"} alt="" width="40" height="40" />
             <div><strong>{$_('app.name')}</strong><p>v{APP_VERSION}</p><p>{$_('app.org')}</p></div>
           </div>
+          {#if isTauri}
+            {#await invoke("list_installations") then installs}
+              {#if installs.length > 1}
+                <p class="setting-hint">{$_('installs.more')}</p>
+                {#each installs as i (i.folder)}
+                  <p class="install">{i.version} · {$_(i.allUsers ? 'installs.everybody' : 'installs.user')}{i.current ? ' · ' + $_('installs.current') : ''}<br />{i.folder}</p>
+                {/each}
+              {/if}
+            {:catch}{/await}
+          {/if}
           {#if !isPlatformBuild}<button class="repository" onclick={() => openProjectLink()}>GitHub</button>{/if}
         {/if}
       </section>
@@ -153,6 +167,7 @@
   .about { display: flex; align-items: center; gap: 12px; }
   .about strong { font: 600 14px var(--font-heading); }
   .about p { font-size: 12px; color: var(--text-secondary); }
+  .install { margin: 6px 0 0; font-size: 11px; overflow-wrap: anywhere; }
   .repository { margin-top: 16px; font-size: 12px; color: var(--text-accent); text-decoration: underline; }
   footer { display: flex; justify-content: end; padding: 10px 14px; border-top: 1px solid var(--border-color); }
   .primary { padding: 6px 14px; font-size: 12px; font-weight: 600; background: var(--oa-accent); color: var(--oa-text-on-accent); border-radius: 6px; }

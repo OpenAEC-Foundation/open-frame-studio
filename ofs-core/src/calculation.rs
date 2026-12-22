@@ -303,6 +303,11 @@ fn estimate_ornament_hours(production: &ProductionData, prices: &PriceTable) -> 
 }
 
 /// Compute a cost estimate for a single kozijn.
+/// The estimate of every frame of the project with how many there are of it.
+pub fn estimate_project(project: &crate::kozijn::Project, prices: &PriceTable) -> Vec<(CostEstimate, usize)> {
+    project.kozijnen.iter().map(|k| (estimate_cost(k, prices), crate::ifc_marks::count(k))).collect()
+}
+
 pub fn estimate_cost(kozijn: &Kozijn, prices: &PriceTable) -> CostEstimate {
     let nl_sfb = classify_nl_sfb(kozijn);
     let production = compute_production_data(kozijn);

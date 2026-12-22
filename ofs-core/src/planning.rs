@@ -14,6 +14,8 @@ pub struct ProductionPlan {
 pub struct ProductionJob {
     pub kozijn_mark: String,
     pub kozijn_name: String,
+    /// How many of this frame are made; the phases are for one.
+    pub quantity: usize,
     pub phases: Vec<ProductionPhase>,
     pub total_hours: f64,
 }
@@ -70,12 +72,14 @@ pub fn generate_production_plan(
             ProductionPhase { name: "Beglazing".into(), estimated_hours: est * 0.10 },
             ProductionPhase { name: "Afwerking & controle".into(), estimated_hours: est * 0.15 },
         ];
-        total_hours += est;
+        let quantity = crate::ifc_marks::count(kozijn);
+        total_hours += est * quantity as f64;
         jobs.push(ProductionJob {
             kozijn_mark: kozijn.mark.clone(),
             kozijn_name: kozijn.name.clone(),
+            quantity,
             phases,
-            total_hours: est,
+            total_hours: est * quantity as f64,
         });
     }
 

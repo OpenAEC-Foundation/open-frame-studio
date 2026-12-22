@@ -54,6 +54,7 @@
   // OpenAEC's Frame profile uses a wrapping workspace strip and independent side panels.
   import {protect,inspection} from "./lib/recovery.js";
   onMount(protect);
+  import { libraryState, syncCompanyLibrary } from "./stores/companyLibrary.js";
   import ProjectOps from "./components/project/ProjectOps.svelte";
   import ContourDesk from "./components/project/ContourDesk.svelte";
   const views = [
@@ -170,6 +171,11 @@
     window.addEventListener("openaec-host-preferences", applyHostPreferences);
     await hostReady();
     cleanupShortcuts = registerUndoRedoShortcuts();
+    void syncCompanyLibrary().then(() => {
+      const state = get(libraryState);
+      if (state.error) toast.warning(state.error);
+      else if (state.conflicts.length) toast.info(get(_)("library.askSettings"));
+    });
   });
 
   onDestroy(() => {

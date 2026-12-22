@@ -120,7 +120,7 @@ fn write_bundle(project: &Project, dir: &Path) -> Result<(), String> {
                     let id = part
                         .properties
                         .get("OFS_CalculatieIndicatief.ZaaglijstID")
-                        .ok_or("IFC-overdracht: profiel mist zaaglijst-ID")?;
+                        .ok_or_else(|| format!("IFC-overdracht: {} heeft een onderdeel ({role}) dat niet op de zaaglijst staat; laat dit kozijn buiten de overdracht", kozijn.mark))?;
                     let matches: Vec<_> = production
                         .cut_list
                         .iter()

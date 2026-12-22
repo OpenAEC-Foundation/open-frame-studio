@@ -1,5 +1,8 @@
 <script>
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
+  import { _ } from "svelte-i18n";
+  import { invoke } from "../../lib/tauri.js";
   import { isDirty } from "../../stores/project.js";
   import { toast } from "../../stores/toast.js";
   import { APP_VERSION } from "../../lib/version.js";
@@ -17,7 +20,11 @@
       const next = await check({ timeout: 15000 });
       if (disposed) { await next?.close(); return; }
       update = next;
-      if (!next && manual) toast.success("Open Frame Studio " + APP_VERSION + " is actueel.");
+      if (!next && manual) {
+        const other = (await invoke("list_installations").catch(() => [])).find((i) => !i.current && i.version !== APP_VERSION);
+        if (other) toast.warning(get(_)("installs.other", { values: { version: other.version, folder: other.folder, current: APP_VERSION } }));
+        else toast.success("Open Frame Studio " + APP_VERSION + " is actueel.");
+      }
     } catch (e) {
       if (manual) toast.error("Updatecontrole mislukt. " + String(e));
     } finally { progress = ""; }

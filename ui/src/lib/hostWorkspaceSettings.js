@@ -1,4 +1,11 @@
+// The user's own ornaments and rates also stay with the workplace, up to the
+// size the host takes for one record.
+const MAX_JSON = 64 * 1024;
+const fits = (value) => new TextEncoder().encode(JSON.stringify(value)).length <= MAX_JSON;
+
 const validators = {
+  ornament_library: (value) => Array.isArray(value) && fits(value),
+  price_table: (value) => value === null || (typeof value === "object" && !Array.isArray(value) && fits(value)),
   locale: (value) => typeof value === "string" && /^[a-z]{2}$/.test(value),
   locale_chosen: (value) => typeof value === "boolean",
   theme: (value) => ["default", "light", "dark", "blue", "amber-navy", "warm-ember", "highContrast"].includes(value),

@@ -74,13 +74,14 @@ pub fn generate_kozijnstaat_xlsx(project: &Project, output_path: &str) -> Result
         let dfmt_c = data_format_center(alt);
 
         let frame = &kozijn.frame;
-        let cells = &kozijn.cells;
+        let vakken = kozijn.vakken();
+        let cells: Vec<_> = vakken.iter().map(|(_, c)| c).collect();
         let grid = &kozijn.grid;
 
         // Panel type summary
         let mut type_counts: std::collections::BTreeMap<&str, usize> =
             std::collections::BTreeMap::new();
-        for cell in cells {
+        for cell in &cells {
             let label = cell.panel_type.label_nl();
             *type_counts.entry(label).or_insert(0) += 1;
         }
@@ -113,10 +114,15 @@ pub fn generate_kozijnstaat_xlsx(project: &Project, output_path: &str) -> Result
             .map_err(|e| e.to_string())?;
         ws.write_string_with_format(row, 4, &mat_label, &dfmt)
             .map_err(|e| e.to_string())?;
-        ws.write_number_with_format(row, 5, grid.columns.len() as f64, &dfmt_c)
+        // a free division has no columns and rows
+        for (column, count) in [(5, grid.columns.len()), (6, grid.rows.len())] {
+            if kozijn.layout.is_some() {
+                ws.write_string_with_format(row, column, "vrij", &dfmt_c)
+            } else {
+                ws.write_number_with_format(row, column, count as f64, &dfmt_c)
+            }
             .map_err(|e| e.to_string())?;
-        ws.write_number_with_format(row, 6, grid.rows.len() as f64, &dfmt_c)
-            .map_err(|e| e.to_string())?;
+        }
         ws.write_number_with_format(row, 7, cells.len() as f64, &dfmt_c)
             .map_err(|e| e.to_string())?;
         ws.write_string_with_format(row, 8, &type_str, &dfmt)

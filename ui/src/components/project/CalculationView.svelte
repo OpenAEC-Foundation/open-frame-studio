@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { onMount } from "svelte";
+  import { count } from "../../lib/contourDesk.js";
   import { invoke } from "../../lib/tauri.js";
   import { toast } from "../../stores/toast.js";
   import { project } from "../../stores/project.js";
@@ -109,8 +110,10 @@
     detailLoading = false;
   }
 
-  $: grandTotal = estimates.reduce((sum, e) => sum + e.totalCost, 0);
-  $: totalLabor = estimates.reduce((sum, e) => sum + e.laborHours, 0);
+  // An estimate is for one frame; a mark counts for every position it has.
+  $: counts = estimates.map((_e, i) => (kozijnList[i] ? count(kozijnList[i]) : 1));
+  $: grandTotal = estimates.reduce((sum, e, i) => sum + Math.round(e.totalCost * 100) / 100 * counts[i], 0);
+  $: totalLabor = estimates.reduce((sum, e, i) => sum + e.laborHours * counts[i], 0);
 
   // Mirror of ofs-core PricingConfig::calculate() for a live preview.
   $: pricePreview = (() => {
@@ -196,7 +199,7 @@
       </div>
       <div class="summary-card">
         <span class="label">{$_('calculation.kozijnen')}</span>
-        <span class="value">{estimates.length}</span>
+        <span class="value">{counts.reduce((a, b) => a + b, 0)}</span>
       </div>
       <div class="summary-card">
         <span class="label">{$_('calculation.hours')}</span>
@@ -243,7 +246,7 @@
                 >{expandedIndex === i ? "▾" : "▸"}</button>
               </td>
               <td><span class="sfb-badge">{est.nlSfb.code}</span></td>
-              <td>{kozijnList[i]?.mark || "—"}</td>
+              <td>{kozijnList[i]?.mark || "—"}{counts[i] > 1 ? ` · ${counts[i]}×` : ""}</td>
               <td class="num">&euro; {est.materialCost.toFixed(2)}</td>
               <td class="num">&euro; {est.glassCost.toFixed(2)}</td>
               <td class="num">&euro; {est.hardwareCost.toFixed(2)}</td>
@@ -253,7 +256,7 @@
               <td class="num">&euro; {(est.ornamentCost || 0).toFixed(2)}</td>
               <td class="num">&euro; {est.laborCost.toFixed(2)}</td>
               <td class="num">{est.laborHours.toFixed(1)}</td>
-              <td class="num total">&euro; {est.totalCost.toFixed(2)}</td>
+              <td class="num total">&euro; {(est.totalCost * counts[i]).toFixed(2)}</td>
             </tr>
             {#if expandedIndex === i}
               <tr class="detail-row">

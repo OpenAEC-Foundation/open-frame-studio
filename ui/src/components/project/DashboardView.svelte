@@ -2,7 +2,7 @@
   import { _ } from "svelte-i18n";
   import { kozijnen } from "../../stores/project.js";
   import { panelLabel } from "../../lib/labels.js";
-  import { frameEnvelopeAreaM2 } from "../../lib/frameArea.js";
+  import { frameEnvelopeAreaM2, framePositions } from "../../lib/frameArea.js";
 
   // Frontend-only analytics: aggregates directly from the kozijnen store, so it
   // shows real figures in every mode (no backend/wasm round-trip needed).
@@ -23,7 +23,8 @@
   const round1 = (v) => Math.round((v || 0) * 10) / 10;
   const round2 = (v) => Math.round((v || 0) * 100) / 100;
 
-  $: list = $kozijnen || [];
+  // every position in the building counts
+  $: list = ($kozijnen || []).flatMap((k) => Array(framePositions(k)).fill(k));
   $: kozijnCount = list.length;
   $: allCells = list.flatMap((k) => k.cells || []);
   $: cellCount = allCells.length;

@@ -48,6 +48,7 @@ const BLACK: (f32, f32, f32) = (0.0, 0.0, 0.0);
 const GRAY: (f32, f32, f32) = (0.4, 0.4, 0.4);
 
 /// A single label's data
+#[derive(Clone)]
 struct LabelData {
     project_name: String,
     kozijn_mark: String,
@@ -78,7 +79,9 @@ pub fn generate_labels_pdf(project: &Project, config: &LabelConfig) -> Result<Ve
         let prod = compute_production_data(kozijn);
         for (i, item) in prod.cut_list.iter().enumerate() {
             let has_arch_feet = !prod.arch_joints.is_empty();
-            labels.push(LabelData {
+            // every frame of this mark gets its own set
+            let copies = item.quantity as usize * crate::ifc_marks::count(kozijn);
+            let label = LabelData {
                 project_name: project.project_info.name.clone(),
                 kozijn_mark: prod.kozijn_mark.clone(),
                 piece_id: if has_arch_feet { item.piece_id.clone() } else { format!("{}-{}", prod.kozijn_mark, i + 1) },
@@ -87,7 +90,8 @@ pub fn generate_labels_pdf(project: &Project, config: &LabelConfig) -> Result<Ve
                 gross_length_mm: prod.blank_length_mm(item),
                 precision: usize::from(has_arch_feet),
                 date: date.clone(),
-            });
+            };
+            labels.extend(std::iter::repeat_n(label, copies));
         }
     }
 

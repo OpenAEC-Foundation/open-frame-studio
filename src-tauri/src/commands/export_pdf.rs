@@ -35,21 +35,12 @@ pub async fn export_quotation_pdf(
         project.clone()
     };
 
-    // Per-kozijn subtotals from the cost estimate, at the rates that apply:
-    // those handed along, else the project's own, else the standard ones.
+    // Every mark with its quantity, at the rates that apply: those handed
+    // along, else the project's own, else the standard ones.
     let price_table =
         ofs_core::calculation::PriceTable::for_project(&project, price_table_json.as_deref())?;
-    let prices: Vec<(String, f64)> = project
-        .kozijnen
-        .iter()
-        .map(|k| {
-            (
-                k.mark.clone(),
-                ofs_core::calculation::estimate_cost(k, &price_table).total_cost,
-            )
-        })
-        .collect();
-    let subtotal: f64 = prices.iter().map(|(_, total)| *total).sum();
+    let lines = ofs_core::export::pdf_quotation::quotation_lines(&project, &price_table);
+    let subtotal: f64 = lines.iter().map(|l| l.unit_price * l.quantity as f64).sum();
 
     // Use the project pricing config when set; otherwise plain 21% BTW.
     let pricing_config = project.pricing_config.clone().unwrap_or(
@@ -60,24 +51,26 @@ pub async fn export_quotation_pdf(
     );
     let quotation_price = pricing_config.calculate(subtotal);
 
-    // The project has no company settings (yet) — use neutral defaults.
+    // The company is the manufacturer the project declares, when it does.
+    let declared = project.declaration.clone().unwrap_or_default();
     let company = ofs_core::export::pdf_quotation::CompanyInfo {
-        name: "Open Frame Studio".to_string(),
-        address: "-".to_string(),
-        phone: "-".to_string(),
-        email: "-".to_string(),
-        kvk: "-".to_string(),
-        btw_id: "-".to_string(),
+        name: if declared.manufacturer.trim().is_empty() { "Open Frame Studio".into() } else { declared.manufacturer },
+        address: declared.address,
+        phone: String::new(),
+        email: String::new(),
+        kvk: String::new(),
+        btw_id: String::new(),
     };
     let terms = "Geldigheid: 30 dagen na offertedatum.\n\
         Levering conform KVT-richtlijnen.\n\
-        Prijzen in euro, inclusief BTW tenzij anders vermeld.";
+        De bedragen per regel zijn exclusief btw.";
 
     let bytes = ofs_core::export::pdf_quotation::generate_quotation_pdf(
         &project,
         &company,
-        &prices,
+        &lines,
         &quotation_price,
+        &chrono::Local::now().format("%d-%m-%Y").to_string(),
         terms,
     )?;
     std::fs::write(&output_path, bytes).map_err(|e| e.to_string())?;

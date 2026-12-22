@@ -35,7 +35,7 @@ pub fn generate_purchase_proposals(
     let mut beslag_items: Vec<PurchaseItem> = Vec::new();
 
     for kozijn in &project.kozijnen {
-        let prod = crate::production::compute_production_data(kozijn);
+        let prod = crate::production::compute_production_total(kozijn);
         let mark = kozijn.mark.clone();
 
         // Aggregate cut list -> hout

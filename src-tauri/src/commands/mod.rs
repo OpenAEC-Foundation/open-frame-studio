@@ -13,6 +13,8 @@ pub mod vliesgevel;
 pub mod import_profile;
 pub mod profiles;
 pub mod settings;
+pub mod company_library;
+pub mod installations;
 pub mod glass;
 pub mod pricing;
 pub mod optimization;

@@ -58,6 +58,43 @@ pub struct ProductionData {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aansluiting_list: Vec<crate::edge::AansluitingItem>,
     pub bom: Vec<BomItem>,
+    /// How many of this frame the quantities are for.
+    #[serde(default = "one_frame", skip_serializing_if = "is_one_frame")]
+    pub frame_count: usize,
+}
+
+fn one_frame() -> usize {
+    1
+}
+
+fn is_one_frame(count: &usize) -> bool {
+    *count == 1
+}
+
+/// What the workshop makes for a mark: the production data of the frame with
+/// the quantities for every position it has in the building.
+pub fn compute_production_total(kozijn: &Kozijn) -> ProductionData {
+    let mut data = compute_production_data(kozijn);
+    let frames = crate::ifc_marks::count(kozijn);
+    let n = frames as u32;
+    data.frame_count = frames;
+    data.cut_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.glass_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.hardware_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.gasket_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.panel_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.roede_list.iter_mut().for_each(|i| i.quantity *= n);
+    data.aansluiting_list.iter_mut().for_each(|i| i.quantity *= n);
+    for i in &mut data.glaslat_list {
+        i.quantity *= n;
+        i.total_length_mm *= f64::from(n);
+    }
+    for i in &mut data.trim_list {
+        i.quantity *= n;
+        i.volume_dm3 *= f64::from(n);
+    }
+    data.bom.iter_mut().for_each(|i| i.quantity *= f64::from(n));
+    data
 }
 
 /// A carving to cut into a piece: the motif, how it is cut and how deep, how
@@ -2944,6 +2981,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 
     let shape_checks = crate::shaped_pieces::pieces_of(&geometry, &cut_list).iter().flat_map(|p| p.checks()).collect();
     ProductionData {
+        frame_count: 1,
         shape_checks,
         hs_installation,
         kozijn_id: kozijn.id,

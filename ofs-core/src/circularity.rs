@@ -396,12 +396,13 @@ pub fn calculate_project_circularity(project: &Project) -> ProjectCircularityRes
 
     // Aggregate categories across all kozijnen.
     let mut agg: HashMap<String, (f64, f64, f64, bool)> = HashMap::new();
-    for passport in &passports {
+    for (passport, kozijn) in passports.iter().zip(&project.kozijnen) {
+        let frames = crate::ifc_marks::count(kozijn) as f64;
         for c in &passport.categories {
             let e = agg.entry(c.category.clone()).or_insert((0.0, 0.0, 0.0, c.renewable));
-            e.0 += c.mass_kg;
-            e.1 += c.recyclable_kg;
-            e.2 += c.co2_kg;
+            e.0 += c.mass_kg * frames;
+            e.1 += c.recyclable_kg * frames;
+            e.2 += c.co2_kg * frames;
             e.3 = c.renewable;
         }
     }

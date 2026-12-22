@@ -76,6 +76,30 @@ Overig:
 - [x] Projectschermen: openingen in onderdelen werden sinds de sierdelen niet
       meer getekend.
 
+Software en uitvoer:
+
+- [x] Een bedrijfsbibliotheek: profielsets, afwerkingen, randsets,
+      sierelementen, artikelnummers en tarieven via één bestand op een gedeelde
+      map (Instellingen, Bedrijfsbibliotheek). Het programma synchroniseert bij
+      de start. Wat op twee plaatsen is gewijzigd of hier is verwijderd, legt
+      het voor. In de browser: samenvoegen via een bestand.
+- [x] Aantallen: een merk dat vaker in het gebouw staat telt nu overal voor al
+      zijn posities mee, in calculatie, offerte, inkoop, planning, zaaglijst,
+      labels, energie, circulariteit en dashboard. Eerder telde het één keer.
+- [x] Offerte-PDF met omschrijving, aantal, prijs per stuk, datum en Nederlandse
+      bedragen. Lange offertes en kozijnstaten gaan door op een volgend blad;
+      kozijnen na de eerste bladzijde vielen weg.
+- [x] De kozijnstaat toont de echte vakken van een vrije indeling, en namen
+      worden niet meer afgekapt.
+- [x] Updater: het programma meldt een tweede installatie met een andere
+      versie. `scripts/check-update-feed.mjs` controleert na elke release of
+      versie, bestand en handtekening van beide Windows-kanalen kloppen.
+- [x] Eigen sierelementen en tarieven blijven in de SuperCloud bij de werkplek
+      bewaard, tot 64 kB.
+- [x] De desktopversie is als echte app geautomatiseerd doorlopen: alle
+      uitvoer voor 18 kozijnvormen, opslaan, heropenen en IFC inlezen. In alle
+      PDF's zijn het lettertype en de doorzoekbare tekst nagekeken.
+
 ## In release 2026.52.2
 
 - [x] Glasdelende ruiten met gebogen zijden hebben echte bogen in hun
@@ -127,7 +151,7 @@ Sierkozijnen:
 - [ ] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) ook in 3D en IFC
       uitdiepen; nu staat het daar als lijn en in de freesbanen.
 - [ ] De kitvoeg in 3D tekenen (nu in de 2D-tekening en de stuklijst).
-- [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.
+- [ ] Een ellips als productiecontour (de rand bestaat niet uit cirkelbogen).
 
 Calculatie en uitvoer:
 
