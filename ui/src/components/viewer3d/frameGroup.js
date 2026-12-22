@@ -876,11 +876,23 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       // Binnenboog (#17): the lights above it are bounded by two arcs, which
       // the rebated sweeps below cannot follow. Each piece is a slab of its
       // own outline instead (so the exploded view can move it), and the
-      // glazing rebate of every fixed light round it is cut out of it.
+      // rebate of every light round it is cut out of it: the glazing rebate
+      // of a fixed light, the rebate a sash closes into.
       const rebates = [];
       for (const job of openings) {
         const fit = job.fits[0], paths = fit?.contours;
-        if (job.sash || !paths?.rebate?.segments.length) continue;
+        if (job.sash) {
+          // the rebate a sash closes into: as deep as the sash, open to the
+          // side it swings to
+          const seat = paths?.sashSeat?.segments.length ? contourPoints(paths.sashSeat) : [];
+          if (seat.length < 3 || !(job.sash.d > 0) || !Number.isFinite(job.sashInner)) continue;
+          const outward = !!paths.sashOpensOutward;
+          const from = outward ? frameInner - frameDepth - 1 : job.sashInner - job.sash.d;
+          const to = outward ? job.sashInner : frameInner + 1;
+          if (to - from > 0.5) rebates.push({ loop: seat, from, depth: to - from, box: ringBBox(seat) });
+          continue;
+        }
+        if (!paths?.rebate?.segments.length) continue;
         const { lo, hi, outside } = glazingChannel(job, fit);
         if (!(hi - lo > 0.5)) continue;
         const loop = contourPoints(paths.rebate);
@@ -891,7 +903,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
         rebates.push({ loop, from, depth: to - from, box: ringBBox(loop) });
       }
       const csg = new Evaluator(); csg.useGroups = false;
-      const addPiece = (loop, mat, role) => {
+      const addPiece = (loop, mat, role, owner) => {
         const slab = contourSlab(THREE, loop, [], frameInner-frameDepth, frameDepth, mat);
         if (!slab) return;
         const own = ringBBox(loop);
@@ -907,14 +919,16 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
           } catch { /* the piece keeps its plain shape */ }
           tool.geometry.dispose();
         }
+        // named, so the pen-en-gat of the core is machined into it
+        Object.assign(slab.userData, owner);
         kozijnGroup.add(tag(slab, role));
       };
-      const framePieces = (geometry.curvedTimber || []).map(m => contourPoints(m.outline)).filter(loop => loop.length >= 3);
-      if (framePieces.length) for (const loop of framePieces) addPiece(loop, frameMat, "frame-member");
+      const framePieces = (geometry.curvedTimber || []).map(m => [contourPoints(m.outline), m]).filter(([loop]) => loop.length >= 3);
+      if (framePieces.length) for (const [loop, m] of framePieces) addPiece(loop, frameMat, "frame-member", { timber: { role: m.role, index: m.index } });
       else addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
       for (const piece of geometry.curvedDividerTimber || []) {
         const loop = contourPoints(piece.outline);
-        if (loop.length >= 3) addPiece(loop, dividerMat, "divider");
+        if (loop.length >= 3) addPiece(loop, dividerMat, "divider", { divider: { vertical: piece.vertical, sourceIndex: piece.sourceIndex, pieceIndex: piece.pieceIndex } });
       }
       return;
     }
