@@ -664,12 +664,22 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         let mut stubbed = vec![false; v_dividers.len()];
         for mut piece in curved_divider_timber.drain(..) {
             if arch.legs && !piece.vertical && piece.source_index == 0 {
-                // a hoefijzer is two stiles and a bent head; their joints are not worked out
-                for (i, (outline, start, end, length, arc)) in arch.horseshoe_pieces().into_iter().enumerate() {
-                    if let Some(mut part) = crate::curved_timber::bent_transom(outline, 0, i, start, end) {
+                // a hoefijzer is two stiles and a bent head: the stiles are
+                // tenoned into the head and into the sill
+                let mut stiles = 0;
+                for (outline, start, end, length, arc) in arch.horseshoe_pieces() {
+                    let part = if arc.is_some() {
+                        crate::curved_timber::bent_transom(outline, 0, 0, start, end).map(|mut head| {
+                            head.joints_by_drawing = true;
+                            head
+                        })
+                    } else {
+                        stiles += 1;
+                        crate::curved_timber::upright_stile(outline, 0, stiles - 1, start, end)
+                    };
+                    if let Some(mut part) = part {
                         part.net_length_mm = length;
                         part.arc = arc;
-                        part.joints_by_drawing = true;
                         with_stubs.push(part);
                     }
                 }

@@ -251,6 +251,8 @@ fn divider_stock(k: &Kozijn, d: &CurvedDividerMember) -> Result<Stock, TenonIssu
     } else {
         &k.grid.rows
     };
+    // the stiles of a hoefijzer are of the stock of the binnenboog
+    let divisions = if d.vertical && k.grid.inner_arch_legs && k.grid.columns.len() == 1 { &k.grid.rows } else { divisions };
     let r = if k.layout.is_none() {
         divisions
             .get(d.source_index + 1)

@@ -196,7 +196,9 @@ impl InnerArch {
         let stile = |o: Point, i: Point| {
             let outline = Contour { segments: vec![line(o, i), line(i, [i[0], floor]), line([i[0], floor], [o[0], floor]), line([o[0], floor], o)] };
             let length = floor - o[1].min(i[1]);
-            (outline, line(o, i), line([o[0], floor], [i[0], floor]), length, None)
+            // both faces from left to right, as the ends of a stile are read
+            let (a, b) = if o[0] <= i[0] { (o, i) } else { (i, o) };
+            (outline, line(a, b), line([a[0], floor], [b[0], floor]), length, None)
         };
         let Segment::Arc { from, to, center, radius, start_angle, sweep_angle } = &inn else { return Vec::new() };
         let back = Segment::Arc { from: *to, to: *from, center: *center, radius: *radius, start_angle: start_angle + sweep_angle, sweep_angle: -sweep_angle };
@@ -380,6 +382,7 @@ mod tests {
     use crate::geometry::compute_2d_geometry;
     use crate::kozijn::{Kozijn, ShapeType};
     use crate::production::compute_production_data;
+    use crate::curved_timber::{TenonReceiver, TimberRole};
 
     /// An arched frame of 1200 x 1500 with a rise of 150 (a radius of 1275
     /// about (600, 1275)), three columns and two rows.
@@ -508,7 +511,6 @@ mod tests {
     /// the head, the binnenboog and the sill.
     #[test]
     fn the_binnenboog_is_tenoned_into_the_jambs() {
-        use crate::curved_timber::{TenonReceiver, TimberRole};
         let mut k = frame();
         k.set_inner_arch(Some(150.0)).unwrap();
         let g = compute_2d_geometry(&k);
@@ -560,7 +562,8 @@ mod tests {
         // three pieces: the left stile, the bent head, the right stile
         let pieces: Vec<_> = g.curved_divider_timber.iter().collect();
         assert_eq!(pieces.len(), 3);
-        assert!(pieces.iter().all(|p| !p.vertical && p.source_index == 0 && p.joints_by_drawing));
+        assert!(pieces[0].vertical && pieces[2].vertical && !pieces[1].vertical);
+        assert!(pieces[1].joints_by_drawing && !pieces[0].joints_by_drawing && !pieces[2].joints_by_drawing);
         let (left, head, right) = (pieces[0].outline.bounds(), pieces[1].outline.bounds(), pieces[2].outline.bounds());
         // the stiles stand 120 inside the jambs, on the sill, as wide as the binnenboog
         assert!((left.x - (fw + 120.0)).abs() < 1e-6 && (left.width - w).abs() < 1e-6, "{left:?}");
@@ -575,12 +578,46 @@ mod tests {
         assert!(pieces[0].arc.is_none() && pieces[2].arc.is_none());
         // on the cut list: two straight stiles and a bent head
         let prod = compute_production_data(&k);
-        let cuts: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-TD1")).collect();
-        assert_eq!(cuts.iter().map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TD1.1", "K12-TD1.2", "K12-TD1.3"]);
+        let cuts: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).collect();
+        assert_eq!(cuts.iter().map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TS1.1", "K12-TD1", "K12-TS1.2"]);
         assert!((cuts[0].net_length_mm - left.height).abs() < 1e-6);
         assert!(cuts[1].arc.is_some() && (cuts[1].net_length_mm - arc.outer_length_mm).abs() < 1e-6);
-        // no joint is claimed and none is reported missing
-        assert!(prod.divider_joints.iter().all(|j| !j.piece_id.starts_with("K12-TD1")));
+        // each stile is tenoned up into the bent head and down into the sill
+        for stile in [pieces[0], pieces[2]] {
+            let up = stile.start.tenon.as_ref().unwrap_or_else(|| panic!("a tenon into the head: {:?}", stile.start.tenon_issue));
+            assert!(matches!(up.receiver, TenonReceiver::Divider { vertical: false, source_index: 0, piece_index: 0 }), "{:?}", up.receiver);
+            assert!(up.tip_axis_mm < up.shoulder_center[1] && up.tenon_length_mm >= 12.5);
+            let b = stile.outline.bounds();
+            assert!(up.cross_range_mm[0] >= b.x && up.cross_range_mm[1] <= b.x + b.width);
+            let down = stile.end.tenon.as_ref().unwrap_or_else(|| panic!("a tenon into the sill: {:?}", stile.end.tenon_issue));
+            assert!(matches!(down.receiver, TenonReceiver::Frame { role: TimberRole::Bottom, .. }), "{:?}", down.receiver);
+        }
+        assert!(pieces[1].start.tenon.is_none() && pieces[1].start.tenon_issue.is_none());
+        let joints: Vec<_> = prod.divider_joints.iter().filter(|j| j.piece_id.starts_with("K12-TS1")).collect();
+        assert_eq!(joints.len(), 4);
+        assert!(joints.iter().all(|j| j.tenon.is_some() && j.receiver_piece_id.is_some()));
+        assert_eq!(joints.iter().filter(|j| j.receiver_piece_id.as_deref() == Some("K12-TD1")).count(), 2);
+    }
+
+    /// Under a getoogd head the stiles meet the bent head on a sloping cut;
+    /// the tenon still goes straight up into it.
+    #[test]
+    fn the_stiles_of_a_hoefijzer_under_a_getoogd_head_are_tenoned_too() {
+        let mut k = Kozijn::new("Hoefijzer", "K13", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(300.0);
+        k.add_row(900.0);
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let stiles: Vec<_> = g.curved_divider_timber.iter().filter(|p| p.vertical).collect();
+        assert_eq!(stiles.len(), 2);
+        for stile in stiles {
+            assert!(stile.start.angle_deg > 1.0, "a sloping cut: {}", stile.start.angle_deg);
+            for end in [&stile.start, &stile.end] {
+                assert!(end.tenon.is_some(), "{:?}", end.tenon_issue);
+            }
+        }
+        assert!(crate::validation::validate(&k).iter().all(|e| !matches!(e, crate::validation::ValidationError::DividerJoint { .. })));
     }
 
     #[test]
