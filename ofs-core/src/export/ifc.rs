@@ -528,7 +528,7 @@ fn part_ids(kozijn: &Kozijn) -> Vec<uuid::Uuid> {
 /// Reject shapes that this IFC representation cannot describe faithfully.
 /// Validation runs before the file is created, so a failed export leaves no
 /// plausible-looking but incorrect IFC behind.
-fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
+pub(super) fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     let frame = &kozijn.frame;
     if lod == LodLevel::Lod400 {
         return Err(
@@ -678,7 +678,7 @@ fn add_lod300_body_representation(
     ))
 }
 
-fn outlined(k:&Kozijn)->bool{
+pub(super) fn outlined(k:&Kozijn)->bool{
     super::outline::special(k)||k.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())
 }
 fn add_parts_assembly(

@@ -22,7 +22,7 @@
     exportDxf, exportShapedDxf, exportKozijnstaat, exportWorkshop,
     exportGltf, exportProduction, sendToBlender,
     importDxfProfile, importCatalog,
-    exportLabels, exportIfcWithLod, exportIfcProjectWithLod, exportIfcLibrary, exportIfcPartsProject, exportManufacturerHandoff, restoreOwnIfcProject,
+    exportLabels, exportIfcWithLod, exportIfcProjectWithLod, exportIfcLibrary, exportIfcPartsProject, exportIfcx, exportManufacturerHandoff, restoreOwnIfcProject,
     importIfcFile, compareIfcRoundtrip, compareIfcFiles,
   } from "../../lib/export.js";
   import BlueprintIcon from "./BlueprintIcon.svelte";
@@ -403,6 +403,10 @@
         <button class="ribbon-btn" onclick={exportIfcPartsProject} disabled={!$project?.kozijnen?.length} title={$_("ribbon.partsIfcTitle")}>
           <BlueprintIcon name="ifc.export" size={24} />
           <span>{$_("ribbon.partsIfc")}</span>
+        </button>
+        <button class="ribbon-btn" onclick={exportIfcx} disabled={!$project?.kozijnen?.length} title={$_("ribbon.ifcxTitle")}>
+          <BlueprintIcon name="ifc.export" size={24} />
+          <span>IFCX</span>
         </button>
         <button class="ribbon-btn" onclick={exportManufacturerHandoff} disabled={!$project?.kozijnen?.length} title={$_("ribbon.handoffTitle")}>
           <BlueprintIcon name="file.export" size={24} />

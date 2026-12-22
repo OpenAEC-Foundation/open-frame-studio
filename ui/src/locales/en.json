@@ -1813,6 +1813,7 @@
   "ribbon.ifcRestoreTitle": "Restore an editable base project from your own OFS parts IFC; start in an empty project",
   "ribbon.gcodeTitle": "G-code is not released without a validated manufacturer and machine configuration",
   "ribbon.partsIfcTitle": "Frame assemblies with separate profiles and panes; not yet a production IFC",
+  "ribbon.ifcxTitle": "Project as IFCX (IFC5 in development): frames, cells, glass and saw list on the shared OpenAEC schema",
   "ribbon.handoffTitle": "IFC, JSON and CSV with linked part IDs and indicative lists",
   "ribbon.typeLibTitle": "Reusable IFC4 frame types",
   "ribbon.lod400": "LOD 400 (in development)",

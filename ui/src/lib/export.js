@@ -281,6 +281,22 @@ export async function exportIfcPartsProject(ids=null) {
   toast.success(get(_)("alert.exportSuccess", { values: { type: "IFC onderdelenmodel", path } }));
 }
 
+export async function exportIfcx() {
+  const p = get(project);
+  if (!p?.kozijnen?.length) return;
+  const warning = projectWarnings(p.kozijnen)[0];
+  if (warning) return toast.error(warning);
+  const { save } = await getSaveDialog();
+  const path = await save({
+    filters: [{ name: "IFCX", extensions: ["ifcx"] }],
+    defaultPath: "project.ifcx",
+  });
+  if (!path) return;
+  const schema = await api("export_ifcx", { outputPath: path });
+  if (exportUnavailable(schema)) return;
+  toast.success(get(_)("alert.exportSuccess", { values: { type: `IFCX (schema ${schema})`, path } }));
+}
+
 export async function exportManufacturerHandoff() {
   const p = get(project);
   if (!p?.kozijnen?.length) return;

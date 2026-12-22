@@ -2,7 +2,7 @@
 //! arched specials and the free layout. `scripts/check-ifc-geometry.py` reads
 //! the IFC files with a second, independent program.
 use ofs_core::{
-    export::{dxf, gltf, ifc, pdf},
+    export::{dxf, gltf, ifc, ifcx, pdf},
     kozijn::{Kozijn, OpeningDirection, PanelType, Project, ShapeType::*},
     layout::VakNode,
 };
@@ -64,6 +64,24 @@ fn main() -> Result<(), String> {
     fixed.kozijnen.retain(|k| k.vakken().iter().all(|(_, c)| c.panel_type == PanelType::FixedGlass));
     ifc::generate_ifc_type_library(&fixed, &format!("{dir}/Typebibliotheek.ifc"))?;
     ifc::generate_ifc_parts_project(&project, &format!("{dir}/Onderdelen.ifc"))?;
+    ifcx::generate_ifcx(&project, &format!("{dir}/Onderdelen.ifcx"))?;
+    // the same pair for plain frames, which name their parts in another way
+    let mut plain = Project::new("Rechthoekig", "R01");
+    for (i, orientation) in [0., 90., 33.].into_iter().enumerate() {
+        let mut k = Kozijn::new("Rechthoekig", &format!("R{}", i + 1), 2400., 1500.);
+        k.add_column(1100.);
+        k.add_row(600.);
+        k.placement.x = i as f64 * 4000.;
+        k.placement.z = 850.;
+        k.placement.orientation = orientation;
+        if i == 2 {
+            k.cells[0].panel_type = PanelType::Turn;
+            k.cells[0].opening_direction = Some(OpeningDirection::Left);
+        }
+        plain.kozijnen.push(k);
+    }
+    ifc::generate_ifc_parts_project(&plain, &format!("{dir}/Rechthoekig.ifc"))?;
+    ifcx::generate_ifcx(&plain, &format!("{dir}/Rechthoekig.ifcx"))?;
     ifc::generate_project_ifc_with_lod(
         &project,
         &format!("{dir}/Vormproef.ifc"),

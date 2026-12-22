@@ -1,0 +1,492 @@
+//! IFCX export (the JSON form of IFC5, alpha) on the shared OpenAEC schema.
+//!
+//! The solids and the identities are those of the IFC export: the path of a
+//! frame is the UUID behind its IFC GlobalId, and so is that of its parts.
+//! Local axes as in the IFC: X width, Z up, metres. Attributes keep their mm.
+use std::collections::BTreeSet;
+
+use serde_json::{json, Map, Value};
+use uuid::Uuid;
+
+use super::{ifc, outline};
+use crate::{
+    geometry::{compute_2d_geometry, KozijnGeometry2D},
+    kozijn::{Kozijn, Material, PanelType, Project, ShapeType},
+    production::{compute_production_data, CutListItem, MemberType},
+    profile::ProfileDefinition,
+};
+
+/// The release of the shared schema a file refers to.
+pub const SCHEMA_VERSION: &str = "2026.52.0";
+/// Our own definitions, travelling along: that release does not hold them yet.
+const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
+
+pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
+    let doc = document(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
+    let text = serde_json::to_string(&doc).map_err(|e| e.to_string())?;
+    std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
+}
+
+fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
+    if project.kozijnen.is_empty() {
+        return Err("IFCX-export: het project bevat geen kozijnen".into());
+    }
+    if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
+        return Err("IFCX-export ondersteunt nog geen vliesgevels of kozijncombinaties".into());
+    }
+    let mut nodes = Nodes::default();
+    let id = |name: &str| Uuid::new_v5(&project.id, format!("ifcx:{name}").as_bytes());
+    let (site, building, storey) = (id("site"), id("building"), id("storey"));
+
+    let mut frames = Map::new();
+    for k in &crate::ifc_marks::expand(&project.kozijnen)? {
+        ifc::validate_ifc_export(k, ifc::LodLevel::Lod300).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
+        add_frame(&mut nodes, k, &project.custom_profiles).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
+        child(&mut frames, &k.mark, k.id);
+    }
+
+    let name = &project.project_info.name;
+    let mut attributes = labelled("IfcProject", if name.is_empty() { "Project" } else { name });
+    if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
+        attributes.insert("openaec::frame::declaration".into(), declared);
+    }
+    nodes.add(project.id, one("Bouwlocatie", site), attributes)?;
+    nodes.add(site, one("Gebouw", building), labelled("IfcSite", "Bouwlocatie"))?;
+    nodes.add(building, one("Kozijnen", storey), labelled("IfcBuilding", "Gebouw"))?;
+    nodes.add(storey, frames, labelled("IfcBuildingStorey", "Kozijnen"))?;
+
+    let own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
+    let doc = json!({
+        "header": {
+            "id": format!("urn:uuid:{}", project.id),
+            "ifcxVersion": "ifcx_alpha",
+            "dataVersion": "1.0.0",
+            "author": "Open Frame Studio",
+            "timestamp": timestamp,
+            "openaecSchema": SCHEMA_VERSION,
+        },
+        "imports": [{ "uri": format!(
+            "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v{SCHEMA_VERSION}/openaec.ifcx"
+        ) }],
+        "schemas": own["schemas"],
+        "data": nodes.data,
+    });
+    // A dimension that is no number ends up as null: no file rather than a wrong one.
+    if has_null(&doc["data"]) {
+        return Err("IFCX-export: een maat of waarde is ongeldig".into());
+    }
+    Ok(doc)
+}
+
+#[derive(Default)]
+struct Nodes {
+    data: Vec<Value>,
+    seen: BTreeSet<Uuid>,
+}
+impl Nodes {
+    fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
+        if !self.seen.insert(id) {
+            return Err("IFCX-export: dubbel ID in het project".into());
+        }
+        let mut node = json!({ "path": id.to_string(), "attributes": attributes });
+        if !children.is_empty() {
+            node["children"] = Value::Object(children);
+        }
+        self.data.push(node);
+        Ok(())
+    }
+}
+
+/// Names of children are unique within their parent.
+fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
+    // A slash separates the steps of a path.
+    let name = name.replace('/', "-");
+    let mut key = name.clone();
+    let mut n = 1;
+    while children.contains_key(&key) {
+        n += 1;
+        key = format!("{name} ({n})");
+    }
+    children.insert(key, json!(id.to_string()));
+}
+fn one(name: &str, id: Uuid) -> Map<String, Value> {
+    let mut children = Map::new();
+    child(&mut children, name, id);
+    children
+}
+
+fn labelled(class: &str, label: &str) -> Map<String, Value> {
+    let mut a = Map::new();
+    a.insert("bsi::ifc::class".into(), json!({
+        "code": class,
+        "uri": format!("https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/{class}"),
+    }));
+    a.insert("openaec::label".into(), json!(label));
+    a
+}
+
+fn has_null(v: &Value) -> bool {
+    match v {
+        Value::Null => true,
+        Value::Array(a) => a.iter().any(has_null),
+        Value::Object(o) => o.values().any(has_null),
+        _ => false,
+    }
+}
+
+fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> Result<(), String> {
+    let g = compute_2d_geometry(k);
+    let production = compute_production_data(k);
+    let solids = outline::pieces(k)?;
+    let cuts = cut_of_solids(k, &g, &solids, &production.cut_list);
+    let outlined = ifc::outlined(k);
+    let height = k.frame.outer_height;
+    let vakken: std::collections::HashMap<_, _> = k.vakken().into_iter().collect();
+
+    let mut children = Map::new();
+    let mut in_cell: std::collections::BTreeMap<usize, Map<String, Value>> = Default::default();
+    let (mut pieces, mut member, mut divider) = (vec![], 0, 0);
+    for (i, solid) in solids.iter().enumerate() {
+        let (label, class) = match solid.role {
+            "FrameMember" => ("Kozijnhout", "IfcMember"),
+            "Divider" => ("Tussenhout", "IfcMember"),
+            "Glazing" => ("Ruit", "IfcPlate"),
+            "Panel" => ("Paneel", "IfcPlate"),
+            "Sash" => ("Raamhout", "IfcMember"),
+            "DoorLeaf" => ("Deurhout", "IfcMember"),
+            "GlazingBar" => ("Roede", "IfcMember"),
+            other => (other, "IfcMember"),
+        };
+        // The same identities as in the IFC with parts.
+        let id = if outlined {
+            k.legacy_part_id(10000 + i as u128)
+        } else {
+            match (solid.role, solid.cell) {
+                ("FrameMember", _) => k.frame_part_id(member),
+                ("Divider", _) if divider < g.v_dividers.len() => k.vertical_part_id(divider),
+                ("Divider", _) => k.horizontal_part_id(divider - g.v_dividers.len()),
+                (_, Some(cell)) => k.glass_part_id(cell),
+                _ => return Err("IFCX-export: onbekend onderdeel".into()),
+            }
+        };
+        match solid.role {
+            "FrameMember" => member += 1,
+            "Divider" => divider += 1,
+            _ => {}
+        }
+        // An open side leaves a member without a size.
+        if solid.area() < 1e-6 {
+            continue;
+        }
+        let item = cuts[i].map(|n| &production.cut_list[n]);
+        let label = item.map_or(label, |item| item.piece_id.as_str());
+        let mut a = labelled(class, label);
+        a.insert("usd::usdgeom::mesh".into(), mesh(&[solid], height)?);
+        let glass = solid.role == "Glazing";
+        let (colour, opacity) = match (glass, &k.frame.material) {
+            (true, _) => ([0.7, 0.85, 0.95], 0.3),
+            (_, Material::Wood(_)) => ([0.55, 0.35, 0.2], 1.),
+            _ => ([0.8, 0.8, 0.8], 1.),
+        };
+        a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
+        a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));
+        if let Some(cell) = solid.cell.and_then(|c| vakken.get(&c)).filter(|_| glass) {
+            let z = &cell.glazing;
+            a.insert("openaec::frame::glazing".into(), json!({
+                "glassType": z.glass_type,
+                "thicknessMm": z.thickness_mm,
+                "ugValue": z.ug_value,
+                "spacerType": z.spacer_type,
+                "panes": z.panes.iter()
+                    .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
+                    .collect::<Vec<_>>(),
+            }));
+            a.insert("openaec::material".into(), json!({ "name": "Glas" }));
+        } else if let Some(item) = item {
+            a.insert("openaec::material".into(), json!({ "name": item.material }));
+            a.insert("openaec::frame::piece".into(), piece(item));
+            pieces.push(id.to_string());
+        } else if matches!(solid.role, "FrameMember" | "Divider") {
+            a.insert("openaec::material".into(), json!({ "name": k.frame.material.label_nl() }));
+        }
+        nodes.add(id, Map::new(), a)?;
+        child(solid.cell.map_or(&mut children, |c| in_cell.entry(c).or_default()), label, id);
+    }
+
+    // Ornamental parts: one body of all the layers of its carving.
+    for (number, part) in k.made_trim_parts() {
+        for copy in 0..part.places(k.frame.outer_width).len() {
+            let layers = outline::trim_solids_of(&g, number, copy);
+            if layers.is_empty() {
+                continue;
+            }
+            let mut id = Uuid::from_u128(part.id.as_u128() ^ copy as u128);
+            if nodes.seen.contains(&id) {
+                id = Uuid::new_v5(&k.id, format!("ifcx:trim:{number}:{copy}").as_bytes());
+            }
+            let label = format!("{}-S{number}", k.mark);
+            let mut a = labelled("IfcBuildingElementProxy", &label);
+            a.insert("usd::usdgeom::mesh".into(), mesh(&layers.iter().collect::<Vec<_>>(), height)?);
+            if !part.material.trim().is_empty() {
+                a.insert("openaec::material".into(), json!({ "name": part.material.trim() }));
+            }
+            nodes.add(id, Map::new(), a)?;
+            child(&mut children, &label, id);
+        }
+    }
+
+    // What the saw list holds without a solid of its own: sash members, stops.
+    for (n, item) in production.cut_list.iter().enumerate().filter(|(n, _)| !cuts.contains(&Some(*n))) {
+        let id = Uuid::new_v5(&k.id, format!("ifcx:piece:{n}").as_bytes());
+        let mut a = labelled("IfcMember", &item.piece_id);
+        a.insert("openaec::material".into(), json!({ "name": item.material }));
+        a.insert("openaec::frame::piece".into(), piece(item));
+        nodes.add(id, Map::new(), a)?;
+        child(&mut children, &item.piece_id, id);
+        pieces.push(id.to_string());
+    }
+
+    let mut cells = vec![];
+    for r in &g.cell_rects {
+        let cell = vakken.get(&r.cell_index).ok_or("Onbekend vak")?;
+        let id = Uuid::new_v5(&k.id, format!("ifcx:cell:{}", r.cell_index).as_bytes());
+        let label = format!("Vak {}", r.cell_index + 1);
+        let mut value = json!({
+            "panelType": cell.panel_type,
+            "isEscape": cell.is_escape,
+            "widthMm": round(r.rect.width),
+            "heightMm": round(r.rect.height),
+        });
+        if let Some(direction) = &cell.opening_direction {
+            value["openingDirection"] = json!(direction);
+        }
+        let mut a = Map::new();
+        a.insert("openaec::label".into(), json!(label));
+        a.insert("openaec::frame::cell".into(), value);
+        nodes.add(id, in_cell.remove(&r.cell_index).unwrap_or_default(), a)?;
+        child(&mut children, &label, id);
+        cells.push(id.to_string());
+    }
+
+    let f = &k.frame;
+    let mut value = json!({
+        "mark": k.mark,
+        "interior": k.interior,
+        "outerWidthMm": f.outer_width,
+        "outerHeightMm": f.outer_height,
+        "frameWidthMm": f.frame_width,
+        "frameDepthMm": f.frame_depth,
+        "shape": f.shape.shape_type,
+        "cells": cells,
+        "pieces": pieces,
+    });
+    for (key, colour) in [("colorInside", &f.color_inside), ("colorOutside", &f.color_outside)] {
+        if !colour.is_empty() {
+            value[key] = json!(colour);
+        }
+    }
+    if f.shape.shape_type != ShapeType::Rectangular {
+        if let (ShapeType::Arched | ShapeType::ArchedTrapezoid, Some(h)) = (f.shape.shape_type, f.shape.arch_height) {
+            value["archHeightMm"] = json!(h);
+        }
+        // From the bottom left corner, Y up.
+        let ring = outline::parts(k)?.into_iter().next().ok_or("Geen buitencontour")?.path;
+        value["outlineMm"] = json!(ring.iter().map(|[x, y]| [round(*x), round(height - y)]).collect::<Vec<_>>());
+    }
+    let door = vakken.values().any(|c| c.panel_type == PanelType::Door);
+    let mut a = labelled(if door { "IfcDoor" } else { "IfcWindow" }, if k.name.is_empty() { &k.mark } else { &k.name });
+    a.insert("bsi::ifc::prop::IsExternal".into(), json!(!k.interior));
+    a.insert("bsi::ifc::prop::TypeName".into(), json!(k.mark));
+    a.insert("bsi::ifc::prop::Height".into(), json!(height / 1000.));
+    a.insert("openaec::frame::frame".into(), value);
+    let u = crate::thermal::calculate_uw(k, profiles);
+    a.insert("openaec::frame::thermal".into(), json!({
+        "uwValue": u.uw_value, "ufValue": u.uf_value, "ugValue": u.ug_value, "psiValue": u.psi_value,
+        "areaTotalM2": u.area_total_m2, "areaGlassM2": u.area_glass_m2, "areaFrameM2": u.area_frame_m2,
+        "glassPerimeterM": u.glass_perimeter_m, "notes": u.notes,
+    }));
+    let (sin, cos) = k.placement.orientation.to_radians().sin_cos();
+    a.insert("usd::xformop".into(), json!({ "transform": [
+        [cos, sin, 0., 0.], [-sin, cos, 0., 0.], [0., 0., 1., 0.],
+        [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
+    ] }));
+    nodes.add(k.id, children, a)
+}
+
+/// Which line of the saw list each solid is, as far as that is certain.
+fn cut_of_solids(k: &Kozijn, g: &KozijnGeometry2D, solids: &[outline::Part], list: &[CutListItem]) -> Vec<Option<usize>> {
+    let mut cuts: Vec<Option<usize>> = solids.iter().map(|s| s.cut).collect();
+    if cuts.iter().any(Option::is_some) || g.curved_frame.is_some() {
+        return cuts;
+    }
+    let lines = |kind| list.iter().enumerate().filter(move |(_, i)| i.member_type == kind).map(|(n, _)| n).collect::<Vec<_>>();
+    let of = |role| solids.iter().enumerate().filter(move |(_, s)| s.role == role).map(|(n, _)| n).collect::<Vec<_>>();
+    let members = of("FrameMember");
+    if members.len() == 4 {
+        let kinds = [MemberType::FrameTop, MemberType::FrameBottom, MemberType::FrameLeft, MemberType::FrameRight];
+        for (solid, kind) in members.into_iter().zip(kinds) {
+            if let ([line], true) = (lines(kind).as_slice(), solids[solid].area() > 1e-6) {
+                cuts[solid] = Some(*line);
+            }
+        }
+    }
+    let dividers = of("Divider");
+    let (v, h) = (lines(MemberType::DividerV), lines(MemberType::DividerH));
+    if dividers.len() == v.len() + h.len() && v.len() == g.v_dividers.len() {
+        for (n, (solid, line)) in dividers.into_iter().zip(v.iter().chain(&h)).enumerate() {
+            // In a free layout the picture may stop where the timber runs on.
+            let span = |axis: usize| {
+                let along = solids[solid].path.iter().map(|p| p[axis]);
+                along.clone().fold(f64::MIN, f64::max) - along.fold(f64::MAX, f64::min)
+            };
+            let length = span(if n < v.len() { 1 } else { 0 });
+            if k.layout.is_none() || (length - list[*line].net_length_mm).abs() < 0.5 {
+                cuts[solid] = Some(*line);
+            }
+        }
+    }
+    cuts
+}
+
+fn piece(item: &CutListItem) -> Value {
+    let mut v = json!({
+        "pieceId": item.piece_id,
+        "memberType": item.member_type,
+        "profileName": item.profile_name,
+        "netLengthMm": round(item.net_length_mm),
+        "miterLeftDeg": item.miter_left_deg,
+        "miterRightDeg": item.miter_right_deg,
+        "quantity": item.quantity,
+    });
+    // Zero: this blank is not dimensioned yet.
+    if item.gross_length_mm != 0. {
+        v["grossLengthMm"] = json!(round(item.gross_length_mm));
+    }
+    v
+}
+
+fn declaration(d: &crate::dop::Declaration) -> Option<Value> {
+    if d.manufacturer.trim().is_empty() {
+        return None;
+    }
+    let mut v = json!({ "manufacturer": d.manufacturer });
+    for (key, text) in [
+        ("notifiedBody", &d.notified_body), ("report", &d.report), ("water", &d.water), ("wind", &d.wind),
+        ("air", &d.air), ("sound", &d.sound), ("burglar", &d.burglar), ("impact", &d.impact),
+    ] {
+        if !text.trim().is_empty() {
+            v[key] = json!(text);
+        }
+    }
+    for (key, size) in [("maxWidthMm", d.max_width_mm), ("maxHeightMm", d.max_height_mm)] {
+        if size > 0. {
+            v[key] = json!(size);
+        }
+    }
+    Some(v)
+}
+
+fn round(v: f64) -> f64 {
+    (v * 1000.).round() / 1000.
+}
+
+fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
+    let (mut points, mut faces) = (vec![], vec![]);
+    for solid in solids {
+        let (corners, triangles) = solid.mesh(height)?;
+        let base = points.len() as u32;
+        // The IFC counts the depth from the face against Y.
+        points.extend(corners.iter().map(|[x, y, z]| [x, &-z, y].map(|v| (v * 1000.).round() / 1e6 + 0.)));
+        faces.extend(triangles.iter().map(|i| i + base));
+    }
+    Ok(json!({ "points": points, "faceVertexIndices": faces }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kozijn::OpeningDirection;
+
+    fn project() -> Project {
+        let mut p = Project::new("Proef", "P1");
+        let mut k = Kozijn::new("Voorkamer", "K/1", 2400., 1500.);
+        k.add_column(1100.);
+        k.placement.orientation = 30.;
+        p.kozijnen.push(k);
+        let mut k = Kozijn::new("Boog", "K2", 1200., 1800.);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(300.);
+        p.kozijnen.push(k);
+        let mut k = Kozijn::new("Draairaam", "K3", 900., 1200.);
+        k.cells[0].panel_type = PanelType::Turn;
+        k.cells[0].opening_direction = Some(OpeningDirection::Left);
+        p.kozijnen.push(k);
+        p
+    }
+
+    fn valid(desc: &Value, v: &Value, at: &str) {
+        let ok = match desc["dataType"].as_str().unwrap() {
+            "Real" => v.is_number(),
+            "Integer" => v.is_u64(),
+            "Boolean" => v.is_boolean(),
+            "Enum" => desc["enumRestrictions"]["options"].as_array().unwrap().contains(v),
+            "Object" => {
+                let known = desc["objectRestrictions"]["values"].as_object().unwrap();
+                for (key, d) in known {
+                    match v.get(key) {
+                        Some(v) => valid(d, v, &format!("{at}.{key}")),
+                        None => assert!(d["optional"] == true, "{at}.{key} ontbreekt"),
+                    }
+                }
+                v.as_object().unwrap().keys().all(|key| known.contains_key(key))
+            }
+            "Array" => {
+                v.as_array().unwrap().iter().for_each(|v| valid(&desc["arrayRestrictions"]["value"], v, at));
+                true
+            }
+            _ => v.is_string(),
+        };
+        assert!(ok, "{at}: {v}");
+    }
+
+    #[test]
+    fn the_file_is_one_tree_that_follows_our_schema() {
+        let p = project();
+        let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
+        assert_eq!(doc["header"]["openaecSchema"], SCHEMA_VERSION);
+        let data = doc["data"].as_array().unwrap();
+        let paths: BTreeSet<_> = data.iter().map(|n| n["path"].as_str().unwrap()).collect();
+        assert_eq!(paths.len(), data.len());
+        let mut parents = std::collections::HashMap::new();
+        for node in data {
+            for (name, c) in node["children"].as_object().into_iter().flatten() {
+                assert!(!name.contains('/') && paths.contains(c.as_str().unwrap()), "{name}");
+                *parents.entry(c.as_str().unwrap()).or_insert(0) += 1;
+            }
+            for (key, v) in node["attributes"].as_object().unwrap() {
+                if key.starts_with("openaec::frame::") {
+                    valid(&doc["schemas"][key]["value"], v, key);
+                }
+            }
+        }
+        // everything hangs on the project, once
+        assert!(paths.iter().all(|n| parents.get(n).copied().unwrap_or(0) == usize::from(*n != p.id.to_string())));
+        for k in &p.kozijnen {
+            assert!(paths.contains(k.id.to_string().as_str()));
+            for item in compute_production_data(k).cut_list {
+                let found = data.iter().filter(|n| n["attributes"]["openaec::frame::piece"]["pieceId"] == json!(item.piece_id));
+                assert_eq!(found.count(), 1, "{}", item.piece_id);
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_is_written_that_the_file_cannot_hold() {
+        let mut p = project();
+        p.kozijnen.clear();
+        assert!(document(&p, "").unwrap_err().contains("geen kozijnen"));
+        let mut p = project();
+        p.kozijnen[0].cells[0].glazing.ug_value = f64::NAN;
+        assert!(document(&p, "").unwrap_err().contains("ongeldig"));
+    }
+}

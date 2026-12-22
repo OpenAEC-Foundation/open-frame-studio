@@ -19,6 +19,56 @@ pub struct Part {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut: Option<usize>,
 }
+impl Part {
+    pub fn area(&self) -> f64 {
+        area(&self.path).abs()
+    }
+
+    /// Triangles of the solid, facing outward. X to the right and Y up from
+    /// the bottom left corner of the frame, Z the depth from the face, in mm.
+    pub fn mesh(&self, height: f64) -> Result<(Vec<[f64; 3]>, Vec<u32>), String> {
+        let (mut points, mut holes): (Path, Vec<usize>) = (vec![], vec![]);
+        for (i, path) in std::iter::once(&self.path).chain(&self.holes).enumerate() {
+            if path.is_empty() {
+                continue;
+            }
+            if i > 0 {
+                holes.push(points.len())
+            }
+            let mut ring: Path = path.iter().map(|[x, y]| [*x, height - y]).collect();
+            if (area(&ring) < 0.) != (i > 0) {
+                ring.reverse()
+            }
+            points.extend(ring);
+        }
+        let faces = earcutr::earcut(&points.iter().flatten().copied().collect::<Vec<_>>(), &holes, 2)
+            .map_err(|_| "Contour kon niet worden verdeeld")?;
+        if faces.is_empty() {
+            return Err("Lege profielcontour".into());
+        }
+        let n = points.len() as u32;
+        let mut indices = vec![];
+        for face in faces.chunks_exact(3) {
+            let (a, b, c) = (face[0] as u32, face[1] as u32, face[2] as u32);
+            indices.extend([c, b, a, a + n, b + n, c + n]);
+        }
+        let starts: Vec<usize> = std::iter::once(0).chain(holes).chain([points.len()]).collect();
+        for w in starts.windows(2) {
+            for j in w[0]..w[1] {
+                let (a, b) = (j as u32, if j + 1 == w[1] { w[0] } else { j + 1 } as u32);
+                indices.extend([a, b, b + n, a, b + n, a + n]);
+            }
+        }
+        let solid = [self.offset, self.offset + self.depth]
+            .iter()
+            .flat_map(|z| points.iter().map(move |&[x, y]| [x, y, *z]))
+            .collect();
+        Ok((solid, indices))
+    }
+}
+fn area(ring: &[[f64; 2]]) -> f64 {
+    ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - a[1] * b[0]).sum::<f64>() / 2.
+}
 fn rect(r: &Rect2D) -> Path {
     let (x, y, w, h) = (r.x, r.y, r.width, r.height);
     vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
@@ -114,16 +164,23 @@ pub fn ornament_shapes(o: &crate::kozijn::FrameOrnament) -> Vec<crate::carved_pa
 
 /// The ornamental parts as solids on the face of the frame, layer by layer.
 pub fn trim_solids(k: &Kozijn) -> Vec<Part> {
+    trim_layers(compute_2d_geometry(k).carved_parts.iter())
+}
+fn trim_layers<'a>(parts: impl Iterator<Item = &'a crate::carved_parts::CarvedPart>) -> Vec<Part> {
     let mut out = vec![];
-    for part in compute_2d_geometry(k).carved_parts {
-        for layer in part.layers {
-            for mut shape in layer.shapes {
-                let path = shape.remove(0);
-                out.push(Part { cell: None, cut: None, role: "TrimPart", path, holes: shape, depth: layer.to_mm - layer.from_mm, offset: -layer.to_mm });
+    for part in parts {
+        for layer in &part.layers {
+            for shape in &layer.shapes {
+                out.push(Part { cell: None, cut: None, role: "TrimPart", path: shape[0].clone(), holes: shape[1..].to_vec(), depth: layer.to_mm - layer.from_mm, offset: -layer.to_mm });
             }
         }
     }
     out
+}
+
+/// The layers of one ornamental part, in one of its places.
+pub fn trim_solids_of(g: &crate::geometry::KozijnGeometry2D, number: usize, copy: usize) -> Vec<Part> {
+    trim_layers(g.carved_parts.iter().filter(|m| m.number == number && m.copy == copy))
 }
 
 /// The solids with the frame in one ring, for a model of the whole.

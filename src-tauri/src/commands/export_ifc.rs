@@ -79,6 +79,14 @@ pub async fn export_ifc_parts_project(
     Ok(output_path)
 }
 
+/// The project as IFCX. Returns the version of the shared schema in the file.
+#[tauri::command]
+pub async fn export_ifcx(state: State<'_, AppState>, output_path: String) -> Result<String, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    ofs_core::export::ifcx::generate_ifcx(&project, &output_path)?;
+    Ok(ofs_core::export::ifcx::SCHEMA_VERSION.into())
+}
+
 #[tauri::command]
 pub async fn export_manufacturer_handoff(
     state: State<'_, AppState>,

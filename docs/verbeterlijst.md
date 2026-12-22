@@ -4,6 +4,15 @@ Bijgewerkt op 22 december 2026, bij de release van 2026.52.3. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Op main, na release 2026.52.3
+
+- **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.0:
+  kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
+  dezelfde ID's als in de onderdelen-IFC. Het bestand legt de schemaversie vast in de header en de import.
+  `scripts/check-ifc-geometry.py` vergelijkt elk lichaam met de IFC van dezelfde naam.
+  Nog niet: IFCX inlezen, de schemaversie in het openvenster, vliesgevels, kozijncombinaties, beslag,
+  houtverbindingen en de gevelaansluiting; ook niet in de webversie, net als de andere bestandsexports.
+
 ## In de release na 2026.52.0
 
 Sierkozijnen ([#17](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/17)):

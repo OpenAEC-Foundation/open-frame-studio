@@ -1,0 +1,336 @@
+{
+  "header": {
+    "id": "urn:openaec:schema:open-frame-studio",
+    "ifcxVersion": "ifcx_alpha",
+    "dataVersion": "0.1.0-draft.1",
+    "author": "OpenAEC Foundation",
+    "timestamp": "2026-12-22T00:00:00Z"
+  },
+  "imports": [],
+  "schemas": {
+    "openaec::frame::cell": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "panelType": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "fixed_glass",
+                  "turn_tilt",
+                  "turn",
+                  "tilt",
+                  "sliding",
+                  "door",
+                  "panel",
+                  "ventilation",
+                  "top_hung",
+                  "bottom_hung",
+                  "lift_slide",
+                  "pivot"
+                ]
+              }
+            },
+            "openingDirection": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "left",
+                  "right",
+                  "inward",
+                  "outward"
+                ]
+              },
+              "optional": true
+            },
+            "isEscape": {
+              "dataType": "Boolean",
+              "optional": true
+            },
+            "widthMm": {
+              "dataType": "Real"
+            },
+            "heightMm": {
+              "dataType": "Real"
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::declaration": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "manufacturer": {
+              "dataType": "String"
+            },
+            "notifiedBody": {
+              "dataType": "String",
+              "optional": true
+            },
+            "report": {
+              "dataType": "String",
+              "optional": true
+            },
+            "water": {
+              "dataType": "String",
+              "optional": true
+            },
+            "wind": {
+              "dataType": "String",
+              "optional": true
+            },
+            "air": {
+              "dataType": "String",
+              "optional": true
+            },
+            "sound": {
+              "dataType": "String",
+              "optional": true
+            },
+            "burglar": {
+              "dataType": "String",
+              "optional": true
+            },
+            "impact": {
+              "dataType": "String",
+              "optional": true
+            },
+            "maxWidthMm": {
+              "dataType": "Real",
+              "optional": true
+            },
+            "maxHeightMm": {
+              "dataType": "Real",
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::frame": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "mark": {
+              "dataType": "String"
+            },
+            "interior": {
+              "dataType": "Boolean"
+            },
+            "outerWidthMm": {
+              "dataType": "Real"
+            },
+            "outerHeightMm": {
+              "dataType": "Real"
+            },
+            "frameWidthMm": {
+              "dataType": "Real"
+            },
+            "frameDepthMm": {
+              "dataType": "Real"
+            },
+            "shape": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "rectangular",
+                  "arched",
+                  "round",
+                  "elliptical",
+                  "trapezoid",
+                  "arched_trapezoid",
+                  "triangle",
+                  "polygon"
+                ]
+              }
+            },
+            "archHeightMm": {
+              "dataType": "Real",
+              "optional": true
+            },
+            "outlineMm": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Array",
+                  "arrayRestrictions": {
+                    "value": {
+                      "dataType": "Real"
+                    }
+                  }
+                }
+              },
+              "optional": true
+            },
+            "colorInside": {
+              "dataType": "String",
+              "optional": true
+            },
+            "colorOutside": {
+              "dataType": "String",
+              "optional": true
+            },
+            "cells": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Reference"
+                }
+              },
+              "optional": true
+            },
+            "pieces": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Reference"
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::glazing": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "glassType": {
+              "dataType": "String"
+            },
+            "thicknessMm": {
+              "dataType": "Real"
+            },
+            "ugValue": {
+              "dataType": "Real",
+              "optional": true
+            },
+            "spacerType": {
+              "dataType": "String",
+              "optional": true
+            },
+            "panes": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "thicknessMm": {
+                        "dataType": "Real"
+                      },
+                      "paneType": {
+                        "dataType": "String"
+                      }
+                    }
+                  }
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::piece": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "pieceId": {
+              "dataType": "String"
+            },
+            "memberType": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "perimeter_stop",
+                  "frame_arc",
+                  "frame_top",
+                  "frame_bottom",
+                  "frame_left",
+                  "frame_right",
+                  "divider_h",
+                  "divider_v",
+                  "sash_arc",
+                  "sash_top",
+                  "sash_bottom",
+                  "sash_left",
+                  "sash_right"
+                ]
+              }
+            },
+            "profileName": {
+              "dataType": "String"
+            },
+            "netLengthMm": {
+              "dataType": "Real"
+            },
+            "grossLengthMm": {
+              "dataType": "Real",
+              "optional": true
+            },
+            "miterLeftDeg": {
+              "dataType": "Real"
+            },
+            "miterRightDeg": {
+              "dataType": "Real"
+            },
+            "quantity": {
+              "dataType": "Integer"
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::thermal": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "uwValue": {
+              "dataType": "Real"
+            },
+            "ufValue": {
+              "dataType": "Real"
+            },
+            "ugValue": {
+              "dataType": "Real"
+            },
+            "psiValue": {
+              "dataType": "Real"
+            },
+            "areaTotalM2": {
+              "dataType": "Real"
+            },
+            "areaGlassM2": {
+              "dataType": "Real"
+            },
+            "areaFrameM2": {
+              "dataType": "Real"
+            },
+            "glassPerimeterM": {
+              "dataType": "Real"
+            },
+            "notes": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "String"
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "data": []
+}

@@ -113,6 +113,7 @@ fn main() {
             commands::export_ifc::return_ifc_model,
             commands::export_ifc::export_ifc_library,
             commands::export_ifc::export_ifc_parts_project,
+            commands::export_ifc::export_ifcx,
             commands::export_ifc::export_manufacturer_handoff,
             commands::export_dxf::export_dxf,
             commands::export_dxf::export_shaped_dxf,
