@@ -180,6 +180,136 @@
               },
               "optional": true
             },
+            "shapeParameters": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "leftAngleDeg": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "rightAngleDeg": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "ellipseRxMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "ellipseRyMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "apexOffsetMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
+            "division": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "columns": {
+                    "dataType": "Array",
+                    "arrayRestrictions": {
+                      "value": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "sizeMm": {
+                              "dataType": "Real"
+                            },
+                            "dividerWidthMm": {
+                              "dataType": "Real",
+                              "optional": true
+                            },
+                            "dividerDepthMm": {
+                              "dataType": "Real",
+                              "optional": true
+                            },
+                            "path": {
+                              "dataType": "Array",
+                              "arrayRestrictions": {
+                                "value": {
+                                  "dataType": "Array",
+                                  "arrayRestrictions": {
+                                    "value": {
+                                      "dataType": "Real"
+                                    }
+                                  }
+                                }
+                              },
+                              "optional": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "rows": {
+                    "dataType": "Array",
+                    "arrayRestrictions": {
+                      "value": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "sizeMm": {
+                              "dataType": "Real"
+                            },
+                            "dividerWidthMm": {
+                              "dataType": "Real",
+                              "optional": true
+                            },
+                            "dividerDepthMm": {
+                              "dataType": "Real",
+                              "optional": true
+                            },
+                            "path": {
+                              "dataType": "Array",
+                              "arrayRestrictions": {
+                                "value": {
+                                  "dataType": "Array",
+                                  "arrayRestrictions": {
+                                    "value": {
+                                      "dataType": "Real"
+                                    }
+                                  }
+                                }
+                              },
+                              "optional": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "rowsFromDay": {
+                    "dataType": "Boolean",
+                    "optional": true
+                  },
+                  "innerArchOffsetMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "innerArchLegs": {
+                    "dataType": "Boolean",
+                    "optional": true
+                  },
+                  "subArches": {
+                    "dataType": "Boolean",
+                    "optional": true
+                  },
+                  "whiplashMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
             "colorInside": {
               "dataType": "String",
               "optional": true

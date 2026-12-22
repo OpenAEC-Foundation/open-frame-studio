@@ -35,6 +35,10 @@ pub struct Measure {
     pub panels: Vec<String>,
     pub signature: String,
     pub note: String,
+    /// None: a rectangle.
+    pub shape: Option<crate::kozijn::FrameShape>,
+    /// The whole grid, instead of `columns` and `rows`.
+    pub grid: Option<crate::kozijn::Grid>,
 }
 pub fn instances(k: &Kozijn) -> Result<Vec<Instance>, String> {
     let Some(raw) = k.studio.get("ifcInstances") else {
@@ -122,6 +126,9 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
             k.frame.frame_depth = m.depth.round()
         }
     }
+    if let Some(shape) = &m.shape {
+        k.frame.shape = shape.clone();
+    }
     if m.rows.len() > 20 || m.columns.len() > 20 {
         return Err("Te veel vakken".into());
     }
@@ -132,6 +139,20 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     }
     if k.cells.len() != (m.rows.len() + 1) * (m.columns.len() + 1) {
         return Err(format!("{}: controleer vakmaten", c.tag));
+    }
+    if let Some(grid) = &m.grid {
+        let count = grid.columns.len() * grid.rows.len();
+        if !(1..=441).contains(&count) || grid.columns.iter().chain(&grid.rows).any(|d| !(d.size.is_finite() && d.size > 0.)) {
+            return Err(format!("{}: controleer vakmaten", c.tag));
+        }
+        let first = k.cells[0].clone();
+        k.grid = grid.clone();
+        for lane in [&mut k.grid.columns, &mut k.grid.rows] {
+            for d in lane.iter_mut().skip(1) {
+                d.divider_profile = Some(k.frame.profile.clone());
+            }
+        }
+        k.cells = vec![first; count];
     }
     if !m.column_widths.is_empty() {
         if m.column_widths.len()!=m.columns.len() {

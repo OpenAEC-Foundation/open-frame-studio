@@ -1,5 +1,6 @@
 // Frames for what the IFCX reader (ofs-core/src/import/ifcx.rs) found. All in mm.
 import { cellsOf } from "./ifcxCells.js";
+import { insetShape } from "./ifcxShape.js";
 
 const DEPTH = 114;
 
@@ -12,16 +13,20 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
   const g = fit.opening ? gap : 0;
   const depth = fit.opening || !(fit.depth >= 30 && fit.depth <= 500) ? DEPTH : fit.depth;
   const cells = fit.opening ? { columns: [], columnWidths: [], rows: [], panels: [], codes: [], note: "" } : cellsOf(fit, host);
+  const { shape = null, width, height, x, z } = insetShape(fit, g);
+  // a parapet is a shape that the cells tell
+  const strange = fit.shapeKnown === false && !JSON.stringify(cells.layout ?? null).includes('"buiten"');
   return {
     ...cells,
-    width: fit.width - 2 * g,
-    height: fit.height - 2 * g,
+    shape,
+    width,
+    height,
     depth,
     // from the lower left corner on the outside, along the wall, inwards and up
-    offset: [g, depth + (fit.opening ? reveal : 0), g],
+    offset: [x, depth + (fit.opening ? reveal : 0), z],
     // equal frames become one mark with several places
-    signature: "ifcx" + (cells.layout ? JSON.stringify(cells.layout) : ""),
-    note: [fit.note, cells.note].filter(Boolean).join(" · "),
+    signature: "ifcx" + (cells.layout || cells.grid || shape ? JSON.stringify([cells.layout, cells.grid, shape]) : ""),
+    note: [fit.note, strange && "Vorm niet herkend: rechthoekig ingelezen", cells.note].filter(Boolean).join(" · "),
   };
 }
 

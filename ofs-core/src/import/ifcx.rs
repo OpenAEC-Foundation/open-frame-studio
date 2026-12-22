@@ -15,7 +15,7 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::ifc_import::IfcCandidate;
-use crate::kozijn::Placement;
+use crate::kozijn::{FrameShape, Grid, GridDivision, Placement, ShapeType};
 
 type P3 = [f64; 3];
 type M4 = [[f64; 4]; 4];
@@ -50,8 +50,13 @@ pub struct Fit {
     pub note: String,
     /// What the element consists of, to find its cells.
     pub parts: Vec<Component>,
-    /// The number of cells the file itself names; 0 when it names none.
-    pub cells: usize,
+    /// The cells the file itself names, in their order; empty when it names none.
+    pub cells: Vec<Cell>,
+    /// None for a rectangle, or when `shape_known` says it is something else.
+    pub shape: Option<FrameShape>,
+    pub shape_known: bool,
+    /// The grid, where the file gives it.
+    pub grid: Option<Grid>,
     /// The width of the frame timber, where the file gives it.
     pub face: Option<f64>,
 }
@@ -129,7 +134,7 @@ struct Element {
     points: Vec<P3>,
     idx: Vec<u32>,
     bodies: Vec<Body>,
-    cells: usize,
+    cells: Vec<Cell>,
 }
 
 /// One mesh of an element: where its triangles start, and what it is.
@@ -223,7 +228,7 @@ impl Model {
                 points: vec![],
                 idx: vec![],
                 bodies: vec![],
-                cells: 0,
+                cells: vec![],
             });
             Some(out.len() - 1)
         } else {
@@ -232,14 +237,15 @@ impl Model {
         let mut cell = above.cell.clone();
         if let (Some(owner), Some(c)) = (owner.filter(|_| inside_frame), self.attr(path, "openaec::frame::cell")) {
             let text = |key: &str| c[key].as_str().unwrap_or_default().to_string();
-            cell = Some(Cell {
-                index: out[owner].cells,
+            let found = Cell {
+                index: out[owner].cells.len(),
                 panel_type: text("panelType"),
                 opening_direction: text("openingDirection"),
                 hinge_side: text("hingeSide"),
                 is_double: c["isDouble"] == true,
-            });
-            out[owner].cells += 1;
+            };
+            out[owner].cells.push(found.clone());
+            cell = Some(found);
         }
         // of a part within the frame, or of the one it is a shape of
         let part = if inside_frame && !class.is_empty() { class.clone() } else { above.class.clone() };
@@ -443,11 +449,12 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         let fine = |v: f64| (v * 1e5).round() / 100. + 0.;
         let (x, y) = at.world(at.lo[0], at.lo[1]);
         let parts = if opening { vec![] } else { components(e, &at) };
-        let mut note = note;
         let own = model.attr(&e.path, "openaec::frame::frame");
-        if own.is_some_and(|f| f["shape"].as_str().is_some_and(|s| s != "rectangular")) {
-            note = [note.as_str(), "De vorm is niet overgenomen: rechthoekig ingelezen"].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
-        }
+        let (shape, shape_known) = match own {
+            Some(f) => own_shape(f),
+            None => seen_shape(e, &at),
+        };
+        let grid = own.and_then(|f| own_grid(&f["division"], e.cells.len()));
         let (width, height) = (mm(at.hi[0] - at.lo[0]), mm(at.hi[2] - at.lo[2]));
         let depth = Some(mm(at.hi[1] - at.lo[1])).filter(|d| *d > 0.);
         let external = |path: &str| model.attr(path, "bsi::ifc::prop::IsExternal").and_then(Value::as_bool);
@@ -478,7 +485,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             }),
             layers: host.map(|h| model.layers(&h.path)).unwrap_or_default(),
         });
-        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
+        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
     }
     if unsized_openings > 0 {
         out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of vorm in het bestand zijn overgeslagen."));
@@ -487,6 +494,212 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         out.notes.push(format!("{unsized_frames} raam of deur zonder maat of plaats in het bestand is overgeslagen."));
     }
     paths
+}
+
+/// The shape `openaec::frame::frame` gives, and whether it could be read.
+fn own_shape(f: &Value) -> (Option<FrameShape>, bool) {
+    let Ok(shape_type) = serde_json::from_value::<ShapeType>(f["shape"].clone()) else { return (None, f["shape"].is_null()) };
+    if shape_type == ShapeType::Rectangular {
+        return (None, true);
+    }
+    let given = |key: &str| f["shapeParameters"][key].as_f64();
+    let mut shape = FrameShape {
+        shape_type,
+        arch_height: f["archHeightMm"].as_f64(),
+        left_angle: given("leftAngleDeg"),
+        right_angle: given("rightAngleDeg"),
+        ellipse_rx: given("ellipseRxMm"),
+        ellipse_ry: given("ellipseRyMm"),
+        apex_offset: given("apexOffsetMm"),
+        ..Default::default()
+    };
+    if shape_type == ShapeType::Polygon {
+        let height = f["outerHeightMm"].as_f64().unwrap_or(0.);
+        let points: Option<Vec<[f64; 2]>> = f["outlineMm"].as_array()
+            .and_then(|a| a.iter().map(|p| Some([p[0].as_f64()?, height - p[1].as_f64()?])).collect());
+        match points.filter(|p| (3..=200).contains(&p.len())) {
+            Some(points) => shape.polygon_points = Some(points),
+            None => return (None, false),
+        }
+    }
+    (Some(shape), true)
+}
+
+fn own_grid(v: &Value, cells: usize) -> Option<Grid> {
+    let list = |key: &str| -> Option<Vec<GridDivision>> {
+        let parts = v[key].as_array().filter(|a| (1..=21).contains(&a.len()))?;
+        parts.iter().map(|p| {
+            let size = |key: &str| p[key].as_f64().filter(|s| *s > 0. && *s <= 12000.);
+            let path = p["path"].as_array().into_iter().flatten().map(|q| Some([q[0].as_f64()?, q[1].as_f64()?])).collect::<Option<Vec<_>>>()?;
+            Some(GridDivision { size: size("sizeMm")?, divider_profile: None, divider_width: size("dividerWidthMm"), divider_depth: size("dividerDepthMm"), path })
+        }).collect()
+    };
+    let on = |key: &str| v[key] == true;
+    let grid = Grid {
+        columns: list("columns")?,
+        rows: list("rows")?,
+        rows_from_day: on("rowsFromDay"),
+        inner_arch_offset: v["innerArchOffsetMm"].as_f64(),
+        inner_arch_legs: on("innerArchLegs"),
+        sub_arches: on("subArches"),
+        whiplash: v["whiplashMm"].as_f64(),
+    };
+    (grid.columns.len() * grid.rows.len() == cells).then_some(grid)
+}
+
+/// The shape of a hole or frame from its silhouette, and whether that is certain.
+/// Elevation in mm from the upper left corner, y down.
+fn seen_shape(e: &Element, at: &Box3) -> (Option<FrameShape>, bool) {
+    let (w, h) = ((at.hi[0] - at.lo[0]) * 1000., (at.hi[2] - at.lo[2]) * 1000.);
+    let (s, c) = at.angle.sin_cos();
+    let flat: Vec<[f64; 2]> = e.points.iter()
+        .map(|[x, y, z]| [(c * x + s * y - at.lo[0]) * 1000., (at.hi[2] - z) * 1000.]).collect();
+    let used: Vec<[f64; 2]> = e.idx.iter().map(|i| flat[*i as usize]).collect();
+    let mut ring = hull(used);
+    // the volume of a hole may stick out of the wall
+    for (axis, end, sign) in [(0, 0., 1.), (0, w, -1.), (1, 0., 1.), (1, h, -1.)] {
+        ring = cut(&ring, axis, end, sign);
+    }
+    let ring = corners(&ring);
+    let far = |p: [f64; 2]| ring.iter().map(|q| (p[0] - q[0]).hypot(p[1] - q[1])).fold(f64::MAX, f64::min) > 5.;
+    if ring.len() < 3 || ![[0., 0.], [w, 0.], [w, h], [0., h]].into_iter().any(far) {
+        return (None, true);
+    }
+    // A slanted side that no edge of the shape follows is only a gap, as with a
+    // side light on a parapet.
+    let sides = || ring.iter().zip(ring.iter().cycle().skip(1));
+    if sides().any(|(a, b)| (a[0] - b[0]).abs() > 5. && (a[1] - b[1]).abs() > 5. && !followed(*a, *b, &flat, &e.idx)) {
+        return (None, false);
+    }
+    let shape = |shape_type| Some(FrameShape { shape_type, ..Default::default() });
+    let round = |x: f64, y: f64| ((x - w / 2.) / (w / 2.)).hypot((y - h / 2.) / (h / 2.));
+    if ring.len() >= 12 && ring.iter().all(|p| (round(p[0], p[1]) - 1.).abs() < 0.005) {
+        if (w - h).abs() < 2. {
+            return (shape(ShapeType::Round), true);
+        }
+        let mut oval = shape(ShapeType::Elliptical);
+        if let Some(o) = &mut oval {
+            (o.ellipse_rx, o.ellipse_ry) = (Some(w.round() / 2.), Some(h.round() / 2.));
+        }
+        return (oval, true);
+    }
+    // two upright sides on the floor, and one arc over them
+    let top_of = |x: f64| {
+        let on: Vec<f64> = ring.iter().filter(|p| (p[0] - x).abs() < 1.).map(|p| p[1]).collect();
+        (on.iter().any(|y| (y - h).abs() < 1.)).then(|| on.iter().copied().fold(f64::MAX, f64::min))
+    };
+    if let (Some(left), Some(right)) = (top_of(0.), top_of(w)) {
+        let rise = (left + right) / 2.;
+        let arc: Vec<_> = ring.iter().filter(|p| p[1] < rise - 1.).collect();
+        let radius = (w * w / 4. / rise + rise) / 2.;
+        if arc.len() >= 4 && (left - right).abs() < 2. && rise > 5. && rise <= w / 2. + 2.
+            && arc.iter().all(|p| ((p[0] - w / 2.).hypot(p[1] - radius) - radius).abs() < 2.) {
+            let mut arch = shape(ShapeType::Arched);
+            if let Some(a) = &mut arch {
+                a.arch_height = Some((rise * 10.).round() / 10.);
+            }
+            return (arch, true);
+        }
+    }
+    if ring.len() > 12 {
+        return (None, false);
+    }
+    // the whole millimetres of the size
+    let fit = |p: &[f64; 2]| [p[0] * w.round() / w, p[1] * h.round() / h].map(|v| (v * 10.).round() / 10. + 0.);
+    let mut contour = shape(ShapeType::Polygon);
+    if let Some(p) = &mut contour {
+        p.polygon_points = Some(ring.iter().map(fit).collect());
+    }
+    (contour, true)
+}
+
+/// Convex hull, one way round.
+fn hull(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    p.dedup();
+    if p.len() < 3 {
+        return p;
+    }
+    let mut out: Vec<[f64; 2]> = vec![];
+    for back in [false, true] {
+        let start = out.len();
+        let order: Box<dyn Iterator<Item = &[f64; 2]>> = if back { Box::new(p.iter().rev()) } else { Box::new(p.iter()) };
+        for q in order {
+            while out.len() >= start + 2 {
+                let (a, b) = (out[out.len() - 2], out[out.len() - 1]);
+                if (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0. {
+                    break;
+                }
+                out.pop();
+            }
+            out.push(*q);
+        }
+        out.pop();
+    }
+    out
+}
+
+/// What lies on the good side of an upright or level line.
+fn cut(ring: &[[f64; 2]], axis: usize, end: f64, sign: f64) -> Vec<[f64; 2]> {
+    let depth = |p: &[f64; 2]| (p[axis] - end) * sign;
+    let mut out = vec![];
+    for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+        let (da, db) = (depth(a), depth(b));
+        if da >= 0. {
+            out.push(*a);
+        }
+        if (da > 0.) != (db > 0.) && da != db {
+            let t = da / (da - db);
+            if t > 0. && t < 1. {
+                out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+        }
+    }
+    out
+}
+
+/// Without points on top of each other or halfway a straight side.
+fn corners(ring: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let mut p: Vec<[f64; 2]> = vec![];
+    for q in ring {
+        if p.iter().all(|r| (r[0] - q[0]).hypot(r[1] - q[1]) > 0.5) {
+            p.push(*q);
+        }
+    }
+    loop {
+        let n = p.len();
+        let straight = (0..n).find(|&i| {
+            let (a, b, c) = (p[(i + n - 1) % n], p[i], p[(i + 1) % n]);
+            let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]]);
+            (u[0] * v[1] - u[1] * v[0]).atan2(u[0] * v[0] + u[1] * v[1]).abs() < 0.002
+        });
+        match straight {
+            Some(i) if n > 3 => drop(p.remove(i)),
+            _ => return p,
+        }
+    }
+}
+
+/// Whether edges of the mesh run along most of this line.
+fn followed(a: [f64; 2], b: [f64; 2], points: &[[f64; 2]], idx: &[u32]) -> bool {
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let unit = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let along = |p: [f64; 2]| {
+        let d = [p[0] - a[0], p[1] - a[1]];
+        ((d[0] * unit[1] - d[1] * unit[0]).abs() < 1.).then_some(d[0] * unit[0] + d[1] * unit[1])
+    };
+    let mut runs: Vec<[f64; 2]> = idx.chunks_exact(3).flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])])
+        .filter_map(|(p, q)| {
+            let (p, q) = (along(points[p as usize])?, along(points[q as usize])?);
+            Some([p.min(q).max(0.), p.max(q).min(len)])
+        }).filter(|r| r[1] > r[0]).collect();
+    runs.sort_by(|p, q| p[0].total_cmp(&q[0]));
+    let (mut done, mut sum) = (0f64, 0.);
+    for [from, to] in runs {
+        sum += (to - from.max(done)).max(0.);
+        done = done.max(to);
+    }
+    sum > 0.9 * len
 }
 
 /// The way a door or window opens, where the file says so.
@@ -930,6 +1143,104 @@ mod tests {
         assert_eq!(found.parts.iter().map(|p| p.glass).collect::<Vec<_>>(), [false, true]);
     }
 
+    /// A ring with an outline and a day in it, 0.1 deep: points from below, y up.
+    fn plate(outline: &[[f64; 2]]) -> Value {
+        let n = outline.len();
+        let points: Vec<_> = [0., 0.1].iter().flat_map(|y| outline.iter().map(move |p| [p[0], *y, p[1]])).collect();
+        let mut idx = vec![];
+        for i in 0..n {
+            let j = (i + 1) % n;
+            idx.extend([i, j, j + n, i, j + n, i + n]);
+        }
+        json!({ "points": points, "faceVertexIndices": idx })
+    }
+    fn shape_of(outline: &[[f64; 2]]) -> (Option<FrameShape>, bool) {
+        let found = read(&[&file(json!([{ "path": "w", "attributes": { "bsi::ifc::class": class("IfcWindow"),
+            "usd::xformop": { "transform": UNIT }, "usd::usdgeom::mesh": plate(outline) } }]))]).unwrap();
+        let fit = found.fits.values().next().unwrap();
+        (fit.shape.clone(), fit.shape_known)
+    }
+
+    #[test]
+    fn a_shape_is_read_from_its_silhouette() {
+        // 1.2 wide, the arch springs at 1.4 and rises 0.3
+        let arc = |half: f64, rise: f64, foot: f64, n: usize| -> Vec<[f64; 2]> {
+            let r = (half * half / rise + rise) / 2.;
+            let end = (half / r).asin();
+            let mut p = vec![[0., 0.], [2. * half, 0.]];
+            p.extend((0..=n).map(|i| {
+                let a = end - 2. * end * i as f64 / n as f64;
+                [half + r * a.sin(), foot + rise - r + r * a.cos()]
+            }));
+            p
+        };
+        for n in [8, 24, 200] {
+            let (shape, _) = shape_of(&arc(0.6, 0.3, 1.4, n));
+            let shape = shape.unwrap_or_else(|| panic!("{n}"));
+            assert_eq!((shape.shape_type, shape.arch_height), (ShapeType::Arched, Some(300.)), "{n}");
+        }
+        assert_eq!(shape_of(&arc(0.6, 0.6, 1.4, 48)).0.unwrap().arch_height, Some(600.));
+        let ring = |rx: f64, ry: f64| -> Vec<[f64; 2]> {
+            (0..64).map(|i| (i as f64 / 32. * std::f64::consts::PI).sin_cos()).map(|(s, c)| [rx + rx * c, ry + ry * s]).collect()
+        };
+        assert_eq!(shape_of(&ring(0.5, 0.5)).0.unwrap().shape_type, ShapeType::Round);
+        let oval = shape_of(&ring(0.7, 0.5)).0.unwrap();
+        assert_eq!((oval.shape_type, oval.ellipse_rx, oval.ellipse_ry), (ShapeType::Elliptical, Some(700.), Some(500.)));
+        let gable = shape_of(&[[0., 0.], [1.2, 0.], [1.2, 1.2], [0.6, 1.8], [0., 1.2]]).0.unwrap();
+        let mut points = gable.polygon_points.unwrap();
+        points.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(points, [[0., 600.], [0., 1800.], [600., 0.], [1200., 600.], [1200., 1800.]]);
+        // straight, and one with a step in it: no slanted side
+        assert!(shape_of(&[[0., 0.], [1., 0.], [1., 1.], [0., 1.]]) .0.is_none());
+        let (step, known) = shape_of(&[[0., 0.], [1., 0.], [1., 1.], [2., 1.], [2., 2.], [0., 2.]]);
+        assert!(step.is_none() && !known);
+        // a pointed arch is none of ours
+        let pointed: Vec<_> = [[0., 0.], [1., 0.]].into_iter().chain((0..=20).map(|i| { let a = i as f64 / 20. * 60f64.to_radians(); [a.cos(), 1. + a.sin()] }))
+            .chain((0..20).rev().map(|i| { let a = i as f64 / 20. * 60f64.to_radians(); [1. - a.cos(), 1. + a.sin()] })).collect();
+        assert!(!shape_of(&pointed).1);
+    }
+
+    #[test]
+    fn our_own_shapes_come_back() {
+        let mut p = crate::kozijn::Project::new("Test", "1");
+        for (i, shape_type) in [ShapeType::Arched, ShapeType::Round, ShapeType::Elliptical, ShapeType::Trapezoid, ShapeType::ArchedTrapezoid, ShapeType::Triangle, ShapeType::Polygon].into_iter().enumerate() {
+            let mut k = crate::kozijn::Kozijn::new("Vorm", &format!("V{i}"), 1400., 1400.);
+            k.frame.shape = FrameShape { shape_type, ..Default::default() };
+            let s = &mut k.frame.shape;
+            match shape_type {
+                ShapeType::Arched => s.arch_height = Some(260.),
+                ShapeType::Elliptical => s.ellipse_ry = Some(500.),
+                ShapeType::Trapezoid => s.left_angle = Some(82.),
+                ShapeType::ArchedTrapezoid => (s.left_angle, s.right_angle, s.arch_height) = (Some(82.), Some(85.), Some(260.)),
+                ShapeType::Triangle => s.apex_offset = Some(120.),
+                ShapeType::Polygon => s.polygon_points = Some(vec![[0., 1400.], [0., 410.], [980., 0.], [1400., 300.], [1400., 1400.]]),
+                _ => {}
+            }
+            p.kozijnen.push(k);
+        }
+        p.kozijnen[0].add_column(610.);
+        let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
+        crate::export::ifcx::generate_ifcx(&p, path.to_str().unwrap()).unwrap();
+        let found = read_files(&[path.to_str().unwrap().into()]);
+        std::fs::remove_file(&path).unwrap();
+        let found = found.unwrap();
+        for k in &p.kozijnen {
+            let fit = &found.fits[&crate::ifc_guid::uuid_to_ifc_guid(&k.id)];
+            let mut back = fit.shape.clone().unwrap();
+            let mut was = k.frame.shape.clone();
+            // a contour starts anywhere
+            for s in [&mut back, &mut was] {
+                if let Some(points) = &mut s.polygon_points {
+                    points.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                }
+            }
+            assert_eq!(json!(back), json!(was));
+            assert!(fit.shape_known);
+            let sizes = |g: &Grid| g.columns.iter().chain(&g.rows).map(|d| d.size).collect::<Vec<_>>();
+            assert_eq!(sizes(fit.grid.as_ref().unwrap()), sizes(&k.grid));
+        }
+    }
+
     #[test]
     fn our_own_cells_come_back() {
         let mut p = crate::kozijn::Project::new("Test", "1");
@@ -944,7 +1255,7 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         let found = found.unwrap();
         let fit = &found.fits[&crate::ifc_guid::uuid_to_ifc_guid(&p.kozijnen[0].id)];
-        assert_eq!((fit.cells, fit.note.as_str(), fit.face), (2, "", Some(67.)));
+        assert_eq!((fit.cells.len(), fit.note.as_str(), fit.face), (2, "", Some(67.)));
         assert_eq!((fit.width, fit.height, fit.depth), (2400., 1500., Some(114.)));
         let at = found.candidates[0].placement.as_ref().unwrap();
         assert_eq!((at.x, at.y, at.z, at.orientation), (0., -114., p.kozijnen[0].placement.z, 0.));

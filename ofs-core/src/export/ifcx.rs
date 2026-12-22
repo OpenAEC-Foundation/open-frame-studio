@@ -294,7 +294,22 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
             value[key] = json!(colour);
         }
     }
+    if k.layout.is_none() {
+        value["division"] = division(&k.grid);
+    }
     if f.shape.shape_type != ShapeType::Rectangular {
+        // What the kind of shape uses; the rest may be left from an earlier choice.
+        let s = &f.shape;
+        let used: &[(&str, Option<f64>)] = match s.shape_type {
+            ShapeType::Trapezoid | ShapeType::ArchedTrapezoid => &[("leftAngleDeg", s.left_angle), ("rightAngleDeg", s.right_angle)],
+            ShapeType::Elliptical => &[("ellipseRxMm", s.ellipse_rx), ("ellipseRyMm", s.ellipse_ry)],
+            ShapeType::Triangle => &[("apexOffsetMm", s.apex_offset)],
+            _ => &[],
+        };
+        let given: Map<String, Value> = used.iter().filter_map(|(key, v)| Some((key.to_string(), json!((*v)?)))).collect();
+        if !given.is_empty() {
+            value["shapeParameters"] = Value::Object(given);
+        }
         if let (ShapeType::Arched | ShapeType::ArchedTrapezoid, Some(h)) = (f.shape.shape_type, f.shape.arch_height) {
             value["archHeightMm"] = json!(h);
         }
@@ -320,6 +335,36 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
     ] }));
     nodes.add(k.id, children, a)
+}
+
+/// The grid as it is drawn: a file with the same numbers gives the same vakken.
+fn division(grid: &crate::kozijn::Grid) -> Value {
+    let list = |parts: &[crate::kozijn::GridDivision]| -> Vec<Value> {
+        parts.iter().map(|p| {
+            let mut v = json!({ "sizeMm": p.size });
+            for (key, size) in [("dividerWidthMm", p.divider_width), ("dividerDepthMm", p.divider_depth)] {
+                if let Some(size) = size {
+                    v[key] = json!(size);
+                }
+            }
+            if !p.path.is_empty() {
+                v["path"] = json!(p.path);
+            }
+            v
+        }).collect()
+    };
+    let mut v = json!({ "columns": list(&grid.columns), "rows": list(&grid.rows) });
+    for (key, on) in [("rowsFromDay", grid.rows_from_day), ("innerArchLegs", grid.inner_arch_legs), ("subArches", grid.sub_arches)] {
+        if on {
+            v[key] = json!(true);
+        }
+    }
+    for (key, size) in [("innerArchOffsetMm", grid.inner_arch_offset), ("whiplashMm", grid.whiplash)] {
+        if let Some(size) = size {
+            v[key] = json!(size);
+        }
+    }
+    v
 }
 
 /// Which line of the saw list each solid is, as far as that is certain.

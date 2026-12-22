@@ -25,8 +25,11 @@ klaar is en zet erbij in welke versie.
     ruiten, vleugels en deurbladen aan hun vorm, ook als kozijn en blad één vorm zijn. Een blad draait naar de
     kant waar het tegenaan ligt; dat staat erbij als afgeleid. De scharnierzijde komt alleen uit het bestand of de naam.
   - OFS schrijft nu ook scharnierzijde (`hingeSide`) en dubbele deur (`isDouble`) per vak.
-  - Nog niet: niet-rechthoekige kozijnvormen (komen rechthoekig binnen, met melding), gebogen of scheve wanden van
-    Open BIM Studio, kleuren, glas en beslag uit een OFS-bestand, en de webversie.
+  - **Kozijnvorm.** Uit een OFS-bestand komen vorm en indeling exact terug, ook hoefijzer, vorktracering, zweepslag
+    en getekende stijlen. In andere bestanden herkent OFS een getoogde kop, cirkel, ellips en contour met rechte
+    zijden aan de omtrek; een sparing met zo'n vorm krijgt een kozijn dat rondom evenveel ruimte houdt.
+    Niet herkend, met melding: spitsboog, getoogd trapezium en contouren met een inspringende hoek.
+  - Nog niet: gebogen of scheve wanden van Open BIM Studio, kleuren, glas, houtverbindingen en beslag uit een OFS-bestand, en de webversie.
 
 ## In de release na 2026.52.0
 

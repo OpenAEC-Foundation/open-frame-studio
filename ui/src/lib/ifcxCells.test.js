@@ -4,7 +4,7 @@ import { cellsOf } from "./ifcxCells.js";
 
 const part = (x, y, z, X, Y, Z, more = {}) => ({ box: [x, y, z, X, Y, Z], class: "", name: "", glass: false, ...more });
 const glass = (...b) => part(...b, { glass: true });
-const fit = (width, height, parts, cells = 0) => ({ width, height, depth: 114, parts, cells });
+const fit = (width, height, parts, cells = 0) => ({ width, height, depth: 114, parts, cells: Array(cells).fill({}) });
 const door = { kind: "Deur", name: "", typeName: "", operation: "" };
 const window = { ...door, kind: "Raam" };
 
@@ -39,6 +39,20 @@ test("a sash with its glass opens, glass alone does not", () => {
   // the name of the whole says more about its only sash
   const named = cellsOf(fit(800, 1400, [part(0, 0, 0, 800, 114, 1400), part(60, 50, 60, 740, 114, 1340), glass(130, 70, 130, 670, 94, 1270)]), { ...window, typeName: "Draaikiep rechts" });
   assert.deepEqual(named.panels, ["turn_tilt:right:inward"]);
+});
+
+test("timber round glass is a sash, a frame at the edge is not", () => {
+  const member = { class: "IfcMember" };
+  const m = cellsOf(fit(1600, 1400, [
+    part(0, 0, 0, 834, 114, 1400, member), part(766, 0, 0, 1600, 114, 1400, member),
+    part(60, 50, 60, 770, 114, 1340, member), glass(130, 70, 130, 700, 94, 1270), glass(830, 40, 60, 1540, 64, 1340),
+  ]), window);
+  assert.deepEqual([m.columns, m.panels], [[800], ["turn::inward", "fixed:"]]);
+});
+
+test("glass within the outline of other glass is told", () => {
+  const m = cellsOf(fit(1800, 1900, [part(0, 0, 0, 1800, 114, 1900), glass(67, 40, 67, 1733, 64, 1833), glass(430, 40, 67, 1370, 64, 1470)]), window);
+  assert.match(m.note, /binnen een ander vak/);
 });
 
 test("two leaves without a post are one double door", () => {
@@ -82,6 +96,13 @@ test("cells that the file names are taken as they are", () => {
   assert.deepEqual([m.columns, m.columnWidths, m.panels, m.face, m.note], [[1133.5], [67], ["turn_tilt:right:inward", "fixed:"], 67, ""]);
   // a cell without a shape: do not take half of them
   assert.match(cellsOf(fit(2400, 1500, parts, 3), window).note, /Niet elk vak heeft een vorm/);
+});
+
+test("a grid that the file gives is taken whole", () => {
+  const grid = { columns: [{ size: 500 }, { size: 600 }], rows: [{ size: 900 }], whiplash: 70 };
+  const cells = [{ panelType: "turn", openingDirection: "outward", hingeSide: "left" }, { panelType: "fixed_glass", openingDirection: "", hingeSide: "" }];
+  const m = cellsOf({ width: 1234, height: 1034, parts: [], cells, grid }, window);
+  assert.deepEqual([m.grid, m.panels, m.columns, m.layout, m.note], [grid, ["turn:left:outward", "fixed:"], [], null, ""]);
 });
 
 test("without shapes the name decides", () => {

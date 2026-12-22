@@ -9,6 +9,7 @@
  import {makeScene,ifcScene,occurrences,amount} from "../../lib/ifcSession.js";
  import {unsupported,selectionRows} from "../../lib/ifcScene.js";
  import {frameMeasures,sceneParts} from "../../lib/ifcxOpenings.js";
+ import {shapeName} from "../../lib/ifcxShape.js";
  import IfcModel from "./IfcModel.svelte";
  export let close,mode="import";
  let dialog,tab=mode,query="",ids=[],order=0,busy=false,error="",chosen="",newMark="",request=new AbortController(),gap=5,reveal=0;
@@ -119,7 +120,7 @@
  {#if c.movements.length}<small>{c.movements.join(" · ")}</small>{/if}
  {#if c.tags.length}<small>Inbegrepen in dit merk · {c.tags.join(", ")}</small>{/if}
  <small>{c.level} · {c.typeName||c.name} · {c.operation}</small>
- <small>{c.m?"Geometrie · "+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>
+ <small>{c.m?"Geometrie · "+(shapeName(c.m.shape)?shapeName(c.m.shape)+" · ":"")+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>
  {#if c.layers.length}<small>{c.layers.map(([n,d])=>n+" "+Math.round(d)+" mm").join(" / ")}</small>{/if}
  {:else}{c.mark} · {amount(c)}× · {c.name}{/if}</label>
  {/if}

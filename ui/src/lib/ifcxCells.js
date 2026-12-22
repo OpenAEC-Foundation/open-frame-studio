@@ -11,18 +11,18 @@ const union = (boxes) => boxes.reduce((a, b) => a.map((v, i) => (i < 3 ? Math.mi
 const KINDS = { fixed_glass: "fixed" };
 const TURNS = /^(door|turn|turn_tilt):/;
 
+function codeOf({ panelType, openingDirection: way, hingeSide, isDouble }) {
+  const side = hingeSide || (/^(left|right)$/.test(way) ? way : "");
+  const motion = /^(inward|outward)$/.test(way) ? ":" + way : "";
+  return (isDouble ? "double" : KINDS[panelType] ?? panelType) + ":" + (isDouble ? "" : side) + motion;
+}
+
 // The cells as OFS wrote them.
 function named(fit) {
   const cells = new Map();
   for (const p of fit.parts ?? []) if (p.cell) cells.set(p.cell.index, [...(cells.get(p.cell.index) ?? []), p]);
-  if (cells.size !== fit.cells) return null;
-  return [...cells.values()].map((parts) => {
-    const { panelType, openingDirection: way, hingeSide, isDouble } = parts[0].cell;
-    const side = hingeSide || (/^(left|right)$/.test(way) ? way : "");
-    const motion = /^(inward|outward)$/.test(way) ? ":" + way : "";
-    const kind = isDouble ? "double" : KINDS[panelType] ?? panelType;
-    return { box: union(parts.map((p) => p.box)), code: kind + ":" + (isDouble ? "" : side) + motion };
-  });
+  if (cells.size !== fit.cells.length) return null;
+  return [...cells.values()].map((parts) => ({ box: union(parts.map((p) => p.box)), code: codeOf(parts[0].cell) }));
 }
 
 // What fills the frame, seen from the shapes: a leaf, a sash with its glass, or glass.
@@ -30,14 +30,18 @@ function found(fit, host) {
   const { width, height, parts = [] } = fit;
   const fills = parts.filter(({ box: b, glass, class: c }) => {
     const [w, d, h] = [0, 1, 2].map((i) => size(b, i));
-    if (/^Ifc(Member|Beam|Column|Covering|DiscreteAccessory|MechanicalFastener)/.test(c)) return false;
+    // timber round glass is a sash, unless it is the frame itself at the edge
+    const sash = c === "IfcMember" && b[0] > 5 && b[3] < width - 5 && b[5] < height - 5 && parts.some((q) => q.glass && inside(q.box, b));
+    if (!sash && /^Ifc(Member|Beam|Column|Covering|DiscreteAccessory|MechanicalFastener)/.test(c)) return false;
     return w <= width - 30 && w > 130 && h > (glass ? 100 : 200) && d >= 3 && d <= 110 && h <= height + 2;
   });
   // the same body twice counts once
   const outer = fills.filter((p, i) => !fills.some((q, j) => q !== p && inside(p.box, q.box) && (!inside(q.box, p.box) || j < i)));
   const frame = parts.filter((p) => size(p.box, 0) > width - 30 && size(p.box, 2) > height - 60).map((p) => p.box);
   const [front, back] = frame.length ? [union(frame)[1], union(frame)[4]] : [0, fit.depth ?? 0];
-  return outer.map((p) => {
+  // glass within the outline of other glass, as in a horseshoe: no grid shows that
+  const nested = outer.some((p) => p.glass && fills.some((q) => q !== p && q.glass && inside(q.box, p.box) && size(q.box, 0) < size(p.box, 0) - 60));
+  const list = outer.map((p) => {
     const b = p.box;
     const holdsGlass = fills.some((q) => q !== p && q.glass && inside(q.box, b));
     const door = p.class === "IfcDoor" || (host.kind === "Deur" && !p.glass && size(b, 2) > 1700 && b[2] < 200);
@@ -50,6 +54,7 @@ function found(fit, host) {
     const motion = TURNS.test(kind + ":") && Math.abs(lean) > 15 ? (lean > 0 ? "inward" : "outward") : "";
     return { box: b, kind, side: TURNS.test(kind + ":") ? own[1] : "", motion, seen: !!motion };
   });
+  return { list, nested };
 }
 
 // Two leaves against each other without a post are one double door.
@@ -104,14 +109,16 @@ export function cellsOf(fit, host) {
   const { width, height } = fit;
   const text = [host.name, host.typeName].join(" ");
   const whole = panel(host.kind + " " + text, host.operation ?? "");
-  const own = fit.cells ? named(fit) : null;
+  const own = fit.cells?.length ? named(fit) : null;
   const upright = parts.map((p) => p.box).filter((b) => size(b, 0) >= 20 && size(b, 0) <= 200 && size(b, 2) > 3 * size(b, 0));
   const level = parts.map((p) => p.box).filter((b) => size(b, 2) >= 20 && size(b, 2) <= 200 && size(b, 0) > 3 * size(b, 2));
   const notes = [];
-  if (fit.cells && !own) notes.push("Niet elk vak heeft een vorm in het bestand · controleer de vakken");
-  let fills = own;
-  if (!fills) {
-    fills = pairs(found(fit, host), upright);
+  if (fit.cells?.length && !own && !fit.grid) notes.push("Niet elk vak heeft een vorm in het bestand · controleer de vakken");
+  let fills = own ?? [];
+  if (!own && !fit.grid) {
+    const { list, nested } = found(fit, host);
+    if (nested) notes.push("Een vak ligt binnen een ander vak · handmatig indelen");
+    fills = pairs(list, upright);
     const turning = fills.filter((f) => /^(door|turn|double)$/.test(f.kind));
     // What the name of the whole says goes for its only leaf.
     const [kind, side, motion] = whole.split(":");
@@ -128,7 +135,10 @@ export function cellsOf(fit, host) {
   const edge = upright.filter((b) => b[0] < 5 && size(b, 2) > height * 0.7 && size(b, 0) <= 140);
   const result = { columns: [], columnWidths: [], rows: [], panels: [], layout: null, face: fit.face ? fit.face : edge.length ? Math.max(...edge.map((b) => size(b, 0))) : null };
 
-  if (!fills.length) {
+  if (fit.grid) {
+    result.grid = fit.grid;
+    result.panels = fit.cells.map(codeOf);
+  } else if (!fills.length) {
     result.panels = [whole];
     notes.push("Vakindeling controleren");
   } else {
