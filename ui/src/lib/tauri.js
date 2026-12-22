@@ -278,6 +278,9 @@ function wasmCommand(cmd, args) {
       case "shaped_pieces_dxf":
         if (typeof wasm.shaped_pieces_dxf !== "function") throw new Error(tr("app.err.shapedDxfNewer", "De DXF van vormstukken vraagt een nieuwere versie van de app."));
         return wasm.shaped_pieces_dxf(args?.id);
+      case "carving_dxf":
+        if (typeof wasm.carving_dxf !== "function") throw new Error(tr("app.err.carvingDxfNewer", "De DXF met freesbanen vraagt een nieuwere versie van de app."));
+        return wasm.carving_dxf(args?.id);
       case "update_whiplash":
         if (typeof wasm.update_whiplash !== "function") throw new Error(tr("app.err.whiplashNewer", "De zweepslag vraagt een nieuwere versie van de app."));
         return J(wasm.update_whiplash(args?.id, args?.amplitudeMm ?? undefined));

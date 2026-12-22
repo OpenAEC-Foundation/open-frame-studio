@@ -3,6 +3,8 @@
   import { updateTrimParts } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
   import { TRIM_KINDS, defaultTrimPart, trimPartProblem } from "../../lib/trimParts.js";
+  import { TRIM_SHAPES, outlineFromMotif, shapeOf, trimShape } from "../../lib/trimShapes.js";
+  import { motifFromDxf, motifFromSvg } from "../../lib/carvingMotifs.js";
   import { elementEntry } from "../../lib/ornamentLibrary.js";
   import { keepEntry } from "../../stores/ornamentLibrary.js";
 
@@ -31,6 +33,30 @@
     }
   }
 
+  let fileInput = $state();
+  let fileFor = 0;
+  function chooseShape(index, shape) {
+    if (shape !== "own") return patch(index, { outline: trimShape(shape) });
+    fileFor = index;
+    fileInput.value = "";
+    fileInput.click();
+  }
+  // The largest closed line of a drawing becomes the outline; the part keeps
+  // its width and gets the proportions of the drawing.
+  async function readFile(event) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) return toast.warning($_("carving.fileTooLarge"));
+    try {
+      const text = await file.text();
+      const found = outlineFromMotif(/\.dxf$/i.test(file.name) ? motifFromDxf(text) : await motifFromSvg(text));
+      if (!found) return toast.warning($_("trim.noOutline"));
+      await patch(fileFor, { outline: found.outline, heightMm: Math.max(1, Math.round(parts[fileFor].widthMm / found.aspect)) });
+    } catch {
+      toast.warning($_("trim.noOutline"));
+    }
+  }
+
   const add = () => save([...parts, defaultTrimPart(kind, kozijn.frame)]);
   const patch = (index, values) => save(parts.map((part, i) => (i === index ? { ...part, ...values } : part)));
   const remove = (index) => save(parts.filter((_, i) => i !== index));
@@ -47,6 +73,8 @@
     </select>
     <button class="convert-btn" type="button" onclick={add}>{$_("trim.add")}</button>
   </div>
+
+  <input bind:this={fileInput} type="file" accept=".svg,.dxf,image/svg+xml" hidden onchange={readFile} />
 
   {#each parts as part, index (part.id ?? index)}
     <div class="trim-row">
@@ -65,6 +93,18 @@
           <input type="number" min="1" value={part.heightMm} onchange={(e) => patch(index, { heightMm: number(e) })} /></label>
         <label>{$_("trim.thickness")}
           <input type="number" min="1" value={part.thicknessMm} onchange={(e) => patch(index, { thicknessMm: number(e) })} /></label>
+      </div>
+      <div class="field-row">
+        <label class="wide">{$_("trim.shape")}
+          <select value={shapeOf(part.outline)} onchange={(e) => { const to = e.currentTarget.value; e.currentTarget.value = shapeOf(part.outline); chooseShape(index, to); }}>
+            {#each TRIM_SHAPES as shape}
+              <option value={shape}>{$_("trim.shape." + shape)}</option>
+            {/each}
+            <option value="own">{$_("trim.shape.own")}</option>
+          </select></label>
+        {#if shapeOf(part.outline) === "own"}
+          <button class="remove-btn" type="button" onclick={() => chooseShape(index, "own")}>{$_("trim.shapeFile")}</button>
+        {/if}
       </div>
       <div class="field-row">
         <label>X

@@ -16,6 +16,7 @@ pub mod calculation;
 pub mod sill;
 pub mod panel_filling;
 pub mod roeden;
+pub mod carved_parts;
 pub mod carving;
 pub mod glaslat;
 pub mod vliesgevel;

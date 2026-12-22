@@ -3186,6 +3186,7 @@ mod tests {
         assert!(!plain.bom.iter().any(|b| b.category == "Sierdeel"));
 
         let part = |kind, name: &str, w, h, t, quantity| TrimPart {
+            outline: vec![],
             id: uuid::Uuid::new_v4(),
             kind,
             name: name.into(),

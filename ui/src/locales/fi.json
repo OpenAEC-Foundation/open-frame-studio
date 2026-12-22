@@ -2007,5 +2007,20 @@
   "shapeCheck.short_piece": "kappale {value} mm pitkä (ohjearvo {limit} mm): tarkista kiinnitys",
   "app.err.freeCornerNewer": "Vapaan muodon kulmaliitokset vaativat sovelluksen uudemman version.",
   "app.err.freeCornerNotSaved": "Kulmaliitosta ei tallennettu",
-  "app.err.shapedDxfNewer": "Muotokappaleiden DXF vaatii sovelluksen uudemman version."
+  "app.err.shapedDxfNewer": "Muotokappaleiden DXF vaatii sovelluksen uudemman version.",
+  "trim.shape": "Ääriviiva",
+  "trim.shape.block": "Suorakulmainen kappale",
+  "trim.shape.arch": "Kaareva yläosa",
+  "trim.shape.gable": "Pääty",
+  "trim.shape.ogee": "Kölikaari",
+  "trim.shape.console": "Konsoli, S-muoto",
+  "trim.shape.disc": "Pyöreä",
+  "trim.shape.scallop": "Aaltoileva alareuna",
+  "trim.shape.own": "SVG- tai DXF-tiedostosta…",
+  "trim.shapeFile": "Toinen tiedosto…",
+  "trim.noOutline": "Tiedostosta ei löytynyt suljettua viivaa.",
+  "carving.tool": "Terä Ø (mm)",
+  "carving.dxf": "DXF jyrsintäradoilla",
+  "carving.dxfHint": "Keskilinjat 1:1, jokainen syvyys omalla tasollaan. Ei teräkorjausta, kierroslukua eikä syöttöä: ne kuuluvat koneelle.",
+  "app.err.carvingDxfNewer": "Jyrsintäratojen DXF vaatii sovelluksen uudemman version."
 }

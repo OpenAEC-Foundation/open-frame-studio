@@ -17,6 +17,7 @@ rust_xlsxwriter = { version = "0.94", optional = true }
 chrono = "0.4"
 calamine = { version = "0.34", optional = true }
 earcutr = "0.4.3"
+i_overlay = "9.4"
 
 [dev-dependencies]
 lopdf = { version = "0.39", default-features = false }

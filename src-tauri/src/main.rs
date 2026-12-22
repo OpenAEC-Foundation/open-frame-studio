@@ -116,6 +116,7 @@ fn main() {
             commands::export_ifc::export_manufacturer_handoff,
             commands::export_dxf::export_dxf,
             commands::export_dxf::export_shaped_dxf,
+            commands::export_dxf::export_carving_dxf,
             commands::export_pdf::export_kozijnstaat,
             commands::export_pdf::export_quotation_pdf,
             commands::export_workshop::export_workshop_drawing,

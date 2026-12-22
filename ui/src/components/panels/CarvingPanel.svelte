@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { updateCarvings } from "../../stores/kozijn.js";
+  import { exportCarvingDxf } from "../../lib/export.js";
   import { toast } from "../../stores/toast.js";
   import { BUILTIN_MOTIFS, builtinMotif, motifFromSvg, motifFromDxf } from "../../lib/carvingMotifs.js";
   import { motifEntry } from "../../lib/ornamentLibrary.js";
@@ -45,7 +46,7 @@
   }
 
   const fresh = (motif, name) => ({
-    ...targetOf(target), technique: "relief", depthMm: 4, name,
+    ...targetOf(target), technique: "relief", depthMm: 4, toolMm: 3, name,
     paths: motif.paths, aspect: motif.aspect, repeat: 0, marginMm: 8,
   });
 
@@ -148,6 +149,10 @@
       <div class="field-row">
         <label>{$_("carving.depth")}
           <input type="number" min="0.5" max="60" step="0.5" value={carving.depthMm ?? 4} onchange={(e) => patch(index, { depthMm: number(e) })} /></label>
+        <label>{$_("carving.tool")}
+          <input type="number" min="0.5" max="60" step="0.5" value={carving.toolMm ?? 3} onchange={(e) => patch(index, { toolMm: number(e) })} /></label>
+      </div>
+      <div class="field-row">
         <label>{$_("carving.repeat")}
           <input type="number" min="0" max="200" step="1" value={carving.repeat ?? 0}
             onchange={(e) => patch(index, { repeat: Math.max(0, Math.round(number(e))) })} /></label>
@@ -161,6 +166,9 @@
       </div>
     </div>
   {/each}
+  {#if carvings.length}
+    <button class="convert-btn dxf" type="button" onclick={exportCarvingDxf} title={$_("carving.dxfHint")}>{$_("carving.dxf")}</button>
+  {/if}
   <p class="hint-text">{$_("carving.hint")}</p>
 </div>
 
@@ -175,6 +183,7 @@
   .carving-row { margin-top: 8px; padding: 7px; border: var(--border-default); border-radius: var(--radius-sm); }
 h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 0 0 var(--sp-2) 0; }
   .convert-btn { padding: 6px 9px; border: 1px solid var(--amber); border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); cursor: pointer; font-size: 11px; white-space: nowrap; }
+  .dxf { margin-top: 8px; }
   .remove-btn { margin-top: 5px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 10px; }
   .remove-btn:hover { color: var(--text-primary); }
   .hint-text { margin: 6px 0 0; font-size: 10px; color: var(--text-muted); }

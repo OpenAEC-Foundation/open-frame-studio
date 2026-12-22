@@ -2007,5 +2007,20 @@
   "shapeCheck.short_piece": "piece {value} mm long (guide value {limit} mm): check the clamping",
   "app.err.freeCornerNewer": "Corner joints of a free shape need a newer version of the app.",
   "app.err.freeCornerNotSaved": "The corner joint was not saved",
-  "app.err.shapedDxfNewer": "The DXF of shaped pieces needs a newer version of the app."
+  "app.err.shapedDxfNewer": "The DXF of shaped pieces needs a newer version of the app.",
+  "trim.shape": "Outline",
+  "trim.shape.block": "Rectangular block",
+  "trim.shape.arch": "Curved head",
+  "trim.shape.gable": "Gable",
+  "trim.shape.ogee": "Ogee",
+  "trim.shape.console": "Console, S-shaped",
+  "trim.shape.disc": "Round",
+  "trim.shape.scallop": "Scalloped bottom",
+  "trim.shape.own": "From SVG or DXF file…",
+  "trim.shapeFile": "Other file…",
+  "trim.noOutline": "No closed line was found in this file.",
+  "carving.tool": "Cutter Ø (mm)",
+  "carving.dxf": "DXF with toolpaths",
+  "carving.dxfHint": "Centre lines 1:1, on a layer of their own per depth. Without cutter offset, speed and feed: those belong to the machine.",
+  "app.err.carvingDxfNewer": "The toolpath DXF needs a newer version of the app."
 }

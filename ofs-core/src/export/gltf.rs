@@ -24,17 +24,18 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
     let mut indices: Vec<u32> = Vec::new();
 
     let mut glass_indices=Vec::new();
-    if super::outline::special(kozijn) {
-        for part in super::outline::parts(kozijn)? {
+    let special = super::outline::special(kozijn);
+    let outlined = if special { super::outline::parts(kozijn)? } else { vec![] };
+        for part in outlined.into_iter().chain(super::outline::trim_solids(kozijn)) {
             let indices=if part.role=="Glazing"{&mut glass_indices}else{&mut indices};
-            let outer=part.path.len();
-            let holes=if part.hole.is_empty(){vec![]}else{vec![outer]};
+            let mut holes=vec![];
             let mut points=vec![];
-            for (i,path) in [part.path,part.hole].into_iter().enumerate(){
+            for (i,path) in std::iter::once(part.path).chain(part.holes).enumerate(){
                 if path.is_empty(){continue}
+                if i>0{holes.push(points.len())}
                 let mut ring:Vec<_>=path.iter().map(|[x,y]|[*x,oh-y]).collect();
                 let area=ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a,b)|a[0]*b[1]-a[1]*b[0]).sum::<f64>();
-                if (area<0.)!=(i==1){ring.reverse()}
+                if (area<0.)!=(i>0){ring.reverse()}
                 points.extend(ring);
             }
             let n=points.len() as u32;
@@ -48,14 +49,15 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
                 let (a,b,c)=(base+face[0] as u32,base+face[1] as u32,base+face[2] as u32);
                 indices.extend([c,b,a,a+n,b+n,c+n]);
             }
-            for (start,end) in [(0,outer),(outer,points.len())]{
+            let starts:Vec<usize>=std::iter::once(0).chain(holes.iter().copied()).chain([points.len()]).collect();
+            for (start,end) in starts.windows(2).map(|w|(w[0],w[1])){
                 for j in start..end{
                     let a=base+j as u32;let b=base+(if j+1==end{start}else{j+1}) as u32;
                     indices.extend([a,b,b+n,a,b+n,a+n]);
                 }
             }
         }
-    } else {
+    if !special {
     let mut add_box = |x: f64, y: f64, z: f64, w: f64, h: f64, d: f64| {
         let base_idx = (positions.len() / 3) as u32;
 

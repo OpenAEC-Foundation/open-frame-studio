@@ -306,7 +306,7 @@ pub fn generate_workshop_pdf_in(
         ops.push(Op::SetOutlineThickness { pt: Pt(0.55) });
         for part in super::outline::parts(kozijn)? {
             if matches!(part.role,"Ornament"|"GlazingBar"){continue}
-            for path in [part.path,part.hole]{
+            for path in std::iter::once(part.path).chain(part.holes){
                 if path.len()<3{continue}
                 let points=path.iter().map(|&[x,y]|LinePoint{p:Point{x:Mm(sx(x as f32)).into(),y:Mm(sy(oh-y as f32)).into()},bezier:false}).collect();
                 ops.push(Op::DrawLine{line:Line{points,is_closed:true}});
@@ -365,20 +365,20 @@ pub fn generate_workshop_pdf_in(
     ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
     ops.push(Op::SetOutlineThickness { pt: Pt(0.55) });
     for (number, part) in kozijn.made_trim_parts() {
-        for x in part.places(frame.outer_width) {
-            let (x0, x1) = (x as f32, (x + part.width_mm) as f32);
+        for (copy, x) in part.places(frame.outer_width).into_iter().enumerate() {
+            let x0 = x as f32;
             let (y0, y1) = (oh - part.y as f32, oh - (part.y + part.height_mm) as f32);
-            let points = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-                .iter()
-                .map(|&[px, py]| LinePoint {
-                    p: Point { x: Mm(sx(px)).into(), y: Mm(sy(py)).into() },
+            // sawn to its outline, open where it is cut through
+            let back = geometry.carved_parts.iter().find(|m| m.number == number && m.copy == copy).and_then(|m| m.layers.first());
+            for shape in back.iter().flat_map(|l| &l.shapes) {
+                let rings = shape.iter().map(|ring| PolygonRing { points: ring.iter().map(|&[px, py]| LinePoint {
+                    p: Point { x: Mm(sx(px as f32)).into(), y: Mm(sy(oh - py as f32)).into() },
                     bezier: false,
-                })
-                .collect();
-            ops.push(Op::DrawPolygon { polygon: Polygon {
-                rings: vec![PolygonRing { points }], mode: PaintMode::FillStroke,
-                winding_order: WindingOrder::NonZero,
-            }});
+                }).collect() }).collect();
+                ops.push(Op::DrawPolygon { polygon: Polygon {
+                    rings, mode: PaintMode::FillStroke, winding_order: WindingOrder::EvenOdd,
+                }});
+            }
             ops.extend(text_ops(
                 &format!("S{number}"), 6.0, sx(x0) + 1.0, sy((y0 + y1) / 2.0) - 1.0, font(), DEEP_FORGE,
             ));

@@ -40,7 +40,7 @@ pub(crate) fn return_body(
             || p.path.len() < 3
             || p.path
                 .iter()
-                .chain(&p.hole)
+                .chain(p.holes.iter().flatten())
                 .flatten()
                 .any(|v| !v.is_finite())
         {
@@ -49,7 +49,7 @@ pub(crate) fn return_body(
         let solid = add_ring_solid(
             &mut w,
             &project(&p.path),
-            &project(&p.hole),
+            &p.holes.iter().map(|h| project(h)).collect::<Vec<_>>(),
             p.offset - origin[1],
             p.depth,
             p.role,

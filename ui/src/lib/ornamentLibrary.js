@@ -16,11 +16,12 @@ const TECHNIQUES = ["relief", "cut_out"];
 const clean = (text, fallback) => String(text ?? "").trim().slice(0, 60) || fallback;
 const newId = () => `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+const inTile = (points) => Array.isArray(points) && points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && v >= -0.001 && v <= 1.001));
+
 /** A motif as the library keeps it: within its tile and not finer than needed. */
 function keptMotif(source) {
   const paths = (source?.paths || []).filter((line) => Array.isArray(line) && line.length >= 2);
-  const inTile = paths.flat().every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => Number.isFinite(v) && v >= -0.001 && v <= 1.001));
-  if (!paths.length || paths.length > MAX_PATHS || !inTile) return null;
+  if (!paths.length || paths.length > MAX_PATHS || !paths.every(inTile)) return null;
   const aspect = Number(source.aspect);
   if (!(aspect >= 0.05 && aspect <= 50)) return null;
   let lines = paths.map((line) => line.map(([x, y]) => [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]));
@@ -36,9 +37,9 @@ function keptMotif(source) {
 function keptCarving(carving) {
   const motif = keptMotif(carving);
   if (!motif) return null;
-  const depthMm = Number(carving.depthMm ?? 4), marginMm = Number(carving.marginMm ?? 8), repeat = Number(carving.repeat ?? 0);
-  if (!(depthMm > 0 && depthMm <= 60) || !(marginMm >= 0 && marginMm <= 200) || !(Number.isInteger(repeat) && repeat >= 0 && repeat <= 200)) return null;
-  return { ...motif, name: clean(carving.name, ""), technique: TECHNIQUES.includes(carving.technique) ? carving.technique : "relief", depthMm, marginMm, repeat };
+  const depthMm = Number(carving.depthMm ?? 4), marginMm = Number(carving.marginMm ?? 8), repeat = Number(carving.repeat ?? 0), toolMm = Number(carving.toolMm ?? 3);
+  if (!(depthMm > 0 && depthMm <= 60) || !(toolMm >= 0.5 && toolMm <= 60) || !(marginMm >= 0 && marginMm <= 200) || !(Number.isInteger(repeat) && repeat >= 0 && repeat <= 200)) return null;
+  return { ...motif, name: clean(carving.name, ""), technique: TECHNIQUES.includes(carving.technique) ? carving.technique : "relief", depthMm, toolMm, marginMm, repeat };
 }
 
 /**
@@ -60,6 +61,7 @@ export function cleanEntry(entry) {
       kind: p.kind, name: clean(p.name, ""), material: clean(p.material, "hout"),
       widthMm: Number(p.widthMm), heightMm: Number(p.heightMm), thicknessMm: Number(p.thicknessMm),
       quantity: Number.isInteger(p.quantity) && p.quantity >= 1 ? Math.min(p.quantity, 20) : 1,
+      ...(inTile(p.outline) && p.outline.length >= 3 && p.outline.length <= 2000 ? { outline: p.outline.map((q) => [...q]) } : {}),
     };
     if (trimPartProblem({ ...part, x: 0, y: 0 })) return null;
     const carving = entry.carving ? keptCarving(entry.carving) : null;

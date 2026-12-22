@@ -2001,5 +2001,20 @@
   "shapeCheck.short_piece": "pieza de {value} mm de largo (orientativo {limit} mm): comprobar la sujeción",
   "app.err.freeCornerNewer": "Las uniones de esquina de una forma libre requieren una versión más reciente de la app.",
   "app.err.freeCornerNotSaved": "La unión de esquina no se ha guardado",
-  "app.err.shapedDxfNewer": "El DXF de piezas con forma requiere una versión más reciente de la app."
+  "app.err.shapedDxfNewer": "El DXF de piezas con forma requiere una versión más reciente de la app.",
+  "trim.shape": "Contorno",
+  "trim.shape.block": "Bloque rectangular",
+  "trim.shape.arch": "Cabeza curva",
+  "trim.shape.gable": "Frontón",
+  "trim.shape.ogee": "Conopial",
+  "trim.shape.console": "Ménsula en S",
+  "trim.shape.disc": "Redondo",
+  "trim.shape.scallop": "Borde inferior festoneado",
+  "trim.shape.own": "Desde archivo SVG o DXF…",
+  "trim.shapeFile": "Otro archivo…",
+  "trim.noOutline": "No se encontró ninguna línea cerrada en este archivo.",
+  "carving.tool": "Fresa Ø (mm)",
+  "carving.dxf": "DXF con trayectorias",
+  "carving.dxfHint": "Líneas centrales 1:1, cada profundidad en su capa. Sin compensación de fresa, velocidad ni avance: eso corresponde a la máquina.",
+  "app.err.carvingDxfNewer": "El DXF con trayectorias requiere una versión más reciente de la aplicación."
 }

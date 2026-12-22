@@ -2007,5 +2007,20 @@
   "shapeCheck.short_piece": "Teil {value} mm lang (Richtwert {limit} mm): Aufspannung prüfen",
   "app.err.freeCornerNewer": "Eckverbindungen einer freien Form erfordern eine neuere Version der App.",
   "app.err.freeCornerNotSaved": "Die Eckverbindung wurde nicht gespeichert",
-  "app.err.shapedDxfNewer": "Das DXF der Formteile erfordert eine neuere Version der App."
+  "app.err.shapedDxfNewer": "Das DXF der Formteile erfordert eine neuere Version der App.",
+  "trim.shape": "Umriss",
+  "trim.shape.block": "Rechteckiger Block",
+  "trim.shape.arch": "Gebogener Kopf",
+  "trim.shape.gable": "Giebel",
+  "trim.shape.ogee": "Kielbogen",
+  "trim.shape.console": "Konsole, S-Form",
+  "trim.shape.disc": "Rund",
+  "trim.shape.scallop": "Gebogte Unterkante",
+  "trim.shape.own": "Aus SVG- oder DXF-Datei…",
+  "trim.shapeFile": "Andere Datei…",
+  "trim.noOutline": "In dieser Datei wurde keine geschlossene Linie gefunden.",
+  "carving.tool": "Fräser Ø (mm)",
+  "carving.dxf": "DXF mit Fräsbahnen",
+  "carving.dxfHint": "Mittellinien 1:1, je Tiefe auf eigener Ebene. Ohne Fräserkorrektur, Drehzahl und Vorschub: diese gehören zur Maschine.",
+  "app.err.carvingDxfNewer": "Die DXF mit Fräsbahnen erfordert eine neuere Version der App."
 }

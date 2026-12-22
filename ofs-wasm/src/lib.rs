@@ -537,6 +537,15 @@ pub fn shaped_pieces_dxf(id: &str) -> Result<String, String> {
     })?
 }
 
+/// The centre lines of the carvings as DXF text, a layer per depth.
+#[wasm_bindgen]
+pub fn carving_dxf(id: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        ofs_core::carved_parts::dxf(&p.kozijnen[idx])
+    })?
+}
+
 /// The joint of one corner of a free contour; without a kind the usual one.
 #[wasm_bindgen]
 pub fn update_free_corner(id: &str, corner: usize, kind: Option<String>) -> Result<String, String> {

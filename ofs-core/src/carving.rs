@@ -37,6 +37,9 @@ pub struct Carving {
     /// How often the tile is laid along the member; 0 fills the member.
     #[serde(default)]
     pub repeat: u32,
+    /// The diameter of the cutter, in mm: how wide each line becomes.
+    #[serde(default = "default_tool")]
+    pub tool_mm: f64,
     /// How far the motif stays from the edges of the member, in mm.
     #[serde(default = "default_margin")]
     pub margin_mm: f64,
@@ -44,6 +47,9 @@ pub struct Carving {
 
 fn default_depth() -> f64 {
     4.0
+}
+fn default_tool() -> f64 {
+    3.0
 }
 fn default_margin() -> f64 {
     8.0
@@ -112,6 +118,9 @@ impl Carving {
         }
         if !(self.margin_mm.is_finite() && (0.0..=200.0).contains(&self.margin_mm)) {
             return Err("Snijwerk: geef een marge tussen 0 en 200 mm".into());
+        }
+        if !(self.tool_mm.is_finite() && (0.5..=60.0).contains(&self.tool_mm)) {
+            return Err("Snijwerk: geef een freesdiameter tussen 0,5 en 60 mm".into());
         }
         if !(self.aspect.is_finite() && (0.05..=50.0).contains(&self.aspect)) {
             return Err("Snijwerk: de verhouding van het motief moet tussen 0,05 en 50 liggen".into());
@@ -237,6 +246,9 @@ pub struct CarvingLines {
     pub piece_id: String,
     pub technique: CarvingTechnique,
     pub depth_mm: f64,
+    /// The diameter of the cutter, in mm.
+    #[serde(default = "default_tool")]
+    pub tool_mm: f64,
     /// How often the tile was laid (on each of a pair of ornamental parts).
     pub repeats: u32,
     pub lines: Vec<Vec<[f64; 2]>>,
@@ -292,6 +304,7 @@ impl Kozijn {
                         piece_id: format!("{}-BO{}", self.mark, part.index + 1),
                         technique: carving.technique,
                         depth_mm: carving.depth_mm,
+                tool_mm: carving.tool_mm,
                         repeats,
                         lines,
                         length_mm,
@@ -339,6 +352,7 @@ impl Kozijn {
                 piece_id,
                 technique: carving.technique,
                 depth_mm: carving.depth_mm,
+                tool_mm: carving.tool_mm,
                 repeats,
                 lines,
                 length_mm,
@@ -359,6 +373,7 @@ mod tests {
             target,
             technique: CarvingTechnique::Relief,
             depth_mm: 4.0,
+            tool_mm: 3.0,
             name: "Zigzag".into(),
             paths: vec![vec![[0.0, 1.0], [0.5, 0.0], [1.0, 1.0]]],
             aspect: 2.0,

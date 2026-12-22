@@ -1953,5 +1953,20 @@
   "shapeCheck.short_piece": "parça {value} mm uzun (yol gösterici {limit} mm): bağlamayı kontrol edin",
   "app.err.freeCornerNewer": "Serbest biçimin köşe birleşimleri uygulamanın daha yeni bir sürümünü gerektirir.",
   "app.err.freeCornerNotSaved": "Köşe birleşimi kaydedilmedi",
-  "app.err.shapedDxfNewer": "Biçimli parçaların DXF'i uygulamanın daha yeni bir sürümünü gerektirir."
+  "app.err.shapedDxfNewer": "Biçimli parçaların DXF'i uygulamanın daha yeni bir sürümünü gerektirir.",
+  "trim.shape": "Dış hat",
+  "trim.shape.block": "Dikdörtgen blok",
+  "trim.shape.arch": "Kavisli üst",
+  "trim.shape.gable": "Üçgen",
+  "trim.shape.ogee": "Kaş kemer",
+  "trim.shape.console": "Konsol, S biçimli",
+  "trim.shape.disc": "Yuvarlak",
+  "trim.shape.scallop": "Dilimli alt kenar",
+  "trim.shape.own": "SVG veya DXF dosyasından…",
+  "trim.shapeFile": "Başka dosya…",
+  "trim.noOutline": "Bu dosyada kapalı bir çizgi bulunamadı.",
+  "carving.tool": "Freze Ø (mm)",
+  "carving.dxf": "Freze yollu DXF",
+  "carving.dxfHint": "1:1 merkez çizgileri, her derinlik kendi katmanında. Freze telafisi, devir ve ilerleme yoktur: bunlar makineye aittir.",
+  "app.err.carvingDxfNewer": "Freze yollu DXF için uygulamanın daha yeni bir sürümü gerekir."
 }

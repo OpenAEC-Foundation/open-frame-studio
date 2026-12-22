@@ -632,7 +632,7 @@ fn add_lod300_body_representation(
     if super::outline::special(kozijn) || kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some()){
         for part in super::outline::parts(kozijn).expect("preflight checked outline"){
             let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
-            solids.push(add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role));
+            solids.push(add_ring_solid(ifc,&coords(&part.path),&part.holes.iter().map(|h|coords(h)).collect::<Vec<_>>(),part.offset/1000.,part.depth/1000.,part.role));
         }
         return ifc.add_entity(&format!("IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))",body_context,solids.join(",")));
     }
@@ -712,7 +712,7 @@ fn add_parts_assembly(
         let production=compute_production_data(kozijn);
         for (i,part) in super::outline::pieces(kozijn).expect("preflight").iter().enumerate(){
             let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
-            let solid=add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role);
+            let solid=add_ring_solid(ifc,&coords(&part.path),&part.holes.iter().map(|h|coords(h)).collect::<Vec<_>>(),part.offset/1000.,part.depth/1000.,part.role);
             let (class,role)=match part.role {
                 "Glazing"=>("IFCWINDOW","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
                 "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
@@ -1038,24 +1038,26 @@ fn add_trim_elements(
     let height_m = frame.outer_height / 1000.0;
     let mut elements = Vec::new();
     let mut by_material: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let made = compute_2d_geometry(kozijn).carved_parts;
+    let coords = |p: &[[f64; 2]]| p.iter().map(|[x, y]| (x / 1000.0, height_m - y / 1000.0)).collect::<Vec<_>>();
     for (number, part) in kozijn.made_trim_parts() {
         let piece_id = format!("{}-S{}", kozijn.mark, number);
-        for (copy, x) in part.places(frame.outer_width).into_iter().enumerate() {
-            let (left, right) = (x / 1000.0, (x + part.width_mm) / 1000.0);
-            let top = height_m - part.y / 1000.0;
-            let bottom = height_m - (part.y + part.height_mm) / 1000.0;
-            let thickness = part.thickness_mm / 1000.0;
-            // on the face of the frame, standing out from it
-            let solid = add_polygon_solid(
-                ifc,
-                &[(left, bottom), (right, bottom), (right, top), (left, top)],
-                -thickness,
-                thickness,
-                "TrimPart",
-            );
+        for copy in 0..part.places(frame.outer_width).len() {
+            // on the face of the frame, standing out from it: sawn to its
+            // outline, with its carving cut in, layer by layer
+            let mut solids = Vec::new();
+            for layer in made.iter().filter(|m| m.number == number && m.copy == copy).flat_map(|m| &m.layers) {
+                for shape in &layer.shapes {
+                    let holes: Vec<_> = shape[1..].iter().map(|h| coords(h)).collect();
+                    solids.push(add_ring_solid(ifc, &coords(&shape[0]), &holes, -layer.to_mm / 1000.0, (layer.to_mm - layer.from_mm) / 1000.0, "TrimPart"));
+                }
+            }
+            if solids.is_empty() {
+                continue;
+            }
             let shape_rep = ifc.add_entity(&format!(
                 "IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))",
-                body_context, solid
+                body_context, solids.join(",")
             ));
             let shape = ifc.add_entity(&format!("IFCPRODUCTDEFINITIONSHAPE($,$,({}))", shape_rep));
             // stable across exports; the mirrored one differs in its last bit
@@ -1127,7 +1129,7 @@ fn add_polygon_solid(
 ) -> String {
     add_ring_solid(ifc,points,&[],z,depth,name)
 }
-fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],hole:&[(f64,f64)],z:f64,depth:f64,name:&str)->String{
+fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],holes:&[Vec<(f64,f64)>],z:f64,depth:f64,name:&str)->String{
     let mut ring=|points:&[(f64,f64)],reverse:bool|{
     // IFC profile outer curves use counter-clockwise winding when viewed
     // along the extrusion axis. SVG frame polygons become clockwise when
@@ -1150,10 +1152,10 @@ fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],hole:&[(f64,f64)],z:f64
     ifc.add_entity(&format!("IFCPOLYLINE(({}))", vertices.join(",")))
     };
     let outer=ring(points,false);
-    let profile=if hole.is_empty(){
+    let profile=if holes.is_empty(){
         ifc.add_entity(&format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,'{name}',{outer})"))
     }else{
-        let inner=ring(hole,true);
+        let inner=holes.iter().map(|h|ring(h,true)).collect::<Vec<_>>().join(",");
         ifc.add_entity(&format!("IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,'{name}',{outer},({inner}))"))
     };
     let location = ifc.add_entity(&format!("IFCCARTESIANPOINT((0.0,{:.6},0.0))", -z));
@@ -2429,6 +2431,7 @@ mod tests {
         assert!(!export(&kozijn).contains("IFCBUILDINGELEMENTPROXY("));
 
         let part = |kind, x, y, w, h, t, quantity| TrimPart {
+            outline: vec![],
             id: uuid::Uuid::new_v4(),
             kind,
             name: String::new(),

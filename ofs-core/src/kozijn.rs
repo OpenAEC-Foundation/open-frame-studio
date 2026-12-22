@@ -1689,6 +1689,10 @@ pub struct TrimPart {
     /// How many equal ones there are (two consoles); the place is the first's.
     #[serde(default = "one")]
     pub quantity: u32,
+    /// The outline it is sawn to, in shares of the blank (0..1, y down);
+    /// empty: the whole blank.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<[f64; 2]>,
 }
 
 fn one() -> u32 { 1 }
@@ -1930,6 +1934,9 @@ impl Kozijn {
                 i + 1,
                 part.label()
             ));
+        }
+        if let Some((i, part, why)) = parts.iter().enumerate().find_map(|(i, p)| p.outline_problem().map(|why| (i, p, why))) {
+            return Err(format!("Sierdeel {} ({}): {why}", i + 1, part.label()));
         }
         self.trim_parts = parts;
         Ok(())

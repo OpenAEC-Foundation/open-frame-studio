@@ -81,6 +81,9 @@ fn write(k: &Kozijn, project: &Project, dir: &str) -> Result<(), String> {
     gltf::generate_glb(k, &path("glb"))?;
     dxf::generate_dxf(k, &path("dxf"))?;
     pdf::generate_workshop_pdf(k, project, &path("pdf"))?;
+    if !k.carvings.is_empty() {
+        std::fs::write(path("freesbanen.dxf"), ofs_core::carved_parts::dxf(k)?).map_err(|e| e.to_string())?;
+    }
     ifc::generate_ifc(k, &path("ifc"))
 }
 
@@ -156,5 +159,17 @@ fn specials() -> Vec<Kozijn> {
     leaves.set_sub_arches(true).unwrap();
     turn(&mut leaves, 2, OpeningDirection::Left);
     turn(&mut leaves, 3, OpeningDirection::Right);
-    vec![gable, free, stepped, arch_layout, horseshoe, tracery, whiplash, bent, drawn, leaves]
+
+    let mut carved = Kozijn::new("Sierkozijn", "V18", 1200., 1600.);
+    carved
+        .set_trim_parts(r#"[{"kind":"cap","material":"meranti","widthMm":1320,"heightMm":260,"thicknessMm":28,"x":-60,"y":-260,"outline":[[0,1],[0,0.6],[0.5,0],[1,0.6],[1,1]]},
+            {"kind":"console","material":"meranti","widthMm":80,"heightMm":160,"thicknessMm":70,"x":0,"y":1600,"quantity":2}]"#)
+        .unwrap();
+    let square = "[[0.1,0.1],[0.9,0.1],[0.9,0.9],[0.1,0.9],[0.1,0.1]]";
+    carved
+        .set_carvings(&format!(r#"[{{"on":"trim","index":0,"technique":"cut_out","paths":[{square}],"repeat":3,"marginMm":95}},
+            {{"on":"trim","index":1,"depthMm":6,"toolMm":4,"paths":[{square}]}},
+            {{"on":"frame_top","depthMm":2.5,"paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2}}]"#))
+        .unwrap();
+    vec![gable, free, stepped, arch_layout, horseshoe, tracery, whiplash, bent, drawn, leaves, carved]
 }

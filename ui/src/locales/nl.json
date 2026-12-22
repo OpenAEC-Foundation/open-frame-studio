@@ -2001,5 +2001,20 @@
   "shapeCheck.short_piece": "stuk {value} mm lang (richtwaarde {limit} mm): opspanning controleren",
   "app.err.freeCornerNewer": "Hoekverbindingen van een vrije vorm vragen een nieuwere versie van de app.",
   "app.err.freeCornerNotSaved": "De hoekverbinding is niet opgeslagen",
-  "app.err.shapedDxfNewer": "De DXF van vormstukken vraagt een nieuwere versie van de app."
+  "app.err.shapedDxfNewer": "De DXF van vormstukken vraagt een nieuwere versie van de app.",
+  "trim.shape": "Omtrek",
+  "trim.shape.block": "Rechthoekig blok",
+  "trim.shape.arch": "Gebogen kop",
+  "trim.shape.gable": "Punt",
+  "trim.shape.ogee": "Accolade",
+  "trim.shape.console": "Console, S-vorm",
+  "trim.shape.disc": "Rond",
+  "trim.shape.scallop": "Geschulpte onderkant",
+  "trim.shape.own": "Uit SVG- of DXF-bestand…",
+  "trim.shapeFile": "Ander bestand…",
+  "trim.noOutline": "In dit bestand is geen gesloten lijn gevonden.",
+  "carving.tool": "Frees Ø (mm)",
+  "carving.dxf": "DXF met freesbanen",
+  "carving.dxfHint": "Hartlijnen 1:1, op een eigen laag per diepte. Zonder freescompensatie, toerental en voeding: die horen bij de machine.",
+  "app.err.carvingDxfNewer": "De DXF met freesbanen vraagt een nieuwere versie van de app."
 }

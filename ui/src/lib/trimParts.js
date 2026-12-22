@@ -3,6 +3,8 @@
 // opening, with a blank size, a timber and a place in the front elevation
 // (mm from the top-left of the frame; above the frame is a negative y).
 
+import { trimShape } from "./trimShapes.js";
+
 export const TRIM_KINDS = ["cap", "cornice", "console", "rosette", "moulding", "apron"];
 
 const round = (value) => Math.round(value);
@@ -22,10 +24,11 @@ export function frameTimber(frame) {
 export function defaultTrimPart(kind, frame) {
   const { outerWidth: w, outerHeight: h, frameWidth: fw = 67 } = frame;
   const material = frameTimber(frame);
+  const outline = trimShape({ cap: "arch", console: "console", rosette: "disc", apron: "scallop" }[kind]);
   const part = (widthMm, heightMm, thicknessMm, x, y, quantity = 1) => ({
     kind, name: "", material,
     widthMm: round(widthMm), heightMm: round(heightMm), thicknessMm: round(thicknessMm),
-    x: round(x), y: round(y), quantity,
+    x: round(x), y: round(y), quantity, ...(outline.length ? { outline } : {}),
   });
   switch (kind) {
     case "cap": {

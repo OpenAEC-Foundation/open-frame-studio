@@ -1756,16 +1756,24 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
 
   // Ornamental parts (#17): each a block on the face of the frame that the
   // ornaments are on (−Z, in front of the wall), standing out from it by its
-  // thickness. A part that lies wholly beside the frame (a cap above, an apron
-  // below) reaches back to the wall, so it does not float in front of it.
-  for (const part of kozijn.trimParts || []) {
+  // thickness, sawn to its outline and carved layer by layer. A part that lies
+  // wholly beside the frame (a cap above, an apron below) reaches back to the
+  // wall, so it does not float in front of it.
+  for (const [partIndex, part] of (kozijn.trimParts || []).entries()) {
     const t = part.thicknessMm;
     if (!(t > 0)) continue;
-    for (const r of trimRects(part, f)) {
+    const copies = (geometry.carvedParts || []).filter(m => m.partIndex === partIndex);
+    for (const [copy, r] of trimRects(part, f).entries()) {
       if (!(r.width > 0 && r.height > 0)) continue;
       const beside = r.x + r.width <= 0 || r.x >= f.outerWidth || r.y + r.height <= 0 || r.y >= f.outerHeight;
       const depth = beside && kozijn.interior && f.profile?.id==="ofs-binnen-56" ? t+10 : t;
-      kozijnGroup.add(tag(makeBox(r, depth, frameMat, -frameInner - t + depth / 2), "trim-part"));
+      const layers = copies.find(m => m.copy === copy)?.layers;
+      if (layers) for (const layer of layers) {
+        // layers count from the back of the part; the lowest one reaches the wall
+        const back = layer.fromMm <= 0 ? depth - t : 0;
+        for (const [outer, ...holes] of layer.shapes) addSlab(outer, holes, -frameInner - layer.toMm, layer.toMm - layer.fromMm + back, frameMat, "trim-part");
+      }
+      else kozijnGroup.add(tag(makeBox(r, depth, frameMat, -frameInner - t + depth / 2), "trim-part"));
     }
   }
   // Snijwerk (#17): the lines of each motif just in front of the face it is
@@ -1773,7 +1781,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   for (const carved of geometry.carvings || []) {
     const carving = kozijn.carvings?.[carved.index];
     const part = carving?.on === "trim" ? kozijn.trimParts?.[carving.index] : null;
-    const z = -frameInner - (part?.thicknessMm || 0) - 0.6;
+    // on an ornamental part the cut itself is there: the line lies in the groove
+    if (part && geometry.carvedParts && carved.technique === "cut_out") continue;
+    const groove = part && geometry.carvedParts?.some(m => m.partIndex === carving.index && !m.uncut) ? carved.depthMm : 0;
+    const z = -frameInner - (part?.thicknessMm || 0) + groove - 0.6;
     const points = [];
     for (const line of carved.lines) {
       for (let i = 1; i < line.length; i++) {

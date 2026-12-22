@@ -72,14 +72,18 @@ export async function exportDxf() {
 }
 
 /** The bent and shaped pieces, 1:1 on their boards. */
-export async function exportShapedDxf() {
+export const exportShapedDxf = () => exportPieceDxf("vormstukken", "shaped_pieces_dxf", "export_shaped_dxf");
+/** The centre lines of the carvings, a layer per depth. */
+export const exportCarvingDxf = () => exportPieceDxf("freesbanen", "carving_dxf", "export_carving_dxf");
+
+async function exportPieceDxf(what, textCommand, fileCommand) {
   const k = get(currentKozijn);
   if (!k) return;
-  const name = `${k.mark}-vormstukken.dxf`;
+  const name = `${k.mark}-${what}.dxf`;
   try {
     let path = name;
     if (isWeb) {
-      const text = await api("shaped_pieces_dxf", { id: k.id });
+      const text = await api(textCommand, { id: k.id });
       const url = URL.createObjectURL(new Blob([text], { type: "application/dxf" }));
       Object.assign(document.createElement("a"), { href: url, download: name }).click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
@@ -87,7 +91,7 @@ export async function exportShapedDxf() {
       const { save } = await getSaveDialog();
       path = await save({ filters: [{ name: "DXF", extensions: ["dxf"] }], defaultPath: name });
       if (!path) return;
-      await api("export_shaped_dxf", { id: k.id, outputPath: path });
+      await api(fileCommand, { id: k.id, outputPath: path });
     }
     toast.success(get(_)("alert.exportSuccess", { values: { type: "DXF", path } }));
   } catch (e) {

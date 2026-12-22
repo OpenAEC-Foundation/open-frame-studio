@@ -55,6 +55,12 @@ Overig:
       Scharnieren op een kromme zijde geven een melding.
 - [x] Kit, compriband, stelkozijn en ankers volgen de werkelijke omtrek van een
       gebogen of vrije vorm, in de tekening en in de stuklijst.
+- [x] Sierdelen met een eigen omtrek (gebogen kop, punt, accolade, console,
+      rond, geschulpt of uit een SVG/DXF) en met het snijwerk er echt in
+      gefreesd of doorheen gezaagd: in de tekening, 3D, IFC, glTF en PDF.
+- [x] Sierornamenten als gesloten vormen in IFC in plaats van honderden latjes.
+- [x] DXF met freesbanen voor snijwerk: hartlijnen 1:1, per diepte een laag, met
+      de freesdiameter erbij. G-code blijft geblokkeerd.
 
 ## In release 2026.52.2
 
@@ -104,9 +110,9 @@ Sierkozijnen:
 - [ ] Een draaiend deel in de U-ruit om een hoefijzer.
 - [ ] Vorktracering verder: één zwikvak over de hele breedte (zonder
       doorlopende stijl), en spitsboogjes.
+- [ ] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) ook in 3D en IFC
+      uitdiepen; nu staat het daar als lijn en in de freesbanen.
 - [ ] De kitvoeg in 3D tekenen (nu in de 2D-tekening en de stuklijst).
-- [ ] G-code of een freesbaan voor snijwerk.
-- [ ] Een sierdeel als gesneden vorm in plaats van een rechthoekig blok.
 - [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.
 
 Calculatie en uitvoer:

@@ -88,6 +88,9 @@ pub struct KozijnGeometry2D {
     /// The carvings of the kozijn as they lie in the elevation (#17).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carvings: Vec<crate::carving::CarvingLines>,
+    /// The ornamental parts as they are sawn and carved (#17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carved_parts: Vec<crate::carved_parts::CarvedPart>,
     /// Overall bounding box (outer frame)
     pub outer_rect: Rect2D,
     /// Inner opening (inside the frame)
@@ -1362,10 +1365,12 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         }
         cr.roeden = bars;
     }
+    let carvings = kozijn.carving_lines(&frame_rects, &curved_timber);
     KozijnGeometry2D {
         hs_study,
         dts,
-        carvings: kozijn.carving_lines(&frame_rects, &curved_timber),
+        carved_parts: kozijn.carved_parts(&carvings),
+        carvings,
         inner_arch: inner_arch
             .as_ref()
             .map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs, sub_arches: false, whiplash: false })

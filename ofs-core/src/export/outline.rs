@@ -8,7 +8,7 @@ type Path = Vec<[f64; 2]>;
 #[derive(serde::Serialize)]
 pub struct Part {
     pub path: Path,
-    pub hole: Path,
+    pub holes: Vec<Path>,
     pub role: &'static str,
     pub depth: f64,
     pub offset: f64,
@@ -55,11 +55,14 @@ pub struct Stroke {
 }
 /// Local 100-unit paths sampled from ornamentDesign.js. Drawn paths are normalized to 0..1.
 pub fn motifs(k: &Kozijn) -> Vec<Stroke> {
+    k.ornaments.iter().flat_map(motif).collect()
+}
+fn motif(o: &crate::kozijn::FrameOrnament) -> Vec<Stroke> {
     use crate::kozijn::FrameOrnamentKind::Drawn;
     static LIB: std::sync::OnceLock<std::collections::HashMap<String, Vec<Stroke>>> =
         std::sync::OnceLock::new();
     let mut out = vec![];
-    for o in &k.ornaments {
+    {
         let lines: Vec<Stroke> = if o.kind == Drawn {
             o.strokes
                 .iter()
@@ -93,6 +96,36 @@ pub fn motifs(k: &Kozijn) -> Vec<Stroke> {
     }
     out
 }
+/// The area an ornament covers: its lines at their width, grown together.
+pub fn ornament_shapes(o: &crate::kozijn::FrameOrnament) -> Vec<crate::carved_parts::Shape> {
+    let strokes = motif(o);
+    let mut widths: Vec<f64> = strokes.iter().map(|s| s.width).collect();
+    widths.sort_by(f64::total_cmp);
+    widths.dedup();
+    let all = widths
+        .iter()
+        .flat_map(|w| {
+            let same: Vec<Path> = strokes.iter().filter(|s| s.width == *w).map(|s| s.points.clone()).collect();
+            crate::carved_parts::swept(&same, *w)
+        })
+        .collect();
+    crate::carved_parts::joined(all)
+}
+
+/// The ornamental parts as solids on the face of the frame, layer by layer.
+pub fn trim_solids(k: &Kozijn) -> Vec<Part> {
+    let mut out = vec![];
+    for part in compute_2d_geometry(k).carved_parts {
+        for layer in part.layers {
+            for mut shape in layer.shapes {
+                let path = shape.remove(0);
+                out.push(Part { cell: None, cut: None, role: "TrimPart", path, holes: shape, depth: layer.to_mm - layer.from_mm, offset: -layer.to_mm });
+            }
+        }
+    }
+    out
+}
+
 /// The solids with the frame in one ring, for a model of the whole.
 pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
     build(k, false)
@@ -119,7 +152,7 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
                 cut: current_cut.get(),
                 role,
                 path,
-                hole,
+                holes: if hole.is_empty() { vec![] } else { vec![hole] },
                 depth,
                 offset,
             })
@@ -295,27 +328,11 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
         }
     }
     current_cell.set(None);
-    for line in motifs(k) {
-        for seg in line.points.windows(2) {
-            let (a, b) = (seg[0], seg[1]);
-            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            let len = dx.hypot(dy);
-            if len < 0.01 {
-                continue;
-            }
-            let (x, y) = (-dy * line.width / 2. / len, dx * line.width / 2. / len);
-            add(
-                "Ornament",
-                vec![
-                    [a[0] + x, a[1] + y],
-                    [b[0] + x, b[1] + y],
-                    [b[0] - x, b[1] - y],
-                    [a[0] - x, a[1] - y],
-                ],
-                vec![],
-                2.,
-                -2.,
-            );
+    // each ornament as one sawn shape, its lines grown together
+    for o in &k.ornaments {
+        for mut shape in ornament_shapes(o) {
+            let path = shape.remove(0);
+            result.push(Part { cell: None, cut: None, role: "Ornament", path, holes: shape, depth: 2., offset: -2. });
         }
     }
     if result.len() < 2 {
@@ -353,7 +370,7 @@ mod tests {
             k.frame.shape.arch_height = Some(240.);
             k.frame.shape.left_angle = Some(80.);
             let p = parts(&k).unwrap();
-            assert!(p[0].hole.len() >= 3);
+            assert!(p[0].holes[0].len() >= 3);
             assert!(p.iter().any(|v| v.role == "Glazing" && v.path.len() >= 3));
             assert!(p
                 .iter()

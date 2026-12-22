@@ -1195,7 +1195,14 @@
   {/each}
 
   <!-- Ornamental parts (#17): parts of their own, outside the daylight opening -->
-  {#each (kozijn?.trimParts || []) as part}
+  {#each (geometry?.carvedParts || []) as made}
+    {@const part = kozijn?.trimParts?.[made.partIndex]}
+    <path class="trim-part" d={(made.layers[0]?.shapes || []).flat().map((ring) => "M" + ring.map((p) => p.join(" ")).join("L") + "Z").join("")}
+      fill-rule="evenodd" fill={frameColor} stroke="var(--editor-frame-line, #6b5a3a)" stroke-width={1.2 / zoom} pointer-events="none">
+      <title>{part?.name || part?.kind}</title>
+    </path>
+  {/each}
+  {#each (geometry?.carvedParts ? [] : kozijn?.trimParts || []) as part}
     {#each trimRects(part, kozijn.frame) as r}
       <rect class="trim-part" x={r.x} y={r.y} width={r.width} height={r.height}
         fill={frameColor} stroke="var(--editor-frame-line, #6b5a3a)" stroke-width={1.2 / zoom} pointer-events="none">
