@@ -186,7 +186,7 @@ impl Roeden {
     /// side of a bar as far as the bar leaves it (half its width less the
     /// rebate inside the pane's own edge). `None` where the bars are not
     /// glasdelend or do not divide the opening into at least two panes.
-    pub fn divided_panes(&self, day: &Rect2D, edge: Option<&Contour>, rebate: f64) -> Option<Vec<Vec<[f64; 2]>>> {
+    pub fn divided_panes(&self, day: &Rect2D, edge: Option<&Contour>, rebate: f64) -> Option<Vec<Contour>> {
         if self.kind != RoedeKind::Dividing || self.check().is_err() || !(day.width > 0.0 && day.height > 0.0) {
             return None;
         }
@@ -212,11 +212,25 @@ impl Roeden {
             }
         }
         let inward = self.width_mm / 2.0 - rebate;
-        let panes: Vec<Vec<[f64; 2]>> = planar_faces(&segments)
+        // where the sides of a pane are bent they are bent about one of
+        // these: the middle of a fan, or the centre of an arc of the edge
+        let mut centres: Vec<[f64; 2]> = Vec::new();
+        if self.pattern == RoedePattern::Fan {
+            centres.push([day.x + day.width / 2.0, day.y + day.height]);
+        }
+        for segment in edge.iter().flat_map(|c| &c.segments) {
+            if let crate::curved_contour::Segment::Arc { center, .. } = segment {
+                if !centres.iter().any(|c| (c[0] - center[0]).hypot(c[1] - center[1]) < 1e-6) {
+                    centres.push(*center);
+                }
+            }
+        }
+        let panes: Vec<Contour> = planar_faces(&segments)
             .into_iter()
             .filter(|face| face_inside(face, &outline))
             .filter_map(|face| offset_face(&face, rebate, inward))
             .filter(|pane| polygon_area(pane) >= MIN_PANE_MM2)
+            .map(|pane| with_arcs(&pane, &centres))
             .collect();
         (panes.len() >= 2).then_some(panes)
     }
@@ -226,6 +240,107 @@ impl Roeden {
 const MIN_PANE_MM2: f64 = 400.0;
 /// Points closer than this are one point, in mm.
 const SNAP: f64 = 0.01;
+
+/// How far a corner may lie from a circle and still be on it, in mm: the
+/// sides of a bent bar are walked in short straight steps.
+const ON_ARC: f64 = 0.6;
+
+/// The outline of a pane with its bent sides as arcs: a run of at least four
+/// corners that lie on one circle about one of `centres` becomes one arc
+/// from the first to the last of them; the rest stays straight.
+fn with_arcs(pane: &[[f64; 2]], centres: &[[f64; 2]]) -> Contour {
+    use crate::curved_contour::Segment;
+    let n = pane.len();
+    let line = |a: [f64; 2], b: [f64; 2]| Segment::Line { from: a, to: b };
+    // the longest run of corners on one circle, wherever it begins
+    let mut best: Option<(usize, usize, [f64; 2], f64)> = None; // start, corners, centre, radius
+    for centre in centres {
+        let distance = |i: usize| (pane[i % n][0] - centre[0]).hypot(pane[i % n][1] - centre[1]);
+        for start in 0..n {
+            let radius = distance(start);
+            // only from where the run begins
+            if radius < 1.0 || (distance(start + n - 1) - radius).abs() <= ON_ARC {
+                continue;
+            }
+            let mut count = 1;
+            while count < n && (distance(start + count) - radius).abs() <= ON_ARC {
+                count += 1;
+            }
+            if count >= 4 && best.is_none_or(|b| count > b.1) {
+                let mean = (0..count).map(|k| distance(start + k)).sum::<f64>() / count as f64;
+                best = Some((start, count, *centre, mean));
+            }
+        }
+    }
+    let Some((start, count, centre, radius)) = best else {
+        return Contour { segments: (0..n).map(|k| line(pane[k], pane[(k + 1) % n])).collect() };
+    };
+    let angle = |p: [f64; 2]| (p[1] - centre[1]).atan2(p[0] - centre[0]);
+    // the turn from corner to corner, each less than half a turn
+    let sweep: f64 = (0..count - 1)
+        .map(|k| {
+            let d = angle(pane[(start + k + 1) % n]) - angle(pane[(start + k) % n]);
+            (d + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+        })
+        .sum();
+    let (from, to) = (pane[start % n], pane[(start + count - 1) % n]);
+    let mut segments = vec![Segment::Arc { from, to, center: centre, radius, start_angle: angle(from), sweep_angle: sweep }];
+    // the rest of the outline, from the end of the arc round to its start;
+    // a second bent side in it is found the same way
+    let rest: Vec<[f64; 2]> = (0..=n - count + 1).map(|k| pane[(start + count - 1 + k) % n]).collect();
+    if rest.len() >= 5 {
+        let mut open = with_arcs_open(&rest, centres);
+        segments.append(&mut open);
+    } else {
+        segments.extend(rest.windows(2).map(|w| line(w[0], w[1])));
+    }
+    Contour { segments: segments.into_iter().filter(|s| s.length() > 1e-9).collect() }
+}
+
+/// As [`with_arcs`] for an open run of corners: its segments from the first
+/// corner to the last.
+fn with_arcs_open(run: &[[f64; 2]], centres: &[[f64; 2]]) -> Vec<crate::curved_contour::Segment> {
+    use crate::curved_contour::Segment;
+    let line = |a: [f64; 2], b: [f64; 2]| Segment::Line { from: a, to: b };
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 1 < run.len() {
+        let mut taken = None;
+        for centre in centres {
+            let distance = |k: usize| (run[k][0] - centre[0]).hypot(run[k][1] - centre[1]);
+            let radius = distance(i);
+            if radius < 1.0 {
+                continue;
+            }
+            let mut end = i;
+            while end + 1 < run.len() && (distance(end + 1) - radius).abs() <= ON_ARC {
+                end += 1;
+            }
+            if end - i + 1 >= 4 && taken.is_none_or(|(e, _, _): (usize, [f64; 2], f64)| end > e) {
+                let mean = (i..=end).map(distance).sum::<f64>() / (end - i + 1) as f64;
+                taken = Some((end, *centre, mean));
+            }
+        }
+        match taken {
+            Some((end, centre, radius)) => {
+                let angle = |p: [f64; 2]| (p[1] - centre[1]).atan2(p[0] - centre[0]);
+                let sweep: f64 = (i..end)
+                    .map(|k| {
+                        let d = angle(run[k + 1]) - angle(run[k]);
+                        (d + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+                    })
+                    .sum();
+                out.push(Segment::Arc { from: run[i], to: run[end], center: centre, radius, start_angle: angle(run[i]), sweep_angle: sweep });
+                i = end;
+            }
+            None => {
+                out.push(line(run[i], run[i + 1]));
+                i += 1;
+            }
+        }
+    }
+    out
+}
 
 fn polygon_area(points: &[[f64; 2]]) -> f64 {
     signed_area(points).abs()

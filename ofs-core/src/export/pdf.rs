@@ -893,8 +893,9 @@ pub fn generate_production_pdf(
             y = ensure_table_space(&mut doc, &mut ops, &prod.kozijn_mark, y, 16.0);
             ops.extend(text_ops("Stuklijst (BOM)", 12.0, margin, y, font_bold(), AMBER));
             y -= 6.0;
-            let h = ["Category","Description","Unit","Qty"];
-            let w = [25.0,60.0,16.0,16.0_f32];
+            let h = ["Soort","Omschrijving","Eenheid","Aantal"];
+            // wide enough for "Aansluiting: Waterkering" and a full description
+            let w = [44.0,88.0,16.0,18.0_f32];
             let rows: Vec<Vec<String>> = prod.bom.iter().map(|i| vec![
                 i.category.clone(), i.description.clone(), i.unit.clone(), format!("{:.2}", i.quantity),
             ]).collect();
@@ -987,14 +988,32 @@ fn pdf_table(doc: &mut PdfDocument, ops: &mut Vec<Op>, mark: &str, x0: f32, y0: 
         let mut x = x0;
         for (i, v) in row.iter().enumerate() {
             if i < widths.len() {
-                let end = v.char_indices().nth(30).map_or(v.len(), |(at, _)| at);
-                ops.extend(text_ops(&v[..end], 7.0, x + 1.0, y - rh + 1.5, font(), DEEP_FORGE));
+                ops.extend(text_ops(&fitted_cell(v, widths[i]), 7.0, x + 1.0, y - rh + 1.5, font(), DEEP_FORGE));
                 x += widths[i];
             }
         }
         y -= rh;
     }
     y
+}
+
+/// The text of a table cell as it fits a column `width` mm wide at the size
+/// the tables are set in: cut short with an ellipsis where it would run into
+/// the next column.
+fn fitted_cell(text: &str, width: f32) -> String {
+    let room = width - 2.0;
+    if super::pdf_font::width_mm(text, 7.0, false) <= room {
+        return text.to_string();
+    }
+    let mut kept: Vec<char> = text.chars().collect();
+    while !kept.is_empty() {
+        kept.pop();
+        let short: String = kept.iter().collect::<String>() + "…";
+        if super::pdf_font::width_mm(&short, 7.0, false) <= room {
+            return short;
+        }
+    }
+    String::new()
 }
 
 /// The kinds of cells of a kozijn, each once, in the order they occur: `VG, DR`.
@@ -1301,5 +1320,24 @@ mod carving_exports {
         assert!(content.contains("'Snijwerk_1_Motief','',IFCLABEL('Bladrank')"));
         assert!(content.contains("'Snijwerk_1_Herhalingen','',IFCINTEGER(3)"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A table cell never runs into the next column: what does not fit is cut
+    /// short, and the categories of the bill of materials fit as they are.
+    #[test]
+    fn a_table_cell_stays_within_its_column() {
+        let width = |s: &str| crate::export::pdf_font::width_mm(s, 7.0, false);
+        for category in ["Aansluiting: Waterkering", "Aansluiting: Afdichting", "Aansluiting: Los hout", "Profiel", "Roede"] {
+            assert_eq!(fitted_cell(category, 44.0), category);
+            assert!(width(category) <= 42.0, "{category}: {} mm", width(category));
+        }
+        let long = "Een omschrijving die veel te lang is voor de kolom waar zij in moet staan, met Dämmung en ç";
+        let cut = fitted_cell(long, 30.0);
+        assert!(cut.ends_with('…') && cut.len() < long.len());
+        assert!(width(&cut) <= 28.0, "{} mm", width(&cut));
+        // the ellipsis is a letter of the embedded font, not a question mark
+        assert_eq!(crate::export::pdf_font::shown("…"), "…");
+        assert_eq!(fitted_cell("", 30.0), "");
+        assert_eq!(fitted_cell("x", 1.0), "");
     }
 }

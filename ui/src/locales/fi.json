@@ -349,6 +349,7 @@
   "props.archHeight": "Kaaren korkeus (mm)",
   "props.innerArch": "Sisäkaari: ylin välipuite kulkee kaaren suuntaisesti",
   "props.innerArchOffset": "Etäisyys kaareen (mm)",
+  "props.innerArchRowsHint": "Sisäkaari määrää sen ylä- ja alapuolisten ruutujen korkeuden; ne seuraavat etäisyydestä kaareen.",
   "props.innerArchLegs": "Hevosenkenkä: sisäkaari laskeutuu kahtena pystypuitteena kynnykseen",
   "props.innerArchLegsNeeds": "Hevosenkenkä vaatii yhden sarakkeen ja yhden välipuitteen.",
   "props.innerArchNotMade": "Sisäkaari ei mahdu näin, ja se on piirretty suorana välipuitteena. Valitse pienempi etäisyys.",
