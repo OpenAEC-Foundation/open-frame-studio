@@ -651,7 +651,7 @@ impl FrameCurve {
         let sash_width = fit.sash_outer.as_ref().map_or(0., |r| fit.day.y - r.y);
         let sash_overlap = fit.sash_outer.as_ref().map_or(0., |r| rect.y - r.y);
         let sash_timber = match (&sash_outer, mount) {
-            (Some(outer), Some(m)) => crate::curved_timber::sash_members(
+            (Some(outer), Some(m)) => crate::curved_timber::sash_stock(
                 outer, &day, sash_width, m.timber, matches!(self, Self::Round { .. }),
             ),
             _ => Vec::new(),

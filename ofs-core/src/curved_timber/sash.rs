@@ -2,6 +2,8 @@
 //! glazing day. Both boundaries have already been clipped to this particular
 //! opening, including the meeting edge of a double leaf.
 use super::*;
+use crate::curved_contour::{FitContours, SashLeaf};
+use crate::glazing_fit::{GlazingFit, SashMount};
 
 fn line_direction(edge: &Segment) -> Point {
     sub(edge.to(), edge.from())
@@ -84,10 +86,17 @@ fn supports(outer: &Segment, inner: &Segment) -> bool {
                 sweep_angle,
                 ..
             },
-            Segment::Arc { .. },
+            Segment::Arc {
+                center: c,
+                sweep_angle: s,
+                ..
+            },
         ) => {
             let p = sub(inner.point(0.5), *center);
-            (p[1].atan2(p[0]) - start_angle).rem_euclid(TAU) < sweep_angle + 1e-8
+            // an S has two bends about two centres, one each way
+            norm(sub(*center, *c)) < 1e-3
+                && sweep_angle.signum() == s.signum()
+                && ((p[1].atan2(p[0]) - start_angle) * s.signum()).rem_euclid(TAU) < sweep_angle.abs() + 1e-8
         }
         (Segment::Line { .. }, Segment::Line { .. }) => {
             parallel_forward(line_direction(outer), line_direction(inner))
@@ -159,8 +168,10 @@ fn make_joint(previous: &Segment, next: &Segment, inside: Point, timber: bool) -
 }
 
 fn arc_side(edge: &Segment, in_round_frame: bool) -> TimberProfileSide {
-    if let Segment::Arc { center, .. } = edge {
-        let [x, y] = sub(edge.point(0.5), *center);
+    if let Segment::Arc { center, sweep_angle, .. } = edge {
+        // out of the leaf: away from the centre, or towards it where the
+        // edge bends inward
+        let [x, y] = sub(edge.point(0.5), *center).map(|v| v * sweep_angle.signum());
         if in_round_frame && x.abs() > y.abs() + EPS {
             return if x < 0. {
                 TimberProfileSide::Left
@@ -290,12 +301,12 @@ pub(crate) fn sash_members(
         let j = next(i);
         let start = joints[i];
         let end = joints[j];
-        let member = if let Segment::Arc { center, radius, .. } = edge {
+        let member = if let Segment::Arc { center, radius, sweep_angle, .. } = edge {
             let apex = Segment::Arc {
                 from: start.face[1],
                 to: end.face[1],
                 center: *center,
-                radius: radius - width,
+                radius: radius - width * sweep_angle.signum(),
                 start_angle: 0.,
                 sweep_angle: 0.,
             };
@@ -315,6 +326,87 @@ pub(crate) fn sash_members(
         }
     }
     pieces
+}
+
+/// The pieces of a leaf. A bend that is given by many short sides (a drawn
+/// contour) is cut into shaped pieces as the frame itself is, not into one
+/// piece per side.
+pub(crate) fn sash_stock(outside: &Contour, day: &Contour, width: f64, timber: bool, round: bool) -> Vec<CurvedTimberMember> {
+    let lines = outside.segments.iter().filter(|s| matches!(s, Segment::Line { .. })).count();
+    if lines > 5 {
+        let mut points = Vec::new();
+        for s in &outside.segments {
+            let steps = match s {
+                Segment::Line { .. } => 1,
+                Segment::Arc { sweep_angle, .. } => (sweep_angle.abs() / 3f64.to_radians()).ceil().max(1.) as usize,
+            };
+            points.extend((0..steps).map(|i| s.point(i as f64 / steps as f64)));
+        }
+        let pieces = super::free_form::ring_members(&points, width, timber);
+        if pieces.iter().any(|p| p.blank_mm.is_some()) {
+            return pieces;
+        }
+    }
+    sash_members(outside, day, width, timber, round)
+}
+
+/// Fits the glass, and the leaf where the light opens, of a light whose
+/// outline `shape` gives for each distance outward of its day line.
+/// `rect` is the box the straight `fit` was made in. `false` leaves the
+/// light without glass.
+pub(crate) fn fit_outline(
+    fit: &mut GlazingFit,
+    rect: &Rect2D,
+    mount: Option<&SashMount>,
+    index: usize,
+    shape: &dyn Fn(f64) -> Contour,
+) -> bool {
+    // of two leaves each has its own side of the meeting edge
+    let half = |c: Contour, r: &Rect2D| {
+        if !mount.is_some_and(|m| m.pair) {
+            return c;
+        }
+        let (x, width) = if index == 0 { (-1e5, r.x + r.width + 1e5) } else { (r.x, 1e5) };
+        c.clipped(&Rect2D { x, y: -1e5, width, height: 2e5 })
+    };
+    let outward = |r: &Rect2D| rect.y - r.y;
+    let profile = |r: &Rect2D| half(shape(outward(r)), r);
+    let rebate_height = fit.day.y - fit.rebate.y;
+    let edge_clearance = fit.glass.y - fit.rebate.y;
+    let (day, glass, rebate) = (profile(&fit.day), profile(&fit.glass), profile(&fit.rebate));
+    let bead_inner = profile(&fit.rebate.inset(fit.bead_height));
+    let sash_outer = fit.sash_outer.as_ref().map(profile);
+    if [&day, &rebate, &glass, &bead_inner].into_iter().chain(&sash_outer).any(|c| c.segments.is_empty()) {
+        return false;
+    }
+    let sash_width = fit.sash_outer.as_ref().map_or(0., |r| fit.day.y - r.y);
+    let sash_overlap = fit.sash_outer.as_ref().map_or(0., outward);
+    let sash_timber = match (&sash_outer, mount) {
+        (Some(outer), Some(m)) => sash_stock(outer, &day, sash_width, m.timber, true),
+        _ => Vec::new(),
+    };
+    fit.day = day.bounds();
+    fit.glass = glass.bounds();
+    fit.rebate = rebate.bounds();
+    fit.sash_outer = sash_outer.as_ref().map(Contour::bounds);
+    fit.contours = Some(FitContours {
+        day,
+        glass,
+        rebate,
+        bead_inner,
+        sash_outer,
+        sash_seat: mount.map(|m| shape(sash_overlap + m.clearance)),
+        sash_clearance: mount.map(|m| m.clearance),
+        sash_seat_depth: mount.and_then(|m| m.seat_depth),
+        sash_opens_outward: mount.map(|m| m.outward),
+        sash_leaf: mount.filter(|m| m.pair).map(|_| if index == 0 { SashLeaf::Left } else { SashLeaf::Right }),
+        sash_timber,
+        rebate_height,
+        edge_clearance,
+        sash_width,
+        sash_overlap,
+    });
+    true
 }
 
 #[cfg(test)]

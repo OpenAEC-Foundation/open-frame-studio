@@ -72,6 +72,7 @@ fn main() {
             commands::kozijn::update_inner_arch,
             commands::kozijn::update_sub_arches,
             commands::kozijn::update_whiplash,
+            commands::kozijn::update_mullion_path,
             commands::kozijn::update_free_corner,
             commands::kozijn::update_carvings,
             commands::kozijn::update_perimeter_stop,

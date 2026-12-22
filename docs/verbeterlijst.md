@@ -46,6 +46,15 @@ Overig:
       zaaglijst als eigen element met zijn stuknummer en materiaal.
 - [x] Vaste controle in CI: IfcOpenShell leest elke kozijnvorm terug (schema,
       gesloten lichamen en buitenmaat).
+- [x] Vrije kromme tussenstijl: punten slepen in de tekening of maten invullen,
+      ook in een recht kozijn. De lijn wordt uit vloeiende bogen opgebouwd.
+- [x] Zweepslag en getekende stijlen samen met tussendorpels: de stijl loopt
+      door, de dorpels worden tegen de bocht afgekort met pen-en-gat.
+- [x] Draaiende delen naast een gebogen stijl, onder een boogje van de
+      vorktracering, in de band boven een binnenboog en binnen een hoefijzer.
+      Scharnieren op een kromme zijde geven een melding.
+- [x] Kit, compriband, stelkozijn en ankers volgen de werkelijke omtrek van een
+      gebogen of vrije vorm, in de tekening en in de stuklijst.
 
 ## In release 2026.52.2
 
@@ -92,12 +101,10 @@ Sierkozijnen:
 
 - [ ] Binnenboog en hoefijzer in de vrije indeling en in kunststof of
       aluminium.
-- [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
-- [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
-- [ ] Vorktracering verder: een draaiend deel onder een boogje, één zwikvak
-      over de hele breedte (zonder doorlopende stijl), en spitsboogjes.
-- [ ] Zweepslag verder: samen met een tussendorpel, in een recht kozijn, een
-      draaiend deel naast een S-stijl, en de kitvoeg in 3D.
+- [ ] Een draaiend deel in de U-ruit om een hoefijzer.
+- [ ] Vorktracering verder: één zwikvak over de hele breedte (zonder
+      doorlopende stijl), en spitsboogjes.
+- [ ] De kitvoeg in 3D tekenen (nu in de 2D-tekening en de stuklijst).
 - [ ] G-code of een freesbaan voor snijwerk.
 - [ ] Een sierdeel als gesneden vorm in plaats van een rechthoekig blok.
 - [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.

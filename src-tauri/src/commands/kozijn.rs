@@ -404,11 +404,9 @@ pub fn update_kozijn_dimensions(
         .find(|k| k.id == id)
         .ok_or("Kozijn niet gevonden")?;
 
-    kozijn.frame.outer_width = width;
-    kozijn.frame.outer_height = height;
-    // Re-fit vakken to the new binnenmaat incl. tussenstijlen (invariant of
-    // add_column/add_row; plain new/old scaling drifted and broke IFC export).
-    kozijn.fit_grid_to_frame();
+    // Re-fits the vakken to the new binnenmaat incl. tussenstijlen (invariant
+    // of add_column/add_row; plain new/old scaling drifted and broke IFC export).
+    kozijn.resize(width, height);
 
     Ok(kozijn.clone())
 }
@@ -717,6 +715,16 @@ pub fn update_whiplash(state: State<'_, AppState>, id: String, amplitude_mm: Opt
     let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
     let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
     kozijn.set_whiplash(amplitude_mm)?;
+    Ok(kozijn.clone())
+}
+
+/// Bends one mullion along a line through points, or makes it straight again.
+#[tauri::command]
+pub fn update_mullion_path(state: State<'_, AppState>, id: String, index: usize, points: Vec<[f64; 2]>) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+    kozijn.set_mullion_path(index, &points)?;
     Ok(kozijn.clone())
 }
 

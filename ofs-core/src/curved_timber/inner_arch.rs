@@ -8,11 +8,10 @@
 //! under it see a lower arch (the same centre, a smaller radius), which the
 //! existing arch geometry already fits.
 
-use crate::curved_contour::{Contour, FitContours, FrameCurve, Segment};
+use crate::curved_contour::{Contour, FrameCurve, Segment};
 
 type Point = [f64; 2];
 use crate::geometry::Rect2D;
-use crate::glazing_fit::GlazingFit;
 use crate::kozijn::{Kozijn, ShapeType};
 use std::f64::consts::TAU;
 
@@ -342,43 +341,6 @@ impl InnerArch {
             sweep_deg: sweep.to_degrees(),
         }
     }
-
-    /// Fits the glass of a light above the binnenboog: every rectangle of the
-    /// straight fit in `window` becomes its ring sector. A light that opens
-    /// has no place here; `false` leaves the light without glass.
-    pub(crate) fn band_fit(&self, fit: &mut GlazingFit) -> bool {
-        if fit.sash_outer.is_some() {
-            return false;
-        }
-        let (day, glass, rebate) = (self.ring(&fit.day), self.ring(&fit.glass), self.ring(&fit.rebate));
-        if day.segments.is_empty() || glass.segments.is_empty() || rebate.segments.is_empty() {
-            return false;
-        }
-        let rebate_height = fit.day.y - fit.rebate.y;
-        let edge_clearance = fit.glass.y - fit.rebate.y;
-        let bead_inner = self.ring(&fit.rebate.inset(fit.bead_height));
-        fit.day = day.bounds();
-        fit.glass = glass.bounds();
-        fit.rebate = rebate.bounds();
-        fit.contours = Some(FitContours {
-            day,
-            glass,
-            rebate,
-            bead_inner,
-            sash_outer: None,
-            sash_seat: None,
-            sash_clearance: None,
-            sash_seat_depth: None,
-            sash_opens_outward: None,
-            sash_leaf: None,
-            sash_timber: Vec::new(),
-            rebate_height,
-            edge_clearance,
-            sash_width: 0.0,
-            sash_overlap: 0.0,
-        });
-        true
-    }
 }
 
 #[cfg(test)]
@@ -398,6 +360,39 @@ mod tests {
         k.add_column(300.0);
         k.add_column(300.0);
         k
+    }
+
+    #[test]
+    fn windows_open_above_and_under_a_binnenboog_and_inside_a_hoefijzer() {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        let ring = |k: &Kozijn, cell: usize| {
+            let g = compute_2d_geometry(k);
+            let c = &g.cell_rects[cell];
+            let f = c.fit.as_ref().unwrap_or_else(|| panic!("{} cell {cell}: {:?}", k.name, c.rect)).contours.clone().unwrap();
+            let wood: f64 = f.sash_timber.iter().map(|p| p.outline.area()).sum();
+            let ring = f.sash_outer.as_ref().unwrap().area() - f.day.area();
+            assert!((wood - ring).abs() < 1.0, "cell {cell}: {wood} against {ring}");
+        };
+        let mut k = Kozijn::new("Binnenboog", "K09", 1600.0, 2000.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(150.0);
+        k.add_row(700.0);
+        k.add_column(700.0);
+        k.set_inner_arch(Some(330.0)).unwrap();
+        for cell in 0..4 {
+            k.change_cell_opening(cell, if cell < 2 { PanelType::Tilt } else { PanelType::Turn }, (cell >= 2).then_some(OpeningDirection::Left)).unwrap();
+            ring(&k, cell);
+        }
+        let mut k = Kozijn::new("Hoefijzer", "K44", 1500.0, 2200.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(750.0);
+        k.add_row(900.0);
+        k.set_inner_arch_as(Some(150.0), true).unwrap();
+        k.change_cell_opening(1, PanelType::Turn, Some(OpeningDirection::Left)).unwrap();
+        ring(&k, 1);
+        // the U round it closes on itself: it stays fixed
+        k.change_cell_opening(0, PanelType::Turn, Some(OpeningDirection::Left)).unwrap();
+        assert!(compute_2d_geometry(&k).cell_rects[0].fit.is_none());
     }
 
     #[test]

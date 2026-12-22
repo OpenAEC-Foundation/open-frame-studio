@@ -24,7 +24,7 @@ import {
   jointPlaneDepths, fingerBands, fingerEndTrims, fingerPieces,
 } from "../../lib/frame3d.js";
 import { cellFits } from "../../lib/glazingFit.js";
-import { contourPoints, contourSide, contourSlab, clipByLine, clipToRect, dividerSweepCuts, insetPolygon, sweepRing, timberPlan, trimAtMasonry, splitTimberWeb } from "./curvedMesh.js";
+import { contourPoints, contourSide, contourSlab, clipByLine, clipToRect, dividerSweepCuts, insetPolygon, isConcave, sweepRing, timberPlan, trimAtMasonry, splitTimberWeb } from "./curvedMesh.js";
 import { dividerFootprint, frameBandFootprint, masonrySpans, touchesPocket, meshFaces, clipStock, stockMesh, dividerMesh } from "./dividerMesh.js";
 import { machineTimberJoints } from "./tenonMesh.js";
 import { systemClosure } from "./systemClosure.js";
@@ -850,7 +850,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   const curve = geometry.curvedFrame;
   // a free contour, a trapezium or a triangle: pieces with straight or sampled sides
   const freeForm = !!curve && ["polygon", "trapezoid", "triangle"].includes(f.shape?.shapeType);
-  const polygonDay = f.shape?.shapeType === "polygon" && geometry.trapezoidInner?.length >= 3
+  const polygonDay = !curve && f.shape?.shapeType === "polygon" && geometry.trapezoidInner?.length >= 3
     ? geometry.trapezoidInner : null;
   const timberCuts = geometry.curvedTimber?.length ? timberPlan(geometry.curvedTimber) : null;
   let masonryGaps=[];
@@ -861,6 +861,37 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   function addSlab(outer, holes, z, thickness, mat, role) {
     const slab = contourSlab(THREE, outer, holes, z, thickness, mat);
     if (slab) kozijnGroup.add(tag(slab, role));
+  }
+  // A piece of timber as a slab of its own outline, with the rebates of the
+  // lights round it cut out: for what a sweep round a light cannot follow.
+  function addCutPiece(csg, loop, zMin, depth, mat, role, owner, rebates) {
+    const slab = contourSlab(THREE, loop, [], zMin, depth, mat);
+    if (!slab) return;
+    const own = ringBBox(loop);
+    for (const cut of rebates) {
+      const b = cut.box;
+      if (b.x + b.width < own.x || b.x > own.x + own.width || b.y + b.height < own.y || b.y > own.y + own.height) continue;
+      const tool = contourSlab(THREE, cut.loop, [], cut.from, cut.depth, mat);
+      if (!tool) continue;
+      try {
+        const bake = mesh => { mesh.geometry.translate(0, 0, mesh.position.z); mesh.position.z = 0; mesh.updateMatrixWorld(true); return mesh.geometry; };
+        const next = csg.evaluate(new Brush(bake(slab)), new Brush(bake(tool)), SUBTRACTION).geometry;
+        if (next.getAttribute("position")?.count) { slab.geometry.dispose(); slab.geometry = next; }
+      } catch { /* the piece keeps its plain shape */ }
+      tool.geometry.dispose();
+    }
+    // named, so the pen-en-gat of the core is machined into it
+    Object.assign(slab.userData, owner);
+    kozijnGroup.add(tag(slab, role));
+  }
+  /** The rebate the glass of `fit` lies in, through the open face of the timber. */
+  function glazingRebate(job, fit, back, front) {
+    if (!fit?.contours?.rebate?.segments.length) return null;
+    const { lo, hi, outside } = glazingChannel(job, fit);
+    const loop = contourPoints(fit.contours.rebate);
+    if (!(hi - lo > 0.5) || loop.length < 3) return null;
+    const from = outside ? back - 1 : lo, to = outside ? hi : front + 1;
+    return { loop, from, depth: to - from, box: ringBBox(loop) };
   }
   function addCurvedFrame() {
     const outer = contourPoints(curve.outer);
@@ -894,37 +925,11 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
           if (to - from > 0.5) rebates.push({ loop: seat, from, depth: to - from, box: ringBBox(seat) });
           continue;
         }
-        if (!paths?.rebate?.segments.length) continue;
-        const { lo, hi, outside } = glazingChannel(job, fit);
-        if (!(hi - lo > 0.5)) continue;
-        const loop = contourPoints(paths.rebate);
-        if (loop.length < 3) continue;
-        // through the open face of the timber, so no skin is left there
-        const from = outside ? frameInner - frameDepth - 1 : lo;
-        const to = outside ? hi : frameInner + 1;
-        rebates.push({ loop, from, depth: to - from, box: ringBBox(loop) });
+        const rebate = glazingRebate(job, fit, frameInner - frameDepth, frameInner);
+        if (rebate) rebates.push(rebate);
       }
       const csg = new Evaluator(); csg.useGroups = false;
-      const addPiece = (loop, mat, role, owner) => {
-        const slab = contourSlab(THREE, loop, [], frameInner-frameDepth, frameDepth, mat);
-        if (!slab) return;
-        const own = ringBBox(loop);
-        for (const cut of rebates) {
-          const b = cut.box;
-          if (b.x + b.width < own.x || b.x > own.x + own.width || b.y + b.height < own.y || b.y > own.y + own.height) continue;
-          const tool = contourSlab(THREE, cut.loop, [], cut.from, cut.depth, mat);
-          if (!tool) continue;
-          try {
-            const bake = mesh => { mesh.geometry.translate(0, 0, mesh.position.z); mesh.position.z = 0; mesh.updateMatrixWorld(true); return mesh.geometry; };
-            const next = csg.evaluate(new Brush(bake(slab)), new Brush(bake(tool)), SUBTRACTION).geometry;
-            if (next.getAttribute("position")?.count) { slab.geometry.dispose(); slab.geometry = next; }
-          } catch { /* the piece keeps its plain shape */ }
-          tool.geometry.dispose();
-        }
-        // named, so the pen-en-gat of the core is machined into it
-        Object.assign(slab.userData, owner);
-        kozijnGroup.add(tag(slab, role));
-      };
+      const addPiece = (loop, mat, role, owner) => addCutPiece(csg, loop, frameInner-frameDepth, frameDepth, mat, role, owner, rebates);
       const framePieces = (geometry.curvedTimber || []).map(m => [contourPoints(m.outline), m]).filter(([loop]) => loop.length >= 3);
       if (framePieces.length) for (const [loop, m] of framePieces) addPiece(loop, frameMat, "frame-member", { timber: { role: m.role, index: m.index } });
       else addSlab(outer, [day], frameInner-frameDepth, frameDepth, frameMat, "frame-member");
@@ -1428,7 +1433,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       // A light above a binnenboog (#17) lies between two arcs: its bead is a
       // flat band of that shape, since a sweep cannot go round it.
       const arcRadii = paths ? paths.day.segments.filter(s => s.kind === "arc").map(s => s.radius) : [];
-      const ringSector = !!geometry.innerArch && arcRadii.some(r => Math.abs(r - arcRadii[0]) > 0.01);
+      const ringSector = !!geometry.innerArch && arcRadii.some(r => Math.abs(r - arcRadii[0]) > 0.01) || !!paths && isConcave(contourPoints(paths.day));
       if (ringSector) {
         const start = beadFace + dir * sealDepth;
         addSlab(contourPoints(paths.rebate), [contourPoints(paths.beadInner)], Math.min(start, start + dir * foot), foot, beadMat, "bead");
@@ -1464,6 +1469,18 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   function addCurvedSash(job, fit) {
     const paths = fit.contours;
     const outer = contourPoints(paths.sashOuter), day = contourPoints(paths.day);
+    if (paths.sashTimber?.length && isConcave(outer)) {
+      // beside a bent mullion or over a binnenboog: piece by piece
+      const back = job.sashInner - job.sash.d, csg = new Evaluator();
+      csg.useGroups = false;
+      const rebate = glazingRebate(job, fit, back, job.sashInner);
+      for (const m of paths.sashTimber) {
+        const loop = contourPoints(m.outline);
+        if (loop.length >= 3) addCutPiece(csg, loop, back, job.sash.d, sashMat, "sash",
+          { timber: m, leaf: { cellIndex: job.cellIndex, side: paths.sashLeaf || null } }, rebate ? [rebate] : []);
+      }
+      return;
+    }
     const plan = paths.sashTimber?.length ? timberPlan(paths.sashTimber) : null;
     const stocks = new Map();
     const returns = new Map();
@@ -1660,7 +1677,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
         const seal = ringSection(sealWidth, SEAL_MM);
         if (job.opening) {
           const opening = contourPoints(job.opening);
-          addSweep(insetPolygon(opening, -reach), insetPolygon(opening, sealWidth-reach), [seal], compressionFace, sealMat, "sash-seal");
+          if (isConcave(opening)) addSlab(insetPolygon(opening, -reach), [insetPolygon(opening, sealWidth-reach)], compressionFace-SEAL_MM, SEAL_MM, sealMat, "sash-seal");
+          else addSweep(insetPolygon(opening, -reach), insetPolygon(opening, sealWidth-reach), [seal], compressionFace, sealMat, "sash-seal");
         } else addRing(insetRectBy(job.rect, -reach), seal, compressionFace, sealMat, "sash-seal");
       }
       for (const fit of job.fits) {

@@ -24,13 +24,13 @@ pub fn template_double_turn_tilt_sj(width: f64, height: f64, sj: &KozijnSjabloon
 
     let mut k = Kozijn::new_with_sjabloon("Dubbel draaikiepraam", "K01", width, height, sj);
     k.grid.columns = vec![
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: None,
             divider_width: None,
             divider_depth: None,
         },
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: Some(sj.tussenstijl_profile.clone()),
             divider_width: (divider_w != fw).then_some(divider_w),
@@ -55,13 +55,13 @@ pub fn template_sliding_door_sj(width: f64, height: f64, sj: &KozijnSjabloon) ->
 
     let mut k = Kozijn::new_with_sjabloon("Schuifpui", "P01", width, height, sj);
     k.grid.columns = vec![
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: None,
             divider_width: None,
             divider_depth: None,
         },
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: Some(sj.tussenstijl_profile.clone()),
             divider_width: (divider_w != fw).then_some(divider_w),
@@ -84,13 +84,13 @@ pub fn template_front_door_sj(width: f64, height: f64, sj: &KozijnSjabloon) -> K
 
     let mut k = Kozijn::new_with_sjabloon("Voordeur", "D01", width, height, sj);
     k.grid.rows = vec![
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: top_light,
             divider_profile: None,
             divider_width: None,
             divider_depth: None,
         },
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: door_h,
             divider_profile: Some(sj.tussendorpel_profile.clone()),
             divider_width: (divider_h != fw).then_some(divider_h),
@@ -121,13 +121,13 @@ pub fn template_lift_slide_sj(width: f64, height: f64, sj: &KozijnSjabloon) -> K
 
     let mut k = Kozijn::new_with_sjabloon("Hefschuifpui", "P01", width, height, sj);
     k.grid.columns = vec![
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: None,
             divider_width: None,
             divider_depth: None,
         },
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: Some(sj.tussenstijl_profile.clone()),
             divider_width: (divider_w != fw).then_some(divider_w),
@@ -157,13 +157,13 @@ pub fn template_stolp_sj(width: f64, height: f64, sj: &KozijnSjabloon) -> Kozijn
 
     let mut k = Kozijn::new_with_sjabloon("Stolpraam", "K01", width, height, sj);
     k.grid.columns = vec![
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: None,
             divider_width: None,
             divider_depth: None,
         },
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size: half,
             divider_profile: Some(sj.tussenstijl_profile.clone()),
             divider_width: (divider_w != fw).then_some(divider_w),

@@ -4,7 +4,7 @@ use crate::kozijn::{Material, OpeningDirection, PanelType};
 
 mod placement;
 pub use placement::{FittingKind, HardwareComponent, HardwareFitIssue, HardwareLeaf, HardwareMount};
-pub(crate) use placement::hardware_leaves;
+pub(crate) use placement::{hangs_on, hardware_leaves};
 
 // ── Security classification ────────────────────────────────────────
 

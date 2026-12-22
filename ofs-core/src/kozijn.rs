@@ -636,13 +636,13 @@ impl Kozijn {
                 inner_arch_legs: false,
                 sub_arches: false,
                 whiplash: None,
-                columns: vec![GridDivision {
+                columns: vec![GridDivision { path: Vec::new(),
                     size: width - 2.0 * 67.0,
                     divider_profile: None,
                     divider_width: None,
                     divider_depth: None,
                 }],
-                rows: vec![GridDivision {
+                rows: vec![GridDivision { path: Vec::new(),
                     size: height - 2.0 * 67.0,
                     divider_profile: None,
                     divider_width: None,
@@ -722,13 +722,13 @@ impl Kozijn {
                 inner_arch_legs: false,
                 sub_arches: false,
                 whiplash: None,
-                columns: vec![GridDivision {
+                columns: vec![GridDivision { path: Vec::new(),
                     size: width - 2.0 * fw,
                     divider_profile: None,
                     divider_width: None,
                     divider_depth: None,
                 }],
-                rows: vec![GridDivision {
+                rows: vec![GridDivision { path: Vec::new(),
                     size: height - 2.0 * fw,
                     divider_profile: None,
                     divider_width: None,
@@ -1188,7 +1188,7 @@ impl Kozijn {
             .map(|set| if vertical { &set.tussenstijl_profile } else { &set.tussendorpel_profile })
             .filter(|p| !p.id.is_empty()
                 && !crate::profile::DividerArticle::CATALOG.iter().any(|a| a.id == p.id));
-        GridDivision {
+        GridDivision { path: Vec::new(),
             size,
             divider_profile: Some(if let Some(article) = self.system_divider_article(None, width) {
                 article.reference()
@@ -1755,38 +1755,70 @@ impl Kozijn {
     /// straight again. Refused where it cannot be made; the kozijn is then
     /// left as it was.
     pub fn set_whiplash(&mut self, amplitude_mm: Option<f64>) -> Result<(), String> {
-        let Some(amplitude) = amplitude_mm else {
-            self.grid.whiplash = None;
-            return Ok(());
-        };
         let least = crate::curved_timber::WHIPLASH_MIN_AMPLITUDE_MM;
-        if !amplitude.is_finite() || amplitude < least {
+        if amplitude_mm.is_some_and(|a| !a.is_finite() || a < least) {
             return Err(format!("Zweepslag: de uitslag is ten minste {least} mm"));
         }
-        if self.frame.shape.shape_type != ShapeType::Arched {
-            return Err("Zweepslag: alleen in een getoogd kozijn".into());
+        let was = self.clone();
+        self.grid.whiplash = amplitude_mm;
+        self.bend_mullions("Zweepslag").inspect_err(|_| *self = was)
+    }
+
+    /// Gives mullion `index` the centre line through `points`, or makes it
+    /// straight again without points. Each point is how far it lies to the
+    /// right of the straight mullion (mm) and its share of the height, 0 at
+    /// the head and 1 at the sill. Refused where it cannot be made; the
+    /// kozijn is then left as it was.
+    pub fn set_mullion_path(&mut self, index: usize, points: &[[f64; 2]]) -> Result<(), String> {
+        if points.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("Tussenstijl: ongeldig punt".into());
         }
-        if self.frame.material.is_profile_system() {
-            return Err("Zweepslag: alleen in een houten kozijn".into());
+        if index + 1 >= self.grid.columns.len() {
+            return Err("Tussenstijl: deze stijl bestaat niet".into());
         }
-        if self.layout.is_some() {
-            return Err("Zweepslag: niet in de vrije indeling".into());
+        let was = self.clone();
+        let straight = points.iter().all(|p| p[0].abs() < 0.5);
+        self.grid.columns[index + 1].path = if straight { Vec::new() } else { points.to_vec() };
+        self.bend_mullions("Tussenstijl").inspect_err(|_| *self = was)
+    }
+
+    /// Settles the outline of the frame for its mullions and checks that they
+    /// can be made. A rectangular frame with a bent mullion is worked out as a
+    /// free contour of four sides, and becomes a rectangle again without one.
+    fn bend_mullions(&mut self, what: &str) -> Result<(), String> {
+        let (w, h) = (self.frame.outer_width, self.frame.outer_height);
+        let corners = vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]];
+        let shape = &mut self.frame.shape;
+        if self.grid.whiplash.is_none() && self.grid.columns.iter().all(|c| c.path.is_empty()) {
+            if shape.shape_type == ShapeType::Polygon && shape.polygon_points.as_ref() == Some(&corners) {
+                shape.shape_type = ShapeType::Rectangular;
+                shape.polygon_points = None;
+                shape.free_corners.clear();
+            }
+            return Ok(());
         }
-        if self.grid.columns.len() < 2 {
-            return Err("Zweepslag: zet eerst een tussenstijl in het kozijn; die krijgt de S-bocht".into());
+        if shape.shape_type == ShapeType::Rectangular {
+            shape.shape_type = ShapeType::Polygon;
+            shape.polygon_points = Some(corners);
         }
-        if self.grid.rows.len() != 1 {
-            return Err("Zweepslag: alleen in een kozijn zonder tussendorpel; de stijl loopt van de onderdorpel tot de boog".into());
+        match crate::geometry::compute_2d_geometry(self).mullion_issue {
+            Some(why) => Err(format!("{what} past niet: {why}")),
+            None => Ok(()),
         }
-        if self.grid.inner_arch_offset.is_some() || self.grid.sub_arches {
-            return Err("Zweepslag: niet samen met een binnenboog, hoefijzer of vorktracering".into());
+    }
+
+    /// New outside dimensions: a free contour grows along, and the vakken are
+    /// fitted to the new day.
+    pub fn resize(&mut self, width: f64, height: f64) {
+        let (dx, dy) = (width / self.frame.outer_width, height / self.frame.outer_height);
+        if self.frame.shape.shape_type == ShapeType::Polygon && dx.is_finite() && dy.is_finite() && dx > 0.0 && dy > 0.0 {
+            for p in self.frame.shape.polygon_points.iter_mut().flatten() {
+                *p = [p[0] * dx, p[1] * dy];
+            }
         }
-        let before = self.grid.whiplash.replace(amplitude);
-        if !crate::geometry::compute_2d_geometry(self).inner_arch.is_some_and(|a| a.whiplash) {
-            self.grid.whiplash = before;
-            return Err("Zweepslag: deze uitslag past niet. Naast elke tussenstijl moet een vak overblijven waar de S uitzwaait; kies een kleinere uitslag".into());
-        }
-        Ok(())
+        self.frame.outer_width = width;
+        self.frame.outer_height = height;
+        self.fit_grid_to_frame();
     }
 
     /// Turns the first transom of an arched kozijn into a row of small round
@@ -2194,6 +2226,12 @@ pub struct GridDivision {
     /// Build depth of the selected divider article, in mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub divider_depth: Option<f64>,
+    /// The centre line of a bent divider before this column: points from the
+    /// top of the day to the sill, each as how far it lies to the right of the
+    /// straight divider (mm) and its share of the height (0 at the top, 1 at
+    /// the sill). Empty: straight.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<[f64; 2]>,
 }
 
 /// A single cell (vak) in the kozijn grid

@@ -7,7 +7,7 @@
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds, roedenOf } from "../../lib/layout.js";
   import { ralToHex } from "../../lib/ral-colors.js";
   import { cellFits, insetOpening, moveFit } from "../../lib/glazingFit.js";
-  import { battenElevationPaths, circleDiameter, contourCenter, contourPath, openingPath, sawAllowancePath } from "../../lib/contour2d.js";
+  import { battenElevationPaths, circleDiameter, contourCenter, contourPath, openingPath, sawAllowancePath, segmentPath } from "../../lib/contour2d.js";
   import { timberMemberType, memberLabel, dividerPieceLabel } from "../../lib/labels.js";
   import { jointPaths } from "../../lib/dividerJoinery.js";
   import { fittingDrawing } from "../../lib/hardwareDrawing.js";
@@ -1413,6 +1413,15 @@
     </text>
     {/if}
   {/each}
+  {/if}
+
+  <!-- Round any other outline the joint with the wall and the battens follow it -->
+  {#if geometry.edgeLines?.length}
+    <g class="edge-lines" fill="none" stroke="#8b5cf6" stroke-width={1 / zoom} opacity="0.5" pointer-events="none">
+      {#each geometry.edgeLines as l}
+        <path data-side={l.side} data-kind={l.kind} d={segmentPath(l.path)} stroke-dasharray={l.kind === "carrier" ? `${3 / zoom} ${2 / zoom}` : null} />
+      {/each}
+    </g>
   {/if}
 
   <!-- Four straight strips follow the rectangular outside faces. A shaped

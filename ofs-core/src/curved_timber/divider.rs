@@ -219,8 +219,8 @@ pub(crate) fn bent_transom(
     outline: Contour,
     source_index: usize,
     piece_index: usize,
-    start: Segment,
-    end: Segment,
+    start: Vec<Segment>,
+    end: Vec<Segment>,
 ) -> Option<CurvedDividerMember> {
     let b = outline.bounds();
     Some(CurvedDividerMember {
@@ -228,8 +228,8 @@ pub(crate) fn bent_transom(
         source_index,
         piece_index,
         profile: None,
-        start: finish_end(vec![start], 0, b.x)?,
-        end: finish_end(vec![end], 0, b.x + b.width)?,
+        start: finish_end(start, 0, b.x)?,
+        end: finish_end(end, 0, b.x + b.width)?,
         net_length_mm: b.width,
         outline,
         arc: None,
@@ -243,8 +243,8 @@ pub(crate) fn upright_stile(
     outline: Contour,
     source_index: usize,
     piece_index: usize,
-    top: Segment,
-    bottom: Segment,
+    top: Vec<Segment>,
+    bottom: Vec<Segment>,
 ) -> Option<CurvedDividerMember> {
     let b = outline.bounds();
     Some(CurvedDividerMember {
@@ -252,8 +252,8 @@ pub(crate) fn upright_stile(
         source_index,
         piece_index,
         profile: None,
-        start: finish_end(vec![top], 1, b.y)?,
-        end: finish_end(vec![bottom], 1, b.y + b.height)?,
+        start: finish_end(top, 1, b.y)?,
+        end: finish_end(bottom, 1, b.y + b.height)?,
         net_length_mm: b.height,
         outline,
         arc: None,

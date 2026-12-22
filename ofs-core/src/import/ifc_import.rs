@@ -558,7 +558,7 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
         k.series_id = p.get("Pset_OFS_Kozijn.SeriesId").cloned();
         k.grid.columns = (0..cols)
             .map(|i| {
-                Ok(GridDivision {
+                Ok(GridDivision { path: Vec::new(),
                     size: required_positive(
                         p,
                         &format!("OFS_KozijnAfmetingen.KolomBreedte_{}_mm", i + 1),
@@ -574,7 +574,7 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
             .collect::<Result<Vec<_>, String>>()?;
         k.grid.rows = (0..rows)
             .map(|i| {
-                Ok(GridDivision {
+                Ok(GridDivision { path: Vec::new(),
                     size: required_positive(
                         p,
                         &format!("OFS_KozijnAfmetingen.RijHoogte_{}_mm", i + 1),

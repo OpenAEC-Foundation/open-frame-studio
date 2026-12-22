@@ -1196,10 +1196,18 @@ impl crate::kozijn::Frame {
     pub fn aansluiting_items(&self, mark: &str) -> Vec<AansluitingItem> {
         let supply = &self.aansluiting.supply;
         let made = |side: usize| self.edges.get(side).and_then(|e| e.carrier.as_ref()).filter(|c| c.kind.is_made());
+        // round an arch, a circle or a free contour each side is as long as
+        // the outline is there
+        let shaped = crate::edge_runs::runs(self, 0.0);
         let beside = made(0).map_or(0.0, |c| c.height) + made(1).map_or(0.0, |c| c.height);
         let mut items: Vec<AansluitingItem> = Vec::new();
         for (side, edge) in self.edges.iter().enumerate().take(4) {
-            let along = if side < 2 { self.outer_height } else { self.outer_width };
+            let along = match &shaped {
+                Some(runs) => runs[side].length(),
+                None if side < 2 => self.outer_height,
+                None => self.outer_width,
+            };
+            let bend = shaped.as_ref().and_then(|runs| runs[side].radius()).map_or_else(String::new, |r| format!(", gebogen, straal {} mm", r.round()));
             if !(along.is_finite() && along > 0.0) {
                 continue;
             }
@@ -1222,9 +1230,14 @@ impl crate::kozijn::Frame {
             };
 
             if let Some(carrier) = made(side) {
-                let length = if side < 2 { along } else { along + beside };
+                // a carrier round a shaped frame is measured along its outer face
+                let length = match crate::edge_runs::runs(self, carrier.height) {
+                    Some(runs) => runs[side].length(),
+                    None if side < 2 => along,
+                    None => along + beside,
+                };
                 let name = carrier.profile.as_ref().map_or_else(|| carrier.kind.label_nl().to_string(), |p| p.name.clone());
-                add("Drager", name, &carrier.material, [carrier.width, carrier.height, length], 1, supply.drager);
+                add("Drager", format!("{name}{bend}"), &carrier.material, [carrier.width, carrier.height, length], 1, supply.drager);
                 if carrier.joint != CarrierJoint::Los {
                     let nails = fasteners_along(length, FIRST_NAIL_MM, carrier.nail_spacing_mm);
                     let fastener = if carrier.joint == CarrierJoint::VlakGeschroefd { "Schroef" } else { "Nagel" };
@@ -1233,7 +1246,7 @@ impl crate::kozijn::Frame {
             }
             for lat in &edge.overig {
                 let name = lat.profile.as_ref().map_or_else(|| lat.kind.label_nl().to_string(), |p| p.name.clone());
-                add("Los hout", name, &lat.material, [lat.width, lat.height, along], 1, supply.drager);
+                add("Los hout", format!("{name}{bend}"), &lat.material, [lat.width, lat.height, along], 1, supply.drager);
             }
 
             let water = &edge.water;

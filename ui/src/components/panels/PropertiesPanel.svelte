@@ -58,6 +58,7 @@
   import { profileSetsEnabled } from "../../stores/ui.js";
   import { allProfiles } from "../../stores/profiles.js";
   import { toast } from "../../stores/toast.js";
+  import MullionBend from "./MullionBend.svelte";
   import { PANEL_TYPE_KEYS, panelLabel, memberLabel, timberMemberType } from "../../lib/labels.js";
   import { archJointLabel, endLabel, jointMemberLabel, receiverLabel } from "../../lib/dividerJoinery.js";
   import HardwarePanel from "./HardwarePanel.svelte";
@@ -608,7 +609,7 @@
         <div class="field">
           <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
             <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={$currentKozijn.grid.whiplash != null}
-              disabled={$currentKozijn.grid.whiplash == null && ($currentKozijn.grid.columns.length < 2 || $currentKozijn.grid.rows.length !== 1)}
+              disabled={$currentKozijn.grid.whiplash == null && $currentKozijn.grid.columns.length < 2}
               onchange={(e) => setWhiplash(e.currentTarget.checked ? 60 : null)} />
             {$_('props.whiplash')}
           </label>
@@ -617,7 +618,7 @@
             <input type="number" min="10" step="1" value={$currentKozijn.grid.whiplash}
               onchange={(e) => setWhiplash(Number(e.currentTarget.value))} />
             {#if !$currentGeometry?.innerArch?.whiplash}<p class="hint-text">{$_('props.whiplashNotMade')}</p>{/if}
-          {:else if $currentKozijn.grid.columns.length < 2 || $currentKozijn.grid.rows.length !== 1}
+          {:else if $currentKozijn.grid.columns.length < 2}
             <p class="hint-text">{$_('props.whiplashNeeds')}</p>
           {/if}
         </div>
@@ -787,6 +788,10 @@
               </div></div>
             </div>
           </div>
+        {/if}
+        {#if $selectedMember.type === "divider_v" && !$currentKozijn.layout && !["pvc", "aluminum"].includes($currentKozijn.frame.material)
+          && (!$currentGeometry?.innerArch || $currentGeometry.innerArch.whiplash || $currentGeometry.mullionLines?.length)}
+          <MullionBend index={$selectedMember.index} />
         {/if}
         {#each $selectedTimberJoints.filter(j => j.corner != null) as joint}
           <ArchEndMeasure {joint} received={joint.received} mate={jointMemberLabel($_, $currentGeometry, joint.received ? joint.piece : joint.receiver)} />

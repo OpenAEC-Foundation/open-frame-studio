@@ -64,8 +64,12 @@ fn direction(points: &[Point], from: usize, to: usize) -> Point {
 
 fn split(frame: &Frame) -> Option<Pieces> {
     let FrameCurve::Polygon { points: outer } = FrameCurve::new(frame)? else { return None };
-    let inner = inset_points(&outer, frame.frame_width)?;
-    let pieces = pieces(&outer, frame.frame_width);
+    split_ring(outer, frame.frame_width, &frame.shape.free_corners)
+}
+
+fn split_ring(outer: Vec<Point>, width: f64, choices: &[FreeCornerChoice]) -> Option<Pieces> {
+    let inner = inset_points(&outer, width)?;
+    let pieces = pieces(&outer, width);
     let n = pieces.len();
     let mut corners = Vec::with_capacity(n);
     if n < 2 {
@@ -87,7 +91,7 @@ fn split(frame: &Frame) -> Option<Pieces> {
         } else {
             FreeJointKind::FingerScarf
         };
-        let chosen = frame.shape.free_corners.iter().find(|c| c.corner == corner).map(|c| c.kind);
+        let chosen = choices.iter().find(|c| c.corner == corner).map(|c| c.kind);
         corners.push(FreeCorner {
             corner,
             point: outer[after[0]],
@@ -131,9 +135,17 @@ fn meet(p: Point, d: Point, q: Point, e: Point) -> Option<Point> {
 }
 
 pub(crate) fn members(frame: &Frame) -> Vec<CurvedTimberMember> {
-    let Some(Pieces { outer, inner, pieces, corners }) = split(frame) else { return Vec::new() };
+    split(frame).map(|ring| stock(ring, frame.frame_width, !frame.material.is_profile_system())).unwrap_or_default()
+}
+
+/// The pieces of any closed ring of timber of one width, such as a leaf.
+pub(crate) fn ring_members(outline: &[Point], width: f64, timber: bool) -> Vec<CurvedTimberMember> {
+    split_ring(crate::curved_contour::clockwise(outline), width, &[]).map(|ring| stock(ring, width, timber)).unwrap_or_default()
+}
+
+fn stock(ring: Pieces, frame_width: f64, timber: bool) -> Vec<CurvedTimberMember> {
+    let Pieces { outer, inner, pieces, corners } = ring;
     let n = pieces.len();
-    let timber = !frame.material.is_profile_system();
     // how the end of piece `own` at this corner is shaped, next to piece `other`
     let end = |corner: usize, own: usize, other: usize| -> End {
         if !timber || corners[corner].kind != FreeJointKind::PenSlis {
@@ -197,7 +209,7 @@ pub(crate) fn members(frame: &Frame) -> Vec<CurvedTimberMember> {
             Place::Left => (TimberRole::Left, TimberProfileSide::Left),
             Place::Right => (TimberRole::Right, TimberProfileSide::Right),
             // the lower half of a closed bend hangs under the light
-            Place::Head if shaped && outer[*mid][1] > inner[*mid][1] + frame.frame_width * 0.5 => (TimberRole::Bottom, TimberProfileSide::Bottom),
+            Place::Head if shaped && outer[*mid][1] > inner[*mid][1] + frame_width * 0.5 => (TimberRole::Bottom, TimberProfileSide::Bottom),
             Place::Head => (TimberRole::Top, TimberProfileSide::Top),
         };
         let mut at = [Some(i), Some(next)];

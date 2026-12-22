@@ -23,6 +23,7 @@ pub mod thermal;
 pub mod template;
 pub mod joint;
 pub mod edge;
+pub mod edge_runs;
 pub mod dts;
 pub mod hs_study;
 pub mod connection_section;

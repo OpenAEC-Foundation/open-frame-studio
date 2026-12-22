@@ -171,10 +171,37 @@ export function trimAtMasonry(THREE, mesh, rect) {
   mesh.geometry.computeVertexNormals();
 }
 
-// Offset a convex (circle-/arch-clipped) opening for a gasket or a stock datum.
-// The supporting half-planes also work when a very short edge vanishes.
+/** Whether an outline has a side that bends inward, as beside an S-bent
+ * mullion. The chords of one round side do not count. */
+export function isConcave(points) {
+  const n = points.length, way = Math.sign(signedArea(points));
+  return points.some((p, i) => {
+    const a = points[(i+n-1)%n], b = points[(i+1)%n];
+    const ux = p[0]-a[0], uy = p[1]-a[1], vx = b[0]-p[0], vy = b[1]-p[1];
+    return way * Math.atan2(cross(ux,uy,vx,vy), ux*vx+uy*vy) < -1e-4;
+  });
+}
+
+// Each corner moved along its bisector: for an outline that bends inward,
+// where the half-planes below would cut the leaf in two.
+function moveCorners(points, inward) {
+  const loop = points.filter((p,i) => Math.hypot(p[0]-points[(i+1)%points.length][0], p[1]-points[(i+1)%points.length][1]) > 1e-6);
+  const n = loop.length, way = Math.sign(signedArea(loop));
+  const normals = loop.map((p,i) => {
+    const q = loop[(i+1)%n], dx = q[0]-p[0], dy = q[1]-p[1], l = Math.hypot(dx,dy);
+    return [-dy/l*way, dx/l*way];
+  });
+  return loop.map((p,i) => {
+    const a = normals[(i+n-1)%n], b = normals[i], d = inward / Math.max(0.05, 1+a[0]*b[0]+a[1]*b[1]);
+    return [p[0]+(a[0]+b[0])*d, p[1]+(a[1]+b[1])*d];
+  });
+}
+
+// Offset an opening for a gasket or a stock datum. The supporting half-planes
+// of a convex one also work when a very short edge vanishes.
 export function insetPolygon(points, inward) {
   if (points.length < 3 || Math.abs(inward) < EPS) return points;
+  if (isConcave(points)) return moveCorners(points, inward);
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   const margin = Math.abs(inward) * 4 + 1;
   const x0 = Math.min(...xs)-margin, y0 = Math.min(...ys)-margin;

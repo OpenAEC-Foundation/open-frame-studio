@@ -189,6 +189,18 @@ impl Opening {
     }
 }
 
+/// The sides a leaf of this cell hangs on (`true`: the right one): one for a
+/// single leaf, both for a pair and for a leaf that slides. `None` for a cell
+/// that is fixed or hangs from its head or its sill.
+pub(crate) fn hangs_on(cell: Option<&Cell>, v: Option<&Vakvulling>) -> Option<[Option<bool>; 2]> {
+    let o = Opening::resolve(cell, v)?;
+    match o.panel {
+        PanelType::Turn | PanelType::TurnTilt | PanelType::Door if !o.pair => Some([Some(o.right), None]),
+        PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::Sliding | PanelType::LiftSlide => Some([Some(false), Some(true)]),
+        _ => None,
+    }
+}
+
 fn rectangle(r: &Rect2D) -> Contour {
     let [x, y] = [r.x, r.y];
     let corners = [

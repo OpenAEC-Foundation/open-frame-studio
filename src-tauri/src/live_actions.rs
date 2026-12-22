@@ -141,16 +141,12 @@ pub fn edit(p: &mut Project, create: bool, args: Value) -> Result<Value, String>
         k.placement.orientation = pos.orientation_degrees;
     }
     if a.width_mm.is_some() || a.height_mm.is_some() {
-        if let Some(w) = a.width_mm {
-            k.frame.outer_width = w as f64
-        }
-        if let Some(h) = a.height_mm {
-            k.frame.outer_height = h as f64
-        }
-        if k.inner_width() <= 0. || k.inner_height() <= 0. {
+        let w = a.width_mm.map_or(k.frame.outer_width, |w| w as f64);
+        let h = a.height_mm.map_or(k.frame.outer_height, |h| h as f64);
+        if w <= 2. * k.frame.frame_width || h <= 2. * k.frame.frame_width {
             return Err("Onvoldoende ruimte voor profielen".into());
         }
-        k.fit_grid_to_frame();
+        k.resize(w, h);
         if k.grid.columns.iter().any(|v| v.size <= 0.) || k.grid.rows.iter().any(|v| v.size <= 0.) {
             return Err("Ongeldige vakmaten".into());
         }

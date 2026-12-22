@@ -7,6 +7,7 @@
   import { _ } from "svelte-i18n";
   import KozijnCanvas from "./KozijnCanvas.svelte";
   import GridHandles from "./GridHandles.svelte";
+  import MullionHandles from "./MullionHandles.svelte";
   import Quick from "./Quick.svelte";
   import CellContextMenu from "./CellContextMenu.svelte";
   import { get } from "svelte/store";
@@ -292,6 +293,7 @@
           {/if}
         {/if}
         </g>
+        <MullionHandles geometry={$currentGeometry} kozijn={$currentKozijn} zoom={$zoom} />
       </g>
     </svg>
     <Quick/>

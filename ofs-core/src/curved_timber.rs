@@ -19,7 +19,8 @@ mod inner_arch;
 mod sub_arches;
 pub(crate) use sub_arches::SubArches;
 mod whiplash;
-pub(crate) use whiplash::Whiplash;
+pub(crate) use whiplash::BentMullions;
+mod cut;
 pub use whiplash::MIN_AMPLITUDE_MM as WHIPLASH_MIN_AMPLITUDE_MM;
 pub(crate) use inner_arch::InnerArch;
 pub use inner_arch::MIN_OFFSET_MM as INNER_ARCH_MIN_OFFSET_MM;
@@ -30,7 +31,7 @@ pub use tenon::{ArchJoint, ArchJointKind, ArchTenon, DividerTenon, FrameMemberRe
 pub(crate) use tenon::fit_timber_tenons;
 pub(crate) use divider::divider_members;
 pub(crate) use system_heads::resolve_system_heads;
-pub(crate) use sash::sash_members;
+pub(crate) use sash::{fit_outline, sash_stock};
 
 type Point = [f64; 2];
 type JointFace = [Point; 2]; // outer boundary to day boundary, mm
@@ -129,7 +130,9 @@ fn circle_on_face(face: JointFace, center: Point, r: f64) -> Point {
     let d = face_axis(face);
     let b = dot(q, d);
     let c = (norm(q) - r) * (norm(q) + r);
-    let root = (-b + (b * b - dot(d, d) * c).max(0.).sqrt()).max(EPS);
+    let reach = (b * b - dot(d, d) * c).max(0.).sqrt();
+    // inward from the outside of a circle, or outward from its inside
+    let root = if c < 0. { (-b - reach).min(-EPS) } else { (-b + reach).max(EPS) };
     lerp(face[0], face[1], c / root)
 }
 
@@ -155,7 +158,8 @@ pub(crate) fn arc_member(
     else {
         return None;
     };
-    if !(radius > inner_r && *inner_r > EPS) {
+    // an edge that bends inward (turning back) has its day on the outside
+    if !((radius - inner_r) * sweep_angle > 0. && *inner_r > EPS) {
         return None;
     }
     let start = [outer.from(), inner.from()];
@@ -164,7 +168,7 @@ pub(crate) fn arc_member(
     let angle = |p: Point| (p[1] - center[1]).atan2(p[0] - center[0]);
     let mid_start = circle_on_face(start, *center, mid_radius);
     let mid_end = circle_on_face(end, *center, mid_radius);
-    let mid_sweep = (angle(mid_end) - angle(mid_start)).rem_euclid(TAU);
+    let mid_sweep = ((angle(mid_end) - angle(mid_start)) * sweep_angle.signum()).rem_euclid(TAU);
     let tangent = |a: f64| [-a.sin(), a.cos()];
     Some(CurvedTimberMember {
         role: TimberRole::Arc,
@@ -194,7 +198,7 @@ pub(crate) fn arc_member(
             outer_length_mm: outer.length(),
             centerline_radius_mm: mid_radius,
             centerline_length_mm: mid_radius * mid_sweep,
-            sweep_deg: sweep_angle.to_degrees(),
+            sweep_deg: sweep_angle.abs().to_degrees(),
         }),
         blank_mm: None,
     })

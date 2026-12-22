@@ -535,6 +535,22 @@ export async function updateWhiplash(amplitudeMm) {
   markDirty();
 }
 
+/** Whether the points of the chosen mullion are shown to draw a bend. */
+export const mullionDrawing = writable(false);
+
+/** Bends one mullion through points; without points it is straight again. */
+export async function updateMullionPath(index, points) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_mullion_path", { id: k.id, index, points: points ?? [] });
+  if (!updated?.id) throw new Error(tr("app.err.mullionPathNotSaved", "De gebogen tussenstijl is niet opgeslagen"));
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
 export async function updateInnerArch(offsetMm, legs = false) {
   const k = get(currentKozijn);
   if (!k) return;

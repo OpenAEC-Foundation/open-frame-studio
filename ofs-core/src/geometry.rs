@@ -70,6 +70,18 @@ pub struct KozijnGeometry2D {
     /// and its face width, in mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inner_arch: Option<InnerArchInfo>,
+    /// The joint with the wall and the battens round a frame that is no
+    /// rectangle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edge_lines: Vec<crate::edge_runs::EdgeLine>,
+    /// Why the bent mullions the grid asks for cannot be made; the mullions
+    /// are then straight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mullion_issue: Option<String>,
+    /// The centre line of each mullion of a grid with bent mullions, from
+    /// the head to the sill.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mullion_lines: Vec<crate::curved_contour::Contour>,
     /// Face width used to partition the optional free subdivision tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_divider_width: Option<f64>,
@@ -152,6 +164,9 @@ pub struct CellRect {
     /// Panes specified by the infill which have no manufacturable curved opening.
     #[serde(skip)]
     pub(crate) missing_glass_panes: usize,
+    /// The leaf asks to hang on a bent mullion, or closes on itself.
+    #[serde(skip)]
+    pub(crate) bent_hinge: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opening_contour: Option<Contour>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -531,6 +546,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 cell_rects.push(CellRect {
                     hardware_leaves: Vec::new(),
                     missing_glass_panes: 0,
+                    bent_hinge: false,
             roeden: Vec::new(),
                     rect: Rect2D {
                         x: cx,
@@ -660,20 +676,29 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             }
         }
     }
-    // Zweepslag (#17): each mullion is an S from the sill to the head; the
-    // lights follow its faces.
-    let whiplash = frame_curve
-        .as_ref()
-        .filter(|_| inner_arch.is_none() && sub_arches.is_none())
-        .and_then(|shape| crate::curved_timber::Whiplash::new(kozijn, shape, &v_dividers));
-    if let Some(whip) = &whiplash {
-        for k in 0..whip.mullions() {
-            if let Some((outline, ..)) = whip.piece(k) {
-                curved_dividers[k] = outline;
+    // Bent mullions (#17): a zweepslag, or lines the user drew. They run
+    // through from the sill to the head; the lights follow their faces.
+    let mut mullion_issue = None;
+    let bent = if crate::curved_timber::BentMullions::asked(kozijn) {
+        match frame_curve.as_ref().map(|shape| crate::curved_timber::BentMullions::new(kozijn, shape, &v_dividers, &h_dividers)) {
+            Some(Ok(bent)) => Some(bent),
+            Some(Err(why)) => {
+                mullion_issue = Some(why.to_string());
+                None
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
+    if let Some(bent) = &bent {
+        for k in 0..bent.mullions() {
+            if let Some(piece) = bent.mullion(k) {
+                curved_dividers[k] = piece.outline;
             }
         }
         for cr in &mut cell_rects {
-            cr.rect = whip.light(cr.col, 0.0).bounds();
+            cr.rect = bent.light(cr.col, cr.row, 0.0).bounds();
         }
     }
     let mut curved_divider_timber = crate::curved_timber::divider_members(
@@ -690,23 +715,32 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         layout_geom.as_ref(),
         kozijn.frame.material.is_profile_system(),
     );
-    if let Some(whip) = &whiplash {
-        // each mullion is one bent piece, tenoned into the head and the sill
+    if let Some(bent) = &bent {
+        // each mullion is one piece, tenoned into the head and the sill
         curved_divider_timber.clear();
-        for k in 0..whip.mullions() {
-            let Some((outline, top, bottom, length)) = whip.piece(k) else { continue };
-            if let Some(mut piece) = crate::curved_timber::upright_stile(outline, k, 0, top, bottom) {
-                let (radius, turn) = whip.bend_of(k);
-                piece.net_length_mm = length;
-                // an S: two arcs of this radius, each turning this far
-                piece.arc = Some(crate::curved_timber::TimberArc {
-                    outer_radius_mm: radius + whip.width / 2.0,
-                    outer_length_mm: length,
+        for k in 0..bent.mullions() {
+            let Some(made) = bent.mullion(k) else { continue };
+            if let Some(mut piece) = crate::curved_timber::upright_stile(made.outline, k, 0, made.start, made.end) {
+                piece.net_length_mm = made.length_mm;
+                // bent stock: its tightest radius and its longest bend one way
+                piece.arc = bent.bend_of(k).map(|(radius, turn)| crate::curved_timber::TimberArc {
+                    outer_radius_mm: radius + v_dividers[k].width / 2.0,
+                    outer_length_mm: made.length_mm,
                     centerline_radius_mm: radius,
-                    centerline_length_mm: length,
+                    centerline_length_mm: made.length_mm,
                     sweep_deg: turn,
                 });
                 curved_divider_timber.push(piece);
+            }
+        }
+        // the transoms are cut between the mullions, their ends on its faces
+        for row in 0..h_dividers.len() {
+            for col in 0..bent.columns() {
+                let Some(made) = bent.transom(row, col) else { continue };
+                if let Some(mut piece) = crate::curved_timber::bent_transom(made.outline, row, col, made.start, made.end) {
+                    piece.net_length_mm = made.length_mm;
+                    curved_divider_timber.push(piece);
+                }
             }
         }
     }
@@ -716,7 +750,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         curved_divider_timber.retain(|p| p.vertical || p.source_index != 0);
         for col in 0..arches.columns() {
             let Some((outline, start, end, stock)) = arches.piece(col) else { continue };
-            if let Some(mut piece) = crate::curved_timber::bent_transom(outline, 0, col, start, end) {
+            if let Some(mut piece) = crate::curved_timber::bent_transom(outline, 0, col, vec![start], vec![end]) {
                 piece.net_length_mm = stock.outer_length_mm;
                 piece.arc = Some(stock);
                 curved_divider_timber.push(piece);
@@ -734,14 +768,14 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 let mut stiles = 0;
                 for (outline, start, end, length, arc) in arch.horseshoe_pieces() {
                     let part = if arc.is_some() {
-                        crate::curved_timber::bent_transom(outline, 0, 0, start, end).map(|mut head| {
+                        crate::curved_timber::bent_transom(outline, 0, 0, vec![start], vec![end]).map(|mut head| {
                             head.joints_by_drawing = true;
                             head
                         })
                     } else {
                         stiles += 1;
                         // numbered after the mullions, as a stile of their own
-                        crate::curved_timber::upright_stile(outline, v_dividers.len(), stiles - 1, start, end)
+                        crate::curved_timber::upright_stile(outline, v_dividers.len(), stiles - 1, vec![start], vec![end])
                     };
                     if let Some(mut part) = part {
                         part.net_length_mm = length;
@@ -766,7 +800,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                         let (a, b) = (s.from(), s.to());
                         if a[1] <= b[1] { crate::curved_contour::Segment::Line { from: a, to: b } } else { crate::curved_contour::Segment::Line { from: b, to: a } }
                     };
-                    if let Some(bent) = crate::curved_timber::bent_transom(outline.clone(), 0, piece.piece_index, down(left), down(right)) {
+                    if let Some(bent) = crate::curved_timber::bent_transom(outline.clone(), 0, piece.piece_index, vec![down(left)], vec![down(right)]) {
                         piece = bent;
                     }
                 }
@@ -842,6 +876,8 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             // the U of a hoefijzer is fitted by its levels alone
             Some((arch, _)) if arch.legs && cr.row == 0 => arch.band_rect(cr.rect.x, cr.rect.width),
             Some(_) => cr.rect.clone(),
+            // a light with an outline of its own is measured by its own box
+            None if bent.is_some() => cr.rect.clone(),
             None => curved_window(&cr.rect, cr.row == 0),
         };
         // the lights inside a hoefijzer see its inner face as their frame
@@ -859,43 +895,38 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
         if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
-        if let Some(whip) = &whiplash {
-            // a light between two S-bent mullions, or between one and a jamb
-            let contour = whip.light(cr.col, 0.0);
-            cr.opening_bounds = Some(contour.bounds());
-            cr.opening_contour = Some(contour);
-            for fit in [&mut cr.fit, &mut cr.second_fit] {
-                if fit.as_mut().is_some_and(|f| !whip.light_fit(cr.col, f)) {
-                    cr.missing_glass_panes += 1;
-                    *fit = None;
-                }
-            }
-            if cr.fit.is_none() {
-                cr.fit = cr.second_fit.take();
-            }
+        // a leaf that turns on hinges needs an upright side to hang on
+        let hangs = cr.fit.as_ref().is_none_or(|f| f.sash_outer.is_none()) || crate::hardware::hangs_on(cell, cr.vulling.as_ref()).is_none_or(|sides| match (&bent, under_inner_arch) {
+            (Some(bent), _) => sides.into_iter().flatten().all(|right| bent.upright_side(cr.col, right)),
+            _ => true,
+        });
+        // the lights with an outline of their own: beside a bent mullion, in
+        // a vorktracering, between a binnenboog and the head
+        let own: Option<Box<dyn Fn(f64) -> crate::curved_contour::Contour + '_>> = if let Some(bent) = &bent {
+            let (col, row) = (cr.col, cr.row);
+            Some(Box::new(move |out| bent.light(col, row, out)))
         } else if let Some((arches, shape)) = sub_arches.as_ref().filter(|_| cr.row <= 1) {
-            // a spandrel over an arch, or the round-headed light under it
-            let spandrel = cr.row == 0;
-            let contour = if spandrel { arches.spandrel(cr.col, shape, 0.0) } else { arches.light(cr.col, arch_floor, 0.0) };
-            cr.opening_bounds = Some(contour.bounds());
-            cr.opening_contour = Some(contour);
-            for fit in [&mut cr.fit, &mut cr.second_fit] {
-                let fitted = |f: &mut crate::glazing_fit::GlazingFit| if spandrel { arches.spandrel_fit(cr.col, shape, f) } else { arches.light_fit(cr.col, arch_floor, f) };
-                if fit.as_mut().is_some_and(|f| !fitted(f)) {
-                    cr.missing_glass_panes += 1;
-                    *fit = None;
-                }
-            }
-            if cr.fit.is_none() {
-                cr.fit = cr.second_fit.take();
+            let col = cr.col;
+            if cr.row == 0 {
+                Some(Box::new(move |out| arches.spandrel(col, shape, out)))
+            } else {
+                Some(Box::new(move |out| arches.light(col, arch_floor, out)))
             }
         } else if let Some((arch, _)) = under_inner_arch.filter(|_| cr.row == 0) {
-            // a light between the binnenboog and the head: a ring sector
-            let contour = arch.ring(&window);
+            let band = window.clone();
+            Some(Box::new(move |out| arch.ring(&band.inset(-out))))
+        } else {
+            None
+        };
+        // the U round a hoefijzer closes on itself and cannot open
+        let hangs = hangs && !(cr.row == 0 && under_inner_arch.is_some_and(|(arch, _)| arch.legs) && cr.fit.as_ref().is_some_and(|f| f.sash_outer.is_some()));
+        cr.bent_hinge = !hangs;
+        if let Some(outline) = own {
+            let contour = outline(0.0);
             cr.opening_bounds = Some(contour.bounds());
             cr.opening_contour = Some(contour);
-            for fit in [&mut cr.fit, &mut cr.second_fit] {
-                if fit.as_mut().is_some_and(|f| !arch.band_fit(f)) {
+            for (i, fit) in [&mut cr.fit, &mut cr.second_fit].into_iter().enumerate() {
+                if fit.as_mut().is_some_and(|f| !hangs || !crate::curved_timber::fit_outline(f, &window, mount.as_ref(), i, &outline)) {
                     cr.missing_glass_panes += 1;
                     *fit = None;
                 }
@@ -1339,7 +1370,10 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             .as_ref()
             .map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs, sub_arches: false, whiplash: false })
             .or_else(|| sub_arches.as_ref().map(|(arches, _)| InnerArchInfo { offset_mm: 0.0, width_mm: arches.width, legs: false, sub_arches: true, whiplash: false }))
-            .or_else(|| whiplash.as_ref().map(|whip| InnerArchInfo { offset_mm: whip.amplitude, width_mm: whip.width, legs: false, sub_arches: false, whiplash: true })),
+            .or_else(|| bent.as_ref().map(|b| InnerArchInfo { offset_mm: b.amplitude, width_mm: b.width, legs: false, sub_arches: false, whiplash: b.amplitude > 0.0 })),
+        mullion_issue,
+        edge_lines: crate::edge_runs::lines(&kozijn.frame),
+        mullion_lines: bent.as_ref().map(|b| b.lines()).unwrap_or_default(),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,
@@ -1461,6 +1495,7 @@ fn layout_dividers_and_cells(lg: &LayoutGeometry) -> (Vec<Rect2D>, Vec<Rect2D>, 
             cell_index: l.leaf_index,
             vulling: Some(l.vulling.clone()),
             missing_glass_panes: 0,
+                    bent_hinge: false,
             roeden: Vec::new(),
             fit: None,
             second_fit: None,
@@ -1601,7 +1636,7 @@ fn layout_chain_bounds(
 /// grid; older callers can still request a one-cell layout separately.
 pub fn normalize_grid_single_cell(kozijn: &mut Kozijn) {
     let single = |size| {
-        vec![crate::kozijn::GridDivision {
+        vec![crate::kozijn::GridDivision { path: Vec::new(),
             size,
             divider_profile: None,
             divider_width: None,

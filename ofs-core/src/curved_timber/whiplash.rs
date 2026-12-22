@@ -1,46 +1,52 @@
-//! Zweepslag (#17): the mullions of an arched frame as an S, from the sill
-//! to the head. The S is two arcs of a circle that run into each other
-//! halfway up: the lower one bends to the right, the upper one to the left,
-//! each by the same amount (the uitslag) off the straight line.
+//! Bent mullions (#17): the zweepslag (each mullion an S from the sill to the
+//! head) and a mullion along a line the user drew. The centre line is a chain
+//! of lines and arcs that run into each other without a bend, so every line
+//! along it (the faces of the mullion, the day line, the rebate, the glass)
+//! is the same chain with other radii.
 //!
-//! Because the S is made of arcs, every line that runs along it (the faces
-//! of the mullion, the day line, the rebate, the glass) is two arcs about
-//! the same two centres with another radius. An outline is given by one
+//! A bent mullion runs through from the sill to the head; the transoms are
+//! cut between the mullions. A light is what is left of the day of the frame
+//! between two mullions and two transoms. Each outline is given by one
 //! number: how far it lies outward of the day line, into the timber.
 
+use super::cut::{beside, crossing, half, heading, line, reversed, smooth, strip};
 use crate::curved_contour::{Contour, FrameCurve, Segment};
 use crate::geometry::Rect2D;
-use crate::glazing_fit::GlazingFit;
-use crate::kozijn::{Kozijn, ShapeType};
+use crate::kozijn::Kozijn;
 use std::f64::consts::{PI, TAU};
 
 type Point = [f64; 2];
 
-/// The least a light measures across, and the least uitslag, in mm.
+/// The least a light measures across, in mm.
 const MIN_MM: f64 = 40.0;
 pub const MIN_AMPLITUDE_MM: f64 = 10.0;
 
-#[derive(Debug, Clone)]
-struct Bend {
-    /// The centres of the lower and the upper arc, and their radius.
-    lower: Point,
-    upper: Point,
-    radius: f64,
+struct Mullion {
+    /// The centre line, downward, run on past the head and the sill.
+    centre: Vec<Segment>,
+    width: f64,
+    bent: bool,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct Whiplash {
+pub(crate) struct BentMullions<'a> {
+    /// The uitslag of the zweepslag; 0 where the mullions follow drawn lines.
     pub amplitude: f64,
-    /// The face width of the mullions.
+    /// The face width of the first mullion.
     pub width: f64,
-    bends: Vec<Bend>,
-    /// The head: its centre and the radius of its day line.
-    head: Point,
-    head_radius: f64,
-    /// The day lines of the jambs and the sill.
-    left: f64,
-    right: f64,
-    sill: f64,
+    curve: &'a FrameCurve,
+    fw: f64,
+    mullions: Vec<Mullion>,
+    /// Each transom from its upper to its lower face.
+    transoms: Vec<(f64, f64)>,
+}
+
+/// A piece of timber: its outline and the faces at its two ends.
+pub(crate) struct BentPiece {
+    pub outline: Contour,
+    pub start: Vec<Segment>,
+    pub end: Vec<Segment>,
+    /// Along its centre line for a mullion, over its ends for a transom.
+    pub length_mm: f64,
 }
 
 /// The arc about `center` from `from` to `to`, the short way round.
@@ -53,190 +59,230 @@ fn arc(center: Point, radius: f64, from: Point, to: Point) -> Segment {
     Segment::Arc { from, to, center, radius, start_angle: angle(from), sweep_angle: sweep }
 }
 
-fn line(from: Point, to: Point) -> Segment {
-    Segment::Line { from, to }
+/// Run the line on past both its ends: a little further round, then straight.
+fn run_on(core: &[Segment]) -> Vec<Segment> {
+    const FAR: f64 = 1e4;
+    let further = |s: &mut Segment, at_end: bool| {
+        if let Segment::Arc { from, to, center, radius, start_angle, sweep_angle } = s {
+            let step = (300.0 / *radius).min(0.35) * sweep_angle.signum();
+            let at = |a: f64| [center[0] + *radius * a.cos(), center[1] + *radius * a.sin()];
+            *sweep_angle += step;
+            if at_end {
+                *to = at(*start_angle + *sweep_angle);
+            } else {
+                *start_angle -= step;
+                *from = at(*start_angle);
+            }
+        }
+    };
+    let mut parts = core.to_vec();
+    further(&mut parts[0], false);
+    let last = parts.len() - 1;
+    further(&mut parts[last], true);
+    let (p, d) = (parts[0].from(), heading(&parts[0], false));
+    let (q, e) = (parts[last].to(), heading(&parts[last], true));
+    let mut out = vec![line([p[0] - d[0] * FAR, p[1] - d[1] * FAR], p)];
+    out.extend(parts);
+    out.push(line(q, [q[0] + e[0] * FAR, q[1] + e[1] * FAR]));
+    out
 }
 
-impl Whiplash {
-    /// The zweepslag of `kozijn`, where it asks for one and it can be made:
-    /// an arched timber frame with upright jambs, mullions and no transom,
-    /// and room for the S beside each mullion.
-    pub(crate) fn new(kozijn: &Kozijn, curve: &FrameCurve, mullions: &[Rect2D]) -> Option<Self> {
-        let amplitude = kozijn.grid.whiplash.filter(|a| a.is_finite() && *a >= MIN_AMPLITUDE_MM)?;
-        if kozijn.grid.inner_arch_offset.is_some()
-            || kozijn.grid.sub_arches
-            || kozijn.frame.shape.shape_type != ShapeType::Arched
-            || kozijn.layout.is_some()
-            || kozijn.frame.material.is_profile_system()
-            || kozijn.grid.rows.len() != 1
-            || mullions.is_empty()
-        {
-            return None;
+/// Where the upright line at `x` enters and leaves the outline.
+fn levels(outline: &Contour, x: f64) -> Option<(f64, f64)> {
+    let c = crossing(outline, &[line([x, -1e5], [x, 1e5])])?;
+    Some((c.inside[0].from()[1], c.inside[c.inside.len() - 1].to()[1]))
+}
+
+impl<'a> BentMullions<'a> {
+    pub(crate) fn asked(kozijn: &Kozijn) -> bool {
+        kozijn.grid.whiplash.is_some() || kozijn.grid.columns.iter().skip(1).any(|c| !c.path.is_empty())
+    }
+
+    /// The bent mullions of `kozijn`, or why they cannot be made.
+    pub(crate) fn new(kozijn: &Kozijn, curve: &'a FrameCurve, mullions: &[Rect2D], transoms: &[Rect2D]) -> Result<Self, &'static str> {
+        if kozijn.frame.material.is_profile_system() {
+            return Err("alleen in een houten kozijn");
         }
-        let FrameCurve::Arch { center, radius, width: outer_width, bottom, slopes, .. } = curve else { return None };
-        if slopes.iter().any(|s| s.abs() > 1e-9) {
-            return None;
+        if kozijn.layout.is_some() {
+            return Err("niet in de vrije indeling");
         }
+        if kozijn.grid.inner_arch_offset.is_some() || kozijn.grid.sub_arches {
+            return Err("niet samen met een binnenboog, hoefijzer of vorktracering");
+        }
+        let Some(first) = mullions.first() else { return Err("zet eerst een tussenstijl in het kozijn; die krijgt de bocht") };
         let fw = kozijn.frame.frame_width;
-        let width = mullions[0].width;
-        let (head_radius, sill) = (radius - fw, bottom - fw);
-        let mut whip = Self { amplitude, width, bends: Vec::new(), head: *center, head_radius, left: fw, right: outer_width - fw, sill };
-        let mut before = fw;
+        let day = curve.outline(fw);
+        let mut out = Self {
+            amplitude: 0.0,
+            width: first.width,
+            curve,
+            fw,
+            mullions: Vec::with_capacity(mullions.len()),
+            transoms: transoms.iter().map(|t| (t.y, t.y + t.height)).collect(),
+        };
         for (i, m) in mullions.iter().enumerate() {
-            if (m.width - width).abs() > 1e-6 {
-                return None;
-            }
             let x = m.x + m.width / 2.0;
-            let top = whip.head_at(x, 0.0)?;
-            // each arc spans half the height and stands the uitslag off its chord
-            let chord = (sill - top) / 2.0;
-            if chord < 4.0 * MIN_MM || amplitude > chord / 2.0 {
-                return None;
+            let (top, sill) = levels(&day, x).ok_or("de tussenstijl staat buiten de dag van het kozijn")?;
+            let drawn = kozijn.grid.columns.get(i + 1).map_or(&[][..], |c| &c.path[..]);
+            let core = if !drawn.is_empty() {
+                let mut points: Vec<Point> = drawn.iter().filter(|p| p.iter().all(|v| v.is_finite())).map(|p| [x + p[0], top + p[1].clamp(0.0, 1.0) * (sill - top)]).collect();
+                points.sort_by(|a, b| a[1].total_cmp(&b[1]));
+                points.dedup_by(|a, b| (a[1] - b[1]).abs() < 1.0);
+                // the line begins on the head and ends on the sill
+                if let Some(p) = points.first().copied().filter(|p| p[1] > top + 1.0) {
+                    points.insert(0, [p[0], top]);
+                }
+                if let Some(p) = points.last().copied().filter(|p| p[1] < sill - 1.0) {
+                    points.push([p[0], sill]);
+                }
+                smooth(&points)
+            } else if let Some(amplitude) = kozijn.grid.whiplash {
+                if !(amplitude.is_finite() && amplitude >= MIN_AMPLITUDE_MM) {
+                    return Err("de uitslag is te klein");
+                }
+                out.amplitude = amplitude;
+                // each arc spans half the height and stands the uitslag off its chord
+                let chord = (sill - top) / 2.0;
+                if chord < 4.0 * MIN_MM || amplitude > chord / 2.0 {
+                    return Err("de uitslag is te groot voor deze hoogte");
+                }
+                let radius = (chord * chord / 4.0 + amplitude * amplitude) / (2.0 * amplitude);
+                let mid = (top + sill) / 2.0;
+                vec![
+                    arc([x + (radius - amplitude), mid - chord / 2.0], radius, [x, top], [x, mid]),
+                    arc([x - (radius - amplitude), mid + chord / 2.0], radius, [x, mid], [x, sill]),
+                ]
+            } else {
+                vec![line([x, top], [x, sill])]
+            };
+            if core.is_empty() {
+                return Err("de lijn van de tussenstijl heeft ten minste twee punten nodig");
             }
-            let bend_radius = (chord * chord / 4.0 + amplitude * amplitude) / (2.0 * amplitude);
-            if bend_radius < 2.0 * width {
-                return None;
+            if core.iter().any(|s| matches!(s, Segment::Arc { radius, .. } if *radius < 2.0 * m.width)) {
+                return Err("de bocht is te krap; de straal is ten minste twee keer de breedte van de stijl");
             }
-            let mid = (top + sill) / 2.0;
-            whip.bends.push(Bend {
-                lower: [x - (bend_radius - amplitude), mid + chord / 2.0],
-                upper: [x + (bend_radius - amplitude), mid - chord / 2.0],
-                radius: bend_radius,
-            });
-            // a light is left on both sides where the S swings out
-            let after = mullions.get(i + 1).map_or(outer_width - fw, |next| next.x);
-            if m.x - amplitude - before < MIN_MM || after - (m.x + m.width + amplitude) < MIN_MM {
-                return None;
-            }
-            before = m.x + m.width;
+            let bent = core.iter().any(|s| matches!(s, Segment::Arc { .. }));
+            out.mullions.push(Mullion { centre: run_on(&core), width: m.width, bent });
         }
-        // every outline the lights and the pieces need must close
-        for col in 0..=mullions.len() {
-            if whip.light(col, 0.0).segments.is_empty() {
-                return None;
+        const TIGHT: &str = "naast elke tussenstijl moet over de hele hoogte een vak overblijven waar hij uitzwaait";
+        for k in 0..out.mullions.len() {
+            out.mullion(k).ok_or(TIGHT)?;
+        }
+        // a light is wide enough where it still has room MIN_MM narrower, and
+        // its rebate closes too
+        let rebate = (out.width / 2.0 - 1.0).min(20.0);
+        for col in 0..out.columns() {
+            for row in 0..=out.transoms.len() {
+                if [0.0, rebate, -MIN_MM / 2.0].iter().any(|&o| out.light(col, row, o).segments.is_empty()) {
+                    return Err(TIGHT);
+                }
+            }
+            for row in 0..out.transoms.len() {
+                out.transom(row, col).ok_or(TIGHT)?;
             }
         }
-        (0..mullions.len()).all(|k| whip.piece(k).is_some()).then_some(whip)
+        Ok(out)
     }
 
-    /// The level of the head at `x`, `out` outward of its day line.
-    fn head_at(&self, x: f64, out: f64) -> Option<f64> {
-        let (r, dx) = (self.head_radius + out, x - self.head[0]);
-        (r >= dx.abs() - 1e-6).then(|| self.head[1] - (r * r - dx * dx).max(0.0).sqrt())
+    pub(crate) fn columns(&self) -> usize {
+        self.mullions.len() + 1
     }
 
-    /// A line along mullion `k`, `shift` to the right of its centre line, from
-    /// the level `floor` up to the head `out` outward of its day line: where
-    /// it starts, where its two arcs meet, where it ends, and both radii.
-    fn run(&self, k: usize, shift: f64, floor: f64, out: f64) -> Option<(Point, Point, Point, f64, f64)> {
-        let bend = &self.bends[k];
-        let (low, high) = (bend.radius + shift, bend.radius - shift);
-        if low < 1.0 || high < 1.0 {
-            return None;
-        }
-        // the lower arc is the right side of its circle
-        let dy = floor - bend.lower[1];
-        if dy.abs() >= low {
-            return None;
-        }
-        let foot = [bend.lower[0] + (low * low - dy * dy).sqrt(), floor];
-        // both arcs pass the line through the two centres
-        let between = [bend.upper[0] - bend.lower[0], bend.upper[1] - bend.lower[1]];
-        let span = between[0].hypot(between[1]);
-        let joint = [bend.lower[0] + between[0] / span * low, bend.lower[1] + between[1] / span * low];
-        // the upper arc meets the head where their circles cross, on its left side
-        let head_radius = self.head_radius + out;
-        let (dx, dy) = (self.head[0] - bend.upper[0], self.head[1] - bend.upper[1]);
-        let apart = dx.hypot(dy);
-        if apart < 1e-9 || apart > high + head_radius || apart < (high - head_radius).abs() {
-            return None;
-        }
-        let along = (high * high - head_radius * head_radius + apart * apart) / (2.0 * apart);
-        let across = (high * high - along * along).max(0.0).sqrt();
-        let base = [bend.upper[0] + dx / apart * along, bend.upper[1] + dy / apart * along];
-        let crossings = [
-            [base[0] - dy / apart * across, base[1] + dx / apart * across],
-            [base[0] + dy / apart * across, base[1] - dx / apart * across],
-        ];
-        let top = crossings.into_iter().filter(|p| p[0] <= bend.upper[0]).min_by(|a, b| a[1].total_cmp(&b[1]))?;
-        (top[1] < joint[1] && joint[1] < foot[1]).then_some((foot, joint, top, low, high))
+    fn face(&self, k: usize, shift: f64) -> Option<Vec<Segment>> {
+        self.mullions[k].centre.iter().map(|s| beside(s, shift)).collect()
     }
 
-    /// The same line as segments, upward or downward.
-    fn face(&self, k: usize, shift: f64, floor: f64, out: f64, upward: bool) -> Option<Vec<Segment>> {
-        let (foot, joint, top, low, high) = self.run(k, shift, floor, out)?;
-        let bend = &self.bends[k];
-        Some(if upward {
-            vec![arc(bend.lower, low, foot, joint), arc(bend.upper, high, joint, top)]
-        } else {
-            vec![arc(bend.upper, high, top, joint), arc(bend.lower, low, joint, foot)]
-        })
+    /// The part of `outline` in column `col`, `out` outward of the day.
+    fn column(&self, outline: Contour, col: usize, out: f64) -> Option<Contour> {
+        let mut contour = outline;
+        if col > 0 {
+            let reach = self.mullions[col - 1].width / 2.0 - out;
+            contour = half(&contour, &self.face(col - 1, reach)?, true)?;
+        }
+        if col < self.mullions.len() {
+            let reach = self.mullions[col].width / 2.0 - out;
+            contour = half(&contour, &self.face(col, -reach)?, false)?;
+        }
+        Some(contour)
     }
 
-    /// The light of column `col`, `out` outward of its day line: under the
-    /// head, on the sill, between a jamb or the face of a mullion on each side.
-    pub(crate) fn light(&self, col: usize, out: f64) -> Contour {
-        let floor = self.sill + out;
-        let reach = self.width / 2.0 - out;
-        let side = |jamb: f64| self.head_at(jamb, out).map(|top| ([jamb, top], [jamb, floor]));
-        // the right side, downward
-        let right = if col == self.bends.len() {
-            side(self.right + out).map(|(top, foot)| vec![line(top, foot)])
-        } else {
-            self.face(col, -reach, floor, out, false)
-        };
-        // the left side, upward
-        let left = if col == 0 {
-            side(self.left - out).map(|(top, foot)| vec![line(foot, top)])
-        } else {
-            self.face(col - 1, reach, floor, out, true)
-        };
-        let (Some(right), Some(left)) = (right, left) else { return Contour::default() };
-        let (top_left, top_right) = (left[left.len() - 1].to(), right[0].from());
-        let (foot_right, foot_left) = (right[right.len() - 1].to(), left[0].from());
-        if top_right[0] - top_left[0] < 1.0 || foot_right[0] - foot_left[0] < 1.0 {
+    fn slab(&self, top: f64, bottom: f64, out: f64) -> Contour {
+        self.curve.window(self.fw - out, &Rect2D { x: -1e5, y: top, width: 2e5, height: bottom - top })
+    }
+
+    /// The light of a column and a row, `out` outward of its day line.
+    pub(crate) fn light(&self, col: usize, row: usize, out: f64) -> Contour {
+        let top = if row == 0 { -1e5 } else { self.transoms[row - 1].1 - out };
+        let bottom = self.transoms.get(row).map_or(1e5, |t| t.0 + out);
+        if bottom <= top {
             return Contour::default();
         }
-        let mut segments = vec![arc(self.head, self.head_radius + out, top_left, top_right)];
-        segments.extend(right);
-        segments.push(line(foot_right, foot_left));
-        segments.extend(left);
-        Contour { segments: segments.into_iter().filter(|s| s.length() > 1e-9).collect() }
+        self.column(self.slab(top, bottom, out), col, out).unwrap_or_default()
     }
 
-    /// Mullion `k` as a piece of timber: its outline, the faces it meets the
-    /// head and the sill with (each from left to right), and its length along
-    /// its centre line.
-    pub(crate) fn piece(&self, k: usize) -> Option<(Contour, Segment, Segment, f64)> {
-        let half = self.width / 2.0;
-        let left = self.face(k, -half, self.sill, 0.0, true)?;
-        let right = self.face(k, half, self.sill, 0.0, false)?;
-        let top = arc(self.head, self.head_radius, left[left.len() - 1].to(), right[0].from());
-        let bottom = line(left[0].from(), right[right.len() - 1].to());
-        let mut segments = left;
-        segments.push(top.clone());
-        segments.extend(right);
-        segments.push(line(bottom.to(), bottom.from()));
-        let (foot, joint, head, ..) = self.run(k, 0.0, self.sill, 0.0)?;
-        let bend = &self.bends[k];
-        let length = arc(bend.lower, bend.radius, foot, joint).length() + arc(bend.upper, bend.radius, joint, head).length();
-        Some((Contour { segments }, top, bottom, length))
+    /// Mullion `k`, whole from the head to the sill.
+    pub(crate) fn mullion(&self, k: usize) -> Option<BentPiece> {
+        let reach = self.mullions[k].width / 2.0;
+        let day = self.curve.outline(self.fw);
+        let (outline, start, end) = strip(&day, &self.face(k, -reach)?, &self.face(k, reach)?)?;
+        let length_mm = crossing(&day, &self.mullions[k].centre)?.inside.iter().map(Segment::length).sum();
+        Some(BentPiece { outline, start, end, length_mm })
     }
 
-    /// The radius of the centre line of mullion `k`, and how far each of its
-    /// two arcs turns, in degrees.
-    pub(crate) fn bend_of(&self, k: usize) -> (f64, f64) {
-        let bend = &self.bends[k];
-        let chord = (bend.upper[1] - bend.lower[1]).abs();
-        (bend.radius, 2.0 * (chord / 2.0 / bend.radius).min(1.0).asin().to_degrees())
+    /// The part of transom `row` in column `col`.
+    pub(crate) fn transom(&self, row: usize, col: usize) -> Option<BentPiece> {
+        let (top, bottom) = self.transoms[row];
+        let outline = self.column(self.slab(top, bottom, 0.0), col, 0.0)?;
+        // clockwise: the top face, the right end, the under face, the left end
+        let level = |s: &Segment, y: f64| matches!(s, Segment::Line { from, to } if (from[1] - y).abs() < 1e-6 && (to[1] - y).abs() < 1e-6);
+        let mut parts = outline.segments.clone();
+        let first = (0..parts.len()).find(|&i| level(&parts[i], top) && !level(&parts[(i + parts.len() - 1) % parts.len()], top))?;
+        parts.rotate_left(first);
+        let upper = parts.iter().take_while(|s| level(s, top)).count();
+        let under = parts.iter().position(|s| level(s, bottom))?;
+        let after = under + parts[under..].iter().take_while(|s| level(s, bottom)).count();
+        let (end, start) = (parts[upper..under].to_vec(), reversed(&parts[after..]));
+        if start.is_empty() || end.is_empty() {
+            return None;
+        }
+        let length_mm = outline.bounds().width;
+        Some(BentPiece { outline, start, end, length_mm })
+    }
+
+    /// The tightest radius of the centre line of mullion `k` and how far its
+    /// longest bend one way turns, in degrees; `None` for a straight one.
+    pub(crate) fn bend_of(&self, k: usize) -> Option<(f64, f64)> {
+        let inside = crossing(&self.curve.outline(self.fw), &self.mullions[k].centre)?.inside;
+        let (mut radius, mut turn, mut most) = (f64::MAX, 0.0_f64, 0.0_f64);
+        for s in &inside {
+            if let Segment::Arc { radius: r, sweep_angle, .. } = s {
+                radius = radius.min(*r);
+                turn = if turn * sweep_angle > 0.0 { turn + sweep_angle } else { *sweep_angle };
+                most = most.max(turn.abs());
+            }
+        }
+        self.mullions[k].bent.then_some((radius, most.to_degrees()))
+    }
+
+    /// The centre line of each mullion inside the day, downward.
+    pub(crate) fn lines(&self) -> Vec<Contour> {
+        let day = self.curve.outline(self.fw);
+        self.mullions.iter().map(|m| Contour { segments: crossing(&day, &m.centre).map(|c| c.inside).unwrap_or_default() }).collect()
+    }
+
+    /// Whether the side a leaf in `col` would hang on is straight and
+    /// upright: hinges need one line.
+    pub(crate) fn upright_side(&self, col: usize, right: bool) -> bool {
+        let straight = |k: usize| !self.mullions[k].bent && self.mullions[k].centre.iter().all(|s| (s.from()[0] - s.to()[0]).abs() < 0.5);
+        match (right, col) {
+            (true, c) if c < self.mullions.len() => straight(c),
+            (false, c) if c > 0 => straight(c - 1),
+            _ => true,
+        }
     }
 
     pub(crate) fn mullions(&self) -> usize {
-        self.bends.len()
-    }
-
-    pub(crate) fn light_fit(&self, col: usize, fit: &mut GlazingFit) -> bool {
-        super::sub_arches::fit_outline(fit, |out| self.light(col, out))
+        self.mullions.len()
     }
 }
 
@@ -325,12 +371,9 @@ mod tests {
         bare.frame.shape.shape_type = ShapeType::Arched;
         bare.frame.shape.arch_height = Some(300.0);
         assert!(bare.set_whiplash(Some(80.0)).unwrap_err().contains("tussenstijl"));
-        let mut crossed = frame();
-        crossed.add_divider_in_elevation(true, 1200.0);
-        assert!(crossed.set_whiplash(Some(80.0)).unwrap_err().contains("tussendorpel"));
-        let mut square = Kozijn::new("Recht", "K42", 1500.0, 2000.0);
-        square.add_divider_in_elevation(false, 750.0);
-        assert!(square.set_whiplash(Some(80.0)).unwrap_err().contains("getoogd"));
+        // a bend tighter than twice the width of the mullion
+        assert!(k.set_mullion_path(0, &[[0.0, 0.0], [0.0, 0.45], [60.0, 0.5], [0.0, 0.55], [0.0, 1.0]]).unwrap_err().contains("krap"));
+        assert!(k.set_mullion_path(7, &[[0.0, 0.0], [30.0, 0.5], [0.0, 1.0]]).unwrap_err().contains("bestaat niet"));
         // saved and read again; taken away, the mullions are straight again
         k.set_whiplash(Some(80.0)).unwrap();
         let json = serde_json::to_value(&k).unwrap();
@@ -356,5 +399,105 @@ mod tests {
         let without = crate::export::ifc::generate_ifc(&plain, dir.join("b.ifc").to_str().unwrap());
         assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The lights, the mullions and the transoms fill the day exactly.
+    fn fills_the_day(k: &Kozijn) -> crate::geometry::KozijnGeometry2D {
+        let g = compute_2d_geometry(k);
+        assert_eq!(g.mullion_issue, None);
+        let lights: f64 = g.cell_rects.iter().map(|c| c.opening_contour.as_ref().unwrap().area()).sum();
+        let timber: f64 = g.curved_divider_timber.iter().map(|p| p.outline.area()).sum();
+        let day = g.curved_frame.as_ref().unwrap().day.area();
+        assert!((lights + timber - day).abs() < 1.0, "{lights} + {timber} against {day}");
+        for p in &g.curved_divider_timber {
+            for end in [&p.start, &p.end] {
+                assert!(end.tenon.is_some(), "{} {} {}: {:?}", p.vertical, p.source_index, p.piece_index, end.tenon_issue);
+            }
+        }
+        g
+    }
+
+    #[test]
+    fn a_zweepslag_goes_with_transoms_that_are_cut_between_the_mullions() {
+        let mut k = frame();
+        k.add_divider_in_elevation(true, 1300.0);
+        k.set_whiplash(Some(80.0)).unwrap();
+        let g = fills_the_day(&k);
+        assert_eq!(g.cell_rects.len(), 6);
+        assert!(g.cell_rects.iter().all(|c| c.fit.is_some() && c.missing_glass_panes == 0));
+        let rails: Vec<_> = g.curved_divider_timber.iter().filter(|p| !p.vertical).collect();
+        assert_eq!(rails.len(), 3);
+        // the middle one stands between two bent faces, the outer ones on a jamb
+        assert!(matches!(rails[1].start.segments[0], Segment::Arc { .. }) && matches!(rails[1].end.segments[0], Segment::Arc { .. }));
+        assert!(matches!(rails[0].start.segments[0], Segment::Line { .. }));
+        assert!(matches!(rails[1].start.tenon.as_ref().unwrap().receiver, TenonReceiver::Divider { vertical: true, source_index: 0, .. }));
+        assert!(matches!(rails[0].start.tenon.as_ref().unwrap().receiver, TenonReceiver::Frame { role: TimberRole::Left, .. }));
+        // the mullions run through
+        assert_eq!(g.curved_divider_timber.iter().filter(|p| p.vertical).count(), 2);
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.glass_list.iter().map(|p| p.quantity).sum::<u32>(), 6);
+    }
+
+    #[test]
+    fn a_drawn_mullion_follows_its_points_in_a_rectangular_kozijn_and_can_go_back() {
+        let mut k = Kozijn::new("Getekend", "K43", 1500.0, 2000.0);
+        k.add_divider_in_elevation(false, 750.0);
+        k.add_divider_in_elevation(true, 1300.0);
+        let points = [[0.0, 0.0], [90.0, 0.3], [-40.0, 0.7], [10.0, 1.0]];
+        k.set_mullion_path(0, &points).unwrap();
+        assert_eq!(k.frame.shape.shape_type, ShapeType::Polygon);
+        let g = fills_the_day(&k);
+        let straight = 750.0;
+        // the line passes each point the user gave
+        let (top, sill) = (k.frame.frame_width, 2000.0 - k.frame.frame_width);
+        for [dx, share] in points {
+            let p = [straight + dx, top + share * (sill - top)];
+            let near = g.mullion_lines[0].segments.iter().flat_map(|s| (0..=200).map(move |i| s.point(i as f64 / 200.0)))
+                .map(|q| (p[0] - q[0]).hypot(p[1] - q[1])).fold(f64::MAX, f64::min);
+            assert!(near < 5.0, "{p:?} at {near}");
+        }
+        let post = g.curved_divider_timber.iter().find(|p| p.vertical).unwrap();
+        assert!(post.arc.is_some() && post.net_length_mm > sill - top);
+        // the kozijn grows and the line with it
+        k.resize(1800.0, 2400.0);
+        assert_eq!(k.frame.shape.polygon_points.as_ref().unwrap()[2], [1800.0, 2400.0]);
+        fills_the_day(&k);
+        // saved and read again
+        let again: Kozijn = serde_json::from_str(&serde_json::to_string(&k).unwrap()).unwrap();
+        fills_the_day(&again);
+        // straight again: an ordinary rectangular kozijn
+        k.set_mullion_path(0, &[]).unwrap();
+        assert_eq!(k.frame.shape.shape_type, ShapeType::Rectangular);
+        assert!(compute_2d_geometry(&k).curved_frame.is_none());
+        assert!(serde_json::to_value(&k).unwrap()["grid"]["columns"][1].get("path").is_none());
+    }
+
+    #[test]
+    fn a_window_opens_beside_a_bent_mullion_when_it_hangs_on_its_straight_side() {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        let mut k = frame();
+        k.add_divider_in_elevation(true, 1300.0);
+        k.set_whiplash(Some(80.0)).unwrap();
+        // the outer light hangs on the jamb
+        k.change_cell_opening(0, PanelType::Turn, Some(OpeningDirection::Left)).unwrap();
+        let g = compute_2d_geometry(&k);
+        let leaf = g.cell_rects[0].fit.as_ref().expect("a leaf").contours.as_ref().unwrap();
+        let (outer, seat) = (leaf.sash_outer.as_ref().unwrap(), leaf.sash_seat.as_ref().unwrap());
+        assert!(leaf.glass.area() < leaf.rebate.area() && leaf.day.area() < outer.area() && outer.area() < seat.area());
+        // the pieces fill the ring between the outside of the leaf and its day
+        let wood: f64 = leaf.sash_timber.iter().map(|p| p.outline.area()).sum();
+        assert!((wood - (outer.area() - leaf.day.area())).abs() < 1.0, "{wood} against {}", outer.area() - leaf.day.area());
+        assert!(leaf.sash_timber.iter().all(|p| p.net_length_mm > 1.0));
+        // not on the S: hinges need one line
+        k.change_cell_opening(0, PanelType::Turn, Some(OpeningDirection::Right)).unwrap();
+        let g = compute_2d_geometry(&k);
+        assert!(g.cell_rects[0].fit.is_none() && g.cell_rects[0].missing_glass_panes > 0);
+        // from its head or its sill it opens between two bent mullions too
+        k.change_cell_opening(0, PanelType::FixedGlass, None).unwrap();
+        k.change_cell_opening(4, PanelType::Tilt, None).unwrap();
+        let g = compute_2d_geometry(&k);
+        let leaf = g.cell_rects[4].fit.as_ref().unwrap().contours.as_ref().unwrap();
+        let wood: f64 = leaf.sash_timber.iter().map(|p| p.outline.area()).sum();
+        assert!((wood - (leaf.sash_outer.as_ref().unwrap().area() - leaf.day.area())).abs() < 1.0);
     }
 }

@@ -52,6 +52,8 @@ pub enum ValidationError {
     ArchRowsDoNotFit(f64, f64),
     #[error("Vak {0}: voor {1} van de opgegeven ruiten blijft geen glasopening over binnen de gebogen contour.")]
     CurvedGlassMissing(usize, usize),
+    #[error("Vak {0}: dit deel kan hier niet draaien, want het hangt aan een gebogen stijl. Zet de scharnieren aan de rechte kant, of laat het van boven of onder opengaan.")]
+    BentHinge(usize),
     #[error("{piece}, kop {end}: {reason}.")]
     DividerJoint {
         piece: String,
@@ -162,7 +164,9 @@ fn validate_curved_frame(
         errors.push(ValidationError::CurvedFrameNoOpening);
     } else {
         for cr in &geometry.cell_rects {
-            if cr.missing_glass_panes > 0 {
+            if cr.bent_hinge {
+                errors.push(ValidationError::BentHinge(cr.cell_index + 1));
+            } else if cr.missing_glass_panes > 0 {
                 errors.push(ValidationError::CurvedGlassMissing(
                     cr.cell_index + 1,
                     cr.missing_glass_panes,

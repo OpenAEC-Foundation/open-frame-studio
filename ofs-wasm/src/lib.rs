@@ -177,10 +177,8 @@ pub fn update_kozijn_dimensions(id: &str, width: f64, height: f64) -> Result<Str
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         let k = &mut p.kozijnen[idx];
-        k.frame.outer_width = width;
-        k.frame.outer_height = height;
-        // Re-fit all vakken (not only single-column grids) incl. tussenstijlen.
-        k.fit_grid_to_frame();
+        // Re-fits all vakken (not only single-column grids) incl. tussenstijlen.
+        k.resize(width, height);
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }
@@ -556,6 +554,17 @@ pub fn update_whiplash(id: &str, amplitude_mm: Option<f64>) -> Result<String, St
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
         p.kozijnen[idx].set_whiplash(amplitude_mm)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
+/// Bends one mullion along a line through points, or makes it straight again.
+#[wasm_bindgen]
+pub fn update_mullion_path(id: &str, index: usize, points_json: &str) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        let points: Vec<[f64; 2]> = serde_json::from_str(points_json).map_err(|e| e.to_string())?;
+        p.kozijnen[idx].set_mullion_path(index, &points)?;
         Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
     })?
 }

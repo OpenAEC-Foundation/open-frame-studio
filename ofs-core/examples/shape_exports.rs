@@ -3,7 +3,7 @@
 //! the IFC files with a second, independent program.
 use ofs_core::{
     export::{dxf, gltf, ifc, pdf},
-    kozijn::{Kozijn, PanelType, Project, ShapeType::*},
+    kozijn::{Kozijn, OpeningDirection, PanelType, Project, ShapeType::*},
     layout::VakNode,
 };
 fn main() -> Result<(), String> {
@@ -133,5 +133,28 @@ fn specials() -> Vec<Kozijn> {
     let mut whiplash = arched("Zweepslag", "V14");
     whiplash.add_column(600.);
     whiplash.set_whiplash(Some(120.)).unwrap();
-    vec![gable, free, stepped, arch_layout, horseshoe, tracery, whiplash]
+
+    let turn = |k: &mut Kozijn, cell: usize, hinge: OpeningDirection| {
+        k.cells[cell].panel_type = PanelType::Turn;
+        k.cells[cell].opening_direction = Some(hinge);
+    };
+    let mut bent = arched("Zweepslag met tussendorpel", "V15");
+    bent.add_column(850.);
+    bent.add_row(1200.);
+    bent.set_whiplash(Some(70.)).unwrap();
+    turn(&mut bent, 0, OpeningDirection::Left);
+
+    let mut drawn = Kozijn::new("Getekende stijl", "V16", 1500., 2000.);
+    drawn.add_column(700.);
+    drawn.add_row(1200.);
+    drawn.set_mullion_path(0, &[[0., 0.], [90., 0.3], [-40., 0.7], [10., 1.]]).unwrap();
+    turn(&mut drawn, 1, OpeningDirection::Right);
+
+    let mut leaves = arched("Vorktracering met ramen", "V17");
+    leaves.add_column(850.);
+    leaves.add_row(900.);
+    leaves.set_sub_arches(true).unwrap();
+    turn(&mut leaves, 2, OpeningDirection::Left);
+    turn(&mut leaves, 3, OpeningDirection::Right);
+    vec![gable, free, stepped, arch_layout, horseshoe, tracery, whiplash, bent, drawn, leaves]
 }

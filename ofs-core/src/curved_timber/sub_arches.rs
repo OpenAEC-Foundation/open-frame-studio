@@ -8,9 +8,8 @@
 //! day line, into the timber. The day line itself is 0, the rebate lies the
 //! rebate height outward, the glass a little less.
 
-use crate::curved_contour::{Contour, FitContours, FrameCurve, Segment};
+use crate::curved_contour::{Contour, FrameCurve, Segment};
 use crate::geometry::Rect2D;
-use crate::glazing_fit::GlazingFit;
 use crate::kozijn::{Kozijn, ShapeType};
 use std::f64::consts::TAU;
 
@@ -207,62 +206,6 @@ impl SubArches {
     pub(crate) fn spandrel_rect(&self, col: usize, curve: &FrameCurve) -> Rect2D {
         self.spandrel(col, curve, 0.0).bounds()
     }
-
-    /// Fits the glass of a light whose outline `shape` gives for each
-    /// distance outward of the day line. A light that opens has no place
-    /// here; `false` leaves the light without glass.
-    fn fit(fit: &mut GlazingFit, shape: impl Fn(f64) -> Contour) -> bool {
-        fit_outline(fit, shape)
-    }
-}
-
-/// Fits the glass of a light whose outline `shape` gives for each distance
-/// outward of the day line. A light that opens has no place in such a
-/// light; `false` leaves it without glass.
-pub(crate) fn fit_outline(fit: &mut GlazingFit, shape: impl Fn(f64) -> Contour) -> bool {
-    {
-        if fit.sash_outer.is_some() {
-            return false;
-        }
-        let rebate_height = fit.day.y - fit.rebate.y;
-        let edge_clearance = fit.glass.y - fit.rebate.y;
-        let (day, rebate, glass) = (shape(0.0), shape(rebate_height), shape(rebate_height - edge_clearance));
-        let bead_inner = shape(rebate_height - fit.bead_height);
-        if [&day, &rebate, &glass, &bead_inner].iter().any(|c| c.segments.is_empty()) {
-            return false;
-        }
-        fit.day = day.bounds();
-        fit.glass = glass.bounds();
-        fit.rebate = rebate.bounds();
-        fit.contours = Some(FitContours {
-            day,
-            glass,
-            rebate,
-            bead_inner,
-            sash_outer: None,
-            sash_seat: None,
-            sash_clearance: None,
-            sash_seat_depth: None,
-            sash_opens_outward: None,
-            sash_leaf: None,
-            sash_timber: Vec::new(),
-            rebate_height,
-            edge_clearance,
-            sash_width: 0.0,
-            sash_overlap: 0.0,
-        });
-        true
-    }
-}
-
-impl SubArches {
-    pub(crate) fn light_fit(&self, col: usize, floor: f64, fit: &mut GlazingFit) -> bool {
-        Self::fit(fit, |out| self.light(col, floor, out))
-    }
-
-    pub(crate) fn spandrel_fit(&self, col: usize, curve: &FrameCurve, fit: &mut GlazingFit) -> bool {
-        Self::fit(fit, |out| self.spandrel(col, curve, out))
-    }
 }
 
 #[cfg(test)]
@@ -387,5 +330,24 @@ mod tests {
         let without = crate::export::ifc::generate_ifc(&plain, dir.join("b.ifc").to_str().unwrap());
         assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_lights_under_and_over_the_arches_open() {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        let mut k = frame();
+        k.set_sub_arches(true).unwrap();
+        for cell in 0..4 {
+            k.change_cell_opening(cell, if cell < 2 { PanelType::Tilt } else { PanelType::Turn }, (cell >= 2).then_some(OpeningDirection::Left)).unwrap();
+        }
+        let g = compute_2d_geometry(&k);
+        for c in &g.cell_rects {
+            assert_eq!(c.missing_glass_panes, 0, "cell {}", c.cell_index);
+            let f = c.fit.as_ref().unwrap().contours.as_ref().unwrap();
+            let outer = f.sash_outer.as_ref().unwrap();
+            let wood: f64 = f.sash_timber.iter().map(|p| p.outline.area()).sum();
+            assert!((wood - (outer.area() - f.day.area())).abs() < 1.0, "cell {}: {wood} against {}", c.cell_index, outer.area() - f.day.area());
+        }
+        assert!(crate::export::outline::parts(&k).unwrap().iter().filter(|p| p.role == "Sash").count() == 4);
     }
 }
