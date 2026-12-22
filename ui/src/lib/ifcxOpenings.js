@@ -18,6 +18,7 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
   const strange = fit.shapeKnown === false && !JSON.stringify(cells.layout ?? null).includes('"buiten"');
   return {
     ...cells,
+    colors: fit.colors ?? null,
     shape,
     width,
     height,
@@ -25,7 +26,7 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
     // from the lower left corner on the outside, along the wall, inwards and up
     offset: [x, depth + (fit.opening ? reveal : 0), z],
     // equal frames become one mark with several places
-    signature: "ifcx" + (cells.layout || cells.grid || shape ? JSON.stringify([cells.layout, cells.grid, shape]) : ""),
+    signature: "ifcx" + (cells.layout || cells.grid || shape || fit.colors ? JSON.stringify([cells.layout, cells.grid, shape, cells.details, fit.colors]) : ""),
     note: [fit.note, strange && "Vorm niet herkend: rechthoekig ingelezen", cells.note].filter(Boolean).join(" · "),
   };
 }

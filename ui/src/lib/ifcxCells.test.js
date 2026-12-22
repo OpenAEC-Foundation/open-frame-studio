@@ -4,7 +4,7 @@ import { cellsOf } from "./ifcxCells.js";
 
 const part = (x, y, z, X, Y, Z, more = {}) => ({ box: [x, y, z, X, Y, Z], class: "", name: "", glass: false, ...more });
 const glass = (...b) => part(...b, { glass: true });
-const fit = (width, height, parts, cells = 0) => ({ width, height, depth: 114, parts, cells: Array(cells).fill({}) });
+const fit = (width, height, parts, cells = []) => ({ width, height, depth: 114, parts, cells });
 const door = { kind: "Deur", name: "", typeName: "", operation: "" };
 const window = { ...door, kind: "Raam" };
 
@@ -73,11 +73,12 @@ test("staggered lights become a free layout", () => {
 });
 
 test("no frame below a side light is a parapet", () => {
-  const cell = (index, panelType) => ({ index, panelType, openingDirection: "", hingeSide: "", isDouble: false });
+  const cell = (panelType) => ({ panelType, openingDirection: "", hingeSide: "", isDouble: false, detail: { of: panelType } });
   const m = cellsOf(fit(2000, 2300, [
     part(0, 0, 0, 986, 114, 2300), part(919, 0, 926, 2000, 114, 2300),
-    part(67, 24, 67, 919, 91, 2233, { cell: cell(0, "door") }), part(986, 45, 993, 1933, 69, 2233, { cell: cell(1, "fixed_glass") }),
-  ], 2), door);
+    part(67, 24, 67, 919, 91, 2233, { cell: 0 }), part(986, 45, 993, 1933, 69, 2233, { cell: 1 }),
+  ], [cell("door"), cell("fixed_glass")]), door);
+  assert.deepEqual(m.details, [{ of: "door" }, { of: "fixed_glass" }, null]);
   const [left, right] = m.layout.children;
   assert.deepEqual([left.size, right.size, left.node.vulling.type], [852, 947, "deur"]);
   assert.deepEqual(right.node.children.map((c) => [c.size, c.node.vulling.type]), [[1240, "glas"], [859, "buiten"]]);
@@ -85,17 +86,19 @@ test("no frame below a side light is a parapet", () => {
 });
 
 test("cells that the file names are taken as they are", () => {
-  const cell = (index, panelType, openingDirection = "", hingeSide = "") => ({ index, panelType, openingDirection, hingeSide, isDouble: false });
+  const cell = (panelType, openingDirection = "", hingeSide = "") => ({ detail: { of: panelType }, panelType, openingDirection, hingeSide, isDouble: false });
   const parts = [
     part(0, 0, 0, 67, 114, 1500), part(1100, 0, 67, 1167, 114, 1433),
     // a sash lies over the rebate of its frame
-    part(50, 30, 50, 1117, 100, 1450, { cell: cell(0, "turn_tilt", "inward", "right") }),
-    part(1150, 40, 50, 2350, 64, 1450, { cell: cell(1, "fixed_glass") }),
+    part(50, 30, 50, 1117, 100, 1450, { cell: 0 }),
+    part(1150, 40, 50, 2350, 64, 1450, { cell: 1 }),
   ];
-  const m = cellsOf(fit(2400, 1500, parts, 2), window);
+  const cells = [cell("turn_tilt", "inward", "right"), cell("fixed_glass")];
+  const m = cellsOf(fit(2400, 1500, parts, cells), window);
+  assert.deepEqual(m.details, [{ of: "turn_tilt" }, { of: "fixed_glass" }]);
   assert.deepEqual([m.columns, m.columnWidths, m.panels, m.face, m.note], [[1133.5], [67], ["turn_tilt:right:inward", "fixed:"], 67, ""]);
   // a cell without a shape: do not take half of them
-  assert.match(cellsOf(fit(2400, 1500, parts, 3), window).note, /Niet elk vak heeft een vorm/);
+  assert.match(cellsOf(fit(2400, 1500, parts, [...cells, cells[1]]), window).note, /Niet elk vak heeft een vorm/);
 });
 
 test("a grid that the file gives is taken whole", () => {

@@ -20,10 +20,13 @@ function codeOf({ panelType, openingDirection: way, hingeSide, isDouble }) {
 // The cells as OFS wrote them.
 function named(fit) {
   const cells = new Map();
-  for (const p of fit.parts ?? []) if (p.cell) cells.set(p.cell.index, [...(cells.get(p.cell.index) ?? []), p]);
+  for (const p of fit.parts ?? []) if (p.cell != null) cells.set(p.cell, [...(cells.get(p.cell) ?? []), p]);
   if (cells.size !== fit.cells.length) return null;
-  return [...cells.values()].map((parts) => ({ box: union(parts.map((p) => p.box)), code: codeOf(parts[0].cell) }));
+  return [...cells].map(([index, parts]) => ({ box: union(parts.map((p) => p.box)), code: codeOf(fit.cells[index]), detail: fit.cells[index].detail }));
 }
+
+// The numbers `branches` gave to the leaves, in the order of the tree.
+const leaves = (node) => (node.kind === "leaf" ? [+node.id.slice(4)] : node.children.flatMap((c) => leaves(c.node)));
 
 // What fills the frame, seen from the shapes: a leaf, a sash with its glass, or glass.
 function found(fit, host) {
@@ -133,11 +136,12 @@ export function cellsOf(fit, host) {
     fills = fills.map((f) => ({ box: f.box, code: f.kind + ":" + f.side + (f.motion ? ":" + f.motion : "") }));
   }
   const edge = upright.filter((b) => b[0] < 5 && size(b, 2) > height * 0.7 && size(b, 0) <= 140);
-  const result = { columns: [], columnWidths: [], rows: [], panels: [], layout: null, face: fit.face ? fit.face : edge.length ? Math.max(...edge.map((b) => size(b, 0))) : null };
+  const result = { columns: [], columnWidths: [], rows: [], panels: [], layout: null, details: [], face: fit.face ? fit.face : edge.length ? Math.max(...edge.map((b) => size(b, 0))) : null };
 
   if (fit.grid) {
     result.grid = fit.grid;
     result.panels = fit.cells.map(codeOf);
+    result.details = fit.cells.map((c) => c.detail ?? null);
   } else if (!fills.length) {
     result.panels = [whole];
     notes.push("Vakindeling controleren");
@@ -157,8 +161,10 @@ export function cellsOf(fit, host) {
       if (columns.length && columns.every((c) => c.wide)) result.columnWidths = columns.map((c) => c.wide);
       result.rows = between(up, level, 2).toReversed().map((r) => height - r.at);
       result.panels = cells.map(([f]) => f.code);
+      if (own) result.details = cells.map(([f]) => f.detail ?? null);
     } else {
       result.layout = fills.length < 201 ? branches(fills.map((f, i) => ({ id: i + 1, b: f.box, code: f.code })), 0, 2 * PAD) : null;
+      if (own && result.layout) result.details = leaves(result.layout).map((n) => fills[n - 1].detail ?? null);
       if (!result.layout) notes.push("Verspringende vakken · handmatig indelen");
       else if (!own) notes.push("Vrije vakken · controleer de indeling");
     }

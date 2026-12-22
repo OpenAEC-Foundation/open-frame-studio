@@ -32,3 +32,10 @@ test("a frame in a hole gets the smaller shape, a window its own", () => {
   assert.match(frameMeasure({ ...fit, shape: null, shapeKnown: false }).note, /Vorm niet herkend/);
   assert.notEqual(own.signature, frameMeasure({ ...fit, shape: null, opening: false }, {}, { kind: "Raam", name: "" }).signature);
 });
+
+test("frames that only differ in colour are no one mark", () => {
+  const fit = { width: 1000, height: 1200, depth: 114, opening: false, note: "", shape: null, parts: [], cells: [] };
+  const of = (outside) => frameMeasure({ ...fit, colors: { outside } }, {}, { kind: "Raam", name: "" });
+  assert.equal(of("RAL7016").colors.outside, "RAL7016");
+  assert.notEqual(of("RAL7016").signature, of("RAL9010").signature);
+});

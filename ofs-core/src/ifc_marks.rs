@@ -39,6 +39,31 @@ pub struct Measure {
     pub shape: Option<crate::kozijn::FrameShape>,
     /// The whole grid, instead of `columns` and `rows`.
     pub grid: Option<crate::kozijn::Grid>,
+    /// One for each cell, or for each leaf of the layout.
+    pub details: Vec<Option<CellDetail>>,
+    pub colors: Option<FrameColours>,
+}
+/// What a cell holds besides its kind: each part only where the source gives it.
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CellDetail {
+    pub glazing: Option<crate::kozijn::Glazing>,
+    pub bead: Option<crate::glaslat::Glaslat>,
+    pub bead_side: Option<String>,
+    pub bars: Option<crate::roeden::Roeden>,
+    pub hardware_set: Option<crate::hardware::HardwareSet>,
+    pub hardware: Vec<crate::kozijn::Hardware>,
+    pub hardware_shown: Option<bool>,
+    pub colors: Option<Value>,
+    pub is_escape: bool,
+}
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FrameColours {
+    pub inside: Option<String>,
+    pub outside: Option<String>,
+    /// Of parts with a colour of their own.
+    pub parts: Option<Value>,
 }
 pub fn instances(k: &Kozijn) -> Result<Vec<Instance>, String> {
     let Some(raw) = k.studio.get("ifcInstances") else {
@@ -111,6 +136,8 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     }
     let mut k = source.to_kozijn(order)?;
     let origin = k.placement.clone();
+    let mut note = m.note.clone();
+    set_material(&mut k, &c.material, &mut note);
     if measured {
         let [x, y, z] = m.offset;
         k.placement.orientation = m.orientation.unwrap_or(origin.orientation);
@@ -209,7 +236,8 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     }
     k.recovered_from_ifc = true;
     k.layout = m.layout.clone();
-    k.studio["ifcReview"] = json!(m.note);
+    set_details(&mut k, m).map_err(|e| format!("{}: {e}", if c.tag.is_empty() { &c.name } else { &c.tag }))?;
+    k.studio["ifcReview"] = json!(note);
     let i = Instance {
         id: k.id,
         guid: c.guid.clone(),
@@ -220,6 +248,69 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
         component_guids: Vec::new(),
     };
     Ok((k, i))
+}
+/// The timber an OFS file names. Other materials need a set of profiles.
+fn set_material(k: &mut Kozijn, name: &str, note: &mut String) {
+    use crate::kozijn::{Material, WoodType};
+    let known = [WoodType::Meranti, WoodType::Accoya, WoodType::Vuren, WoodType::Eiken].map(Material::Wood);
+    if let Some(wood) = known.into_iter().find(|m| m.label_nl() == name) {
+        k.frame.material = wood;
+    } else if let Some(other) = [Material::Aluminum, Material::Pvc, Material::WoodAluminum].iter().find(|m| m.label_nl() == name) {
+        *note += &format!("{}Materiaal in het bestand is {}: kies de profielset", if note.is_empty() { "" } else { " · " }, other.label_nl());
+    }
+}
+fn set_details(k: &mut Kozijn, m: &Measure) -> Result<(), String> {
+    use crate::layout::Vakvulling as V;
+    if let Some(c) = &m.colors {
+        for (to, from) in [(&mut k.frame.color_inside, &c.inside), (&mut k.frame.color_outside, &c.outside)] {
+            if let Some(colour) = from.as_ref().filter(|c| !c.is_empty() && c.len() <= 40) {
+                *to = colour.clone();
+            }
+        }
+        if let Some(parts) = &c.parts {
+            k.studio["colors"] = parts.clone();
+        }
+    }
+    if m.details.is_empty() {
+        return Ok(());
+    }
+    if let Some(tree) = &mut k.layout {
+        let mut leaves = tree.leaves_mut();
+        if leaves.len() != m.details.len() {
+            return Err("Vakverdeling is gewijzigd".into());
+        }
+        for (leaf, d) in leaves.iter_mut().zip(&m.details) {
+            let Some(d) = d else { continue };
+            match leaf {
+                V::Glas { glaslat, roeden } => (*glaslat, *roeden) = (d.bead_side.clone(), d.bars.clone()),
+                V::Raam { glaslat, roeden, hardware, .. } | V::Deur { glaslat, roeden, hardware, .. } =>
+                    (*glaslat, *roeden, *hardware) = (d.bead_side.clone(), d.bars.clone(), d.hardware_shown),
+                _ => {}
+            }
+        }
+        k.cells = tree.leaves().iter().map(|v| v.to_cell(None, &k.frame)).collect();
+    }
+    if k.cells.len() != m.details.len() {
+        return Err("Vakverdeling is gewijzigd".into());
+    }
+    for (j, (cell, d)) in k.cells.iter_mut().zip(&m.details).enumerate() {
+        let Some(d) = d else { continue };
+        if let Some(bars) = &d.bars {
+            bars.check()?;
+        }
+        if let Some(glass) = &d.glazing {
+            cell.glazing = glass.clone();
+        }
+        cell.glaslat = d.bead.clone();
+        cell.roeden = d.bars.clone();
+        cell.hardware_set = d.hardware_set.clone();
+        cell.hardware = d.hardware.clone();
+        cell.is_escape = d.is_escape;
+        if let Some(colours) = &d.colors {
+            k.studio["cells"][j.to_string()]["colors"] = colours.clone();
+        }
+    }
+    Ok(())
 }
 pub fn import(
     p: &mut Project,

@@ -208,6 +208,13 @@ impl VakNode {
         }
     }
 
+    pub fn leaves_mut(&mut self) -> Vec<&mut Vakvulling> {
+        match self {
+            VakNode::Leaf { vulling, .. } => vec![vulling],
+            VakNode::Split { children, .. } => children.iter_mut().flat_map(|c| c.node.leaves_mut()).collect(),
+        }
+    }
+
     /// The number of vakken in the tree, `Buiten` included.
     pub fn leaf_count(&self) -> usize {
         match self {

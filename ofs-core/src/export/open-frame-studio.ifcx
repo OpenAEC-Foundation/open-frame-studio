@@ -67,6 +67,269 @@
             },
             "heightMm": {
               "dataType": "Real"
+            },
+            "colors": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "left": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "right": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "top": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bottom": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "divider": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "sash": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "door": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "panel": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bead": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bars": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
+            "bead": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "position": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "binnen",
+                        "buiten"
+                      ]
+                    }
+                  },
+                  "material": {
+                    "dataType": "String",
+                    "optional": true
+                  },
+                  "widthMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "heightMm": {
+                    "dataType": "Real",
+                    "optional": true
+                  },
+                  "mitered": {
+                    "dataType": "Boolean",
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
+            "bars": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "pattern": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "grid",
+                        "fan",
+                        "free"
+                      ]
+                    }
+                  },
+                  "kind": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "applied",
+                        "in_cavity",
+                        "dividing"
+                      ]
+                    }
+                  },
+                  "widthMm": {
+                    "dataType": "Real"
+                  },
+                  "vertical": {
+                    "dataType": "Integer"
+                  },
+                  "horizontal": {
+                    "dataType": "Integer"
+                  },
+                  "rays": {
+                    "dataType": "Integer"
+                  },
+                  "rings": {
+                    "dataType": "Integer"
+                  },
+                  "lines": {
+                    "dataType": "Array",
+                    "arrayRestrictions": {
+                      "value": {
+                        "dataType": "Array",
+                        "arrayRestrictions": {
+                          "value": {
+                            "dataType": "Array",
+                            "arrayRestrictions": {
+                              "value": {
+                                "dataType": "Real"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
             }
           }
         }
@@ -318,6 +581,174 @@
               "dataType": "String",
               "optional": true
             },
+            "colors": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "left": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "right": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "top": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bottom": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "divider": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "sash": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "door": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "panel": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bead": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "bars": {
+                    "dataType": "Object",
+                    "objectRestrictions": {
+                      "values": {
+                        "inside": {
+                          "dataType": "String",
+                          "optional": true
+                        },
+                        "outside": {
+                          "dataType": "String",
+                          "optional": true
+                        }
+                      }
+                    },
+                    "optional": true
+                  }
+                }
+              },
+              "optional": true
+            },
             "cells": {
               "dataType": "Array",
               "arrayRestrictions": {
@@ -371,6 +802,224 @@
                       },
                       "paneType": {
                         "dataType": "String"
+                      }
+                    }
+                  }
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::hardware": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "hinges": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "hingeType": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "opleg",
+                        "inboor",
+                        "verdekt"
+                      ]
+                    }
+                  },
+                  "count": {
+                    "dataType": "Integer"
+                  },
+                  "loadCapacityKg": {
+                    "dataType": "Real"
+                  },
+                  "side": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "left",
+                        "right",
+                        "top",
+                        "bottom"
+                      ]
+                    }
+                  }
+                }
+              },
+              "optional": true
+            },
+            "handle": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "handleType": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "kruk",
+                        "knop",
+                        "t_greep",
+                        "inlaat_greep",
+                        "kruk_kruk",
+                        "stangen_greep"
+                      ]
+                    }
+                  },
+                  "side": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "left",
+                        "right",
+                        "center"
+                      ]
+                    }
+                  },
+                  "heightMm": {
+                    "dataType": "Real"
+                  },
+                  "lockable": {
+                    "dataType": "Boolean"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "locking": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "lockType": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "espagnolet",
+                        "multi_point",
+                        "cylinder_lock",
+                        "sliding_lock"
+                      ]
+                    }
+                  },
+                  "lockingPoints": {
+                    "dataType": "Integer"
+                  },
+                  "camType": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "rol_nok",
+                        "paddenstoel_nok",
+                        "haak_sluit_nok"
+                      ]
+                    }
+                  },
+                  "cylinder": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "none",
+                        "euro_profile",
+                        "skg1",
+                        "skg2",
+                        "skg3"
+                      ]
+                    }
+                  }
+                }
+              },
+              "optional": true
+            },
+            "ventilation": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "ventType": {
+                    "dataType": "String"
+                  },
+                  "capacityDm3s": {
+                    "dataType": "Real"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "closer": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "closerType": {
+                    "dataType": "Enum",
+                    "enumRestrictions": {
+                      "options": [
+                        "surface",
+                        "concealed"
+                      ]
+                    }
+                  },
+                  "forceClass": {
+                    "dataType": "Integer"
+                  }
+                }
+              },
+              "optional": true
+            },
+            "securityClass": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "none",
+                  "rc1",
+                  "rc2",
+                  "rc3",
+                  "rc4",
+                  "rc5",
+                  "rc6"
+                ]
+              },
+              "optional": true
+            },
+            "autoSelected": {
+              "dataType": "Boolean",
+              "optional": true
+            },
+            "shown": {
+              "dataType": "Boolean",
+              "optional": true
+            },
+            "items": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "hardwareType": {
+                        "dataType": "Enum",
+                        "enumRestrictions": {
+                          "options": [
+                            "hinge",
+                            "handle",
+                            "lock",
+                            "ventilation",
+                            "closer"
+                          ]
+                        }
+                      },
+                      "position": {
+                        "dataType": "String"
+                      },
+                      "brand": {
+                        "dataType": "String",
+                        "optional": true
+                      },
+                      "model": {
+                        "dataType": "String",
+                        "optional": true
                       }
                     }
                   }

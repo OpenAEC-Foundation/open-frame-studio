@@ -11,6 +11,7 @@ use uuid::Uuid;
 use super::{ifc, outline};
 use crate::{
     geometry::{compute_2d_geometry, KozijnGeometry2D},
+    layout::Vakvulling as V,
     kozijn::{Kozijn, Material, PanelType, Project, ShapeType},
     production::{compute_production_data, CutListItem, MemberType},
     profile::ProfileDefinition,
@@ -123,6 +124,29 @@ fn labelled(class: &str, label: &str) -> Map<String, Value> {
     }));
     a.insert("openaec::label".into(), json!(label));
     a
+}
+
+fn without_null(v: Value) -> Value {
+    match v {
+        Value::Object(o) => o.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, without_null(v))).collect(),
+        Value::Array(a) => a.into_iter().map(without_null).collect(),
+        v => v,
+    }
+}
+
+/// The parts of a frame that can have a colour of their own.
+pub(crate) const COLOURED: [&str; 10] = ["left", "right", "top", "bottom", "divider", "sash", "door", "panel", "bead", "bars"];
+
+/// Of each part the colour inside and outside, as far as it is chosen.
+pub(crate) fn colours(from: &Value) -> Option<Value> {
+    let all: Map<String, Value> = COLOURED.iter().filter_map(|part| {
+        let sides: Map<String, Value> = ["inside", "outside"].iter().filter_map(|side| {
+            let colour = from[*part][*side].as_str().filter(|c| !c.is_empty() && c.len() <= 40)?;
+            Some((side.to_string(), json!(colour)))
+        }).collect();
+        (!sides.is_empty()).then(|| (part.to_string(), Value::Object(sides)))
+    }).collect();
+    (!all.is_empty()).then_some(Value::Object(all))
 }
 
 fn has_null(v: &Value) -> bool {
@@ -269,9 +293,38 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         if matches!(&r.vulling, Some(crate::layout::Vakvulling::Deur { door_kind, .. }) if door_kind == "dubbel") {
             value["isDouble"] = json!(true);
         }
+        if let Some(colours) = colours(&k.studio["cells"][r.cell_index.to_string()]["colors"]) {
+            value["colors"] = colours;
+        }
+        if let Some(bars) = &cell.roeden {
+            value["bars"] = json!(bars);
+        }
+        let side = match &r.vulling {
+            Some(V::Glas { glaslat, .. } | V::Raam { glaslat, .. } | V::Deur { glaslat, .. }) => glaslat.as_deref(),
+            _ => None,
+        }.filter(|s| matches!(*s, "binnen" | "buiten"));
+        if cell.glaslat.is_some() || side.is_some() {
+            value["bead"] = json!(cell.glaslat);
+            if let Some(side) = side {
+                if value["bead"].is_null() {
+                    value["bead"] = json!({});
+                }
+                value["bead"]["position"] = json!(side);
+            }
+        }
         let mut a = Map::new();
         a.insert("openaec::label".into(), json!(label));
         a.insert("openaec::frame::cell".into(), value);
+        let mut fittings = without_null(json!(cell.hardware_set));
+        if !cell.hardware.is_empty() {
+            fittings["items"] = without_null(json!(cell.hardware));
+        }
+        if let Some(V::Raam { hardware: Some(shown), .. } | V::Deur { hardware: Some(shown), .. }) = &r.vulling {
+            fittings["shown"] = json!(shown);
+        }
+        if fittings.is_object() {
+            a.insert("openaec::frame::hardware".into(), fittings);
+        }
         nodes.add(id, in_cell.remove(&r.cell_index).unwrap_or_default(), a)?;
         child(&mut children, &label, id);
         cells.push(id.to_string());
@@ -293,6 +346,9 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         if !colour.is_empty() {
             value[key] = json!(colour);
         }
+    }
+    if let Some(colours) = colours(&k.studio["colors"]) {
+        value["colors"] = colours;
     }
     if k.layout.is_none() {
         value["division"] = division(&k.grid);
@@ -323,6 +379,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     a.insert("bsi::ifc::prop::TypeName".into(), json!(k.mark));
     a.insert("bsi::ifc::prop::Height".into(), json!(height / 1000.));
     a.insert("openaec::frame::frame".into(), value);
+    a.insert("openaec::material".into(), json!({ "name": f.material.label_nl() }));
     let u = crate::thermal::calculate_uw(k, profiles);
     a.insert("openaec::frame::thermal".into(), json!({
         "uwValue": u.uw_value, "ufValue": u.uf_value, "ugValue": u.ug_value, "psiValue": u.psi_value,
@@ -475,6 +532,14 @@ mod tests {
         k.cells[0].panel_type = PanelType::Turn;
         k.cells[0].opening_direction = Some(OpeningDirection::Outward);
         k.studio = json!({ "cells": { "0": { "hinge": "left" } } });
+        k.studio["colors"] = json!({ "sash": { "outside": "RAL7016" }, "onzin": { "inside": "RAL1000" } });
+        k.studio["cells"]["0"]["colors"] = json!({ "bars": { "inside": "#ffffff", "outside": "" } });
+        let c = &mut k.cells[0];
+        c.hardware_set = crate::hardware::default_hardware_set(c.panel_type, Some(OpeningDirection::Left), 800., 1100., 24., &k.frame.material, Default::default());
+        assert!(c.hardware_set.is_some());
+        c.hardware = vec![crate::kozijn::Hardware { hardware_type: crate::kozijn::HardwareType::Closer, position: "boven".into(), brand: None, model: Some("X".into()) }];
+        c.glaslat = Some(Default::default());
+        c.roeden = Some(serde_json::from_value(json!({ "pattern": "free", "lines": [[[0., 0.5], [1., 0.5]]] })).unwrap());
         p.kozijnen.push(k);
         p
     }

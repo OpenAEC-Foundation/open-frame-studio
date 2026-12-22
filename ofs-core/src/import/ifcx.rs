@@ -15,7 +15,10 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::ifc_import::IfcCandidate;
-use crate::kozijn::{FrameShape, Grid, GridDivision, Placement, ShapeType};
+use crate::export::ifcx::colours;
+use crate::ifc_marks::{CellDetail, FrameColours};
+use crate::roeden::Roeden;
+use crate::kozijn::{FrameShape, Glazing, Grid, GridDivision, Placement, ShapeType};
 
 type P3 = [f64; 3];
 type M4 = [[f64; 4]; 4];
@@ -59,6 +62,8 @@ pub struct Fit {
     pub grid: Option<Grid>,
     /// The width of the frame timber, where the file gives it.
     pub face: Option<f64>,
+    /// The colours of the frame, where the file gives them.
+    pub colors: Option<crate::ifc_marks::FrameColours>,
 }
 
 /// A loose body in a window or door. The box is in mm from the lower left corner
@@ -71,19 +76,20 @@ pub struct Component {
     pub class: String,
     pub name: String,
     pub glass: bool,
+    /// Which of the cells of the element it belongs to.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub cell: Option<Cell>,
+    pub cell: Option<usize>,
 }
 
 /// `openaec::frame::cell`
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cell {
-    pub index: usize,
     pub panel_type: String,
     pub opening_direction: String,
     pub hinge_side: String,
     pub is_double: bool,
+    pub detail: crate::ifc_marks::CellDetail,
 }
 
 /// Triangles for the viewer: metres, Y up.
@@ -135,6 +141,8 @@ struct Element {
     idx: Vec<u32>,
     bodies: Vec<Body>,
     cells: Vec<Cell>,
+    /// What is in the file but could not be read.
+    lost: std::collections::BTreeSet<&'static str>,
 }
 
 /// One mesh of an element: where its triangles start, and what it is.
@@ -143,7 +151,7 @@ struct Body {
     class: String,
     name: String,
     glass: bool,
-    cell: Option<Cell>,
+    cell: Option<usize>,
 }
 
 /// Where the walk is: what lies above the node.
@@ -152,7 +160,7 @@ struct Above {
     owner: Option<usize>,
     level: String,
     class: String,
-    cell: Option<Cell>,
+    cell: Option<usize>,
 }
 
 impl Model {
@@ -229,23 +237,30 @@ impl Model {
                 idx: vec![],
                 bodies: vec![],
                 cells: vec![],
+                lost: Default::default(),
             });
             Some(out.len() - 1)
         } else {
             owner
         };
-        let mut cell = above.cell.clone();
+        let mut cell = above.cell;
         if let (Some(owner), Some(c)) = (owner.filter(|_| inside_frame), self.attr(path, "openaec::frame::cell")) {
             let text = |key: &str| c[key].as_str().unwrap_or_default().to_string();
+            let detail = self.detail(path, c, &mut out[owner].lost);
             let found = Cell {
-                index: out[owner].cells.len(),
                 panel_type: text("panelType"),
                 opening_direction: text("openingDirection"),
                 hinge_side: text("hingeSide"),
                 is_double: c["isDouble"] == true,
+                detail,
             };
-            out[owner].cells.push(found.clone());
-            cell = Some(found);
+            cell = Some(out[owner].cells.len());
+            out[owner].cells.push(found);
+        }
+        if let (Some(owner), Some(cell), Some(glass)) = (owner, cell, self.attr(path, "openaec::frame::glazing")) {
+            let e = &mut out[owner];
+            let sound = |g: &Glazing| g.thickness_mm > 0. && g.thickness_mm <= 200. && (0. ..=10.).contains(&g.ug_value) && g.panes.len() <= 20;
+            e.cells[cell].detail.glazing = kept(glass, "Glas", &mut e.lost).filter(sound);
         }
         // of a part within the frame, or of the one it is a shape of
         let part = if inside_frame && !class.is_empty() { class.clone() } else { above.class.clone() };
@@ -257,7 +272,7 @@ impl Model {
                 add_mesh(mesh, &matrix, &mut out[owner]);
                 let label = Some(self.label(path)).filter(|l| !l.is_empty()).unwrap_or_else(|| name.to_string());
                 let glass = self.is_glass(path) || self.children(path).iter().any(|(_, c)| self.is_glass(c));
-                out[owner].bodies.push(Body { from, class: part.clone(), name: label, glass, cell: cell.clone() });
+                out[owner].bodies.push(Body { from, class: part.clone(), name: label, glass, cell });
             }
         }
         route.push(path.into());
@@ -267,6 +282,29 @@ impl Model {
         }
         route.pop();
         Ok(())
+    }
+
+    /// What a cell holds besides its kind and its glass.
+    fn detail(&self, path: &str, c: &Value, lost: &mut std::collections::BTreeSet<&'static str>) -> CellDetail {
+        let mut bead = c["bead"].clone();
+        let bead_side = bead["position"].as_str().filter(|s| matches!(*s, "binnen" | "buiten")).map(str::to_string);
+        // a free layout only knows the side
+        if bead.get("material").is_none() {
+            bead = Value::Null;
+        }
+        let bars: Option<Roeden> = kept(&c["bars"], "Roeden", lost).filter(|b: &Roeden| b.check().is_ok() || { lost.insert("Roeden"); false });
+        let h = self.attr(path, "openaec::frame::hardware").unwrap_or(&Value::Null);
+        CellDetail {
+            glazing: None,
+            bead: kept(&bead, "Glaslat", lost),
+            bead_side,
+            bars,
+            hardware_set: h.get("securityClass").and_then(|_| kept(h, "Beslag", lost)),
+            hardware: kept(&h["items"], "Beslag", lost).unwrap_or_default(),
+            hardware_shown: h["shown"].as_bool(),
+            colors: colours(&c["colors"]),
+            is_escape: c["isEscape"] == true,
+        }
     }
 
     fn is_glass(&self, path: &str) -> bool {
@@ -291,6 +329,14 @@ impl Model {
             Some((name.unwrap_or_else(|| self.label(material)), l["thicknessM"].as_f64()? * 1000.))
         }).collect()
     }
+}
+
+/// Nothing when the file has nothing; what cannot be read is remembered.
+fn kept<T: serde::de::DeserializeOwned>(v: &Value, what: &'static str, lost: &mut std::collections::BTreeSet<&'static str>) -> Option<T> {
+    if v.is_null() {
+        return None;
+    }
+    T::deserialize(v).map_err(|_| lost.insert(what)).ok()
 }
 
 fn is_frame(class: &str) -> bool {
@@ -454,6 +500,15 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             Some(f) => own_shape(f),
             None => seen_shape(e, &at),
         };
+        let colors = own.map(|f| FrameColours {
+            inside: f["colorInside"].as_str().map(str::to_string),
+            outside: f["colorOutside"].as_str().map(str::to_string),
+            parts: colours(&f["colors"]),
+        });
+        let mut note = note;
+        for what in &e.lost {
+            note += &format!("{}{what} niet overgenomen", if note.is_empty() { "" } else { " · " });
+        }
         let grid = own.and_then(|f| own_grid(&f["division"], e.cells.len()));
         let (width, height) = (mm(at.hi[0] - at.lo[0]), mm(at.hi[2] - at.lo[2]));
         let depth = Some(mm(at.hi[1] - at.lo[1])).filter(|d| *d > 0.);
@@ -473,7 +528,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             kind: if opening { "Sparing" } else if e.class.starts_with("IfcDoor") { "Deur" } else { "Raam" }.into(),
             type_name,
             level: e.level.clone(),
-            material: String::new(),
+            material: own.and_then(|_| model.attr(&e.path, "openaec::material")?["name"].as_str()).unwrap_or_default().into(),
             width: Some(width),
             height: Some(height),
             placement: Some(Placement {
@@ -485,7 +540,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             }),
             layers: host.map(|h| model.layers(&h.path)).unwrap_or_default(),
         });
-        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
+        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, colors, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
     }
     if unsized_openings > 0 {
         out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of vorm in het bestand zijn overgeslagen."));
@@ -727,7 +782,7 @@ fn components(e: &Element, at: &Box3) -> Vec<Component> {
                 class: body.class.clone(),
                 name: body.name.clone(),
                 glass: body.glass,
-                cell: body.cell.clone(),
+                cell: body.cell,
             });
         }
         if all.len() > 2000 {
@@ -1259,8 +1314,86 @@ mod tests {
         assert_eq!((fit.width, fit.height, fit.depth), (2400., 1500., Some(114.)));
         let at = found.candidates[0].placement.as_ref().unwrap();
         assert_eq!((at.x, at.y, at.z, at.orientation), (0., -114., p.kozijnen[0].placement.z, 0.));
-        let first = fit.parts.iter().find_map(|p| p.cell.as_ref().filter(|c| c.index == 0)).unwrap();
+        let first = &fit.cells[fit.parts.iter().find_map(|p| p.cell.filter(|c| *c == 0)).unwrap()];
         assert_eq!((first.panel_type.as_str(), first.opening_direction.as_str(), first.hinge_side.as_str()), ("turn_tilt", "inward", "right"));
+    }
+
+    #[test]
+    fn our_own_colours_glass_and_hardware_come_back() {
+        use crate::{ifc_marks, kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, WoodType}, layout::{VakNode, Vakvulling}};
+        let mut p = Project::new("Test", "1");
+        let mut k = Kozijn::new("Raam", "K1", 2400., 1500.);
+        k.add_column(1100.);
+        k.frame.material = Material::Wood(WoodType::Accoya);
+        (k.frame.color_inside, k.frame.color_outside) = ("RAL9016".into(), "RAL7016".into());
+        k.cells[0].change_panel_opening(PanelType::TurnTilt, Some(OpeningDirection::Inward), &k.frame);
+        k.studio = json!({ "colors": { "sash": { "outside": "RAL3005" } }, "cells": { "0": { "hinge": "right", "colors": { "sash": { "inside": "#123456" } } } } });
+        let c = &mut k.cells[0];
+        c.hardware_set = crate::hardware::default_hardware_set(c.panel_type, Some(OpeningDirection::Right), 1000., 1300., 24., &k.frame.material, crate::hardware::SecurityClass::RC2);
+        c.glazing = serde_json::from_value(json!({ "glassType": "HR+++", "thicknessMm": 44.2, "ugValue": 0.53, "spacerType": "alu",
+            "panes": [{ "thicknessMm": 6, "paneType": "gehard" }, { "thicknessMm": 4, "paneType": "float" }, { "thicknessMm": 8.8, "paneType": "gelamineerd" }] })).unwrap();
+        c.is_escape = true;
+        let c = &mut k.cells[1];
+        c.glaslat = Some(serde_json::from_value(json!({ "position": "buiten", "material": "accoya", "widthMm": 18.5, "heightMm": 20, "mitered": false })).unwrap());
+        c.roeden = Some(serde_json::from_value(json!({ "pattern": "grid", "kind": "in_cavity", "widthMm": 26, "vertical": 1, "horizontal": 2 })).unwrap());
+        p.kozijnen.push(k);
+        // a door beside a light on a parapet
+        let mut k = Kozijn::new("Deur", "K2", 2000., 2300.);
+        k.layout = Some(serde_json::from_value(json!({ "kind": "split", "direction": "row", "children": [
+            { "size": 900, "node": { "kind": "leaf", "vulling": { "type": "deur", "doorKind": "enkel", "hingeSide": "links", "opensOutward": true, "glaslat": "buiten", "hardware": true } } },
+            { "size": 1000, "node": { "kind": "leaf", "vulling": { "type": "glas" } } } ] })).unwrap());
+        k.cells = vec![Default::default(), Default::default()];
+        k.cells[1].glazing.glass_type = "Mat".into();
+        k.studio = json!({ "cells": { "1": { "colors": { "bead": { "inside": "RAL1015" } } } } });
+        p.kozijnen.push(k);
+
+        let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
+        crate::export::ifcx::generate_ifcx(&p, path.to_str().unwrap()).unwrap();
+        let found = read_files(&[path.to_str().unwrap().into()]);
+        std::fs::remove_file(&path).unwrap();
+        let found = found.unwrap();
+        let ids: Vec<_> = p.kozijnen.iter().map(|k| crate::ifc_guid::uuid_to_ifc_guid(&k.id)).collect();
+        let measures = ids.iter().zip(&p.kozijnen).map(|(id, k)| {
+            let fit = &found.fits[id];
+            assert_eq!(fit.note, "");
+            (id.clone(), ifc_marks::Measure {
+                grid: fit.grid.clone(),
+                layout: k.layout.clone().map(|mut tree| { // as the screen builds it: only kinds and sides
+                    if let VakNode::Split { children, .. } = &mut tree {
+                        if let VakNode::Leaf { vulling: Vakvulling::Deur { glaslat, hardware, .. }, .. } = &mut children[0].node { (*glaslat, *hardware) = (None, None); }
+                    }
+                    tree
+                }),
+                panels: if fit.grid.is_some() { vec!["turn_tilt:right:inward".into(), "fixed:".into()] } else { vec![] },
+                details: fit.cells.iter().map(|c| Some(c.detail.clone())).collect(),
+                colors: fit.colors.clone(),
+                ..Default::default()
+            })
+        }).collect();
+        let mut q = Project::new("Terug", "2");
+        ifc_marks::import(&mut q, &found.candidates, &ids.iter().map(|id| (id.clone(), 0)).collect::<Vec<_>>(), &measures, "x").unwrap();
+        for (was, k) in p.kozijnen.iter().zip(&q.kozijnen) {
+            assert_eq!((&k.frame.material, &k.frame.color_inside, &k.frame.color_outside), (&was.frame.material, &was.frame.color_inside, &was.frame.color_outside));
+            assert_eq!((&k.studio["colors"], &k.studio["cells"]), (&was.studio["colors"], &was.studio["cells"]));
+            assert_eq!(json!(k.layout), json!(was.layout));
+            for ((_, a), (_, b)) in was.vakken().iter().zip(k.vakken()) {
+                assert_eq!(json!([a.panel_type, a.glazing, a.glaslat, a.roeden, a.hardware_set, a.hardware, a.is_escape]),
+                    json!([b.panel_type, b.glazing, b.glaslat, b.roeden, b.hardware_set, b.hardware, b.is_escape]));
+            }
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_read_of_a_cell_is_told() {
+        let cell = json!({ "panelType": "turn", "widthMm": 1, "heightMm": 1, "bars": { "pattern": "grid", "widthMm": 900 }, "colors": { "sash": { "inside": 3 } } });
+        let found = read(&[&file(json!([
+            { "path": "w", "children": { "c": "c" }, "attributes": { "bsi::ifc::class": class("IfcWindow"), "usd::usdgeom::mesh": plate(&[[0., 0.], [1., 0.], [1., 1.], [0., 1.]]) } },
+            { "path": "c", "children": { "g": "g" }, "attributes": { "openaec::frame::cell": cell, "openaec::frame::hardware": { "securityClass": "rc9" } } },
+            { "path": "g", "attributes": { "bsi::ifc::class": class("IfcPlate"), "openaec::frame::glazing": { "glassType": "HR++" } } }]))]).unwrap();
+        let fit = found.fits.values().next().unwrap();
+        assert_eq!(fit.note.split_once(" · ").unwrap().1, "Beslag niet overgenomen · Glas niet overgenomen · Roeden niet overgenomen");
+        let d = &fit.cells[0].detail;
+        assert!(d.glazing.is_none() && d.hardware_set.is_none() && d.bars.is_none() && d.colors.is_none());
     }
 
     #[test]

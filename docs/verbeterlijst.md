@@ -29,7 +29,10 @@ klaar is en zet erbij in welke versie.
     en getekende stijlen. In andere bestanden herkent OFS een getoogde kop, cirkel, ellips en contour met rechte
     zijden aan de omtrek; een sparing met zo'n vorm krijgt een kozijn dat rondom evenveel ruimte houdt.
     Niet herkend, met melding: spitsboog, getoogd trapezium en contouren met een inspringende hoek.
-  - Nog niet: gebogen of scheve wanden van Open BIM Studio, kleuren, glas, houtverbindingen en beslag uit een OFS-bestand, en de webversie.
+  - **Kleuren, glas en beslag.** Uit een OFS-bestand komen terug: kleuren van kozijn, onderdelen en vakken, glasopbouw,
+    glaslat, roeden, beslag, vluchtraam en houtsoort. Kan OFS een onderdeel niet lezen, dan staat dat bij het kozijn.
+  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de profielen en het materiaal van
+    aluminium en kunststof (met melding), paneelvulling, houtverbindingen, sierdelen en dorpel; en de webversie.
 
 ## In de release na 2026.52.0
 
