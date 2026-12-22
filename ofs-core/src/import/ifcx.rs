@@ -17,6 +17,7 @@ use uuid::Uuid;
 use super::ifc_import::IfcCandidate;
 use crate::export::ifcx::colours;
 use crate::ifc_marks::{CellDetail, FrameColours, FrameProfiles, Measure};
+use crate::export::ifcx::from_mm;
 use crate::profile::ProfileDefinition;
 use crate::roeden::Roeden;
 use crate::kozijn::{FrameShape, Glazing, Grid, GridDivision, Placement, ShapeType};
@@ -318,7 +319,7 @@ impl Model {
             hardware_shown: h["shown"].as_bool(),
             colors: colours(&c["colors"]),
             is_escape: c["isEscape"] == true,
-            sash: kept(&c["sash"], "Vleugelprofiel", lost),
+            sash: kept(&self.attr(path, "openaec::frame::sash").map(from_mm).unwrap_or_default(), "Vleugelprofiel", lost),
         }
     }
 
@@ -352,6 +353,18 @@ fn kept<T: serde::de::DeserializeOwned>(v: &Value, what: &'static str, lost: &mu
         return None;
     }
     T::deserialize(v).map_err(|_| lost.insert(what)).ok()
+}
+
+/// As `FrameProfiles` holds them.
+fn profile_refs(given: &Value) -> Value {
+    let mut v = from_mm(given);
+    for side in ["top", "bottom", "left", "right"] {
+        v[side] = v["members"][side].take();
+    }
+    if let Some(name) = given["set"]["material"].as_str() {
+        v["set"]["material"] = serde_json::to_value(crate::ifc_marks::material_named(name)).unwrap_or_default();
+    }
+    v
 }
 
 fn is_frame(class: &str) -> bool {
@@ -406,9 +419,14 @@ pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
     scene(&elements, &paths, &mut out);
     let shelves = model.order.iter().filter_map(|path| model.nodes[path].attributes.get("openaec::frame::profileLibrary"));
     for given in shelves.filter_map(Value::as_array).flatten() {
-        match given["definition"].as_str().and_then(|d| serde_json::from_str::<ProfileDefinition>(d).ok()) {
-            Some(own) if given["id"] == own.id.as_str() => out.library.push(own),
-            _ => out.notes.push(format!("Profiel {} is niet overgenomen.", given["name"].as_str().unwrap_or("zonder naam"))),
+        let mut plain = from_mm(given);
+        let details = plain.as_object_mut().and_then(|p| p.remove("details"));
+        match serde_json::from_value::<ProfileDefinition>(plain) {
+            Ok(mut own) => {
+                own.details = details.and_then(|d| d.as_object().cloned()).unwrap_or_default();
+                out.library.push(own);
+            }
+            Err(_) => out.notes.push(format!("Profiel {} is niet overgenomen.", given["name"].as_str().unwrap_or("zonder naam"))),
         }
     }
     Ok(out)
@@ -560,7 +578,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         });
         let mut lost = e.lost.clone();
         let profiles = own.and_then(|f| {
-            let mut p: FrameProfiles = kept(model.attr(&e.path, "openaec::frame::profiles")?, "Profielen", &mut lost)?;
+            let mut p: FrameProfiles = kept(&profile_refs(model.attr(&e.path, "openaec::frame::profiles")?), "Profielen", &mut lost)?;
             let size = |key: &str, max: f64| f[key].as_f64().filter(|v| *v >= 20. && *v <= max);
             (p.width, p.depth) = (size("frameWidthMm", 300.)?, size("frameDepthMm", 500.)?);
             Some(p)
@@ -647,7 +665,7 @@ fn own_grid(v: &Value, cells: usize) -> Option<Grid> {
         parts.iter().map(|p| {
             let size = |key: &str| p[key].as_f64().filter(|s| *s > 0. && *s <= 12000.);
             let path = p["path"].as_array().into_iter().flatten().map(|q| Some([q[0].as_f64()?, q[1].as_f64()?])).collect::<Option<Vec<_>>>()?;
-            Some(GridDivision { size: size("sizeMm")?, divider_profile: None, divider_width: size("dividerWidthMm"), divider_depth: size("dividerDepthMm"), path })
+            Some(GridDivision { size: size("sizeMm")?, divider_profile: serde_json::from_value(p["dividerProfile"].clone()).ok(), divider_width: size("dividerWidthMm"), divider_depth: size("dividerDepthMm"), path })
         }).collect()
     };
     let on = |key: &str| v[key] == true;
@@ -1539,12 +1557,19 @@ mod tests {
         }
         // a section of the user's own, and another timber for one member
         let own: ProfileDefinition = serde_json::from_value(json!({ "id": "eigen-1", "name": "Eigen stijl", "material": "wood", "materialSubtype": null, "width": 71, "depth": 121.5, "sightline": 54,
-            "glazingRebate": 17, "crossSection": [[0, 0], [71, 0], [71, 100], [54, 100], [54, 121.5], [0, 121.5]], "ufValue": 1.6, "applicableAs": [], "chambers": [[1, 2]] })).unwrap();
+            "glazingRebate": 17, "crossSection": [[0, 0], [71, 0], [71, 100], [54, 100], [54, 121.5], [0, 121.5]], "ufValue": 1.6, "applicableAs": ["frame"], "chambers": [[1, 2]], "width_note": { "width": 3 },
+            "sponning": { "sponningType": "draaikiep", "width": 12, "depth": 17, "position": "binnen", "rubberCount": 2, "kernhout": 20 },
+            "grooveFigures": [{ "points": [[0, 0], [12, 0]], "category": "vaksponning", "label": "Raam" }], "glaslatWidth": 14, "jointPlanes": [20, 40] })).unwrap();
         let mut k = Kozijn::new("Eigen", "E1", 1200.4, 1500.);
         k.frame.profile = crate::profile::ProfileRef { id: own.id.clone(), name: own.name.clone() };
         (k.frame.frame_width, k.frame.frame_depth) = (71., 121.5);
         (k.grid.columns[0].size, k.grid.rows[0].size) = (1200.4 - 142., 1500. - 142.);
         k.frame.bottom_material = Some(Material::Wood(WoodType::Eiken));
+        k.frame.perimeter_stop = Some(serde_json::from_value(json!({ "profileName": "Aanslag", "projectionMm": 12, "thicknessMm": 20 })).unwrap());
+        // a set of the user's own comes along as a whole
+        let mut set = crate::template::builtin_sjablonen().remove(0);
+        set.id = "eigen-set".into();
+        k.frame.profile_set = Some(set);
         p.kozijnen.push(k);
         p.set_custom_profile(own.clone());
 

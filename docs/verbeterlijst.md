@@ -38,7 +38,7 @@ klaar is en zet erbij in welke versie.
     de profielen van stijlen, dorpels, tussenstijlen en vleugels, afwijkend materiaal per zijde, de profielset en
     kozijnmaten in tienden van millimeters terug. Eigen profielen die een kozijn gebruikt reizen mee. Heeft het
     project al een ander profiel met hetzelfde nummer, dan geldt dat van het project en staat dat bij het kozijn.
-    Een eigen profielset die niet in het project staat geeft een melding; de profielen zelf komen wel mee.
+    Een eigen profielset reist mee bij het kozijn; hij komt niet in de lijst met sets van het project.
     Nog niet: de hoekverbindingen; OFS neemt de gebruikelijke van het materiaal.
   - **Kleuren, glas en beslag.** Uit een OFS-bestand komen terug: kleuren van kozijn, onderdelen en vakken, glasopbouw,
     glaslat, roeden, beslag, vluchtraam en houtsoort. Kan OFS een onderdeel niet lezen, dan staat dat bij het kozijn.
