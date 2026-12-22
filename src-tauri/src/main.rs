@@ -70,6 +70,7 @@ fn main() {
             commands::kozijn::update_trim_parts,
             commands::kozijn::update_cell_roeden,
             commands::kozijn::update_inner_arch,
+            commands::kozijn::update_sub_arches,
             commands::kozijn::update_carvings,
             commands::kozijn::update_perimeter_stop,
             commands::kozijn::update_corner_joints,

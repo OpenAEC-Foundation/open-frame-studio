@@ -673,11 +673,32 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             }
         }
     }
+    // Vorktracering (#17): the first transom is a small round arch over each
+    // column; the mullions run on to the head. Under an arch a round-headed
+    // light, over it a spandrel.
+    let sub_arches = frame_curve
+        .as_ref()
+        .filter(|_| inner_arch.is_none())
+        .and_then(|shape| Some((crate::curved_timber::SubArches::new(kozijn, shape, &v_dividers, &h_dividers)?, shape)));
+    let arch_floor = h_dividers.get(1).map_or(oh - fw, |next| next.y);
+    if let Some((arches, shape)) = &sub_arches {
+        h_dividers[0] = arches.bounds();
+        if let Some((outline, ..)) = arches.piece(0) {
+            curved_dividers[v_dividers.len()] = outline;
+        }
+        for cr in &mut cell_rects {
+            if cr.row == 0 {
+                cr.rect = arches.spandrel_rect(cr.col, shape);
+            } else if cr.row == 1 {
+                cr.rect = arches.light_rect(cr.col, arch_floor);
+            }
+        }
+    }
     let mut curved_divider_timber = crate::curved_timber::divider_members(
         &curved_dividers,
         &v_dividers,
         // the binnenboog is no straight transom that cuts the mullions at a level
-        &if inner_arch.is_some() {
+        &if inner_arch.is_some() || sub_arches.is_some() {
             let mut others = h_dividers.clone();
             others[0] = Rect2D { x: 0.0, y: -1e9, width: 0.0, height: 0.0 };
             others
@@ -687,6 +708,19 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         layout_geom.as_ref(),
         kozijn.frame.material.is_profile_system(),
     );
+    if let Some((arches, _)) = &sub_arches {
+        // the transom itself is the arches: one bent piece over each column,
+        // between the jambs and the mullions
+        curved_divider_timber.retain(|p| p.vertical || p.source_index != 0);
+        for col in 0..arches.columns() {
+            let Some((outline, start, end, stock)) = arches.piece(col) else { continue };
+            if let Some(mut piece) = crate::curved_timber::bent_transom(outline, 0, col, start, end) {
+                piece.net_length_mm = stock.outer_length_mm;
+                piece.arc = Some(stock);
+                curved_divider_timber.push(piece);
+            }
+        }
+    }
     if let Some((arch, _)) = &inner_arch {
         // the stub of each mullion between the binnenboog and the head comes first
         let mut with_stubs = Vec::with_capacity(curved_divider_timber.len() + v_dividers.len());
@@ -823,7 +857,23 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
         if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
-        if let Some((arch, _)) = under_inner_arch.filter(|_| cr.row == 0) {
+        if let Some((arches, shape)) = sub_arches.as_ref().filter(|_| cr.row <= 1) {
+            // a spandrel over an arch, or the round-headed light under it
+            let spandrel = cr.row == 0;
+            let contour = if spandrel { arches.spandrel(cr.col, shape, 0.0) } else { arches.light(cr.col, arch_floor, 0.0) };
+            cr.opening_bounds = Some(contour.bounds());
+            cr.opening_contour = Some(contour);
+            for fit in [&mut cr.fit, &mut cr.second_fit] {
+                let fitted = |f: &mut crate::glazing_fit::GlazingFit| if spandrel { arches.spandrel_fit(cr.col, shape, f) } else { arches.light_fit(cr.col, arch_floor, f) };
+                if fit.as_mut().is_some_and(|f| !fitted(f)) {
+                    cr.missing_glass_panes += 1;
+                    *fit = None;
+                }
+            }
+            if cr.fit.is_none() {
+                cr.fit = cr.second_fit.take();
+            }
+        } else if let Some((arch, _)) = under_inner_arch.filter(|_| cr.row == 0) {
             // a light between the binnenboog and the head: a ring sector
             let contour = arch.ring(&window);
             cr.opening_bounds = Some(contour.bounds());
@@ -1345,7 +1395,10 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         hs_study,
         dts,
         carvings: kozijn.carving_lines(&frame_rects, &curved_timber),
-        inner_arch: inner_arch.as_ref().map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs }),
+        inner_arch: inner_arch
+            .as_ref()
+            .map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs, sub_arches: false })
+            .or_else(|| sub_arches.as_ref().map(|(arches, _)| InnerArchInfo { offset_mm: 0.0, width_mm: arches.width, legs: false, sub_arches: true })),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,
@@ -1422,6 +1475,9 @@ pub struct InnerArchInfo {
     /// A hoefijzer: it comes down as two stiles of its own.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legs: bool,
+    /// Vorktracering: the transom is a small round arch over each column.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sub_arches: bool,
 }
 
 /// Map the free-subdivision layout geometry onto renderable dividers + cells.

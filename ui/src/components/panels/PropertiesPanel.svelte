@@ -49,6 +49,7 @@
     addFrameExtension,
     removeFrameExtension,
     updateInnerArch,
+    updateSubArches,
   } from "../../stores/kozijn.js";
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
   import VakVullingPanel from "./VakVullingPanel.svelte";
@@ -122,6 +123,15 @@
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
+
+  async function setSubArches(on) {
+    try {
+      await updateSubArches(on);
+    } catch (error) {
+      toast.warning(String(error?.message || error));
+      currentKozijn.update((k) => k);
+    }
+  }
 
   async function setInnerArch(offsetMm, legs = false) {
     try {
@@ -572,6 +582,18 @@
         </div>
       {/if}
       {#if $currentKozijn.frame.shape?.shapeType === "arched" && woodBased && !$currentKozijn.layout}
+        <!-- Vorktracering (#17): the first transom as a small arch over each column -->
+        <div class="field">
+          <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+            <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!$currentKozijn.grid.subArches}
+              disabled={$currentKozijn.grid.rows.length < 2 && !$currentKozijn.grid.subArches}
+              onchange={(e) => setSubArches(e.currentTarget.checked)} />
+            {$_('props.subArches')}
+          </label>
+          {#if $currentKozijn.grid.subArches && !$currentGeometry?.innerArch?.subArches}
+            <p class="hint-text">{$_('props.subArchesNotMade')}</p>
+          {/if}
+        </div>
         <!-- Binnenboog (#17): the first transom parallel to the head -->
         <div class="field">
           <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
@@ -686,11 +708,11 @@
               }}
               min="100"
               step="10"
-              disabled={!!$currentGeometry?.innerArch && (i === 0 || (i === 1 && $currentKozijn.grid.rows.length === 2))}
+              disabled={!!$currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches && (i === 0 || (i === 1 && $currentKozijn.grid.rows.length === 2))}
             />
           </div>
         {/each}
-        {#if $currentGeometry?.innerArch}
+        {#if $currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches}
           <!-- the binnenboog sets the two lights it lies between (#17) -->
           <p class="hint-text">{$_('props.innerArchRowsHint')}</p>
         {/if}

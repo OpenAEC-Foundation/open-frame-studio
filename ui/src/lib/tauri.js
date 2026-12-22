@@ -269,6 +269,9 @@ function wasmCommand(cmd, args) {
       case "update_inner_arch":
         if (typeof wasm.update_inner_arch !== "function") throw new Error(tr("app.err.innerArchNewer", "De binnenboog vraagt een nieuwere versie van de app."));
         return J(wasm.update_inner_arch(args?.id, args?.offsetMm ?? undefined, !!args?.legs));
+      case "update_sub_arches":
+        if (typeof wasm.update_sub_arches !== "function") throw new Error(tr("app.err.subArchesNewer", "De vorktracering vraagt een nieuwere versie van de app."));
+        return J(wasm.update_sub_arches(args?.id, !!args?.on));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));
