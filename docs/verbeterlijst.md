@@ -21,7 +21,8 @@ klaar is en zet erbij in welke versie.
     sparing uit `bsi::ifc::prop::Width`, `Height` en `Depth`, en de buitenkant uit `exteriorDirection`; ligt buiten aan
     de andere kant, dan draait OFS het aanzicht en de scharnierzijde mee. OFS schrijft `bsi::ifc::prop::OperationType`
     als er één draaiend of schuivend deel is met niets ernaast. De schemaversie staat alleen nog in `imports`, vóór `data`.
-    De definitie van `OperationType` reist mee in het bestand tot OFS overstapt op de schemarelease na 2026.52.0.
+    In IFC draait een deur of raam naar de Y-as van zijn plaatsing. Bij OFS wijst die naar binnen; draait het deel naar
+    buiten, dan laat OFS `OperationType` weg. Bij het lezen volgt naar binnen of naar buiten uit die Y-as.
   - Een sparing zonder maat of plaats in het bestand kan niet worden overgenomen. In de proefexport van een
     school uit IFCX Explorer zijn dat er 296 van de 296 lege sparingen.
   - Zegt het bestand niet wat buiten is, dan staat dat bij de sparing; controleer dan de draairichting.

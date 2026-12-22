@@ -13,7 +13,7 @@ use crate::{
     frame_detail::{self, FrameDetail},
     geometry::{compute_2d_geometry, KozijnGeometry2D},
     layout::Vakvulling as V,
-    kozijn::{Kozijn, Material, PanelType, Project, ShapeType},
+    kozijn::{Cell, Kozijn, Material, OpeningDirection, PanelType, Project, ShapeType},
     production::{compute_production_data, CutListItem, MemberType},
     profile::ProfileDefinition,
 };
@@ -363,7 +363,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
             value["isDouble"] = json!(true);
         }
         if cell.panel_type.is_operable() {
-            leaves.push((r, cell.panel_type, double, value["hingeSide"].as_str().map(|s| s == "left")));
+            leaves.push((r, operation(cell, double, value["hingeSide"].as_str().map(|s| s == "left"))));
         }
         if let Some(colours) = colours(&k.studio["cells"][r.cell_index.to_string()]["colors"]) {
             value["colors"] = colours;
@@ -468,10 +468,10 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     a.insert("bsi::ifc::prop::TypeName".into(), json!(k.mark));
     a.insert("bsi::ifc::prop::Height".into(), json!(height / 1000.));
     // For who does not know our cells, and only where one leaf is all there is across.
-    if let [(leaf, kind, double, left)] = leaves.as_slice() {
+    if let [(leaf, Some(way))] = leaves.as_slice() {
         // the boxes of cells along a bent mullion overlap, their middles do not
         let beside = |r: &crate::geometry::Rect2D| (r.x + r.width / 2. - leaf.rect.x - leaf.rect.width / 2.).abs() > leaf.rect.width / 2.;
-        if let Some(way) = operation(*kind, *double, *left).filter(|_| !g.cell_rects.iter().any(|r| beside(&r.rect))) {
+        if !g.cell_rects.iter().any(|r| beside(&r.rect)) {
             a.insert(OPERATION.into(), json!(way));
         }
     }
@@ -495,9 +495,19 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     nodes.add(k.id, children, a)
 }
 
-/// How a door or window opens in the words of IFC 4.3. Left and right are seen
-/// along +Y, for windows from the outside; with us that is the same.
-fn operation(kind: PanelType, double: bool, left: Option<bool>) -> Option<&'static str> {
+/// How a door or window opens in the words of IFC 4.3. There a leaf always swings
+/// to +Y of its own placement, and left and right are seen that way. Ours points
+/// inwards, so a leaf that swings outwards has no word; its cell says it.
+fn operation(cell: &Cell, double: bool, left: Option<bool>) -> Option<&'static str> {
+    let kind = cell.panel_type;
+    let outwards = match cell.opening_direction {
+        Some(OpeningDirection::Outward) => true,
+        Some(OpeningDirection::Inward) => false,
+        _ => kind == PanelType::TopHung,
+    };
+    if outwards && matches!(kind, PanelType::Door | PanelType::Turn | PanelType::TurnTilt | PanelType::Tilt | PanelType::TopHung) {
+        return None;
+    }
     Some(match (kind, left) {
         (PanelType::Door, _) if double => "DOUBLE_DOOR_SINGLE_SWING",
         (PanelType::Door, Some(true)) => "SINGLE_SWING_LEFT",
@@ -639,7 +649,6 @@ fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kozijn::OpeningDirection;
 
     fn project() -> Project {
         let mut p = Project::new("Proef", "P1");
@@ -699,26 +708,42 @@ mod tests {
         follows_our_schema(crate::frame_detail::tests::full());
     }
 
-    /// IFC looks along the Y axis of the element, and ours points inwards.
+    /// IFC swings to the Y axis of the element and looks that way, and ours points inwards.
     #[test]
     fn the_hinge_side_goes_to_ifc_and_back() {
+        use OpeningDirection::{Inward, Outward};
         for (kind, side, way, expected) in [
-            (PanelType::Door, "left", OpeningDirection::Inward, "SINGLE_SWING_LEFT"),
-            (PanelType::Door, "right", OpeningDirection::Inward, "SINGLE_SWING_RIGHT"),
-            (PanelType::Door, "left", OpeningDirection::Outward, "SINGLE_SWING_LEFT"),
-            (PanelType::Door, "right", OpeningDirection::Outward, "SINGLE_SWING_RIGHT"),
-            (PanelType::Turn, "left", OpeningDirection::Outward, "SIDEHUNGLEFTHAND"),
-            (PanelType::Turn, "right", OpeningDirection::Inward, "SIDEHUNGRIGHTHAND"),
-            (PanelType::TurnTilt, "left", OpeningDirection::Inward, "TILTANDTURNLEFTHAND"),
-            (PanelType::TurnTilt, "right", OpeningDirection::Inward, "TILTANDTURNRIGHTHAND"),
+            (PanelType::Door, "left", Some(Inward), "SINGLE_SWING_LEFT"),
+            (PanelType::Door, "right", Some(Inward), "SINGLE_SWING_RIGHT"),
+            (PanelType::Turn, "left", Some(Inward), "SIDEHUNGLEFTHAND"),
+            (PanelType::Turn, "right", Some(Inward), "SIDEHUNGRIGHTHAND"),
+            (PanelType::TurnTilt, "left", Some(Inward), "TILTANDTURNLEFTHAND"),
+            (PanelType::TurnTilt, "right", Some(Inward), "TILTANDTURNRIGHTHAND"),
+            (PanelType::Tilt, "", Some(Inward), "BOTTOMHUNG"),
+            (PanelType::TopHung, "", Some(Inward), "TOPHUNG"),
+            // no word for these
+            (PanelType::Door, "left", Some(Outward), ""),
+            (PanelType::Door, "right", Some(Outward), ""),
+            (PanelType::Turn, "left", Some(Outward), ""),
+            (PanelType::Turn, "right", Some(Outward), ""),
+            (PanelType::Tilt, "", Some(Outward), ""),
+            (PanelType::TopHung, "", Some(Outward), ""),
+            // it swings outwards where nothing is said
+            (PanelType::TopHung, "", None, ""),
+            // sliding is no swing
+            (PanelType::Sliding, "", Some(Outward), "SLIDINGHORIZONTAL"),
         ] {
             let mut p = Project::new("Proef", "P1");
             let mut k = Kozijn::new("Deur", "K1", 1000., 2300.);
             k.placement.orientation = 90.;
-            k.cells[0].change_panel_opening(kind, Some(way), &k.frame);
+            k.cells[0].change_panel_opening(kind, way, &k.frame);
             k.studio = json!({ "cells": { "0": { "hinge": side } } });
             p.kozijnen.push(k);
             let mut doc = document(&p, "").unwrap();
+            // our own file loses neither
+            let own = crate::import::ifcx::read(&[&doc.to_string()]).unwrap();
+            let cell = &own.fits.values().next().unwrap().cells[0];
+            assert_eq!((cell.hinge_side.as_str(), json!(cell.opening_direction)), (side, json!(way.map_or(json!(""), |w| json!(w)))));
             // and back, for who does not know our own words
             for n in doc["data"].as_array_mut().unwrap() {
                 let a = n["attributes"].as_object_mut().unwrap();
@@ -783,8 +808,8 @@ mod tests {
         // a shared name: the release defines it, not the file
         assert!(doc["schemas"].get(OPERATION).is_none());
         let way = |k: &Kozijn| doc["data"].as_array().unwrap().iter().find(|n| n["path"] == json!(k.id)).unwrap()["attributes"][OPERATION].clone();
-        // a light above the door is no matter, one beside it is
-        assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, json!("SIDEHUNGLEFTHAND"), json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
+        // a light above the door is no matter, one beside it is; the third swings outwards
+        assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, Value::Null, json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
     }
 
     #[test]
