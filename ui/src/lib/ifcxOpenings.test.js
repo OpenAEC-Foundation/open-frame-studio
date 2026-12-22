@@ -14,6 +14,14 @@ test("a window or door keeps its own size and place", () => {
   assert.deepEqual([m.b.depth, m.b.offset], [114, [0, 114, 0]]);
 });
 
+test("frames that differ only in their ornaments do not become one mark", () => {
+  const frame = (name) => ({ ornament: { motifs: [{ kind: name }] } });
+  const fit = (f) => ({ width: 900, height: 1200, depth: 114, opening: false, note: "", colors: {}, frame: f });
+  const [a, b, c] = ["x", "x", "y"].map((n) => frameMeasure(fit(frame(n))));
+  assert.deepEqual(a.frame, frame("x"));
+  assert.ok(a.signature === b.signature && a.signature !== c.signature);
+});
+
 test("the viewer gets typed arrays", () => {
   const [p] = sceneParts([{ guid: "g", xyz: [0, 1, 2], idx: [0, 0, 0] }]);
   assert.ok(p.xyz instanceof Float32Array && p.idx instanceof Uint32Array && p.guid === "g");

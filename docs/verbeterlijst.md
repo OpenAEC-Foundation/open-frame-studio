@@ -6,11 +6,11 @@ klaar is en zet erbij in welke versie.
 
 ## Op main, na release 2026.52.3
 
-- **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.0:
+- **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.1:
   kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
-  dezelfde ID's als in de onderdelen-IFC. Het bestand legt de schemaversie vast in de header en de import.
+  dezelfde ID's als in de onderdelen-IFC, ook die van project, bouwlocatie, gebouw en bouwlaag. Het bestand legt de schemaversie vast in de import.
   `scripts/check-ifc-geometry.py` vergelijkt elk lichaam met de IFC van dezelfde naam.
-  Nog niet: vliesgevels, kozijncombinaties, beslag, houtverbindingen en de gevelaansluiting; ook niet in
+  Nog niet: vliesgevels en kozijncombinaties (OFS weigert dan te schrijven); ook niet in
   de webversie, net als de andere bestandsexports.
 - **IFCX inlezen: sparingen, ramen en deuren.** In de IFC-selectie, knop "IFCX openen". Meer bestanden van
   één model gaan samen. Leest de boomvorm (buildingSMART, Open BIM Suite), `openaec::opening` met wand en
@@ -39,11 +39,12 @@ klaar is en zet erbij in welke versie.
     kozijnmaten in tienden van millimeters terug. Eigen profielen die een kozijn gebruikt reizen mee. Heeft het
     project al een ander profiel met hetzelfde nummer, dan geldt dat van het project en staat dat bij het kozijn.
     Een eigen profielset reist mee bij het kozijn; hij komt niet in de lijst met sets van het project.
-    Nog niet: de hoekverbindingen; OFS neemt de gebruikelijke van het materiaal.
   - **Kleuren, glas en beslag.** Uit een OFS-bestand komen terug: kleuren van kozijn, onderdelen en vakken, glasopbouw,
     glaslat, roeden, beslag, vluchtraam en houtsoort. Kan OFS een onderdeel niet lezen, dan staat dat bij het kozijn.
-  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de
-    paneelvulling, houtverbindingen, sierdelen en dorpel; en de webversie.
+  - **Paneelvulling, sierwerk, verbindingen en aansluiting.** Uit een OFS-bestand komen ook terug: paneelvulling, sierdelen,
+    snijwerk en motieven, houtverbindingen en de aansluiting op de wand.
+  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de scharnierfreesplaatsen en
+    voorraadmaten; en de webversie.
 
 ## In de release na 2026.52.0
 

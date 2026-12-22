@@ -118,3 +118,9 @@ test("the words of IFC for the way a window opens", () => {
   assert.deepEqual(["SIDEHUNGLEFTHAND", "TILTANDTURNRIGHTHAND", "BOTTOMHUNG", "TOPHUNG", "PIVOTVERTICAL", "SLIDINGHORIZONTAL", "FIXEDCASEMENT"].map(code),
     ["turn:left", "turn_tilt:right", "tilt:", "top_hung:", "pivot:", "sliding:", "fixed:"]);
 });
+
+test("the hinge side of IFC goes before that in a name", () => {
+  // DIN counts the other way round: a DIN left door is a right one in IFC
+  const side = (operation) => cellsOf(fit(1000, 2300, []), { ...door, name: "Deur links", operation }).panels[0];
+  assert.deepEqual(["SINGLE_SWING_RIGHT", "SINGLE_SWING_LEFT", ""].map(side), ["door:right", "door:left", "door:left"]);
+});

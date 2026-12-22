@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::{ifc, outline};
 use crate::{
+    frame_detail::{self, FrameDetail},
     geometry::{compute_2d_geometry, KozijnGeometry2D},
     layout::Vakvulling as V,
     kozijn::{Kozijn, Material, PanelType, Project, ShapeType},
@@ -18,9 +19,9 @@ use crate::{
 };
 
 /// The release of the shared schema a file refers to.
-pub const SCHEMA_VERSION: &str = "2026.52.0";
-/// Our own definitions, travelling along: that release does not hold them yet.
+pub const SCHEMA_VERSION: &str = "2026.52.1";
 const OPERATION: &str = "bsi::ifc::prop::OperationType";
+/// Our own definitions, travelling along: that release does not hold all of them.
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
@@ -38,8 +39,8 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
         return Err("IFCX-export ondersteunt nog geen vliesgevels of kozijncombinaties".into());
     }
     let mut nodes = Nodes::default();
-    let id = |name: &str| Uuid::new_v5(&project.id, format!("ifcx:{name}").as_bytes());
-    let (site, building, storey) = (id("site"), id("building"), id("storey"));
+    // The path of what is in the IFC too is the UUID of its GlobalId.
+    let [root, site, building, storey] = ifc::spatial_ids(&project.id);
 
     let mut frames = Map::new();
     for k in &crate::ifc_marks::expand(&project.kozijnen)? {
@@ -53,8 +54,7 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
         attributes.insert("openaec::frame::declaration".into(), declared);
     }
-    let used: BTreeSet<String> = project.kozijnen.iter().flat_map(crate::ifc_marks::profile_ids).collect();
-    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| used.contains(&p.id)).map(|p| {
+    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id))).map(|p| {
         let mut plain = p.clone();
         let details = std::mem::take(&mut plain.details);
         let mut v = in_mm(without_null(json!(plain)));
@@ -66,14 +66,12 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if !library.is_empty() {
         attributes.insert("openaec::frame::profileLibrary".into(), json!(library));
     }
-    nodes.add(project.id, one("Bouwlocatie", site), attributes)?;
+    nodes.add(root, one("Bouwlocatie", site), attributes)?;
     nodes.add(site, one("Gebouw", building), labelled("IfcSite", "Bouwlocatie"))?;
     nodes.add(building, one("Kozijnen", storey), labelled("IfcBuilding", "Gebouw"))?;
     nodes.add(storey, frames, labelled("IfcBuildingStorey", "Kozijnen"))?;
 
-    let mut own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
-    // A shared name that the release above does not hold; the one after it does.
-    own["schemas"][OPERATION] = json!({ "value": { "dataType": "String" } });
+    let own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
     let doc = json!({
         "header": {
             "id": format!("urn:uuid:{}", project.id),
@@ -400,6 +398,9 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         let mut a = Map::new();
         a.insert("openaec::label".into(), json!(label));
         a.insert("openaec::frame::cell".into(), value);
+        if let Some(filling) = &cell.panel_filling {
+            a.insert(frame_detail::FILLING.into(), without_null(json!(filling)));
+        }
         if let Some(sash) = sash {
             a.insert("openaec::frame::sash".into(), sash);
         }
@@ -476,6 +477,9 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     }
     a.insert("openaec::frame::frame".into(), value);
     a.insert("openaec::frame::profiles".into(), profile_refs(f));
+    let mut detail = Map::new();
+    FrameDetail::of(k).write(&mut detail);
+    a.extend(detail.into_iter().map(|(key, v)| (key, without_null(v))));
     a.insert("openaec::material".into(), json!({ "name": f.material.label_nl() }));
     let u = crate::thermal::calculate_uw(k, profiles);
     a.insert("openaec::frame::thermal".into(), json!({
@@ -670,7 +674,8 @@ mod tests {
             "Boolean" => v.is_boolean(),
             "Enum" => desc["enumRestrictions"]["options"].as_array().unwrap().contains(v),
             "Object" => {
-                let known = desc["objectRestrictions"]["values"].as_object().unwrap();
+                // an object of others, without fields of its own
+                let Some(known) = desc["objectRestrictions"]["values"].as_object() else { return assert!(v.is_object(), "{at}: {v}") };
                 for (key, d) in known {
                     match v.get(key) {
                         Some(v) => valid(d, v, &format!("{at}.{key}")),
@@ -690,7 +695,42 @@ mod tests {
 
     #[test]
     fn the_file_is_one_tree_that_follows_our_schema() {
-        let p = project();
+        follows_our_schema(project());
+        follows_our_schema(crate::frame_detail::tests::full());
+    }
+
+    /// IFC looks along the Y axis of the element, and ours points inwards.
+    #[test]
+    fn the_hinge_side_goes_to_ifc_and_back() {
+        for (kind, side, way, expected) in [
+            (PanelType::Door, "left", OpeningDirection::Inward, "SINGLE_SWING_LEFT"),
+            (PanelType::Door, "right", OpeningDirection::Inward, "SINGLE_SWING_RIGHT"),
+            (PanelType::Door, "left", OpeningDirection::Outward, "SINGLE_SWING_LEFT"),
+            (PanelType::Door, "right", OpeningDirection::Outward, "SINGLE_SWING_RIGHT"),
+            (PanelType::Turn, "left", OpeningDirection::Outward, "SIDEHUNGLEFTHAND"),
+            (PanelType::Turn, "right", OpeningDirection::Inward, "SIDEHUNGRIGHTHAND"),
+            (PanelType::TurnTilt, "left", OpeningDirection::Inward, "TILTANDTURNLEFTHAND"),
+            (PanelType::TurnTilt, "right", OpeningDirection::Inward, "TILTANDTURNRIGHTHAND"),
+        ] {
+            let mut p = Project::new("Proef", "P1");
+            let mut k = Kozijn::new("Deur", "K1", 1000., 2300.);
+            k.placement.orientation = 90.;
+            k.cells[0].change_panel_opening(kind, Some(way), &k.frame);
+            k.studio = json!({ "cells": { "0": { "hinge": side } } });
+            p.kozijnen.push(k);
+            let mut doc = document(&p, "").unwrap();
+            // and back, for who does not know our own words
+            for n in doc["data"].as_array_mut().unwrap() {
+                let a = n["attributes"].as_object_mut().unwrap();
+                a.retain(|key, _| !key.starts_with("openaec::frame::"));
+            }
+            let found = crate::import::ifcx::read(&[&doc.to_string()]).unwrap();
+            let [door] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+            assert_eq!((door.operation.as_str(), door.placement.as_ref().unwrap().orientation), (expected, 90.));
+        }
+    }
+
+    fn follows_our_schema(p: Project) {
         let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
         assert!(doc["header"].get("openaecSchema").is_none());
         assert!(doc["imports"][0]["uri"].as_str().unwrap().contains(&format!("/v{SCHEMA_VERSION}/")));
@@ -710,7 +750,7 @@ mod tests {
             }
         }
         // everything hangs on the project, once
-        assert!(paths.iter().all(|n| parents.get(n).copied().unwrap_or(0) == usize::from(*n != p.id.to_string())));
+        assert!(paths.iter().all(|n| parents.get(n).copied().unwrap_or(0) == usize::from(*n != ifc::spatial_ids(&p.id)[0].to_string())));
         for k in &p.kozijnen {
             assert!(paths.contains(k.id.to_string().as_str()));
             for item in compute_production_data(k).cut_list {
@@ -740,10 +780,38 @@ mod tests {
         bent.studio = json!({ "cells": { "0": { "hinge": "left" } } });
         p.kozijnen.extend([door, beside, bent]);
         let doc = document(&p, "").unwrap();
-        assert_eq!(doc["schemas"][OPERATION]["value"]["dataType"], "String");
+        // a shared name: the release defines it, not the file
+        assert!(doc["schemas"].get(OPERATION).is_none());
         let way = |k: &Kozijn| doc["data"].as_array().unwrap().iter().find(|n| n["path"] == json!(k.id)).unwrap()["attributes"][OPERATION].clone();
         // a light above the door is no matter, one beside it is
         assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, json!("SIDEHUNGLEFTHAND"), json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
+    }
+
+    #[test]
+    fn the_paths_are_the_global_ids_of_the_ifc() {
+        for p in [project(), frame_detail::tests::full()] {
+            let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifc", Uuid::new_v4()));
+            ifc::generate_ifc_parts_project(&p, path.to_str().unwrap()).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            let doc = document(&p, "").unwrap();
+            let mut same = 0;
+            for n in doc["data"].as_array().unwrap() {
+                let (id, a) = (n["path"].as_str().unwrap(), &n["attributes"]);
+                let class = a["bsi::ifc::class"]["code"].as_str().unwrap_or_default();
+                // a cell and a line of the saw list without a body are not in the IFC
+                if a.get("openaec::frame::cell").is_some() || (a.get("usd::usdgeom::mesh").is_none() && class == "IfcMember") {
+                    continue;
+                }
+                let guid = crate::ifc_guid::uuid_to_ifc_guid(&Uuid::parse_str(id).unwrap());
+                assert!(text.contains(&format!("('{guid}'")), "{class} {id}");
+                if matches!(class, "IfcProject" | "IfcSite" | "IfcBuilding" | "IfcBuildingStorey") {
+                    assert!(text.contains(&format!("{}('{guid}'", class.to_uppercase())), "{class}");
+                    same += 1;
+                }
+            }
+            assert_eq!(same, 4);
+        }
     }
 
     #[test]
