@@ -622,6 +622,14 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         if h_dividers.get(1).is_some_and(|next| next.y <= clear) {
             return None;
         }
+        // the mullions of a hoefijzer stand inside it, clear of its stiles
+        if arch.legs {
+            let inside = arch.inner_window();
+            let room = crate::curved_timber::INNER_ARCH_MIN_OFFSET_MM;
+            if v_dividers.iter().any(|v| v.x < inside.x + room || v.x + v.width > inside.x + inside.width - room) {
+                return None;
+            }
+        }
         Some((arch, lowered))
     });
     if let Some((arch, lowered)) = &inner_arch {
@@ -631,7 +639,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         curved_dividers[nv] = member;
         for (i, v) in v_dividers.iter().enumerate() {
             let under = Rect2D { y: arch.crown(), height: v.y + v.height - arch.crown(), ..v.clone() };
-            curved_dividers[i] = lowered.window(fw, &under);
+            curved_dividers[i] = lowered.window(arch.under_fw(), &under);
         }
         if arch.legs {
             // the transoms inside a hoefijzer run from stile to stile
@@ -647,10 +655,14 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             if arch.legs {
                 // the U lies round the whole day; the lights inside have their own box
                 let inside = arch.inner_window();
+                // the outer columns end on the stiles, not on the jambs
+                let x0 = if cr.col == 0 { inside.x } else { cr.rect.x };
+                let x1 = if cr.col + 1 == kozijn.grid.columns.len() { inside.x + inside.width } else { cr.rect.x + cr.rect.width };
                 cr.rect = match cr.row {
-                    0 => Rect2D { x: fw, y: fw, width: ow - 2.0 * fw, height: oh - 2.0 * fw },
-                    1 => Rect2D { height: first_inside.map_or(inside.height, |y| y - inside.y), ..inside },
-                    _ => Rect2D { x: inside.x, width: inside.width, ..cr.rect.clone() },
+                    // the part of the U over this column
+                    0 => Rect2D { y: fw, height: oh - 2.0 * fw, ..cr.rect.clone() },
+                    1 => Rect2D { x: x0, width: x1 - x0, y: inside.y, height: first_inside.map_or(inside.height, |y| y - inside.y) },
+                    _ => Rect2D { x: x0, width: x1 - x0, ..cr.rect.clone() },
                 };
             } else if cr.row == 0 {
                 cr.rect = arch.band_rect(cr.rect.x, cr.rect.width);
@@ -692,7 +704,8 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                         })
                     } else {
                         stiles += 1;
-                        crate::curved_timber::upright_stile(outline, 0, stiles - 1, start, end)
+                        // numbered after the mullions, as a stile of their own
+                        crate::curved_timber::upright_stile(outline, v_dividers.len(), stiles - 1, start, end)
                     };
                     if let Some(mut part) = part {
                         part.net_length_mm = length;
@@ -791,7 +804,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         let under_inner_arch = inner_arch.as_ref().filter(|(arch, _)| cr.row <= 1 || arch.legs);
         let window = match under_inner_arch {
             // the U of a hoefijzer is fitted by its levels alone
-            Some((arch, _)) if arch.legs && cr.row == 0 => arch.band_rect(0.0, 0.0),
+            Some((arch, _)) if arch.legs && cr.row == 0 => arch.band_rect(cr.rect.x, cr.rect.width),
             Some(_) => cr.rect.clone(),
             None => curved_window(&cr.rect, cr.row == 0),
         };

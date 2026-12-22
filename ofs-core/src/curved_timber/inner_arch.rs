@@ -81,11 +81,6 @@ impl InnerArch {
             outer_height: *bottom,
         };
         if legs {
-            // one light round it and one column of lights inside, with
-            // straight transoms between them; and room inside the hoefijzer
-            if kozijn.grid.columns.len() != 1 {
-                return None;
-            }
             let inside = arch.member().bounds();
             let clear = arch.outer_width - 2.0 * (fw + offset + width);
             if arch.member().segments.is_empty() || clear < 2.0 * MIN_OFFSET_MM || inside.height < 2.0 * MIN_OFFSET_MM {
@@ -245,10 +240,8 @@ impl InnerArch {
     /// The straight rectangle of a light above the binnenboog, between `x`
     /// and `x + width`.
     pub(crate) fn band_rect(&self, x: f64, width: f64) -> Rect2D {
-        if self.legs {
-            // only its levels count: the U is as wide as the offset all round
-            return Rect2D { x: self.fw, y: self.fw, width: self.offset, height: self.offset };
-        }
+        // round a hoefijzer its levels say how far the U lies inward; `x`
+        // and `width` cut the part of one column out of it
         Rect2D { x, y: self.fw, width, height: self.offset }
     }
 
@@ -285,7 +278,18 @@ impl InnerArch {
             // round a hoefijzer the same holds for the whole outline of the
             // frame: the level under the top is how far it is moved inward,
             // and the U stands that much deeper in the sill
-            return self.between(rect.y, rect.y + rect.height, self.outer_height - rect.y);
+            let u = self.between(rect.y, rect.y + rect.height, self.outer_height - rect.y);
+            // the part of one column: cut where a mullion bounds it, not
+            // where the U itself ends
+            let (x0, x1) = (rect.x, rect.x + rect.width);
+            let (cut_left, cut_right) = (x0 > rect.y + 1e-6, x1 < self.outer_width - rect.y - 1e-6);
+            if u.segments.is_empty() || !(cut_left || cut_right) {
+                return u;
+            }
+            let far = 4.0 * (self.outer_width + self.outer_height);
+            let left = if cut_left { x0 } else { -far };
+            let right = if cut_right { x1 } else { far };
+            return u.clipped(&Rect2D { x: left, y: -far, width: right - left, height: 2.0 * far });
         }
         let (outer, inner) = (self.radius_at(rect.y), self.radius_at(rect.y + rect.height));
         let (x0, x1) = (rect.x, rect.x + rect.width);
@@ -653,6 +657,56 @@ mod tests {
         assert_eq!(prod.glass_list.len(), 3);
     }
 
+    /// Mullions stand inside a hoefijzer, with a stub through the U above
+    /// it; the U is one light per column.
+    #[test]
+    fn a_mullion_inside_a_hoefijzer_divides_the_u_and_the_light_inside() {
+        let mut k = half_round();
+        k.add_column(500.0);
+        let plain = k.clone();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let w = g.inner_arch.as_ref().expect("a hoefijzer").width_mm;
+        let v = g.v_dividers[0].clone();
+        assert_eq!(g.cell_rects.len(), 4);
+        assert!(g.cell_rects.iter().all(|c| c.fit.is_some() && c.missing_glass_panes == 0), "{:?}", g.cell_rects.iter().map(|c| (c.row, c.col, c.missing_glass_panes)).collect::<Vec<_>>());
+        // the two halves of the U: each from its jamb to the stub of the mullion
+        let day = |i: usize| g.cell_rects[i].fit.as_ref().unwrap().contours.as_ref().unwrap().day.clone();
+        let (left, right) = (day(0), day(1));
+        assert!((left.bounds().x - fw).abs() < 1e-6 && (left.bounds().x + left.bounds().width - v.x).abs() < 1e-6, "{:?}", left.bounds());
+        assert!((right.bounds().x - (v.x + v.width)).abs() < 1e-6 && (right.bounds().x + right.bounds().width - (1200.0 - fw)).abs() < 1e-6);
+        assert!((left.bounds().y + left.bounds().height - (1800.0 - fw)).abs() < 1e-6, "its leg stands on the sill");
+        // together with the stub they fill the U of the single light
+        let mut single = half_round();
+        single.set_inner_arch_as(Some(120.0), true).unwrap();
+        let whole = compute_2d_geometry(&single).cell_rects[0].fit.as_ref().unwrap().contours.as_ref().unwrap().day.area();
+        let stub = g.curved_divider_timber.iter().find(|p| p.vertical && p.source_index == 0 && p.piece_index == 0).expect("the stub");
+        assert!((left.area() + right.area() + stub.outline.area() - whole).abs() < 1.0, "{} + {} + {} against {whole}", left.area(), right.area(), stub.outline.area());
+        // inside: two lights from the stiles to the mullion
+        let inner = |i: usize| g.cell_rects[i].opening_bounds.clone().unwrap();
+        assert!((inner(2).x - (fw + 120.0 + w)).abs() < 1e-6 && (inner(2).x + inner(2).width - v.x).abs() < 1e-6, "{:?}", inner(2));
+        assert!((inner(3).x + inner(3).width - (1200.0 - fw - 120.0 - w)).abs() < 1e-6);
+        // the pieces: stub and mullion (TS1), the stiles (TS2) and the bent head, all tenoned
+        let prod = compute_production_data(&k);
+        let mut ids: Vec<_> = prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).map(|c| c.piece_id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, ["K12-TD1", "K12-TS1.1", "K12-TS1.2", "K12-TS2.1", "K12-TS2.2"]);
+        for piece in g.curved_divider_timber.iter().filter(|p| p.vertical) {
+            assert!(piece.start.tenon.is_some() && piece.end.tenon.is_some(), "{} {}: {:?} {:?}", piece.source_index, piece.piece_index, piece.start.tenon_issue, piece.end.tenon_issue);
+        }
+        assert_eq!(prod.glass_list.len(), 4);
+        // and it goes to the exports as the plain frame does
+        let parts = crate::export::outline::parts(&k).unwrap();
+        assert_eq!(parts.iter().filter(|p| p.role == "Glazing").count(), 4);
+        let dir = std::env::temp_dir().join(format!("ofs-hoefijzer-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let with = crate::export::ifc::generate_ifc(&k, dir.join("a.ifc").to_str().unwrap());
+        let without = crate::export::ifc::generate_ifc(&plain, dir.join("b.ifc").to_str().unwrap());
+        assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn round_a_hoefijzer_lies_one_u_shaped_light_and_inside_it_an_arched_one() {
         let mut k = half_round();
@@ -705,8 +759,10 @@ mod tests {
         let mut k = half_round();
         assert!(k.set_inner_arch_as(Some(480.0), true).is_err(), "nothing left inside");
         assert!(k.grid.inner_arch_offset.is_none() && !k.grid.inner_arch_legs);
-        k.add_column(500.0);
-        assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("één kolom"));
+        // a mullion that would stand in a stile of the hoefijzer
+        k.add_column(190.0);
+        assert_eq!(compute_2d_geometry(&k).v_dividers.len(), 1);
+        assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("tussenstijl"));
         // a transom too close under the bent head leaves no light there
         let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
         k.frame.shape.shape_type = ShapeType::Arched;

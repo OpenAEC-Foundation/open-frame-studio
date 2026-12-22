@@ -428,7 +428,7 @@
   "props.innerArchOffset": "Distance to the head (mm)",
   "props.innerArchRowsHint": "The inner arch sets the height of the lights above and under it; they follow from the distance to the head.",
   "props.innerArchLegs": "Horseshoe: the inner arch comes down to the sill as two stiles",
-  "props.innerArchLegsNeeds": "A horseshoe needs one column; the top transom becomes the horseshoe.",
+  "props.innerArchLegsNeeds": "A horseshoe needs a transom: the top one becomes the horseshoe. Mullions and further transoms stand inside it.",
   "props.innerArchNotMade": "The inner arch does not fit like this and is drawn as a straight transom. Choose a smaller distance.",
   "props.innerArchNeedsTransom": "Add a transom to the frame first; it becomes the inner arch.",
   "props.gridSizes": "Grid sizes",

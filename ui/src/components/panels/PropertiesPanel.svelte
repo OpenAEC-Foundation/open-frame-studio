@@ -582,11 +582,11 @@
           </label>
           <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
             <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!$currentKozijn.grid.innerArchLegs}
-              disabled={$currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length < 2}
+              disabled={$currentKozijn.grid.rows.length < 2}
               onchange={(e) => setInnerArch($currentKozijn.grid.innerArchOffset ?? 120, e.currentTarget.checked)} />
             {$_('props.innerArchLegs')}
           </label>
-          {#if $currentKozijn.grid.columns.length !== 1 || $currentKozijn.grid.rows.length < 2}
+          {#if $currentKozijn.grid.rows.length < 2}
             <p class="hint-text">{$_('props.innerArchLegsNeeds')}</p>
           {/if}
           {#if $currentKozijn.grid.innerArchOffset != null}

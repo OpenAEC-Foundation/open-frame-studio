@@ -353,7 +353,7 @@
   "props.innerArchOffset": "Distancia al arco (mm)",
   "props.innerArchRowsHint": "El arco interior determina la altura de los vanos situados encima y debajo; se deducen de la distancia al arco.",
   "props.innerArchLegs": "Herradura: el arco interior baja hasta el umbral como dos montantes",
-  "props.innerArchLegsNeeds": "Una herradura necesita una columna; el travesaño superior se convierte en la herradura.",
+  "props.innerArchLegsNeeds": "Una herradura necesita un travesaño: el superior se convierte en la herradura. Los montantes y demás travesaños quedan dentro.",
   "props.innerArchNotMade": "El arco interior no cabe así y se ha dibujado como travesaño recto. Elija una distancia menor.",
   "props.innerArchNeedsTransom": "Añada primero un travesaño al marco; se convierte en el arco interior.",
   "props.leftAngle": "Ángulo izquierdo (°)",

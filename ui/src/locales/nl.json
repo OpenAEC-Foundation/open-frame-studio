@@ -430,7 +430,7 @@
   "props.innerArchOffset": "Afstand tot de boog (mm)",
   "props.innerArchRowsHint": "De binnenboog bepaalt de hoogte van de vakken erboven en eronder; die volgen uit de afstand tot de boog.",
   "props.innerArchLegs": "Hoefijzer: de binnenboog komt als twee stijlen naar de onderdorpel",
-  "props.innerArchLegsNeeds": "Een hoefijzer vraagt één kolom; de bovenste tussendorpel wordt het hoefijzer.",
+  "props.innerArchLegsNeeds": "Een hoefijzer vraagt een tussendorpel: de bovenste wordt het hoefijzer. Tussenstijlen en verdere tussendorpels staan erbinnen.",
   "props.innerArchNotMade": "De binnenboog past zo niet en is als rechte tussendorpel getekend. Kies een kleinere afstand.",
   "props.innerArchNeedsTransom": "Zet eerst een tussendorpel in het kozijn; die wordt de binnenboog.",
   "props.leftAngle": "Hoek links (°)",
