@@ -1758,6 +1758,16 @@ fn get_wood_type(mat: &Material) -> String {
 mod return_body;
 pub(crate) use return_body::return_body;
 
+fn nth_id(seed: u128, n: u32) -> uuid::Uuid {
+    uuid::Uuid::from_u128((seed ^ n as u128).wrapping_mul(0x9E37_79B9_7F4A_7C15_D1B5_4A32_D192_ED03))
+}
+
+/// What the GlobalIds of the project, site, building and storey in the IFC of a project stand for.
+pub(crate) fn spatial_ids(project: &uuid::Uuid) -> [uuid::Uuid; 4] {
+    // 2 and 3 are the properties of the project and their relation
+    [1, 4, 5, 6].map(|n| nth_id(project.as_u128(), n))
+}
+
 struct IfcWriter {
     entities: Vec<String>,
     next_id: u32,
@@ -1794,9 +1804,7 @@ impl IfcWriter {
     /// no `v5` feature, hence no `Uuid::new_v5` here.)
     fn guid(&mut self) -> String {
         self.guid_counter += 1;
-        let mixed = (self.guid_seed ^ self.guid_counter as u128)
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15_D1B5_4A32_D192_ED03);
-        crate::ifc_guid::uuid_to_ifc_guid(&uuid::Uuid::from_u128(mixed))
+        crate::ifc_guid::uuid_to_ifc_guid(&nth_id(self.guid_seed, self.guid_counter))
     }
 
     fn add_owner_history(&mut self) -> String {

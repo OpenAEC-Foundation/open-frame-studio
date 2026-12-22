@@ -20,7 +20,9 @@ export function panel(name,op){
  const type=/sliding|schuif/.test(s)?'sliding':/deur|door|swing/.test(s)?'door':
  /draai.?kiep|tilt.?(and)?.?turn/.test(s)?'turn_tilt':/sidehung|side_hung|draai/.test(s)?'turn':
  /kiep|bottomhung/.test(s)?'tilt':/tophung/.test(s)?'top_hung':/pivotvertical/.test(s)?'pivot':/dicht|opaque|sandwich|paneel/.test(s)?'panel':'fixed';
- const hinge=/left|links/.test(s)?'left':/right|rechts/.test(s)?'right':'';
+ // the operation goes before the name: a name can say it the DIN way, the other way round
+ const side=t=>/left|links/i.test(t)?'left':/right|rechts/i.test(t)?'right':'';
+ const hinge=side(op)||side(name);
  return type+':'+hinge+(/outward|buitendraai/.test(s)?':outward':'');
 }
 const unique=(bars,span)=>bars.map(mm).sort((a,b)=>a-b).filter((x,i,a)=>x>103&&x<span-103&&(!i||x-a[i-1]>75));
