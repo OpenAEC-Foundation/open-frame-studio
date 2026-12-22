@@ -38,17 +38,22 @@ Overig:
       uitgeschakeld in het paneel.
 - [x] Binnenboog en hoefijzer in 3D: het kozijn is per onderdeel opgebouwd,
       zodat de exploded view ook daar de delen uit elkaar schuift.
+- [x] Hoefijzer: de stijlen staan met pen-en-gat in de gebogen kop en in de
+      onderdorpel. Op de zaaglijst heten ze TS1.1 en TS1.2, de kop TD1.
+- [x] Binnenboog en hoefijzer in 3D met glassponningen: de sponning van elk
+      vast vak is uit de onderdelen eromheen gesneden.
+- [x] Hoefijzer met meer tussendorpels: de dorpels binnen het hoefijzer
+      lopen recht van stijl tot stijl, met pen-en-gat in de stijlen.
 
 ## Open: te bouwen
 
 Sierkozijnen:
 
-- [ ] Hoefijzer: verbindingen tussen de stijlen, de gebogen kop en de
-      onderdorpel uitwerken. Nu wordt er geen pen geclaimd.
-- [ ] Hoefijzer en binnenboog in een kozijn met meer kolommen of meer
-      tussendorpels, in de vrije indeling en in kunststof of aluminium.
-- [ ] Binnenboog en hoefijzer in 3D met sponningen. Nu massief hout zonder
-      sponningen, omdat de sponningopbouw een vak tussen twee bogen niet volgt.
+- [ ] Hoefijzer met tussenstijlen erbinnen (meer kolommen); binnenboog en
+      hoefijzer in de vrije indeling en in kunststof of aluminium.
+- [ ] De sponning voor een draaiend deel onder een binnenboog of in een
+      hoefijzer in 3D (nu alleen de glassponning van vaste vakken), en de
+      pennen zelf zichtbaar in 3D.
 - [ ] Een draaiend deel in de band boven de binnenboog of in de U-ruit.
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering: een stijl die boven in twee bogen splitst.

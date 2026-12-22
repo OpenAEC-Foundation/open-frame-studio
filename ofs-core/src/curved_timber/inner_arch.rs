@@ -81,9 +81,9 @@ impl InnerArch {
             outer_height: *bottom,
         };
         if legs {
-            // one light inside and one round it: one column, two rows; and
-            // room inside the hoefijzer for a light of its own
-            if kozijn.grid.columns.len() != 1 || kozijn.grid.rows.len() != 2 {
+            // one light round it and one column of lights inside, with
+            // straight transoms between them; and room inside the hoefijzer
+            if kozijn.grid.columns.len() != 1 {
                 return None;
             }
             let inside = arch.member().bounds();
@@ -620,6 +620,39 @@ mod tests {
         assert!(crate::validation::validate(&k).iter().all(|e| !matches!(e, crate::validation::ValidationError::DividerJoint { .. })));
     }
 
+    /// More transoms inside a hoefijzer run straight from stile to stile and
+    /// are tenoned into the stiles; the lights inside are stacked.
+    #[test]
+    fn transoms_inside_a_hoefijzer_run_from_stile_to_stile() {
+        let mut k = half_round();
+        k.add_row(600.0);
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let w = g.inner_arch.as_ref().expect("still a hoefijzer").width_mm;
+        let (left, right) = (fw + 120.0 + w, 1200.0 - fw - 120.0 - w);
+        // the U, the arched light under the bent head and the light under the transom
+        assert_eq!(g.cell_rects.len(), 3);
+        assert!(g.cell_rects.iter().all(|c| c.fit.is_some() && c.missing_glass_panes == 0));
+        let transom = &g.h_dividers[1];
+        assert!((transom.x - left).abs() < 1e-6 && (transom.x + transom.width - right).abs() < 1e-6, "{transom:?}");
+        let (upper, lower) = (g.cell_rects[1].opening_bounds.as_ref().unwrap(), g.cell_rects[2].opening_bounds.as_ref().unwrap());
+        assert!((upper.y + upper.height - transom.y).abs() < 1e-6);
+        assert!((lower.y - (transom.y + transom.height)).abs() < 1e-6 && (lower.x - left).abs() < 1e-6 && (lower.width - (right - left)).abs() < 1e-6, "{lower:?}");
+        assert!((lower.y + lower.height - (1800.0 - fw)).abs() < 1e-6);
+        // five pieces: two stiles, the bent head, and the transom between the stiles
+        assert_eq!(g.curved_divider_timber.len(), 4);
+        let piece = g.curved_divider_timber.iter().find(|p| !p.vertical && p.source_index == 1).expect("the transom");
+        assert!((piece.net_length_mm - (right - left)).abs() < 1e-6);
+        for end in [&piece.start, &piece.end] {
+            let tenon = end.tenon.as_ref().unwrap_or_else(|| panic!("{:?}", end.tenon_issue));
+            assert!(matches!(tenon.receiver, TenonReceiver::Divider { vertical: true, source_index: 0, .. }), "{:?}", tenon.receiver);
+        }
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.cut_list.iter().filter(|c| c.piece_id.starts_with("K12-T")).map(|c| c.piece_id.as_str()).collect::<Vec<_>>(), ["K12-TS1.1", "K12-TD1", "K12-TS1.2", "K12-TD2"]);
+        assert_eq!(prod.glass_list.len(), 3);
+    }
+
     #[test]
     fn round_a_hoefijzer_lies_one_u_shaped_light_and_inside_it_an_arched_one() {
         let mut k = half_round();
@@ -674,6 +707,16 @@ mod tests {
         assert!(k.grid.inner_arch_offset.is_none() && !k.grid.inner_arch_legs);
         k.add_column(500.0);
         assert!(k.set_inner_arch_as(Some(120.0), true).unwrap_err().contains("één kolom"));
+        // a transom too close under the bent head leaves no light there
+        let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(150.0);
+        k.add_row(900.0);
+        k.add_row(400.0);
+        (k.grid.rows[0].size, k.grid.rows[1].size, k.grid.rows[2].size) = (60.0, 40.0, 1432.0);
+        let second = compute_2d_geometry(&k).h_dividers[1].y;
+        assert!(second < 334.0, "the second transom at {second}");
+        assert!(k.set_inner_arch_as(Some(120.0), true).is_err());
         // saved and read again; a binnenboog without stiles writes no key for them
         let mut k = half_round();
         k.set_inner_arch_as(Some(120.0), true).unwrap();
@@ -765,6 +808,27 @@ mod export_tests {
         // without a binnenboog: the straight transom and the mullion as before
         let plain = crate::export::outline::parts(&arched(false)).unwrap();
         assert_eq!(plain.iter().filter(|p| p.role == "Divider").count(), 2);
+    }
+
+    /// A hoefijzer with a transom inside goes to the exports as its pieces.
+    #[test]
+    fn a_hoefijzer_with_a_transom_inside_is_exported() {
+        let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Arched;
+        k.frame.shape.arch_height = Some(600.0);
+        k.add_row(900.0);
+        k.add_row(600.0);
+        let plain = k.clone();
+        k.set_inner_arch_as(Some(120.0), true).unwrap();
+        let parts = crate::export::outline::parts(&k).unwrap();
+        assert_eq!(parts.iter().filter(|p| p.role == "Divider").count(), 4, "two stiles, the bent head and the transom");
+        assert_eq!(parts.iter().filter(|p| p.role == "Glazing").count(), 3);
+        let dir = std::env::temp_dir().join(format!("ofs-hoefijzer-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let with = crate::export::ifc::generate_ifc(&k, dir.join("hoefijzer.ifc").to_str().unwrap());
+        let without = crate::export::ifc::generate_ifc(&plain, dir.join("recht.ifc").to_str().unwrap());
+        assert_eq!(with.is_ok(), without.is_ok(), "{with:?} against {without:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

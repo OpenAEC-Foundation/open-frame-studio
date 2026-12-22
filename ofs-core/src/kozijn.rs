@@ -1741,15 +1741,15 @@ impl Kozijn {
         if self.grid.rows.len() < 2 {
             return Err("Binnenboog: zet eerst een tussendorpel in het kozijn; die wordt de binnenboog".into());
         }
-        if legs && (self.grid.columns.len() != 1 || self.grid.rows.len() != 2) {
-            return Err("Hoefijzer: alleen in een kozijn met één kolom en één tussendorpel; die tussendorpel wordt het hoefijzer".into());
+        if legs && self.grid.columns.len() != 1 {
+            return Err("Hoefijzer: alleen in een kozijn met één kolom; de bovenste tussendorpel wordt het hoefijzer".into());
         }
         let before = (self.grid.inner_arch_offset.replace(offset), std::mem::replace(&mut self.grid.inner_arch_legs, legs));
         let geometry = crate::geometry::compute_2d_geometry(self);
         if geometry.inner_arch.is_none() {
             (self.grid.inner_arch_offset, self.grid.inner_arch_legs) = before;
             if legs {
-                return Err("Hoefijzer: op deze afstand blijft er binnen het hoefijzer geen vak over; kies een kleinere afstand".into());
+                return Err("Hoefijzer: op deze afstand blijft er binnen het hoefijzer geen vak over, of de volgende tussendorpel zit te dicht onder de boog; kies een kleinere afstand".into());
             }
             // the binnenboog shares the centre of the head: the flatter the head, the more room
             let most = crate::curved_contour::FrameCurve::new(&self.frame)
