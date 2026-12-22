@@ -20,11 +20,13 @@ use crate::{
 /// The release of the shared schema a file refers to.
 pub const SCHEMA_VERSION: &str = "2026.52.0";
 /// Our own definitions, travelling along: that release does not hold them yet.
+const OPERATION: &str = "bsi::ifc::prop::OperationType";
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
     let doc = document(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
-    let text = serde_json::to_string(&doc).map_err(|e| e.to_string())?;
+    // The version stands before the data, for who reads only the beginning.
+    let text = format!("{{{}}}", ["header", "imports", "schemas", "data"].map(|key| format!("\"{key}\":{}", doc[key])).join(","));
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
@@ -56,7 +58,9 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     nodes.add(building, one("Kozijnen", storey), labelled("IfcBuilding", "Gebouw"))?;
     nodes.add(storey, frames, labelled("IfcBuildingStorey", "Kozijnen"))?;
 
-    let own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
+    let mut own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
+    // A shared name that the release above does not hold; the one after it does.
+    own["schemas"][OPERATION] = json!({ "value": { "dataType": "String" } });
     let doc = json!({
         "header": {
             "id": format!("urn:uuid:{}", project.id),
@@ -64,7 +68,6 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
             "dataVersion": "1.0.0",
             "author": "Open Frame Studio",
             "timestamp": timestamp,
-            "openaecSchema": SCHEMA_VERSION,
         },
         "imports": [{ "uri": format!(
             "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v{SCHEMA_VERSION}/openaec.ifcx"
@@ -271,6 +274,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     }
 
     let mut cells = vec![];
+    let mut leaves = vec![];
     for r in &g.cell_rects {
         let cell = vakken.get(&r.cell_index).ok_or("Onbekend vak")?;
         let id = Uuid::new_v5(&k.id, format!("ifcx:cell:{}", r.cell_index).as_bytes());
@@ -290,8 +294,12 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         if let Some(side) = hinge.filter(|s| cell.panel_type.is_operable() && matches!(*s, "left" | "right")) {
             value["hingeSide"] = json!(side);
         }
-        if matches!(&r.vulling, Some(crate::layout::Vakvulling::Deur { door_kind, .. }) if door_kind == "dubbel") {
+        let double = matches!(&r.vulling, Some(V::Deur { door_kind, .. }) if door_kind == "dubbel");
+        if double {
             value["isDouble"] = json!(true);
+        }
+        if cell.panel_type.is_operable() {
+            leaves.push((r, cell.panel_type, double, value["hingeSide"].as_str().map(|s| s == "left")));
         }
         if let Some(colours) = colours(&k.studio["cells"][r.cell_index.to_string()]["colors"]) {
             value["colors"] = colours;
@@ -378,6 +386,14 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     a.insert("bsi::ifc::prop::IsExternal".into(), json!(!k.interior));
     a.insert("bsi::ifc::prop::TypeName".into(), json!(k.mark));
     a.insert("bsi::ifc::prop::Height".into(), json!(height / 1000.));
+    // For who does not know our cells, and only where one leaf is all there is across.
+    if let [(leaf, kind, double, left)] = leaves.as_slice() {
+        // the boxes of cells along a bent mullion overlap, their middles do not
+        let beside = |r: &crate::geometry::Rect2D| (r.x + r.width / 2. - leaf.rect.x - leaf.rect.width / 2.).abs() > leaf.rect.width / 2.;
+        if let Some(way) = operation(*kind, *double, *left).filter(|_| !g.cell_rects.iter().any(|r| beside(&r.rect))) {
+            a.insert(OPERATION.into(), json!(way));
+        }
+    }
     a.insert("openaec::frame::frame".into(), value);
     a.insert("openaec::material".into(), json!({ "name": f.material.label_nl() }));
     let u = crate::thermal::calculate_uw(k, profiles);
@@ -392,6 +408,25 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
     ] }));
     nodes.add(k.id, children, a)
+}
+
+/// How a door or window opens in the words of IFC 4.3. Left and right are seen
+/// along +Y, for windows from the outside; with us that is the same.
+fn operation(kind: PanelType, double: bool, left: Option<bool>) -> Option<&'static str> {
+    Some(match (kind, left) {
+        (PanelType::Door, _) if double => "DOUBLE_DOOR_SINGLE_SWING",
+        (PanelType::Door, Some(true)) => "SINGLE_SWING_LEFT",
+        (PanelType::Door, Some(false)) => "SINGLE_SWING_RIGHT",
+        (PanelType::Turn, Some(true)) => "SIDEHUNGLEFTHAND",
+        (PanelType::Turn, Some(false)) => "SIDEHUNGRIGHTHAND",
+        (PanelType::TurnTilt, Some(true)) => "TILTANDTURNLEFTHAND",
+        (PanelType::TurnTilt, Some(false)) => "TILTANDTURNRIGHTHAND",
+        (PanelType::Tilt, _) => "BOTTOMHUNG",
+        (PanelType::TopHung, _) => "TOPHUNG",
+        (PanelType::Sliding | PanelType::LiftSlide, _) => "SLIDINGHORIZONTAL",
+        (PanelType::Pivot, _) => "PIVOTVERTICAL",
+        _ => return None,
+    })
 }
 
 /// The grid as it is drawn: a file with the same numbers gives the same vakken.
@@ -573,7 +608,8 @@ mod tests {
     fn the_file_is_one_tree_that_follows_our_schema() {
         let p = project();
         let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
-        assert_eq!(doc["header"]["openaecSchema"], SCHEMA_VERSION);
+        assert!(doc["header"].get("openaecSchema").is_none());
+        assert!(doc["imports"][0]["uri"].as_str().unwrap().contains(&format!("/v{SCHEMA_VERSION}/")));
         let data = doc["data"].as_array().unwrap();
         let paths: BTreeSet<_> = data.iter().map(|n| n["path"].as_str().unwrap()).collect();
         assert_eq!(paths.len(), data.len());
@@ -598,6 +634,47 @@ mod tests {
                 assert_eq!(found.count(), 1, "{}", item.piece_id);
             }
         }
+    }
+
+    #[test]
+    fn the_only_leaf_is_told_in_the_words_of_ifc() {
+        let mut p = project();
+        let mut door = Kozijn::new("Deur", "K4", 1000., 2700.);
+        door.add_row(400.);
+        door.cells[1].panel_type = PanelType::Door;
+        door.studio = json!({ "cells": { "1": { "hinge": "right" } } });
+        let mut beside = Kozijn::new("Zijlicht", "K5", 2000., 2300.);
+        beside.add_column(900.);
+        beside.cells[0].panel_type = PanelType::Door;
+        beside.studio = json!({ "cells": { "0": { "hinge": "left" } } });
+        let mut bent = Kozijn::new("Zweepslag", "K6", 1800., 1900.);
+        bent.frame.shape.shape_type = ShapeType::Arched;
+        bent.frame.shape.arch_height = Some(700.);
+        bent.add_column(866.);
+        bent.set_whiplash(Some(120.)).unwrap();
+        bent.cells[0].panel_type = PanelType::Turn;
+        bent.studio = json!({ "cells": { "0": { "hinge": "left" } } });
+        p.kozijnen.extend([door, beside, bent]);
+        let doc = document(&p, "").unwrap();
+        assert_eq!(doc["schemas"][OPERATION]["value"]["dataType"], "String");
+        let way = |k: &Kozijn| doc["data"].as_array().unwrap().iter().find(|n| n["path"] == json!(k.id)).unwrap()["attributes"][OPERATION].clone();
+        // a light above the door is no matter, one beside it is
+        assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, json!("SIDEHUNGLEFTHAND"), json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
+    }
+
+    #[test]
+    fn the_version_stands_before_the_data() {
+        let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
+        let p = project();
+        generate_ifcx(&p, path.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(text.find("\"imports\":").unwrap() < text.find("\"data\":").unwrap());
+        let (mut a, mut b) = (serde_json::from_str::<Value>(&text).unwrap(), document(&p, "").unwrap());
+        for d in [&mut a, &mut b] {
+            d["header"]["timestamp"] = Value::Null;
+        }
+        assert_eq!(a, b);
     }
 
     #[test]

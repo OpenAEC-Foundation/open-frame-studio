@@ -112,3 +112,9 @@ test("without shapes the name decides", () => {
   assert.deepEqual(cellsOf(fit(900, 2300, []), { ...door, typeName: "Schuifdeur" }).panels, ["sliding:"]);
   assert.deepEqual(cellsOf(fit(900, 1200, []), window).panels, ["fixed:"]);
 });
+
+test("the words of IFC for the way a window opens", () => {
+  const code = (operation) => cellsOf(fit(800, 1400, []), { ...window, operation }).panels[0];
+  assert.deepEqual(["SIDEHUNGLEFTHAND", "TILTANDTURNRIGHTHAND", "BOTTOMHUNG", "TOPHUNG", "PIVOTVERTICAL", "SLIDINGHORIZONTAL", "FIXEDCASEMENT"].map(code),
+    ["turn:left", "turn_tilt:right", "tilt:", "top_hung:", "pivot:", "sliding:", "fixed:"]);
+});

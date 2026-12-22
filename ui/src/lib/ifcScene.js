@@ -18,8 +18,8 @@ function local(part,p) {
 export function panel(name,op){
  const s=(op+' '+name).toLowerCase();
  const type=/sliding|schuif/.test(s)?'sliding':/deur|door|swing/.test(s)?'door':
- /draai.?kiep|tilt.?turn/.test(s)?'turn_tilt':/sidehung|side_hung|draai/.test(s)?'turn':
- /kiep|bottomhung/.test(s)?'tilt':/dicht|opaque|sandwich|paneel/.test(s)?'panel':'fixed';
+ /draai.?kiep|tilt.?(and)?.?turn/.test(s)?'turn_tilt':/sidehung|side_hung|draai/.test(s)?'turn':
+ /kiep|bottomhung/.test(s)?'tilt':/tophung/.test(s)?'top_hung':/pivotvertical/.test(s)?'pivot':/dicht|opaque|sandwich|paneel/.test(s)?'panel':'fixed';
  const hinge=/left|links/.test(s)?'left':/right|rechts/.test(s)?'right':'';
  return type+':'+hinge+(/outward|buitendraai/.test(s)?':outward':'');
 }

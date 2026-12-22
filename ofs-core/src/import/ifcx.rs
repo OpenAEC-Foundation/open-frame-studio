@@ -417,6 +417,11 @@ struct Box3 {
     hi: P3,
 }
 impl Box3 {
+    /// The same place seen from the other side.
+    fn turned(self) -> Self {
+        let (lo, hi) = (self.lo, self.hi);
+        Self { angle: self.angle + std::f64::consts::PI, lo: [-hi[0], -hi[1], lo[2]], hi: [-lo[0], -lo[1], hi[2]] }
+    }
     fn of(points: &[P3], angle: f64) -> Option<Self> {
         let (s, c) = angle.sin_cos();
         let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
@@ -445,6 +450,8 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
     // An opening with a window or door in it is that window or door.
     let mut filled = HashSet::new();
     let mut hosts = HashMap::new();
+    // the way to the outside, in the directions of the model
+    let mut outward = HashMap::<usize, [f64; 2]>::new();
     for (i, e) in elements.iter().enumerate() {
         if is_frame(&e.class) {
             if let Some(o) = e.host.filter(|o| elements[*o].class == "IfcOpeningElement") {
@@ -465,6 +472,12 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
                     hosts.insert(fill, host);
                 }
             }
+            if let Some(out) = host.or(e.host).and_then(|h| outside(&link["exteriorDirection"], &elements[h].matrix)) {
+                outward.insert(i, out);
+                for fill in link["fills"].as_array().into_iter().flatten().filter_map(|f| by_path.get(f.as_str()?)) {
+                    outward.insert(*fill, out);
+                }
+            }
         }
     }
 
@@ -480,6 +493,25 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             *(if opening { &mut unsized_openings } else { &mut unsized_frames }) += 1;
             continue;
         };
+        let own = model.attr(&e.path, "openaec::frame::frame");
+        let (mut at, mut note) = (at, note);
+        let mut operation = if own.is_some() { String::new() } else { operation(model, &e.path) };
+        // our own frames are drawn from the outside already
+        let faces = outward.get(&i).or_else(|| outward.get(&e.host.filter(|_| !opening)?)).filter(|_| own.is_none());
+        if let Some([x, y]) = faces {
+            let across = y * at.angle.cos() - x * at.angle.sin();
+            if across.abs() < 0.7 {
+                note = [note.as_str(), "De buitenkant in het bestand past niet bij de wand: controleer de draairichting"].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
+            } else if across > 0. {
+                at = at.turned();
+                // a door names its sides along its own axis, a window from the outside
+                if operation.contains("SWING") {
+                    operation = operation.split('_').map(|w| match w { "LEFT" => "RIGHT", "RIGHT" => "LEFT", w => w }).collect::<Vec<_>>().join("_");
+                }
+            }
+        } else if opening && external_wall(model, host) != Some(false) {
+            note = [note.as_str(), "Buitenkant niet vastgelegd: controleer de draairichting"].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
+        }
         let number = nth.entry(&e.path).or_default();
         *number += 1;
         let mut id = uuid_of(&e.path);
@@ -495,7 +527,6 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         let fine = |v: f64| (v * 1e5).round() / 100. + 0.;
         let (x, y) = at.world(at.lo[0], at.lo[1]);
         let parts = if opening { vec![] } else { components(e, &at) };
-        let own = model.attr(&e.path, "openaec::frame::frame");
         let (shape, shape_known) = match own {
             Some(f) => own_shape(f),
             None => seen_shape(e, &at),
@@ -505,7 +536,6 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             outside: f["colorOutside"].as_str().map(str::to_string),
             parts: colours(&f["colors"]),
         });
-        let mut note = note;
         for what in &e.lost {
             note += &format!("{}{what} niet overgenomen", if note.is_empty() { "" } else { " · " });
         }
@@ -520,7 +550,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         out.candidates.push(IfcCandidate {
             express_id: out.candidates.len() as u32 + 1,
             children: vec![],
-            operation: operation(model, &e.path),
+            operation,
             interior: external(&e.path).or_else(|| external(&host?.path)) == Some(false),
             guid: guid.clone(),
             name: Some(model.label(&e.path)).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone()),
@@ -543,7 +573,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, colors, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
     }
     if unsized_openings > 0 {
-        out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of vorm in het bestand zijn overgeslagen."));
+        out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of plaats in het bestand zijn overgeslagen."));
     }
     if unsized_frames > 0 {
         out.notes.push(format!("{unsized_frames} raam of deur zonder maat of plaats in het bestand is overgeslagen."));
@@ -757,6 +787,18 @@ fn followed(a: [f64; 2], b: [f64; 2], points: &[[f64; 2]], idx: &[u32]) -> bool 
     sum > 0.9 * len
 }
 
+/// `exteriorDirection` of `openaec::opening`, which counts in the axes of the wall.
+fn outside(v: &Value, wall: &M4) -> Option<[f64; 2]> {
+    let [x, y, z] = [v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?];
+    let out = [0, 1].map(|c| x * wall[0][c] + y * wall[1][c] + z * wall[2][c]);
+    let len = out[0].hypot(out[1]);
+    (len > 0.5).then(|| out.map(|v| v / len))
+}
+
+fn external_wall(model: &Model, wall: Option<&Element>) -> Option<bool> {
+    model.attr(&wall?.path, "bsi::ifc::prop::IsExternal")?.as_bool()
+}
+
 /// The way a door or window opens, where the file says so.
 fn operation(model: &Model, path: &str) -> String {
     let kind = model.text(path, "openaec::elementType");
@@ -895,11 +937,24 @@ fn measured(model: &Model, e: &Element, host: Option<&Element>, opening: bool) -
     let mut at = match Box3::of(&e.points, angle) {
         Some(b) => b,
         None => {
-            let size = model.attr(&e.path, "openaec::parameters")?;
-            let (w, h) = (size["OverallWidthM"].as_f64()?, size["OverallHeightM"].as_f64()?);
-            let origin = source.map(|s| s.1).or(placed.then_some([e.matrix[3][0], e.matrix[3][1], e.matrix[3][2]]))?;
+            let metres = |key: &str| model.attr(&e.path, &format!("bsi::ifc::prop::{key}")).and_then(Value::as_f64).filter(|v| *v > 0.);
+            let given = model.attr(&e.path, "openaec::parameters");
+            let of = |key: &str, ifc: &str| given.and_then(|g| g[key].as_f64()).or_else(|| metres(ifc));
+            let (w, h) = (of("OverallWidthM", "Width")?, of("OverallHeightM", "Height")?);
+            // the place of its wall is not that of a hole
+            let own_place = if opening { model.attr(&e.path, "usd::xformop").is_some() } else { placed };
+            let origin = source.map(|s| s.1).or(own_place.then_some([e.matrix[3][0], e.matrix[3][1], e.matrix[3][2]]))?;
             let lo = Box3::of(&[origin], angle)?.lo;
-            Box3 { angle, lo, hi: [lo[0] + w, lo[1], lo[2] + h] }
+            let mut at = Box3 { angle, lo, hi: [lo[0] + w, lo[1], lo[2] + h] };
+            if opening {
+                notes.push("Plaats gerekend vanaf de hoek linksonder: controleer de ligging");
+                match host.and_then(|h| Box3::of(&h.points, angle)) {
+                    // right through the wall
+                    Some(wall) => (at.lo[1], at.hi[1]) = (wall.lo[1], wall.hi[1]),
+                    None => at.hi[1] += metres("Depth").unwrap_or(0.),
+                }
+            }
+            at
         }
     };
     if opening {
@@ -910,7 +965,6 @@ fn measured(model: &Model, e: &Element, host: Option<&Element>, opening: bool) -
                 at.hi[i] = at.hi[i].min(wall.hi[i]);
             }
         }
-        notes.push("Buitenkant niet vastgelegd: controleer de draairichting");
     }
     ((0..3).all(|i| at.hi[i] - at.lo[i] >= if i == 1 { 0. } else { 1e-3 })).then(|| (at, notes.join(" · ")))
 }
@@ -1129,6 +1183,47 @@ mod tests {
         // a later file adds to what an earlier one says
         wall[1]["attributes"] = json!({ "bsi::ifc::prop::IsExternal": false });
         assert!(read(&[&file(links), &file(json!([])), &file(wall)]).unwrap().candidates.is_empty());
+    }
+
+    #[test]
+    fn a_hole_with_only_a_size_and_an_outside() {
+        // the wall is turned a quarter and runs from (5, 0) along +Y
+        let turned = json!({ "transform": [[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [5, 0, 0, 1]] });
+        let model = |out: Value, external: Value| file(json!([
+            { "path": "w", "children": { "Gat": "o", "Los": "n", "Deurgat": "p" }, "attributes": { "bsi::ifc::class": class("IfcWall"), "usd::xformop": turned,
+                "bsi::ifc::prop::IsExternal": external, "usd::usdgeom::mesh": cuboid([0., 0., 0.], [6., 0.3, 3.]) } },
+            { "path": "o", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "bsi::ifc::prop::Width": 1.2, "bsi::ifc::prop::Height": 1.5, "bsi::ifc::prop::Depth": 0.3,
+                "usd::xformop": { "transform": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [2, 0, 0.9, 1]] },
+                "openaec::opening": { "host": "w", "fills": [], "exteriorDirection": out } } },
+            // a size without a place
+            { "path": "n", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "bsi::ifc::prop::Width": 1, "bsi::ifc::prop::Height": 1 } },
+            { "path": "p", "children": { "Deur": "d" }, "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "usd::usdgeom::mesh": cuboid([4., -0.1, 0.], [1., 0.5, 2.3]),
+                "openaec::opening": { "host": "w", "fills": ["d"], "exteriorDirection": out } } },
+            { "path": "d", "attributes": { "bsi::ifc::class": class("IfcDoor"), "bsi::ifc::prop::OperationType": "SINGLE_SWING_LEFT", "usd::usdgeom::mesh": cuboid([4., 0., 0.], [1., 0.1, 2.3]) } },
+        ]));
+        let get = |out: Value, external: Value| {
+            let found = read(&[&model(out, external)]).unwrap();
+            assert!(found.notes[0].contains("1 sparing(en) zonder maat of plaats"), "{:?}", found.notes);
+            let one = |kind: &str| {
+                let c = found.candidates.iter().find(|c| c.kind == kind).unwrap();
+                let p = c.placement.as_ref().unwrap();
+                (c.width.unwrap(), c.height.unwrap(), p.x, p.y, p.z, p.orientation, found.fits[&c.guid].depth, c.operation.clone(), found.fits[&c.guid].note.clone())
+            };
+            (one("Sparing"), one("Deur"))
+        };
+        let place = "Plaats gerekend vanaf de hoek linksonder: controleer de ligging";
+        // outside at -Y of the wall: as it is drawn already
+        let (hole, door) = get(json!([0, -1, 0]), json!(true));
+        assert_eq!(hole, (1200., 1500., 5000., 2000., 900., 90., Some(300.), String::new(), place.into()));
+        assert_eq!((door.2, door.3, door.5, door.7.as_str()), (5000., 4000., 90., "SINGLE_SWING_LEFT"));
+        // outside on the other face: seen from there, and left becomes right
+        let (hole, door) = get(json!([0, 1, 0]), json!(true));
+        assert_eq!(hole, (1200., 1500., 4700., 3200., 900., 270., Some(300.), String::new(), place.into()));
+        assert_eq!((door.2, door.3, door.5, door.7.as_str()), (4900., 5000., 270., "SINGLE_SWING_RIGHT"));
+        // not told, impossible, and an inner wall that has none
+        assert!(get(Value::Null, json!(true)).0 .8.contains("Buitenkant niet vastgelegd"));
+        assert!(get(json!([1, 0, 0]), json!(true)).0 .8.contains("past niet bij de wand"));
+        assert_eq!(get(Value::Null, json!(false)).0 .8, place);
     }
 
     /// As Open BIM Studio writes it: the outside on the right of start to finish.

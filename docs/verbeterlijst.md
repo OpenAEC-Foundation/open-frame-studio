@@ -17,9 +17,14 @@ klaar is en zet erbij in welke versie.
   vulling (IFCX Explorer) en de afstand langs de wand (Open BIM Studio). Een sparing krijgt een kozijn met
   ruimte rondom (standaard 5 mm) en een afstand achter de buitenkant van de wand (standaard 0). Het venster
   toont de schemaversie en zegt wat het heeft overgeslagen.
-  - Een sparing zonder maat of vorm in het bestand kan niet worden overgenomen. In de proefexport van een
+  - **Afspraken van het gedeelde schema** (ifcx-schema issue 4, 22 december 2026). OFS leest de maat van een lege
+    sparing uit `bsi::ifc::prop::Width`, `Height` en `Depth`, en de buitenkant uit `exteriorDirection`; ligt buiten aan
+    de andere kant, dan draait OFS het aanzicht en de scharnierzijde mee. OFS schrijft `bsi::ifc::prop::OperationType`
+    als er één draaiend of schuivend deel is met niets ernaast. De schemaversie staat alleen nog in `imports`, vóór `data`.
+    De definitie van `OperationType` reist mee in het bestand tot OFS overstapt op de schemarelease na 2026.52.0.
+  - Een sparing zonder maat of plaats in het bestand kan niet worden overgenomen. In de proefexport van een
     school uit IFCX Explorer zijn dat er 296 van de 296 lege sparingen.
-  - Een sparing zegt zelf niet wat buiten is; controleer de draairichting.
+  - Zegt het bestand niet wat buiten is, dan staat dat bij de sparing; controleer dan de draairichting.
   - **Vakken en draairichting.** Uit een OFS-bestand komen vakken, soort, draairichting, scharnierzijde en
     borstwering terug zoals ze waren (rechthoekige kozijnen binnen 0,5 mm). Uit andere bestanden herkent OFS
     ruiten, vleugels en deurbladen aan hun vorm, ook als kozijn en blad één vorm zijn. Een blad draait naar de

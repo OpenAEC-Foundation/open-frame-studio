@@ -127,7 +127,7 @@ export function cellsOf(fit, host) {
     const [kind, side, motion] = whole.split(":");
     const [only] = turning.length === 1 ? turning : fills.length === 1 ? fills : [];
     if (only && only.kind !== "double") {
-      if (/^(sliding|turn|turn_tilt|tilt)$/.test(kind)) only.kind = kind;
+      if (/^(sliding|turn|turn_tilt|tilt|top_hung|pivot)$/.test(kind)) only.kind = kind;
       if (TURNS.test(only.kind + ":")) only.side ||= side;
       else only.motion = "";
       if (motion) [only.motion, only.seen] = [motion, false];
