@@ -399,6 +399,12 @@ function wasmCommand(cmd, args) {
         return null;
       case "get_cost_estimate_project":
         return J(wasm.project_costs(args?.priceTableJson ?? undefined));
+      case "set_project_declaration":
+        return typeof wasm.set_project_declaration === "function"
+          ? wasm.set_project_declaration(args?.json ?? undefined)
+          : unavailableInWeb(cmd);
+      case "get_project_declaration":
+        return typeof wasm.get_project_declaration === "function" ? JSON.parse(wasm.get_project_declaration()) : null;
       case "set_project_price_table":
         return typeof wasm.set_project_price_table === "function"
           ? wasm.set_project_price_table(args?.tableJson ?? undefined)
@@ -532,6 +538,8 @@ function browserFallback(cmd, args) {
     case "update_kozijn_layout": return unavailableInWeb(cmd);
     case "check_certification": return certStub();
     case "generate_dop_for_kozijn": return dopStub();
+    case "get_project_declaration": return null;
+    case "set_project_declaration": return unavailableInWeb(cmd);
     case "get_bcf_topics": return [];
     case "create_bcf_topic":
     case "update_bcf_topic_status":

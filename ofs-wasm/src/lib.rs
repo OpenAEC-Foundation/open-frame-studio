@@ -907,9 +907,20 @@ pub fn get_project_plausibility(wind_pressure_pa: f64) -> Result<String, String>
 pub fn generate_dop_for_kozijn(id: &str) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
-        let dop = ofs_core::dop::generate_dop(&p.kozijnen[idx], &p.custom_profiles);
+        let dop = ofs_core::dop::generate_dop(&p.kozijnen[idx], &p.custom_profiles, p.declaration.as_ref());
         Ok(serde_json::to_string(&dop).unwrap())
     })?
+}
+
+/// What the maker declares for the project; without it the DoP says NPD.
+#[wasm_bindgen]
+pub fn set_project_declaration(json: Option<String>) -> Result<(), String> {
+    with_project(|p| p.set_declaration(json.as_deref()))?
+}
+
+#[wasm_bindgen]
+pub fn get_project_declaration() -> Result<String, String> {
+    with_project(|p| serde_json::to_string(&p.declaration).unwrap())
 }
 
 // ── Thermal ────────────────────────────────────────────────────

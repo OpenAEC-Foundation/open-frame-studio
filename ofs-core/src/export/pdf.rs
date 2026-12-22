@@ -473,6 +473,7 @@ pub fn generate_workshop_pdf_in(
     workshop_dimensions::append_overflow(&mut doc, &kozijn.mark, &extra);
     if let Some(h)=&geometry.hs_study { hs_sheet::append(&mut doc,&kozijn.mark,h); }
     if let Some(d)=&geometry.dts { dts_sheet::append(&mut doc,&kozijn.mark,d); }
+    joint_sheet::append(&mut doc, kozijn);
     if let Some(ops) = connection_page_ops(kozijn, project, lang) {
         doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
     }
@@ -480,6 +481,7 @@ pub fn generate_workshop_pdf_in(
 }
 
 mod dts_sheet;
+mod joint_sheet;
 mod hs_sheet;
 // ── The connection to the wall ─────────────────────────────────
 

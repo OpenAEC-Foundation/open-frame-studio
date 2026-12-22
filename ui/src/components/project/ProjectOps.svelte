@@ -34,6 +34,7 @@
  import {sourceDigest} from "../../lib/motionReview.js";
  import MotionDesk from "./MotionDesk.svelte";
  import {sweepSpec,handing} from "../../lib/sweep3d.js";
+ import {leafBoxes} from "../../lib/leafHardware.js";
  import OrderDesk from "./OrderDesk.svelte";
  import MaterialScene from "./MaterialScene.svelte";
  const tabs=["Aansluiting","Familie","Beweging","Montage","Revisie","Werkplaats","Kwaliteit","Offerte","Project","BIM","Orderregie","Draaiproeven"];
@@ -84,9 +85,10 @@
  $: operation=k?handing(k,leafIndex):{};
  $: proposed=wallProposal(fit);
  $: signature=JSON.stringify([unit?.key,k?.id,cache["hash"+k?.id],leafIndex,hinge,angle,inward,tilt]);
+ $: sweepBoxes=k&&leaves[leafIndex]?leafBoxes(leaves[leafIndex],leaves[leafIndex].cell??leafIndex,cache["geom"+k.id],hinge==="rechts"&&!tilt,leaves[leafIndex].role==="DoorLeaf"):[];
  async function testSwing(file){
   if(!file)return;
-  const key=signature,spec=sweepSpec(unit,leaves[leafIndex],hinge==="rechts",angle,inward,tilt);
+  const key=signature,spec=sweepSpec(unit,leaves[leafIndex],hinge==="rechts",angle,inward,tilt,sweepBoxes);
   sweep=null;
   const bytes=new Uint8Array(await file.arrayBuffer());
   const task=new Worker(new URL("../../lib/sweep3d.worker.js",import.meta.url),{type:"module"});worker=task;
@@ -387,7 +389,7 @@
 {#if leaves.length&&operation.supported}
 <h3>3D-draaiproef tegen IFC</h3>
 <label><input type="checkbox" bind:checked={inward}/> Naar binnen</label>
-<p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 0,5°. Extra marge dekt tussenstanden af en kan vroeg waarschuwen. Controleer beslag en aangrenzende vleugels afzonderlijk.</p>
+<p>Kies het bronmodel op dezelfde positie. De proef vergelijkt het rechthoekige vleugelvolume met gebouwvlakken in stappen van maximaal 0,5°. Extra marge dekt tussenstanden af en kan vroeg waarschuwen. Uitstekend beslag telt mee; andere vleugels test je bij Draaiproeven.</p>
 <input aria-label="IFC-draaiproef" type="file" accept=".ifc" on:change={e=>{const f=e.currentTarget.files[0];e.currentTarget.value="";run(()=>testSwing(f))}}/>
 {#if sweep?.key===signature}
 <p>{sweep.file} · {sweep.tested} gebouwelementen · {sweep.excluded} brononderdelen uitgesloten. De proef wijzigt de draairichting in het project niet.</p>

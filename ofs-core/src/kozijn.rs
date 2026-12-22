@@ -2695,6 +2695,9 @@ pub struct Project {
     /// the project follows the rates of the computer it is opened on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price_table: Option<crate::calculation::PriceTable>,
+    /// What the maker declares: tested classes and who stands for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declaration: Option<crate::dop::Declaration>,
 }
 
 impl Serialize for Project {
@@ -2833,6 +2836,7 @@ impl Project {
             combinations: vec![],
             workshop: None,
             price_table: None,
+            declaration: None,
         }
     }
 }

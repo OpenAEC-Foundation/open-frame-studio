@@ -1,6 +1,7 @@
 <script>
  import {onDestroy} from "svelte";
  import {motionJobs,attachResults,reviewRows,applyMotion,sourceDigest} from "../../lib/motionReview.js";
+ import {leafPairs,STEP} from "../../lib/leafPairs.js";
  import {commit} from "../../lib/editFrames.js";
  import {issueArchive} from "../../lib/issueArchive.js";
  import {count,contourIssues} from "../../lib/contourDesk.js";
@@ -15,6 +16,17 @@
  const side=inward=>inward?"Binnen":"Buiten";
  const hand=r=>r.spec?.tilt?"Kiep":r.spec?.right?"Rechts":"Links";
  const hits=(r,inward)=>inward===r.spec.inward?r.hits:r.other;
+ let pairs=null,pairsOf=null;
+ $: if(jobs!==pairsOf)pairs=null;
+ const name=r=>r.mark+" · vak "+(r.cell+1)+" · "+hand(r).toLowerCase();
+ async function testPairs(){
+  pairs=leafPairs(jobs);pairsOf=jobs
+ }
+ const deg=v=>v===null?"vrij":Math.round(v)+"°";
+ function exportPairs(){
+  csv("draaiproef-samen",["Vleugel 1","Positie 1","Richting 1","Vleugel 2","Positie 2","Richting 2","Eerste contact 1","Eerste contact 2","Beide open","2 raakt bij, met 1 open","1 raakt bij, met 2 open"],
+   pairs.found.map(p=>[name(p.a),p.a.key,side(p.inward[0]),name(p.b),p.b.key,side(p.inward[1]),...p.first,p.both?"Raakt":"Vrij",p.whenAOpen??"",p.whenBOpen??""]))
+ }
  async function test(file){
   if(!file)return;
   const snapshot=jobs,specs=snapshot.filter(j=>j.spec).map(j=>j.spec);
@@ -61,7 +73,7 @@
 </script>
 <article>
 <h3>Draaiproef voor het hele project</h3>
-<p>Kies het IFC-bronmodel op de oorspronkelijke positie. Standaard 90° draaien of 15° kiepen. Onbekende scharnierkant geeft twee proeven. Elke proef onderzoekt binnen en buiten met een rechthoekig vleugelvolume. Controleer beslag, dagkanten en gelijktijdige beweging apart.</p>
+<p>Kies het IFC-bronmodel op de oorspronkelijke positie. Standaard 90° draaien of 15° kiepen. Onbekende scharnierkant geeft twee proeven. Elke proef onderzoekt binnen en buiten met een rechthoekig vleugelvolume en het beslag dat uitsteekt. Zonder geplaatst beslag, zoals bij hout, telt een kruk van 55 mm mee. Controleer dagkanten apart.</p>
 <input aria-label="Projectdraaiproef" type="file" accept=".ifc" on:change={e=>{const f=e.currentTarget.files[0];e.currentTarget.value="";run(()=>test(f))}}/>
 {#if report}<p>{report.file} · {new Date(report.time).toLocaleString("nl-NL")} · SHA256 {report.digest.slice(0,12)}…</p>{/if}
 <input placeholder="Merk of IFC-positie" bind:value={query}/>
@@ -69,6 +81,19 @@
 <button on:click={exportList}>Selectie naar CSV</button>
 <p>{visible.length} van {rows.length} regels · {rows.filter(r=>r.hits.length||r.other.length).length} met mogelijk contact in ten minste één richting</p>
 <p>Een richting wijzigen kan alleen als alle posities van het merk in die richting zijn getest zonder contact. Controleer de functie van de deur of het raam voordat je kiest.</p>
+<h3>Vleugels tegen elkaar</h3>
+<p>Test alle vleugels die bij elkaar in de buurt draaien, in alle standen samen (stappen van {STEP}°), met beslag. Hier is geen IFC-model voor nodig. Kozijnen zonder plaats in het gebouw worden alleen op zichzelf getest. Is binnen of buiten nog niet gekozen, dan telt de proef beide kanten.</p>
+<button on:click={()=>run(testPairs)}>Vleugels samen testen</button>
+{#if pairs}
+<p>{pairs.tested} {pairs.tested===1?"paar":"paren"} getest · {pairs.found.length?pairs.found.length+" met contact":"geen contact gevonden"}{pairs.skipped?" · "+pairs.skipped+" zonder bekende scharnierkant of beweging overgeslagen":""}</p>
+{#if pairs.found.length}
+<button on:click={exportPairs}>Paren naar CSV</button>
+<table><thead><tr><th>Vleugels</th><th>Eerste contact</th><th>Beide open</th><th>Een vleugel open</th></tr></thead>
+<tbody>{#each pairs.found as p}<tr><td><button on:click={()=>show(p.a)}>{name(p.a)}</button> {side(p.inward[0]).toLowerCase()}<br/><button on:click={()=>show(p.b)}>{name(p.b)}</button> {side(p.inward[1]).toLowerCase()}{#if p.assumed}<br/>Draairichting nog niet gekozen{/if}</td>
+<td>{deg(p.first[0])} en {deg(p.first[1])}</td><td class:hit={p.both}>{p.both?"Raakt":"Vrij"}</td>
+<td>Met de eerste open raakt de tweede: {deg(p.whenAOpen)}<br/>Met de tweede open raakt de eerste: {deg(p.whenBOpen)}</td></tr>{/each}</tbody></table>
+{/if}{/if}
+<h3>Vleugels tegen het gebouw</h3>
 <table><thead><tr><th>Merk en vak</th><th>Scharnier</th><th>Buiten</th><th>Binnen</th></tr></thead>
 <tbody>{#each visible as r}
 <tr><td><button on:click={()=>show(r)}>{r.mark} · vak {(r.cell??r.index)+1}</button><br/>{r.key}</td><td>{hand(r)}<br/>{r.issue??(r.unknown?"Onbekend":side(r.spec.inward))}</td>

@@ -277,6 +277,172 @@ pub(crate) fn pieces_of(g: &KozijnGeometry2D, cuts: &[crate::production::CutList
     out
 }
 
+/// One joint of a shaped frame, enough to draw it on its own.
+pub struct JointDetail {
+    pub title: String,
+    pub method: &'static str,
+    /// The piece with the tenon (or the first of two alike) and the other.
+    pub pieces: [String; 2],
+    pub outlines: [Contour; 2],
+    /// The tenon, or the slot in the first piece for a loose tongue.
+    pub source_cut: Vec<Point>,
+    pub receiver_cut: Vec<Point>,
+    pub loose_tongue: bool,
+    /// Vingerlas: no tenon, the fingers run over the whole shoulder.
+    pub fingers: bool,
+    /// From one edge of the first piece to the other.
+    pub shoulder: Vec<Point>,
+    pub center: Point,
+    pub direction: Point,
+    pub width_mm: f64,
+    pub tenon_mm: f64,
+    pub mortise_mm: f64,
+    pub extension_mm: f64,
+    pub angles_deg: Option<[f64; 2]>,
+    pub z_from_inside_mm: Vec<[f64; 2]>,
+}
+
+/// The joints that ask for a drawing: every corner and springing of a shaped
+/// frame, and the heads of mullions and transoms that are shaped or land on a
+/// shaped piece. The second list names those that could not be made.
+pub fn joint_details(k: &Kozijn) -> (Vec<JointDetail>, Vec<String>) {
+    use crate::curved_timber::TenonReceiver;
+    let g = compute_2d_geometry(k);
+    let data = crate::production::compute_production_data(k);
+    let (mut out, mut missing) = (Vec::new(), Vec::new());
+    let frame = |r: &FrameMemberRef| g.curved_timber.iter().find(|m| m.role == r.role && m.index == r.index);
+    for row in &data.arch_joints {
+        let j = &row.joint;
+        let name = format!("{}: {} / {}", row.side_nl(), row.piece_id, row.receiver_piece_id);
+        if let (ArchJointKind::FingerScarf, None, Some(a), Some(b)) = (j.kind, j.issue, frame(&j.source), frame(&j.receiver)) {
+            let [p, q] = j.shoulder_face;
+            let [c, s] = unit(p, q);
+            out.push(JointDetail {
+                title: row.side_nl(),
+                method: "Vingerlas, steek 3,8 mm, vingertop 0,42 mm",
+                pieces: [row.piece_id.clone(), row.receiver_piece_id.clone()],
+                outlines: [a.outline.clone(), b.outline.clone()],
+                source_cut: Vec::new(),
+                receiver_cut: Vec::new(),
+                loose_tongue: false,
+                fingers: true,
+                shoulder: vec![p, q],
+                center: [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0],
+                direction: [-s, c],
+                width_mm: (p[0] - q[0]).hypot(p[1] - q[1]),
+                tenon_mm: j.requested_length_mm,
+                mortise_mm: j.requested_length_mm,
+                extension_mm: 0.0,
+                angles_deg: Some([j.source_angle_deg, j.receiver_angle_deg]),
+                z_from_inside_mm: vec![[0.0, k.frame.frame_depth]],
+            });
+            continue;
+        }
+        let (Some(t), Some(a), Some(b)) = (&j.tenon, frame(&j.source), frame(&j.receiver)) else {
+            missing.push(j.issue.map_or(name.clone(), |i| format!("{name}: {i}")));
+            continue;
+        };
+        let loose = j.kind == ArchJointKind::LooseTongue;
+        let quad = |face: [Point; 2]| vec![t.shoulder[0], t.shoulder[1], face[1], face[0]];
+        let back = t.bottom.map(|p| {
+            let depth = t.mortise_depth_mm * 2.0;
+            [p[0] - t.direction[0] * depth, p[1] - t.direction[1] * depth]
+        });
+        out.push(JointDetail {
+            title: row.side_nl(),
+            method: match j.kind {
+                ArchJointKind::Springing => "Boogvoet, pen en gat",
+                ArchJointKind::RingSeam => "Ringnaad, pen en gat",
+                ArchJointKind::FreeTenon => "Haakse hoek, pen en gat",
+                ArchJointKind::LooseTongue => "Verstek met losse tong",
+                ArchJointKind::FingerScarf => "Vingerlas",
+            },
+            pieces: [row.piece_id.clone(), row.receiver_piece_id.clone()],
+            outlines: [a.outline.clone(), b.outline.clone()],
+            source_cut: quad(if loose { back } else { t.tip }),
+            receiver_cut: quad(t.bottom),
+            loose_tongue: loose,
+            fingers: false,
+            shoulder: j.shoulder_face.to_vec(),
+            center: t.shoulder_center,
+            direction: t.direction,
+            width_mm: (t.tip[0][0] - t.tip[1][0]).hypot(t.tip[0][1] - t.tip[1][1]),
+            tenon_mm: t.tenon_length_mm,
+            mortise_mm: t.mortise_depth_mm,
+            extension_mm: t.blank_extension_mm,
+            angles_deg: Some([j.source_angle_deg, j.receiver_angle_deg]),
+            z_from_inside_mm: t.z_from_inside_mm.clone(),
+        });
+    }
+
+    let nf = g.curved_timber.len();
+    if data.cut_list.len() < nf + g.curved_divider_timber.len() {
+        return (out, missing);
+    }
+    let shaped: Vec<String> = pieces_of(&g, &data.cut_list).into_iter().map(|p| p.piece_id).collect();
+    let dividers = || g.curved_divider_timber.iter().zip(&data.cut_list[nf..]);
+    for (d, cut) in dividers() {
+        for (end, at_end) in [(&d.start, false), (&d.end, true)] {
+            let place = match (d.vertical, at_end) {
+                (true, false) => "boven",
+                (true, true) => "onder",
+                (false, false) => "links",
+                (false, true) => "rechts",
+            };
+            let Some(t) = &end.tenon else {
+                let row = data.divider_joints.iter().find(|j| j.piece_id == cut.piece_id && matches!(j.end, crate::production::DividerJointEnd::End) == at_end);
+                if let Some(row) = row.filter(|r| r.issue.is_some() && shaped.contains(&cut.piece_id)) {
+                    missing.push(format!("{} {place}: {}", cut.piece_id, row.issue_text()));
+                }
+                continue;
+            };
+            let receiver = match &t.receiver {
+                TenonReceiver::Frame { role, index } => g.curved_timber.iter().zip(&data.cut_list)
+                    .find(|(m, _)| m.role == *role && m.index == *index).map(|(m, c)| (c.piece_id.clone(), m.outline.clone())),
+                TenonReceiver::Divider { vertical, source_index, piece_index } => dividers()
+                    .find(|(o, _)| (o.vertical, o.source_index, o.piece_index) == (*vertical, *source_index, *piece_index))
+                    .map(|(o, c)| (c.piece_id.clone(), o.outline.clone())),
+            };
+            let Some((receiver_id, receiver_outline)) = receiver else { continue };
+            if !shaped.contains(&cut.piece_id) && !shaped.contains(&receiver_id) {
+                continue;
+            }
+            let along = usize::from(d.vertical);
+            let mortise = divider_mortise(d.vertical, t).outline;
+            let mut tenon = mortise.clone();
+            for p in tenon.iter_mut().skip(2) { p[along] = t.tip_axis_mm; }
+            let mut direction = [0.0; 2];
+            direction[along] = if at_end { 1.0 } else { -1.0 };
+            let mut shoulder: Vec<Point> = end.segments.first().map(Segment::from).into_iter().collect();
+            for s in &end.segments {
+                let steps = if matches!(s, Segment::Arc { .. }) { 24 } else { 1 };
+                shoulder.extend((1..=steps).map(|i| s.point(i as f64 / steps as f64)));
+            }
+            if shoulder.len() < 2 { continue; }
+            out.push(JointDetail {
+                title: format!("Kop {place}"),
+                method: "Tussenhout, pen en gat",
+                pieces: [cut.piece_id.clone(), receiver_id],
+                outlines: [d.outline.clone(), receiver_outline],
+                source_cut: tenon,
+                receiver_cut: mortise,
+                loose_tongue: false,
+                fingers: false,
+                shoulder,
+                center: t.shoulder_center,
+                direction,
+                width_mm: t.cross_range_mm[1] - t.cross_range_mm[0],
+                tenon_mm: t.tenon_length_mm,
+                mortise_mm: t.mortise_depth_mm,
+                extension_mm: t.blank_extension_mm,
+                angles_deg: None,
+                z_from_inside_mm: t.z_from_inside_mm.clone(),
+            });
+        }
+    }
+    (out, missing)
+}
+
 /// All shaped pieces of a frame as one DXF, 1:1 in mm, under each other.
 pub fn dxf(k: &Kozijn) -> Result<String, String> {
     let pieces = shaped_pieces(k);
@@ -325,6 +491,29 @@ mod tests {
         k.frame.shape.shape_type = ShapeType::Polygon;
         k.frame.shape.polygon_points = Some(outline);
         k
+    }
+
+    #[test]
+    fn every_joint_of_a_shaped_frame_has_a_detail_that_fits_its_pieces() {
+        let mut k = half_round();
+        k.add_column(450.0);
+        let (joints, missing) = joint_details(&k);
+        assert!(missing.is_empty(), "{missing:?}");
+        assert!(joints.iter().any(|j| j.method.starts_with("Haakse hoek")) && joints.iter().any(|j| j.title == "Kop boven"));
+        assert_eq!(joints.iter().filter(|j| j.fingers).count(), 3);
+        for j in joints.iter().filter(|j| !j.fingers) {
+            assert!(j.mortise_mm >= j.tenon_mm && j.width_mm > 0.0 && !j.z_from_inside_mm.is_empty());
+            // the cut lies within the piece it is made in or enters
+            let tip = [(j.source_cut[2][0] + j.source_cut[3][0]) / 2.0, (j.source_cut[2][1] + j.source_cut[3][1]) / 2.0];
+            let b = j.outlines[if j.loose_tongue { 0 } else { 1 }].bounds();
+            assert!(tip[0] > b.x - 1.0 && tip[0] < b.x + b.width + 1.0 && tip[1] > b.y - 1.0 && tip[1] < b.y + b.height + 1.0, "{} {tip:?}", j.title);
+        }
+        // a gable: its slanted corners are mitred with a loose tongue
+        let mut k = Kozijn::new("Punt", "K3", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(vec![[0.0, 1800.0], [1200.0, 1800.0], [1200.0, 600.0], [600.0, 0.0], [0.0, 600.0]]);
+        assert_eq!(joint_details(&k).0.iter().filter(|j| j.loose_tongue).count(), 3);
+        assert!(joint_details(&Kozijn::new("Recht", "K1", 1000.0, 1500.0)).0.is_empty());
     }
 
     #[test]

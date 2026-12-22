@@ -61,6 +61,20 @@ Overig:
 - [x] Sierornamenten als gesloten vormen in IFC in plaats van honderden latjes.
 - [x] DXF met freesbanen voor snijwerk: hartlijnen 1:1, per diepte een laag, met
       de freesdiameter erbij. G-code blijft geblokkeerd.
+- [x] Uw uit de werkelijke tekening: de oppervlakte onder een boog of schuine
+      kant, elke ruit met zijn eigen Ug, randlengte en afstandhouder, en het
+      hout van de vleugel als kozijnhout. Ook in de vrije indeling. Wat niet
+      meetelt (roeden, een standaard-Uf) staat erbij.
+- [x] Prestatieverklaring zonder geraden klassen: alleen wat de fabrikant uit
+      een testrapport invult, tot de geteste maat; de rest is NPD. Met een
+      lijst van wat er nog moet gebeuren voor ondertekening.
+- [x] Werkplaatstekening: bladen met elke verbinding van een gebogen of
+      gevormd kozijn op schaal, met pen, gat, breedte en plaats in de diepte.
+- [x] Draaiproef met beslag dat uitsteekt, de draaias op het vlak van de
+      vleugel, en alle vleugels bij elkaar in de buurt tegelijk in beweging.
+      Stolpstellen doen ook mee.
+- [x] Projectschermen: openingen in onderdelen werden sinds de sierdelen niet
+      meer getekend.
 
 ## In release 2026.52.2
 
@@ -129,7 +143,9 @@ Uit de roadmap (`alles-in-een-gap-analyse.md`, Must):
 - [ ] `ofs-cloud` verbinden tot één datamodel.
 - [ ] IFC extern valideren met de hand: de proef in Revit, Tekla, SketchUp en hsbcad. Alleen Revit is als visuele link
       bevestigd.
-- [ ] Compliance verdiepen: DoP en Uw volgens de rekenmethode.
+- [ ] Uw: de toeslag voor roeden en gemeten Ψ-waarden per afstandhouder
+      invullen (EN 14351-1 bijlage J, opgave van de glasleverancier), en een
+      eigen Uf voor vleugel en tussenstijl.
 - [ ] Een gevalideerde machinepostprocessor. G-code is bewust geblokkeerd tot
       een producent- en machineconfiguratie bekend is.
 

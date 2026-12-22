@@ -191,7 +191,7 @@ pub fn run(name: &str, input: &Input) -> Result<Value, Error> {
                 "performanceClass": ofs_core::performance_class::classify_performance(k, profiles),
             })
         }),
-        "dop" => per_frame(&p, |k| json!(ofs_core::dop::generate_dop(k, profiles))),
+        "dop" => per_frame(&p, |k| json!(ofs_core::dop::generate_dop(k, profiles, p.declaration.as_ref()))),
         "circularity" => json!(ofs_core::circularity::calculate_project_circularity(&p)),
         "purchase_orders" => json!(ofs_core::purchase_order::generate_purchase_orders(&p)),
         _ => unreachable!(),

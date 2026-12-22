@@ -4,6 +4,7 @@
   import { invoke } from "../../lib/tauri.js";
   import { currentKozijn } from "../../stores/kozijn.js";
   import { get } from "svelte/store";
+  import { markDirty } from "../../stores/project.js";
   import { toast } from "../../stores/toast.js";
 
   let ceChecks = [];
@@ -12,8 +13,36 @@
   let loading = false;
   let dop = null;
   let dopLoading = false;
+  let declared = null;
 
-  onMount(runChecks);
+  // The classes of a test and who stands for them. Only what the maker fills
+  // in is declared; the rest of the DoP says NPD.
+  const MAKER = ["manufacturer", "address", "notifiedBody", "report"];
+  const CLASSES = [["water", "9A"], ["wind", "C3/B3"], ["air", "4"], ["sound", "Rw 35 (-1;-4) dB"], ["burglar", "RC2"], ["impact", ""], ["safetyDevices", ""]];
+
+  const EMPTY = Object.fromEntries([...MAKER, ...CLASSES.map(c => c[0]), "maxWidthMm", "maxHeightMm"].map(key => [key, ""]));
+  const setDeclared = (key, value) => { declared = { ...declared, [key]: value }; };
+
+  async function loadDeclared() {
+    try {
+      const own = (await invoke("get_project_declaration")) ?? {};
+      declared = { ...EMPTY, ...own, maxWidthMm: own.maxWidthMm || "", maxHeightMm: own.maxHeightMm || "" };
+    } catch { declared = null; }
+  }
+  async function saveDeclared() {
+    const filled = Object.values(declared).some(v => v);
+    const data = { ...declared, maxWidthMm: Number(declared.maxWidthMm) || 0, maxHeightMm: Number(declared.maxHeightMm) || 0 };
+    try {
+      await invoke("set_project_declaration", { json: filled ? JSON.stringify(data) : null });
+      markDirty();
+      toast.success?.($_("cert.declaredSaved"));
+      if (dop) await generateDop();
+    } catch (e) {
+      toast.error?.(e?.message ?? String(e));
+    }
+  }
+
+  onMount(() => { runChecks(); loadDeclared(); });
 
   async function generateDop() {
     const k = get(currentKozijn);
@@ -133,6 +162,24 @@
       </div>
     {/if}
 
+    {#if declared}
+      <details class="cert-section declared">
+        <summary>{$_("cert.declaredTitle")}</summary>
+        <p class="hint">{$_("cert.declaredHint")}</p>
+        <div class="declared-grid">
+          {#each MAKER as key}
+            <label>{$_("cert.d." + key)}<input maxlength="200" value={declared[key]} oninput={(e) => setDeclared(key, e.currentTarget.value)} /></label>
+          {/each}
+          <label>{$_("cert.d.maxWidthMm")}<input type="number" min="0" max="20000" value={declared.maxWidthMm} oninput={(e) => setDeclared("maxWidthMm", e.currentTarget.value)} /></label>
+          <label>{$_("cert.d.maxHeightMm")}<input type="number" min="0" max="20000" value={declared.maxHeightMm} oninput={(e) => setDeclared("maxHeightMm", e.currentTarget.value)} /></label>
+          {#each CLASSES as [key, example]}
+            <label>{$_("cert.d." + key)}<input maxlength="200" placeholder={example} value={declared[key]} oninput={(e) => setDeclared(key, e.currentTarget.value)} /></label>
+          {/each}
+        </div>
+        <button class="action-btn" onclick={saveDeclared}>{$_("cert.declaredSave")}</button>
+      </details>
+    {/if}
+
     {#if dop && dop.dopNumber}
       <div class="cert-section dop-section">
         <div class="section-header">
@@ -152,8 +199,8 @@
             <div><span class="lbl">{$_("props.material")}</span><span>{dop.material}</span></div>
             <div><span class="lbl">{$_("cert.size")}</span><span>{Math.round(dop.widthMm)} × {Math.round(dop.heightMm)} mm</span></div>
             <div><span class="lbl">{$_("cert.uw")}</span><span>{dop.declaredUw.toFixed(2)} W/m²K</span></div>
-            <div><span class="lbl">{$_("cert.notifiedBody")}</span><span class="placeholder">{dop.notifiedBody}</span></div>
-            <div><span class="lbl">{$_("cert.manufacturer")}</span><span class="placeholder">{dop.manufacturer}</span></div>
+            <div><span class="lbl">{$_("cert.notifiedBody")}</span><span class:placeholder={dop.notifiedBody.startsWith("[")}>{dop.notifiedBody}</span></div>
+            <div><span class="lbl">{$_("cert.manufacturer")}</span><span class:placeholder={dop.manufacturer.startsWith("[")}>{dop.manufacturer}</span></div>
           </div>
 
           <table class="dop-table">
@@ -171,6 +218,12 @@
             </tbody>
           </table>
 
+          {#if dop.openPoints?.length}
+            <div class="open-points">
+              <b>{$_("cert.openPoints")}</b>
+              <ul>{#each dop.openPoints as point}<li>{point}</li>{/each}</ul>
+            </div>
+          {/if}
           <p class="dop-statement">{dop.conformityStatement}</p>
         </div>
       </div>
@@ -214,6 +267,13 @@
   .perf-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
   .perf-val { font-size: 14px; font-weight: 700; color: var(--text-primary); }
   .perf-std { font-size: 10px; color: var(--text-muted); }
+
+  .declared summary { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .declared-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-2) var(--sp-3); margin: var(--sp-2) 0 var(--sp-3); }
+  .declared-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-secondary); }
+  .declared-grid input { padding: var(--sp-1) var(--sp-2); background: var(--bg-surface-alt); color: var(--text-primary); border: 1px solid var(--border-color, #333); border-radius: var(--radius-sm); font-size: 12px; }
+  .open-points { font-size: 12px; color: var(--text-primary); border-left: 3px solid var(--amber); padding-left: var(--sp-3); margin-bottom: var(--sp-3); }
+  .open-points ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); }
 
   .dop-doc { background: var(--bg-surface-alt); border: 1px solid var(--border-color, #333); border-radius: var(--radius-sm); padding: var(--sp-4); }
   .dop-head { border-bottom: 2px solid var(--amber); padding-bottom: var(--sp-2); margin-bottom: var(--sp-3); }

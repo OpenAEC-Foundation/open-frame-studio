@@ -186,6 +186,8 @@ fn main() {
             commands::certification::check_certification,
             // Declaration of Performance (DoP) commands
             commands::dop::generate_dop_for_kozijn,
+            commands::dop::set_project_declaration,
+            commands::dop::get_project_declaration,
             // CNC commands
             commands::cnc::export_cnc_gcode,
             commands::cnc::get_cnc_parts,

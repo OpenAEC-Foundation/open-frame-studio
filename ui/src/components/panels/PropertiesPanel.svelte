@@ -997,6 +997,7 @@
             <div class="value">{thermalResult.areaTotalM2}</div>
           </div>
         </div>
+        {#each thermalResult.notes ?? [] as note}<p class="thermal-note">{note}</p>{/each}
       </div>
     {/if}
 
@@ -1069,6 +1070,7 @@
 </div>
 
 <style>
+  .thermal-note { font-size: 11px; color: var(--text-secondary); margin: var(--sp-1) 0 0; }
   .props-tabs{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;gap:4px;padding:8px;background:var(--bg-surface);border-bottom:1px solid var(--border-color)}
   .props-tabs button{font:inherit;font-size:12px;padding:6px 8px;border-radius:4px;cursor:pointer;background:var(--bg-panel);color:var(--text-secondary)}
   .props-tabs .chosen{color:var(--text-primary);background:var(--oa-docbar);box-shadow:inset 0 -3px var(--amber);font-weight:600}
