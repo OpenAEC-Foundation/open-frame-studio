@@ -1,6 +1,6 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 21 december 2026, na de release van 2026.52.1. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 22 december 2026, bij de release van 2026.52.2. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
@@ -27,7 +27,7 @@ Overig:
 - [x] De controle "Headless API" bouwt weer (het glaslatmodel ging niet mee
       in de Docker-build).
 
-## Na 2026.52.1 gedaan (nog niet uitgebracht)
+## In release 2026.52.2
 
 - [x] Glasdelende ruiten met gebogen zijden hebben echte bogen in hun
       omtrek, in plaats van korte rechte stukjes.
