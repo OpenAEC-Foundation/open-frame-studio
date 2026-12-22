@@ -1,10 +1,10 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 22 december 2026, bij de release van 2026.52.3. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 22 december 2026, bij de release van 2026.52.4. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Op main, na release 2026.52.3
+## In release 2026.52.4
 
 - **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.1:
   kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
