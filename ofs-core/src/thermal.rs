@@ -53,9 +53,7 @@ pub fn calculate_uw(kozijn: &Kozijn, profiles: &[ProfileDefinition]) -> ThermalR
     for cr in &g.cell_rects {
         let Some(cell) = vakken.get(&cr.cell_index) else { continue };
         let fits: Vec<(f64, f64)> = cr
-            .fit
-            .iter()
-            .chain(&cr.second_fit)
+            .fits()
             .map(|fit| match &fit.contours {
                 Some(c) if !c.day.segments.is_empty() => (c.day.area().abs(), c.day.perimeter()),
                 _ => (fit.day.width * fit.day.height, 2.0 * (fit.day.width + fit.day.height)),

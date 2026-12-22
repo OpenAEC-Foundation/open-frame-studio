@@ -262,7 +262,7 @@ pub(crate) fn pieces_of(g: &KozijnGeometry2D, cuts: &[crate::production::CutList
         crate::production::MemberType::SashArc | crate::production::MemberType::SashTop | crate::production::MemberType::SashBottom
             | crate::production::MemberType::SashLeft | crate::production::MemberType::SashRight));
     for cr in &g.cell_rects {
-        for fit in cr.fit.iter().chain(&cr.second_fit) {
+        for fit in cr.fits() {
             let Some(c) = &fit.contours else { continue };
             for m in &c.sash_timber {
                 let Some(cut) = sash_cuts.next() else { return out };
@@ -447,9 +447,6 @@ pub fn joint_details(k: &Kozijn) -> (Vec<JointDetail>, Vec<String>) {
 pub fn dxf(k: &Kozijn) -> Result<String, String> {
     let pieces = shaped_pieces(k);
     if pieces.is_empty() {
-        if k.frame.shape.shape_type == crate::kozijn::ShapeType::Elliptical {
-            return Err("Voor een ellips zijn er nog geen productiecontouren: de rand bestaat niet uit cirkelbogen".into());
-        }
         return Err("Dit kozijn heeft geen gebogen of gevormde stukken".into());
     }
     let mut out = crate::export::dxf_r12::Dxf::default();

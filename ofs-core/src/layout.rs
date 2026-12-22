@@ -62,6 +62,9 @@ pub enum Vakvulling {
     Deur {
         #[serde(default, rename = "doorKind")]
         door_kind: String,
+        /// How many leaves a folding door has; `None`: by its width.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leaves: Option<u8>,
         /// Hinge side ("links"/"rechts"); optional, see `Raam::hinge_side`.
         #[serde(default, rename = "hingeSide", skip_serializing_if = "Option::is_none")]
         hinge_side: Option<String>,
@@ -472,6 +475,7 @@ pub fn raam(open_type: &str) -> VakNode {
 pub fn deur(door_kind: &str) -> VakNode {
     leaf(Vakvulling::Deur {
         door_kind: door_kind.to_string(),
+        leaves: None,
         hinge_side: None,
         glaslat: None,
         opens_outward: None,

@@ -87,9 +87,9 @@
   let editWidth = 0;
   let editHeight = 0;
   let thermalResult = null;
-  // Shapes without input fields, whose sizes never reach the geometry. A project
-  // that carries one shows it as a disabled option; it is not offered anew.
-  const EXPERIMENTAL_SHAPES = ["elliptical", "triangle"];
+  // A shape without input fields. A project that carries one shows it as a
+  // disabled option; it is not offered anew.
+  const EXPERIMENTAL_SHAPES = ["triangle"];
   let contourText = "";
   let formPreset = "basket";
   let risePct = 44;
@@ -118,8 +118,10 @@
   $: systemMaterial = ["pvc", "aluminum"].includes($currentKozijn?.frame.material) ? $currentKozijn.frame.material : null;
   $: woodBased = typeof $currentKozijn?.frame.material === "object" || $currentKozijn?.frame.material === "wood_aluminum";
   $: activeShape = $currentKozijn?.frame.shape?.shapeType ?? "rectangular";
+  // the leaves of a folding door are alike: one says it all
+  $: folding = opening?.vulling?.doorKind === "vouw";
   $: supportedShapes = woodBased
-    ? ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid", "polygon"]
+    ? ["rectangular", "arched", "round", "elliptical", "trapezoid", "arched_trapezoid", "polygon"]
     : ["rectangular"];
   $: if (activeShape === "polygon") contourText = JSON.stringify($currentKozijn?.frame.shape?.polygonPoints ?? [], null, 2);
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
@@ -754,10 +756,10 @@
       <HardwareSchedule leaves={opening?.hardwareLeaves ?? []} />
     {/if}
     {#if opening?.fit && !$selectedMember}
-      <GlazingDimensions fit={opening.fit} leaf={opening.secondFit ? "left" : null}
+      <GlazingDimensions fit={opening.fit} leaf={opening.secondFit && !folding ? "left" : null}
         paired={!!opening.secondFit && !opening.fit.contours?.sashOuter && !opening.fit.systemSeals}
         timber={typeof $currentKozijn.frame.material === "object" || $currentKozijn.frame.material === "wood_aluminum"} />
-      {#if opening.secondFit?.sashOuter}
+      {#if opening.secondFit?.sashOuter && !folding}
         <GlazingDimensions fit={opening.secondFit} leaf="right"
           timber={typeof $currentKozijn.frame.material === "object" || $currentKozijn.frame.material === "wood_aluminum"} />
       {/if}

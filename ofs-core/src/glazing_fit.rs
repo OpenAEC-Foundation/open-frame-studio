@@ -93,10 +93,26 @@ impl Rect2D {
     }
 }
 
+/// A leaf of a folding door is seldom wider than this.
+const FOLDING_LEAF_MM: f64 = 900.0;
+
+fn folding_leaves(chosen: Option<u8>, width: f64) -> usize {
+    chosen.map_or_else(|| (width / FOLDING_LEAF_MM).ceil() as usize, usize::from).clamp(2, 8)
+}
+
+impl crate::geometry::CellRect {
+    /// Of each leaf or pane, from the left.
+    pub fn fits(&self) -> impl Iterator<Item = &GlazingFit> {
+        self.fit.iter().chain(&self.second_fit).chain(&self.more_fits)
+    }
+}
+
 #[derive(Default)]
 struct SashSpec {
     door: bool,
     pair: bool,
+    /// The leaves of a folding door, else 0.
+    folds: usize,
     hinged: bool,
     outward: bool,
 }
@@ -210,7 +226,7 @@ pub(crate) fn glazing_fits(
     cell: Option<&Cell>,
     vulling: Option<&Vakvulling>,
     article_overlap_limit: Option<f64>,
-) -> (Option<GlazingFit>, Option<GlazingFit>, Option<SashMount>) {
+) -> (Option<GlazingFit>, Option<GlazingFit>, Vec<GlazingFit>, Option<SashMount>) {
     let (sash, bead_side) = match vulling {
         Some(Vakvulling::Glas { glaslat, .. }) => (None, glaslat.as_deref()),
         Some(Vakvulling::Raam {
@@ -231,6 +247,7 @@ pub(crate) fn glazing_fits(
         ),
         Some(Vakvulling::Deur {
             door_kind,
+            leaves,
             opens_outward,
             glaslat,
             ..
@@ -238,6 +255,7 @@ pub(crate) fn glazing_fits(
             Some(SashSpec {
                 door: true,
                 pair: door_kind == "dubbel",
+                folds: if door_kind == "vouw" { folding_leaves(*leaves, opening.width) } else { 0 },
                 hinged: !matches!(
                     door_kind.as_str(),
                     "schuif" | "hefschuif" | "vouw" | "taats"
@@ -246,11 +264,11 @@ pub(crate) fn glazing_fits(
             }),
             glaslat.as_deref(),
         ),
-        Some(_) => return (None, None, None),
+        Some(_) => return (None, None, vec![], None),
         None => {
             let pt = cell.map_or(PanelType::FixedGlass, |c| c.panel_type);
             if pt != PanelType::FixedGlass && !pt.is_operable() {
-                return (None, None, None);
+                return (None, None, vec![], None);
             }
             let outward = match cell.and_then(|c| c.opening_direction) {
                 Some(OpeningDirection::Outward) => true,
@@ -501,7 +519,13 @@ pub(crate) fn glazing_fits(
             timber: matches!(frame.material, Material::Wood(_) | Material::WoodAluminum),
         }
     });
-    if sash.as_ref().map_or(false, |s| s.pair) {
+    let folds = sash.as_ref().map_or(0, |s| s.folds);
+    if folds >= 2 {
+        let gap = known_gap.unwrap_or(6.0);
+        let width = ((outer.width - gap * (folds - 1) as f64) / folds as f64).max(0.0);
+        let mut leaves = (0..folds).map(|i| make_fit(Rect2D { x: outer.x + i as f64 * (width + gap), width, ..outer }));
+        (leaves.next(), leaves.next(), leaves.collect(), mount)
+    } else if sash.as_ref().map_or(false, |s| s.pair) {
         // Two independent leaves meet at the centre; the frame overlap
         // applies only at the jambs. A 6 mm meeting gap is the model default.
         let gap = known_gap.unwrap_or(6.0).min(outer.width);
@@ -514,9 +538,9 @@ pub(crate) fn glazing_fits(
             x: left.x + half + gap,
             ..left
         };
-        (Some(make_fit(left)), Some(make_fit(right)), mount)
+        (Some(make_fit(left)), Some(make_fit(right)), vec![], mount)
     } else {
-        (Some(make_fit(outer)), None, mount)
+        (Some(make_fit(outer)), None, vec![], mount)
     }
 }
 

@@ -24,7 +24,7 @@ function leafId(node,index) {
 export function hangingGap(k,field,cell,side,outward,door) {
   const v=field.vulling;
   const type=v?.openType ?? cell?.panelType;
-  const pair=!!field.secondFit || v?.doorKind==="dubbel";
+  const pair=(!!field.secondFit && v?.doorKind!=="vouw") || v?.doorKind==="dubbel";
   const key=(k.layout ? leafId(k.layout,field.cellIndex) : k.partIds?.cells?.[field.cellIndex]) ?? "vak-"+field.cellIndex;
   if(!door && ["turn_tilt","draaikiep"].includes(type)) return {key,kind:"hardwareGap"};
   if(["tilt","valraam","top_hung","uitzet"].includes(type)) {

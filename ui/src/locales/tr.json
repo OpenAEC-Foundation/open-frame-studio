@@ -1610,6 +1610,8 @@
   "shapeManager.deletePointBtn": "🗑 Punt",
   "filling.outsideFrame": "Buiten kozijn (trapt)",
   "filling.hardware": "Hang- en sluitwerk",
+  "filling.leaves": "Kanat sayısı",
+  "filling.leavesByWidth": "Genişliğe göre",
   "filling.hingeSide": "Scharnierzijde",
   "filling.inwardOpening": "Binnendraaiend",
   "filling.outwardOpening": "Buitendraaiend",

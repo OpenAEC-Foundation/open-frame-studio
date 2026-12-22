@@ -2364,7 +2364,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
             system::hardware(cr, cell, mark, &mut hardware_list);
         }
         let glazing = cell.map(|c| &c.glazing).unwrap_or(&default_glazing);
-        for (index, fit) in cr.fit.iter().chain(&cr.second_fit).enumerate() {
+        for (index, fit) in cr.fits().enumerate() {
             let mut piece_id = format!("{}-V{}", mark, cr.cell_index + 1);
             if let Some(leaf) = fit.contours.as_ref().and_then(|c| c.sash_leaf.as_ref()) {
                 piece_id.push_str(match leaf {
@@ -2372,7 +2372,11 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     SashLeaf::Right => "-R",
                 });
             } else if cr.second_fit.is_some() {
-                piece_id.push_str(if index == 0 { "-L" } else { "-R" });
+                if matches!(&cr.vulling, Some(Vakvulling::Deur { door_kind, .. }) if door_kind == "vouw") {
+                    piece_id.push_str(&format!("-{}", index + 1));
+                } else {
+                    piece_id.push_str(if index == 0 { "-L" } else { "-R" });
+                }
             }
             if let Some(outer) = &fit.sash_outer {
                 let sash_width = fit

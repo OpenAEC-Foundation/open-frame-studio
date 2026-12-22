@@ -473,6 +473,23 @@ mod tests {
     }
 
     #[test]
+    fn the_hinge_side_of_the_drawing_decides_beside_a_bent_mullion() {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        let mut k = frame();
+        k.add_divider_in_elevation(true, 1300.0);
+        k.set_whiplash(Some(80.0)).unwrap();
+        // the outer lights: the jamb is left of the first and right of the last
+        let last = k.grid.columns.len() - 1;
+        for (cell, jamb, bent) in [(0, "left", "right"), (last, "right", "left")] {
+            k.change_cell_opening(cell, PanelType::Turn, Some(OpeningDirection::Inward)).unwrap();
+            for (side, hangs) in [(jamb, true), (bent, false)] {
+                k.studio = serde_json::json!({ "cells": { cell.to_string(): { "hinge": side } } });
+                assert_eq!(compute_2d_geometry(&k).cell_rects[cell].fit.is_some(), hangs, "{cell} {side}");
+            }
+        }
+    }
+
+    #[test]
     fn a_window_opens_beside_a_bent_mullion_when_it_hangs_on_its_straight_side() {
         use crate::kozijn::{OpeningDirection, PanelType};
         let mut k = frame();

@@ -179,6 +179,9 @@ pub struct CellRect {
     pub fit: Option<crate::glazing_fit::GlazingFit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_fit: Option<crate::glazing_fit::GlazingFit>,
+    /// The leaves of a folding door after the second, from the left.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_fits: Vec<crate::glazing_fit::GlazingFit>,
     /// The glazing bars of the cell (#17) as they lie on its glass: each bar
     /// stops at the edge of the daylight opening of its pane.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -563,6 +566,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                     vulling: None,
                     fit: None,
                     second_fit: None,
+                    more_fits: vec![],
                     opening_contour: None,
                     opening_bounds: None,
                 });
@@ -855,7 +859,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         }
         let left=cr.rect.x<=fw+1e-5;
         crate::glazing_fit::glazing_fits(&cr.rect,&kozijn.frame,cell,cr.vulling.as_ref(),None)
-            .2.is_some_and(|s|s.outward!=crate::dts::opening_outward(id,left))
+            .3.is_some_and(|s|s.outward!=crate::dts::opening_outward(id,left))
     }));
     let dts=crate::dts::assembly(kozijn,&v_dividers,!frame_polygons.is_empty() || curved_frame.is_some(),wrong_direction);
     // The grid remains in its editable reference dimensions. Only the bottom
@@ -884,6 +888,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             None => curved_window(&cr.rect, cr.row == 0),
         };
         // the lights inside a hoefijzer see its inner face as their frame
+        let hinge = kozijn.studio["cells"][cr.cell_index.to_string()]["hinge"].as_str();
         let fw_here = under_inner_arch.filter(|_| cr.row >= 1).map_or(fw, |(arch, _)| arch.under_fw());
         let mount;
         let article_overlap_limit = cell
@@ -894,12 +899,12 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 sash_overlap_limit(&window, fw, &v_dividers, &h_dividers,
                     frame_curve.as_ref().map(|_| curved_divider_timber.as_slice()))
             });
-        (cr.fit, cr.second_fit, mount) = crate::glazing_fit::glazing_fits(
+        (cr.fit, cr.second_fit, cr.more_fits, mount) = crate::glazing_fit::glazing_fits(
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
-        if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
+        if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;cr.more_fits.clear();}
         // a leaf that turns on hinges needs an upright side to hang on
-        let hangs = cr.fit.as_ref().is_none_or(|f| f.sash_outer.is_none()) || crate::hardware::hangs_on(cell, cr.vulling.as_ref()).is_none_or(|sides| match (&bent, under_inner_arch) {
+        let hangs = cr.fit.as_ref().is_none_or(|f| f.sash_outer.is_none()) || crate::hardware::hangs_on(cell, cr.vulling.as_ref(), hinge).is_none_or(|sides| match (&bent, under_inner_arch) {
             (Some(bent), _) => sides.into_iter().flatten().all(|right| bent.upright_side(cr.col, right)),
             _ => true,
         });
@@ -928,6 +933,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             let contour = outline(0.0);
             cr.opening_bounds = Some(contour.bounds());
             cr.opening_contour = Some(contour);
+            cr.more_fits.retain_mut(|f| hangs && crate::curved_timber::fit_outline(f, &window, mount.as_ref(), 1, &outline));
             for (i, fit) in [&mut cr.fit, &mut cr.second_fit].into_iter().enumerate() {
                 if fit.as_mut().is_some_and(|f| !hangs || !crate::curved_timber::fit_outline(f, &window, mount.as_ref(), i, &outline)) {
                     cr.missing_glass_panes += 1;
@@ -943,6 +949,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             cr.opening_bounds = Some(contour.bounds());
             let empty = contour.segments.is_empty();
             cr.opening_contour = Some(contour);
+            cr.more_fits.retain_mut(|f| !empty && shape.shape_fit(&window, fw, f, mount.as_ref(), 1));
             for (i, fit) in [&mut cr.fit, &mut cr.second_fit].into_iter().enumerate() {
                 if fit
                     .as_mut()
@@ -957,7 +964,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 cr.fit = cr.second_fit.take();
             }
         }
-        cr.hardware_leaves = crate::hardware::hardware_leaves(&kozijn.frame, cell, cr);
+        cr.hardware_leaves = crate::hardware::hardware_leaves(&kozijn.frame, cell, cr, hinge);
     }
 
     let hs_study=crate::hs_study::resolve(kozijn,&mut cell_rects,dts.as_ref(),kozijn.frame.shape.shape_type!=ShapeType::Rectangular || !cells_aligned);
@@ -1259,62 +1266,6 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 stroke_width: 1.5,
             });
         }
-    } else if kozijn.frame.shape.shape_type == ShapeType::Elliptical {
-        // Elliptical frame: uses ellipse_rx and ellipse_ry from the shape config
-        let rx = kozijn.frame.shape.ellipse_rx.unwrap_or(ow / 2.0);
-        let ry = kozijn.frame.shape.ellipse_ry.unwrap_or(oh / 3.0);
-        let cx = ow / 2.0;
-        let cy = oh / 2.0;
-        // Outer ellipse as two half-ellipses (top and bottom arcs)
-        // We encode rx in the radius field and ry in the stroke_width with a special convention:
-        // For ellipses, stroke_width encodes ry as a negative value marker isn't ideal,
-        // so instead we'll use pairs: first arc stores rx, second stores ry
-        // Actually, arcs use circular arcs. For SVG ellipses, we need a different approach.
-        // We'll still emit arcs with a convention: if radius < 0, it's an ellipse marker.
-        // Better: just use the existing arc system with the SVG elliptical arc command.
-        // SVG arc: A rx ry x-axis-rotation large-arc-flag sweep-flag x y
-        // We store rx in radius, ry in stroke_width (overloaded for ellipses)
-        // The frontend will detect elliptical shape and render <ellipse> elements directly.
-        // For the geometry data, we emit placeholder arcs that the frontend can interpret.
-        // Outer ellipse (top half)
-        arcs.push(Arc2D {
-            cx,
-            cy,
-            radius: rx,
-            start_angle: 180.0,
-            end_angle: 0.0,
-            stroke_width: 2.0,
-        });
-        // Outer ellipse (bottom half)
-        arcs.push(Arc2D {
-            cx,
-            cy,
-            radius: rx,
-            start_angle: 0.0,
-            end_angle: -180.0,
-            stroke_width: 2.0,
-        });
-        // Inner ellipse (top half)
-        let inner_rx = rx - fw;
-        let inner_ry = ry - fw;
-        if inner_rx > 0.0 && inner_ry > 0.0 {
-            arcs.push(Arc2D {
-                cx,
-                cy,
-                radius: inner_rx,
-                start_angle: 180.0,
-                end_angle: 0.0,
-                stroke_width: 1.5,
-            });
-            arcs.push(Arc2D {
-                cx,
-                cy,
-                radius: inner_rx,
-                start_angle: 0.0,
-                end_angle: -180.0,
-                stroke_width: 1.5,
-            });
-        }
     }
 
     // Trapezoid / Triangle / Polygon polygon computation
@@ -1360,7 +1311,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     for cr in &mut cell_rects {
         let Some(roeden) = kozijn.roeden_of(cr) else { continue };
         let mut bars = Vec::new();
-        for fit in cr.fit.iter().chain(&cr.second_fit) {
+        for fit in cr.fits() {
             bars.extend(roeden.bars(&fit.day, fit.contours.as_ref().map(|c| &c.day)));
         }
         cr.roeden = bars;
@@ -1504,6 +1455,7 @@ fn layout_dividers_and_cells(lg: &LayoutGeometry) -> (Vec<Rect2D>, Vec<Rect2D>, 
             roeden: Vec::new(),
             fit: None,
             second_fit: None,
+            more_fits: vec![],
             opening_contour: None,
             opening_bounds: None,
         })
@@ -1722,6 +1674,46 @@ mod tests {
         // Outer arc springs at (0, arch_height) and (ow, arch_height)
         let first = g.arch_band.first().unwrap();
         assert!((first[0] - 0.0).abs() < 1e-6 && (first[1] - 250.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_ellipse_is_real_timber_that_fills_the_frame_size() {
+        let mut k = Kozijn::new("Ellips", "K01", 1400.0, 1000.0);
+        k.frame.shape.shape_type = ShapeType::Elliptical;
+        // radii of an older file do not make it smaller than its frame
+        (k.frame.shape.ellipse_rx, k.frame.shape.ellipse_ry) = (Some(500.0), Some(300.0));
+        k.add_column(633.0);
+        let g = compute_2d_geometry(&k);
+        assert!(g.arcs.is_empty() && g.curved_timber.len() >= 4);
+        let ring = g.curved_frame.as_ref().unwrap();
+        let bounds = ring.outer.bounds();
+        assert!(bounds.x.abs() < 1e-6 && bounds.y.abs() < 1e-6 && (bounds.width - 1400.0).abs() < 1e-6 && (bounds.height - 1000.0).abs() < 1e-6);
+        let exact = std::f64::consts::PI * 700.0 * 500.0;
+        assert!((ring.outer.area() / exact - 1.0).abs() < 0.002);
+        assert!(g.cell_rects.iter().all(|c| c.fit.as_ref().is_some_and(|f| f.contours.is_some())));
+        let production = crate::production::compute_production_data(&k);
+        assert_eq!(production.glass_list.len(), 2);
+        assert!(production.cut_list.len() > 4);
+        assert!(crate::shaped_pieces::dxf(&k).unwrap().contains("CONTOUR"));
+        let faults = crate::validation::validate(&k);
+        assert!(faults.is_empty(), "{faults:?}");
+    }
+
+    #[test]
+    fn a_folding_door_has_its_leaves_side_by_side() {
+        let mut k = Kozijn::new("Vouw", "K01", 2734.0, 2300.0);
+        k.layout = Some(crate::layout::deur("vouw"));
+        let g = compute_2d_geometry(&k);
+        let leaves: Vec<_> = g.cell_rects[0].fits().map(|f| f.sash_outer.clone().unwrap()).collect();
+        assert_eq!(leaves.len(), 3);
+        for pair in leaves.windows(2) {
+            assert!((pair[1].x - pair[0].x - pair[0].width - 6.0).abs() < 1e-6 && (pair[0].width - pair[1].width).abs() < 1e-6);
+        }
+        let production = crate::production::compute_production_data(&k);
+        assert_eq!(production.glass_list.iter().map(|p| p.quantity).sum::<u32>(), 3);
+        assert_eq!(production.cut_list.iter().filter(|c| c.member_type == crate::production::MemberType::SashLeft).count(), 3);
+        if let Some(crate::layout::VakNode::Leaf { vulling: Vakvulling::Deur { leaves, .. }, .. }) = &mut k.layout { *leaves = Some(5); }
+        assert_eq!(compute_2d_geometry(&k).cell_rects[0].fits().count(), 5);
     }
 
     #[test]

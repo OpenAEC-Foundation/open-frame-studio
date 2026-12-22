@@ -284,7 +284,7 @@ pub fn validate(kozijn: &Kozijn) -> Vec<ValidationError> {
         }
         for cr in &geometry.cell_rects {
             let cell_no = cr.cell_index + 1;
-            for fit in [&cr.fit, &cr.second_fit].into_iter().flatten() {
+            for fit in cr.fits() {
                 if let Some(minimum) = fit.min_glass_thickness {
                     if fit.glass_thickness + 1e-6 < minimum {
                         errors.push(ValidationError::GlassTooThin(

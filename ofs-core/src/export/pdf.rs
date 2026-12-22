@@ -288,7 +288,7 @@ pub fn generate_workshop_pdf_in(
         for cell in &geometry.cell_rects {
             let Some(bounds) = &cell.opening_bounds else { continue };
             if bounds.width <= 0. || bounds.height <= 0. { continue; }
-            for fit in [&cell.fit, &cell.second_fit].into_iter().flatten() {
+            for fit in cell.fits() {
                 let Some(edges) = &fit.contours else { continue };
                 if let Some(sash) = &edges.sash_outer {
                     workshop_contour(&mut ops, sash, origin, sc, LIGHT_GRAY);

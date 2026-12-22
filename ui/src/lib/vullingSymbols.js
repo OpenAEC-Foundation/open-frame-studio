@@ -1,3 +1,6 @@
+/** The leaves of a folding door, as the core counts them. */
+export const foldingLeaves = (v, width) => Math.min(8, Math.max(2, v.leaves ?? Math.ceil(width / 900)));
+
 export function vullingSymbols(v, r) {
     if (!v || (v.type !== "raam" && v.type !== "deur")) return [];
     const { x, y, width: w, height: h } = r;
@@ -22,6 +25,14 @@ export function vullingSymbols(v, r) {
         // Stolp: twee vleugels, scharnieren op de buitenstijlen, punten op de naald.
         syms.push({ d: `M${x + w * 0.07},${y + my} L${x + w * 0.46},${y + h / 2} L${x + w * 0.07},${y + h - my}`, solid: outward });
         syms.push({ d: `M${x + w * 0.93},${y + my} L${x + w * 0.54},${y + h / 2} L${x + w * 0.93},${y + h - my}`, solid: outward });
+      } else if (v.doorKind === "vouw") {
+        // Zigzag: het eerste blad hangt aan de stijl, de volgende om en om.
+        const n = foldingLeaves(v, w), rw = w / n;
+        for (let i = 0; i < n; i++) {
+          const rx = left ? x + i * rw : x + w - (i + 1) * rw;
+          const [base, tip] = (i % 2 === 0) === left ? [0.14, 0.86] : [0.86, 0.14];
+          syms.push({ d: `M${rx + rw * base},${y + my} L${rx + rw * tip},${y + h / 2} L${rx + rw * base},${y + h - my}`, solid: outward });
+        }
       } else if (v.doorKind === "schuif" || v.doorKind === "hefschuif") {
         syms.push({ d: arrow, solid: true });
       } else {

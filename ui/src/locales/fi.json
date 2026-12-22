@@ -1576,6 +1576,8 @@
   "shapeManager.deletePointBtn": "🗑 Piste",
   "filling.outsideFrame": "Karmin ulkopuolella (porrastettu)",
   "filling.hardware": "Saranat ja lukitus",
+  "filling.leaves": "Lehtien määrä",
+  "filling.leavesByWidth": "Leveyden mukaan",
   "filling.hingeSide": "Saranapuoli",
   "filling.inwardOpening": "Sisäänpäin aukeava",
   "filling.outwardOpening": "Ulospäin aukeava",

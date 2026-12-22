@@ -1664,6 +1664,8 @@
   "shapeManager.deletePointBtn": "🗑 Point",
   "filling.outsideFrame": "Outside the frame (stepped)",
   "filling.hardware": "Hinges and locks",
+  "filling.leaves": "Number of leaves",
+  "filling.leavesByWidth": "By width",
   "filling.hingeSide": "Hinge side",
   "filling.inwardOpening": "Inward opening",
   "filling.outwardOpening": "Outward opening",

@@ -5,8 +5,15 @@ export function insetOpening(rect, amount) {
   return { x: rect.x + dx, y: rect.y + dy, width: rect.width - 2 * dx, height: rect.height - 2 * dy };
 }
 
+/** The side a leaf of the grid hangs on, seen from the outside: as chosen, else
+ * as stored, else left like the core. */
+export function hingeSide(kozijn, index) {
+  const side = kozijn?.studio?.cells?.[index]?.hinge || kozijn?.cells?.[index]?.openingDirection;
+  return side === "right" ? "right" : "left";
+}
+
 export function cellFits(cellRect, cell, frame, geometry) {
-  if (cellRect.fit) return cellRect.secondFit ? [cellRect.fit, cellRect.secondFit] : [cellRect.fit];
+  if (cellRect.fit) return [cellRect.fit, cellRect.secondFit, ...(cellRect.moreFits ?? [])].filter(Boolean);
   if (cellRect.openingContour) return [];
 
   // Older geometry payloads only carry the clear opening. Keep those projects

@@ -2159,10 +2159,10 @@ pub struct FrameShape {
     /// Trapezoid: right stile angle in degrees (90 = vertical)
     #[serde(default)]
     pub right_angle: Option<f64>,
-    /// Elliptical: horizontal radius in mm (default ow/2)
+    /// Elliptical: horizontal radius in mm (the shape itself always fills the outer size)
     #[serde(default)]
     pub ellipse_rx: Option<f64>,
-    /// Elliptical: vertical radius in mm (default oh/3)
+    /// Elliptical: vertical radius in mm (the shape itself always fills the outer size)
     #[serde(default)]
     pub ellipse_ry: Option<f64>,
     /// Polygon: custom polygon points [[x,y], ...] in mm (for Polygon shape)

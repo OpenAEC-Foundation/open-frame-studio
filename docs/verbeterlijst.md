@@ -192,7 +192,14 @@ Sierkozijnen:
 - [ ] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) ook in 3D en IFC
       uitdiepen; nu staat het daar als lijn en in de freesbanen.
 - [ ] De kitvoeg in 3D tekenen (nu in de 2D-tekening en de stuklijst).
-- [ ] Een ellips als productiecontour (de rand bestaat niet uit cirkelbogen).
+- [x] Een ellips als echt houtwerk: vier gelaste delen, glas en productiecontour. De rand wordt benaderd
+      met 96 korte stukken.
+- [x] De gekozen scharnierkant telt overal mee: naast een getekende stijl, in 3D, beslag en DXF. Zonder keuze
+      is het links; het tekenvlak toonde dan rechts.
+- [x] Een vouwdeur heeft losse bladen (naar de breedte, of een gekozen aantal van 2 tot 8) in tekening, 3D,
+      glaslijst en zaaglijst.
+- [ ] Beslag en looprail van een vouwdeur, en de vergaarnaad tussen de bladen. Uit IFCX komt hij terug als
+      gewone deur: het gedeelde schema kent alleen enkel en dubbel.
 
 Calculatie en uitvoer:
 

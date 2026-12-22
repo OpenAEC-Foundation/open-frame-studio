@@ -1659,6 +1659,8 @@
   "shapeManager.deletePointBtn": "🗑 Punto",
   "filling.outsideFrame": "Fuera del marco (escalonado)",
   "filling.hardware": "Herrajes",
+  "filling.leaves": "Número de hojas",
+  "filling.leavesByWidth": "Según el ancho",
   "filling.hingeSide": "Lado de bisagras",
   "filling.inwardOpening": "Apertura interior",
   "filling.outwardOpening": "Apertura exterior",

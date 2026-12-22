@@ -81,6 +81,15 @@
         </select>
       </div>
     {/if}
+    {#if v.type === "deur" && v.doorKind === "vouw"}
+      <div class="field">
+        <label for="vv-leaves">{$_("filling.leaves")}</label>
+        <select id="vv-leaves" value={v.leaves ?? ""} onchange={(e) => patch({ leaves: e.target.value ? +e.target.value : null })}>
+          <option value="">{$_("filling.leavesByWidth")}</option>
+          {#each [2, 3, 4, 5, 6, 7, 8] as n}<option value={n}>{n}</option>{/each}
+        </select>
+      </div>
+    {/if}
     {#if isOperable(v.type)}
       <div class="field">
         <label for="vv-hinge">{$_("filling.hingeSide")}</label>

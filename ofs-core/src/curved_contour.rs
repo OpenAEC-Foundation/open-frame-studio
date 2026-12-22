@@ -471,7 +471,7 @@ impl FrameCurve {
                     slopes,
                 })
             }
-            ShapeType::Polygon | ShapeType::Trapezoid | ShapeType::Triangle => {
+            ShapeType::Polygon | ShapeType::Trapezoid | ShapeType::Triangle | ShapeType::Elliptical => {
                 let points = clockwise(&Self::free_outline(frame)?);
                 (!points.is_empty()).then_some(Self::Polygon { points })
             }
@@ -480,10 +480,16 @@ impl FrameCurve {
     }
 
     /// The outer face of a frame made of straight sides that is no rectangle.
+    /// An ellipse, whose offset is no ellipse, is sampled like a drawn curve.
     pub(crate) fn free_outline(frame: &Frame) -> Option<Vec<Point>> {
         let (w, h, shape) = (frame.outer_width, frame.outer_height, &frame.shape);
         match shape.shape_type {
             ShapeType::Polygon => shape.polygon_points.clone(),
+            // it always fills the outer size of the frame
+            ShapeType::Elliptical => Some((0..96).map(|i| {
+                let (sin, cos) = (i as f64 * TAU / 96.0).sin_cos();
+                [w / 2.0 * (1.0 + cos), h / 2.0 * (1.0 + sin)]
+            }).collect()),
             ShapeType::Triangle => Some(vec![[0.0, h], [w, h], [w / 2.0 + shape.apex_offset.unwrap_or(0.0), 0.0]]),
             ShapeType::Trapezoid => {
                 // how far each jamb leans inward over the height of the frame

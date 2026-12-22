@@ -6,7 +6,7 @@
   import { get } from "svelte/store";
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds, roedenOf } from "../../lib/layout.js";
   import { ralToHex } from "../../lib/ral-colors.js";
-  import { cellFits, insetOpening, moveFit } from "../../lib/glazingFit.js";
+  import { cellFits, hingeSide, insetOpening, moveFit } from "../../lib/glazingFit.js";
   import { battenElevationPaths, circleDiameter, contourCenter, contourPath, openingPath, sawAllowancePath, segmentPath } from "../../lib/contour2d.js";
   import { timberMemberType, memberLabel, dividerPieceLabel } from "../../lib/labels.js";
   import { jointPaths } from "../../lib/dividerJoinery.js";
@@ -95,7 +95,7 @@
     if (target.x === base.x && target.y === base.y && target.width === base.width && target.height === base.height) return fits;
     return fits.map((fit, i) => {
       if (fits.length === 1) return moveFit(fit, base, target);
-      const half = (r) => ({ ...r, x: r.x + i * r.width / 2, width: r.width / 2 });
+      const half = (r) => ({ ...r, x: r.x + i * r.width / fits.length, width: r.width / fits.length });
       return moveFit(fit, half(base), half(target));
     });
   }
@@ -215,7 +215,7 @@
     swapSourceId = swapSourceId === selectedLeafId ? null : selectedLeafId;
   }
 
-  // ── Round/elliptical frame: donut geometry + inner clip ─────────────────────
+  // ── Round frame without its contour (older core): donut geometry + inner clip ─────────────────────
   // The donut is drawn UNDER the cell layer and the cells are clipped to the
   // inner opening, so the decoration never paints over vak content and never
   // steals pointer events.
@@ -230,15 +230,7 @@
       const rOuter = Math.min(f.outerWidth, f.outerHeight) / 2;
       const rInner = rOuter - f.frameWidth;
       if (rInner <= 0) return null;
-      return { kind: "circle", cx: f.outerWidth / 2, cy: f.outerHeight / 2, rOuter, rInner };
-    }
-    if (f.shape.shapeType === "elliptical") {
-      const rx = f.shape.ellipseRx || f.outerWidth / 2;
-      const ry = f.shape.ellipseRy || f.outerHeight / 3;
-      return {
-        kind: "ellipse", cx: f.outerWidth / 2, cy: f.outerHeight / 2,
-        rx, ry, irx: rx - f.frameWidth, iry: ry - f.frameWidth,
-      };
+      return { cx: f.outerWidth / 2, cy: f.outerHeight / 2, rOuter, rInner };
     }
     return null;
   });
@@ -645,7 +637,7 @@
     const cell = kozijn.cells[cellIndex];
     if (!cell || !cell.panelType) return [];
     const type = cell.panelType;
-    const dir = kozijn.studio?.cells?.[cellIndex]?.hinge||cell.openingDirection||"right";
+    const dir = hingeSide(kozijn, cellIndex);
     const { x, y, width: w, height: h } = rect;
     const cx = x + w / 2;
     const cy = y + h / 2;
@@ -687,7 +679,7 @@
     const cell = kozijn.cells[cellIndex];
     if (!cell || ["pvc","aluminum"].includes(kozijn.frame?.material)) return { hinges: [], handle: null };
     const type = cell.panelType;
-    const dir = kozijn.studio?.cells?.[cellIndex]?.hinge||cell.openingDirection||"right";
+    const dir = hingeSide(kozijn, cellIndex);
     if (!["turn", "turn_tilt", "tilt", "door"].includes(type)) return { hinges: [], handle: null };
 
     const { x, y, width: w, height: h } = rect;
@@ -801,7 +793,7 @@
       <clipPath id={clipId}><path d={contourPath(geometry.curvedFrame.outer)} /></clipPath>
       <clipPath id={clipId + "-day"}><path d={contourPath(geometry.curvedFrame.day)} /></clipPath>
       {#if geometry.curvedDividerTimber && dividerClipId}
-        {@const leaves = geometry.cellRects.flatMap(cr => [cr.fit, cr.secondFit]).filter(f => f?.contours?.sashOuter && !f.contours.sashOpensOutward)}
+        {@const leaves = geometry.cellRects.flatMap(cr => [cr.fit, cr.secondFit, ...(cr.moreFits ?? [])]).filter(f => f?.contours?.sashOuter && !f.contours.sashOpensOutward)}
         <clipPath id={dividerClipId}><path clip-rule="evenodd"
           d={[contourPath(geometry.curvedFrame.day), ...leaves.map(f => contourPath(f.contours.sashOuter))].join(" ")} /></clipPath>
       {/if}
@@ -809,7 +801,7 @@
         <clipPath id={clipId + "-cell-" + cr.cellIndex}><path d={contourPath(cr.openingContour)} /></clipPath>
         {#if cr.fit?.contours?.sashOuter}
           <clipPath id={clipId + "-glass-" + cr.cellIndex}>
-            {#each [cr.fit, cr.secondFit].filter(Boolean) as fit}
+            {#each [cr.fit, cr.secondFit, ...(cr.moreFits ?? [])].filter(Boolean) as fit}
               <path d={contourPath(fit.beadHeight >= fit.contours.rebateHeight ? fit.contours.beadInner : fit.contours.day)} />
             {/each}
           </clipPath>
@@ -887,29 +879,16 @@
     {/each}
   {/if}
 
-  <!-- Round/elliptical frame: donut drawn UNDER the cell layer (decoration only,
+  <!-- Round frame: donut drawn UNDER the cell layer (decoration only,
        no pointer events); the cell layer below is clipped to the inner opening -->
   {#if roundClip}
     <clipPath id={clipId}>
-      {#if roundClip.kind === "circle"}
-        <circle cx={roundClip.cx} cy={roundClip.cy} r={Math.max(0, roundClip.rInner)} />
-      {:else}
-        <ellipse cx={roundClip.cx} cy={roundClip.cy} rx={Math.max(0, roundClip.irx)} ry={Math.max(0, roundClip.iry)} />
-      {/if}
+      <circle cx={roundClip.cx} cy={roundClip.cy} r={Math.max(0, roundClip.rInner)} />
     </clipPath>
-    {#if roundClip.kind === "circle"}
-      <circle cx={roundClip.cx} cy={roundClip.cy} r={roundClip.rOuter}
-        fill={frameColor} stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
-      <circle cx={roundClip.cx} cy={roundClip.cy} r={roundClip.rInner}
-        fill="var(--editor-glass)" stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
-    {:else}
-      <ellipse cx={roundClip.cx} cy={roundClip.cy} rx={roundClip.rx} ry={roundClip.ry}
-        fill={frameColor} stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
-      {#if roundClip.irx > 0 && roundClip.iry > 0}
-        <ellipse cx={roundClip.cx} cy={roundClip.cy} rx={roundClip.irx} ry={roundClip.iry}
-          fill="var(--editor-glass)" stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
-      {/if}
-    {/if}
+    <circle cx={roundClip.cx} cy={roundClip.cy} r={roundClip.rOuter}
+      fill={frameColor} stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
+    <circle cx={roundClip.cx} cy={roundClip.cy} r={roundClip.rInner}
+      fill="var(--editor-glass)" stroke="var(--editor-frame)" stroke-width="1" pointer-events="none" />
   {/if}
 
   {#if geometry.curvedDividerTimber}

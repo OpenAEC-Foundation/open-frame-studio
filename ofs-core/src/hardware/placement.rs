@@ -109,7 +109,8 @@ struct Opening {
 }
 
 impl Opening {
-    fn resolve(cell: Option<&Cell>, v: Option<&Vakvulling>) -> Option<Self> {
+    /// `hinge`: the side chosen on the drawing, for a cell of the grid.
+    fn resolve(cell: Option<&Cell>, v: Option<&Vakvulling>, hinge: Option<&str>) -> Option<Self> {
         // A layout leaf owns its handing, including its default. An aligned
         // grid cell may still store the opening direction of its old vulling.
         let dir = cell
@@ -171,7 +172,7 @@ impl Opening {
                 )
             }
             Some(_) => return None,
-            None => (cell?.panel_type, None, None, false),
+            None => (cell?.panel_type, hinge.filter(|s| matches!(*s, "left" | "right")), None, false),
         };
         panel.is_operable().then_some(Self {
             panel,
@@ -192,8 +193,8 @@ impl Opening {
 /// The sides a leaf of this cell hangs on (`true`: the right one): one for a
 /// single leaf, both for a pair and for a leaf that slides. `None` for a cell
 /// that is fixed or hangs from its head or its sill.
-pub(crate) fn hangs_on(cell: Option<&Cell>, v: Option<&Vakvulling>) -> Option<[Option<bool>; 2]> {
-    let o = Opening::resolve(cell, v)?;
+pub(crate) fn hangs_on(cell: Option<&Cell>, v: Option<&Vakvulling>, hinge: Option<&str>) -> Option<[Option<bool>; 2]> {
+    let o = Opening::resolve(cell, v, hinge)?;
     match o.panel {
         PanelType::Turn | PanelType::TurnTilt | PanelType::Door if !o.pair => Some([Some(o.right), None]),
         PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::Sliding | PanelType::LiftSlide => Some([Some(false), Some(true)]),
@@ -714,11 +715,12 @@ pub(crate) fn hardware_leaves(
     frame: &Frame,
     cell: Option<&Cell>,
     cr: &CellRect,
+    hinge: Option<&str>,
 ) -> Vec<HardwareLeaf> {
     if !frame.material.is_profile_system() {
         return vec![];
     }
-    let Some(o) = Opening::resolve(cell, cr.vulling.as_ref()) else {
+    let Some(o) = Opening::resolve(cell, cr.vulling.as_ref(), hinge) else {
         return vec![];
     };
     let manual = cell
@@ -741,11 +743,9 @@ pub(crate) fn hardware_leaves(
     let security = cell
         .and_then(|c| c.hardware_set.as_ref())
         .map_or(SecurityClass::None, |s| s.security_class);
-    [&cr.fit, &cr.second_fit]
-        .into_iter()
+    cr.fits()
         .enumerate()
-        .filter_map(|(index, f)| {
-            let fit = f.as_ref()?;
+        .filter_map(|(index, fit)| {
             let rect = fit.sash_outer.as_ref()?;
             let contours = fit.contours.as_ref();
             let leaf = contours.and_then(|c| c.sash_leaf).or_else(|| {

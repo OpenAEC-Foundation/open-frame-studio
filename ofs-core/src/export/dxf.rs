@@ -131,7 +131,7 @@ pub fn generate_dxf(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
             }
 
             // Opening symbols
-            draw_opening_symbol(&mut dxf, cell, x1, y1, x2, y2);
+            draw_opening_symbol(&mut dxf, cell, kozijn.studio["cells"][cell_idx.to_string()]["hinge"].as_str(), x1, y1, x2, y2);
 
             // Cell label
             let label = panel_label(pt);
@@ -313,19 +313,19 @@ fn draw_dim_linear(
 fn draw_opening_symbol(
     dxf: &mut String,
     cell: &crate::kozijn::Cell,
+    hinge: Option<&str>,
     x1: f64,
     y1: f64,
     x2: f64,
     y2: f64,
 ) {
     let pt = cell.panel_type;
-    let dir = cell.opening_direction;
+    // the side chosen on the drawing, else the stored direction, else left
+    let is_left = hinge.map_or(cell.opening_direction != Some(OpeningDirection::Right), |side| side != "right");
 
     match pt {
         PanelType::TurnTilt | PanelType::Turn => {
             let mid_y = (y1 + y2) / 2.0;
-            let is_left = dir.is_none()
-                || matches!(dir, Some(OpeningDirection::Left));
             if is_left {
                 draw_line(dxf, x1, y1, x2, mid_y, "SYMBOLS");
                 draw_line(dxf, x1, y2, x2, mid_y, "SYMBOLS");
@@ -340,11 +340,6 @@ fn draw_opening_symbol(
             draw_line(dxf, x2, y2, mid_x, y1, "SYMBOLS");
         }
         PanelType::Door => {
-            let is_left = dir.is_none()
-                || matches!(
-                    dir,
-                    Some(OpeningDirection::Left) | Some(OpeningDirection::Inward)
-                );
             if is_left {
                 draw_line(dxf, x1, y1, x2, y2, "SYMBOLS");
             } else {

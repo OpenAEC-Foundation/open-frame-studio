@@ -199,7 +199,7 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
     let by_piece = by_piece && !g.curved_timber.is_empty();
     let vakken: std::collections::HashMap<usize, crate::kozijn::Cell> = k.vakken().into_iter().collect();
     let f = &k.frame;
-    let (w, h, d, t) = (f.outer_width, f.outer_height, f.frame_depth, f.frame_width);
+    let d = f.frame_depth;
     let mut result = vec![];
     let (current_cell, current_cut) = (std::cell::Cell::new(None), std::cell::Cell::new(None));
     let mut add = |role, path: Path, hole: Path, depth: f64, offset: f64| {
@@ -218,21 +218,6 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
     let day = if f.shape.shape_type != ShapeType::Rectangular {
         let (outer, inner) = if let Some(c) = &g.curved_frame {
             (polygon_of(&c.outer), polygon_of(&c.day))
-        } else if matches!(f.shape.shape_type, ShapeType::Elliptical | ShapeType::Round) {
-            let rx = f.shape.ellipse_rx.unwrap_or(w / 2.);
-            let ry = f.shape.ellipse_ry.unwrap_or(h / 3.);
-            if rx <= t || ry <= t {
-                return Err("Ellips kleiner dan profiel".into());
-            }
-            let ellipse = |s: f64| -> Path {
-                (0..256)
-                    .map(|i| {
-                        let (sn, cs) = (i as f64 * std::f64::consts::TAU / 256.).sin_cos();
-                        [w / 2. + (rx - s) * cs, h / 2. + (ry - s) * sn]
-                    })
-                    .collect()
-            };
-            (ellipse(0.), ellipse(t))
         } else {
             (g.trapezoid_outer.clone(), g.trapezoid_inner.clone())
         };
@@ -329,7 +314,11 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
             let inner = if let Some(ct) = c.fit.as_ref().and_then(|fit| fit.contours.as_ref()) {
                 polygon_of(&ct.day)
             } else if !day.is_empty() {
-                return Err("Beweegbaar vak zonder passende vleugelcontour".into());
+                return Err(if c.bent_hinge {
+                    format!("Vak {} scharniert aan een gebogen stijl; kies de andere scharnierkant", c.cell_index + 1)
+                } else {
+                    format!("Vak {}: er past geen vleugel in deze contour", c.cell_index + 1)
+                });
             } else {
                 rect(&opening)
             };
