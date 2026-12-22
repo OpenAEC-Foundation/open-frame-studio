@@ -496,12 +496,15 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
     // An opening with a window or door in it is that window or door.
     let mut filled = HashSet::new();
     let mut hosts = HashMap::new();
+    // the opening each window or door stands in
+    let mut holes = HashMap::<usize, usize>::new();
     // the way to the outside, in the directions of the model
     let mut outward = HashMap::<usize, [f64; 2]>::new();
     for (i, e) in elements.iter().enumerate() {
         if is_frame(&e.class) {
             if let Some(o) = e.host.filter(|o| elements[*o].class == "IfcOpeningElement") {
                 filled.insert(o);
+                holes.insert(i, o);
                 if let Some(wall) = elements[o].host {
                     hosts.insert(i, wall);
                 }
@@ -514,7 +517,9 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             }
             for fill in link["fills"].as_array().into_iter().flatten().filter_map(Value::as_str) {
                 filled.insert(i);
-                if let (Some(&fill), Some(host)) = (by_path.get(fill), host) {
+                let Some(&fill) = by_path.get(fill) else { continue };
+                holes.insert(fill, i);
+                if let Some(host) = host {
                     hosts.insert(fill, host);
                 }
             }
@@ -535,10 +540,12 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             continue;
         }
         let host = hosts.get(&i).copied().or(e.host).map(|h| &elements[h]).filter(|h| !matches!(h.class.as_str(), "IfcBuildingStorey" | "IfcBuilding" | "IfcSite" | "IfcProject"));
-        let studio = along_wall(model, e, host);
+        let studio = along_wall(model, e, host, holes.get(&i).map(|h| &elements[*h]));
         // whether the outside is known; Open BIM Studio always draws from there
         let mut known = studio.is_some();
-        let Some((at, note)) = stated(model, e).or(studio).or_else(|| measured(model, e, host, opening)) else {
+        // what it says itself is only the clear size
+        let bare = e.points.is_empty() && model.attr(&e.path, &format!("{STUDIO}openingtype")).is_some();
+        let Some((at, note)) = stated(model, e).or(studio).or_else(|| (!bare).then(|| measured(model, e, host, opening))?) else {
             *(if opening { &mut unsized_openings } else { &mut unsized_frames }) += 1;
             continue;
         };
@@ -957,24 +964,36 @@ fn stated(model: &Model, e: &Element) -> Option<(Box3, String)> {
     Some((Box3 { angle, lo: [u, v - depth, z], hi: [u + width, v, z + height] }, String::new()))
 }
 
-/// Open BIM Studio: the middle of the opening lies `offset` along the centreline
-/// of the wall, the outside on the right. The hole is the clear size plus the
-/// frame on both sides and at the head.
-fn along_wall(model: &Model, e: &Element, host: Option<&Element>) -> Option<(Box3, String)> {
+/// Open BIM Studio: the hole is the clear size plus the frame on both sides and
+/// at the head. Newer files write the opening it fills, a box along the axes of
+/// its placement; before that only its middle, `offset` along the centreline of
+/// the wall. The outside is on the right of that line, and the sill counts from
+/// the storey, wherever the foot of the wall is.
+fn along_wall(model: &Model, e: &Element, host: Option<&Element>, hole: Option<&Element>) -> Option<(Box3, String)> {
     let number = |v: &Value| v.as_f64().filter(|n| n.is_finite());
     let kind = model.attr(&e.path, &format!("{STUDIO}openingtype"))?;
     let offset = number(&model.attr(&e.path, &format!("{STUDIO}opening"))?["offset"])?;
     let host = host?;
-    let wall = model.attr(&host.path, &format!("{STUDIO}wall"))?;
+    let wall = model.attr(&host.path, &format!("{STUDIO}wall")).unwrap_or(&Value::Null);
+    let zero = |key: &str| number(&wall[key]).unwrap_or(0.).abs() < 1e-9;
+    // a leaning wall has no upright opening
+    if !zero("lean") || !zero("rise") {
+        return None;
+    }
+    let size = |key: &str| model.attr(&hole?.path, &format!("bsi::ifc::prop::{key}")).and_then(number).filter(|v| *v > 0.);
+    if let (Some(hole), Some(width), Some(height), Some(depth)) = (hole, size("Width"), size("Height"), size("Depth")) {
+        let [along, _, up, origin] = hole.matrix;
+        let angle = along[1].atan2(along[0]);
+        let lo = Box3::of(&[[origin[0], origin[1], origin[2]]], angle)?.lo;
+        return (up[2] > 0.9999).then_some((Box3 { angle, lo, hi: [lo[0] + width, lo[1] + depth, lo[2] + height] }, String::new()));
+    }
     let point = |key: &str| Some([number(&wall[key][0])?, number(&wall[key][1])?]);
     let ([x0, y0], [x1, y1]) = (point("start")?, point("finish")?);
-    let zero = |key: &str| number(&wall[key]).unwrap_or(0.).abs() < 1e-9;
-    // a bent or leaning wall has no flat opening
-    if !zero("bulge") || !zero("lean") || !zero("rise") || (x1 - x0).hypot(y1 - y0) < 1e-6 {
+    if !zero("bulge") || (x1 - x0).hypot(y1 - y0) < 1e-6 {
         return None;
     }
     let storey = model.order.iter().filter_map(|p| model.attr(p, &format!("{STUDIO}level"))).find(|l| l["id"] == wall["level"])?;
-    let base = number(&storey["elevation"])? + number(&wall["baseOffset"]).unwrap_or(0.) + number(&kind["sill"])?;
+    let base = number(&storey["elevation"])? + number(&kind["sill"])?;
     let frame = number(&kind["frame"])?;
     let (width, height) = (number(&kind["width"])? + 2. * frame, number(&kind["height"])? + frame);
     let half = model.layers(&host.path).iter().map(|l| l.1).sum::<f64>() / 2000.;
@@ -1368,12 +1387,69 @@ mod tests {
         let [window] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
         let p = window.placement.as_ref().unwrap();
         // the wall runs along +Y, so its outside is at +X
-        assert_eq!((p.x, p.y, p.z, p.orientation), (170., 1450., 3900., 90.));
+        assert_eq!((p.x, p.y, p.z, p.orientation), (170., 1450., 3800., 90.));
         assert_eq!((window.width, window.height, window.type_name.as_str(), window.level.as_str()), (Some(1100.), Some(1250.), "Raam A", "Verdieping"));
         assert_eq!(window.layers.iter().map(|l| l.1).collect::<Vec<_>>(), [100., 140., 100.]);
         // a bent wall is left out, and that is said
         let bent = read(&[&studio(0.4)]).unwrap();
         assert!(bent.candidates.is_empty() && bent.notes[0].contains("overgeslagen"));
+    }
+
+    /// Part of a file Open BIM Studio really wrote (its pull request 183): a bent wall with a window
+    /// and a door, a wall the other way round with a window, and an inner wall with a door.
+    #[test]
+    fn a_file_of_open_bim_studio_gives_every_opening_its_place() {
+        let doc: Value = serde_json::from_str(include_str!("testdata/open-bim-studio.ifcx")).unwrap();
+        type Place = (f64, f64, f64, f64, f64, f64, Option<f64>);
+        type Leaf = (String, Option<&'static str>);
+        let get = |doc: &Value| -> Vec<(Place, Leaf)> {
+            let found = read(&[&doc.to_string()]).unwrap();
+            assert!(found.notes.is_empty(), "{:?}", found.notes);
+            found.candidates.iter().map(|c| {
+                let (p, fit) = (c.placement.as_ref().unwrap(), &found.fits[&c.guid]);
+                ((p.x, p.y, p.z, p.orientation, fit.width, fit.height, fit.depth), (c.operation.clone(), fit.swing))
+            }).collect()
+        };
+        // the hole in the wall, not the clear size, from the outside
+        let window = |x, y, angle| (x, y, 900., angle, 1300., 1550., Some(360.));
+        let door = |x, y, angle| (x, y, 0., angle, 1000., 2150., Some(360.));
+        let places = [window(-234.57, -2136., 351.3437), door(3435.39, -2431.75, 3.1111), window(6150., 5680., 180.), door(3180., 0., 90.)];
+        let found = get(&doc);
+        assert_eq!(found.iter().map(|f| f.0).collect::<Vec<_>>(), places);
+        assert_eq!(found[0].1, (String::new(), None));
+
+        // each hand and swing, as Studio writes them: a door that opens outwards has its axes turned
+        for (given, outwards, seen) in [("RIGHT", false, "RIGHT"), ("LEFT", false, "LEFT"), ("RIGHT", true, "LEFT"), ("LEFT", true, "RIGHT")] {
+            let mut doc = doc.clone();
+            for a in doc["data"].as_array_mut().unwrap().iter_mut().map(|n| &mut n["attributes"]) {
+                // the foot of a wall does not move what stands in it
+                if a.get("openaec::open-bim-studio::wall").is_some() {
+                    a["openaec::open-bim-studio::wall"]["baseOffset"] = json!(0.25);
+                }
+                if a["bsi::ifc::class"]["code"] != "IfcDoor" {
+                    continue;
+                }
+                a["bsi::ifc::prop::OperationType"] = json!(format!("SINGLE_SWING_{given}"));
+                if outwards {
+                    let m = &mut a["usd::xformop"]["transform"];
+                    for i in 0..3 {
+                        let [along, through, at] = [0, 1, 3].map(|r| m[r][i].as_f64().unwrap());
+                        (m[0][i], m[1][i], m[3][i]) = (json!(-along), json!(-through), json!(at + along));
+                    }
+                }
+            }
+            let found = get(&doc);
+            assert_eq!(found.iter().map(|f| f.0).collect::<Vec<_>>(), places);
+            for i in [1, 3] {
+                assert_eq!(found[i].1, (format!("SINGLE_SWING_{seen}"), Some(if outwards { "outward" } else { "inward" })));
+            }
+        }
+
+        // a leaning wall is left out, and that is said
+        let mut leaning = doc.clone();
+        leaning["data"].as_array_mut().unwrap().iter_mut().filter_map(|n| n["attributes"].get_mut("openaec::open-bim-studio::wall")).for_each(|w| w["lean"] = json!(0.3));
+        let found = read(&[&leaning.to_string()]).unwrap();
+        assert!(found.candidates.is_empty() && found.notes[0].contains("overgeslagen"), "{:?}", found.notes);
     }
 
     #[test]
