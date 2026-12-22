@@ -15,7 +15,7 @@ function local(part,p) {
   }
   return b;
 }
-function panel(name,op){
+export function panel(name,op){
  const s=(op+' '+name).toLowerCase();
  const type=/sliding|schuif/.test(s)?'sliding':/deur|door|swing/.test(s)?'door':
  /draai.?kiep|tilt.?turn/.test(s)?'turn_tilt':/sidehung|side_hung|draai/.test(s)?'turn':
@@ -40,14 +40,16 @@ function axis(parts,p){
  if(!strongest)return p.orientation;
  return strongest[0]+180*Math.round((p.orientation-strongest[0])/180);
 }
-function branches(items,depth=0){
+// Items may bring their own code; pad is what was taken off their boxes.
+export function branches(items,depth=0,pad=0){
  if(!items.length||depth>32)return null;
  if(items.length===1){
-  const n=items[0],code=panel(n.name,n.op),[kind,hinge]=code.split(':');
-  const v=kind==='door'?{type:'deur',doorKind:'enkel'}:kind==='fixed'?{type:'glas'}:kind==='panel'?{type:'paneel'}:
-    {type:'raam',openType:({turn_tilt:'draaikiep',turn:'draai',tilt:'valraam',sliding:'schuif'})[kind]};
+  const n=items[0],code=n.code??panel(n.name,n.op),[kind,hinge]=code.split(':');
+  const v=kind==='door'?{type:'deur',doorKind:'enkel'}:kind==='double'?{type:'deur',doorKind:'dubbel'}:kind==='ventilation'?{type:'rooster'}:kind==='outside'?{type:'buiten'}:kind==='fixed'?{type:'glas'}:kind==='panel'?{type:'paneel'}:
+    {type:'raam',openType:({turn_tilt:'draaikiep',turn:'draai',tilt:'valraam',sliding:'schuif',top_hung:'uitzet',bottom_hung:'tuimel',lift_slide:'hefschuif',pivot:'taats'})[kind]};
   if(hinge)v.hingeSide=hinge==='left'?'links':'rechts';
   if(code.endsWith('outward'))v.opensOutward=true;
+  if(code.endsWith(':inward'))v.opensOutward=false;
   return {id:'ifc-'+n.id,kind:'leaf',vulling:v};
  }
  for(const axis of [2,0]){
@@ -59,7 +61,7 @@ function branches(items,depth=0){
   }
   if(groups.length<2)continue;
   if(axis===2)groups.reverse();
-  const children=groups.map(g=>({size:Math.max(1,mm(g.end-g.start)),node:branches(g.list,depth+1)}));
+  const children=groups.map(g=>({size:Math.max(1,mm(g.end-g.start+pad)),node:branches(g.list,depth+1,pad)}));
   if(children.every(v=>v.node))return {kind:'split',direction:axis===2?'column':'row',id:'s-'+depth+'-'+items[0].id,children};
  }
  return null;
@@ -149,12 +151,12 @@ export function selectionRows(rows,valid,parts=[]){
  return roots.filter(c=>!owners.has(c.expressId)||owners.get(c.expressId)===c).map(c=>{
   const members=c.children.map(id=>byId.get(id)).filter(Boolean);
   const tags=[...new Set(c.children.map(id=>byId.get(id)?.tag||fills.get(id)).filter(Boolean))];
-  const codes=c.m?.panels||[];
+  const codes=c.m?.codes||c.m?.panels||[];
   const door=c.kind==="Deur"||codes.some(v=>v.startsWith("door:"))||members.some(v=>v.kind==="Deur");
-  const sash=codes.some(v=>/^(turn|turn_tilt|tilt|sliding):/.test(v));
+  const sash=codes.some(v=>/^(turn|turn_tilt|tilt|sliding|top_hung|bottom_hung|lift_slide|pivot):/.test(v));
   const movements=codes.flatMap(code=>{
    const [kind,side,motion]=code.split(":");
-   const type=({door:"Deur",tilt:"Kantelraam",turn_tilt:"Draaikiepraam",turn:"Draairaam"})[kind];
+   const type=({door:"Deur",tilt:"Kantelraam",turn_tilt:"Draaikiepraam",turn:"Draairaam",top_hung:"Uitzetraam",bottom_hung:"Tuimelraam",pivot:"Taatsraam",lift_slide:"Hefschuifdeel",double:"Dubbele deur"})[kind];
    if(!type)return [];
    return [[type,side==="left"?"links":side==="right"?"rechts":"",
     motion==="outward"?"naar buiten":motion==="inward"?"naar binnen":""].filter(Boolean).join(" ")];

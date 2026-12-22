@@ -164,6 +164,11 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
                 "tilt" => PanelType::Tilt,
                 "sliding" => PanelType::Sliding,
                 "panel" => PanelType::Panel,
+                "ventilation" => PanelType::Ventilation,
+                "top_hung" => PanelType::TopHung,
+                "bottom_hung" => PanelType::BottomHung,
+                "lift_slide" => PanelType::LiftSlide,
+                "pivot" => PanelType::Pivot,
                 _ => PanelType::FixedGlass,
             };
             let direction = if code.ends_with(":outward") {

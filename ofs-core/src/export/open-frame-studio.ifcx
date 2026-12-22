@@ -44,6 +44,20 @@
               },
               "optional": true
             },
+            "hingeSide": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "left",
+                  "right"
+                ]
+              },
+              "optional": true
+            },
+            "isDouble": {
+              "dataType": "Boolean",
+              "optional": true
+            },
             "isEscape": {
               "dataType": "Boolean",
               "optional": true

@@ -20,8 +20,13 @@ klaar is en zet erbij in welke versie.
   - Een sparing zonder maat of vorm in het bestand kan niet worden overgenomen. In de proefexport van een
     school uit IFCX Explorer zijn dat er 296 van de 296 lege sparingen.
   - Een sparing zegt zelf niet wat buiten is; controleer de draairichting.
-  - Nog niet: vakken en draairichting overnemen, gebogen of scheve wanden van Open BIM Studio, een OFS-kozijn
-    met al zijn eigenschappen teruglezen, en de webversie.
+  - **Vakken en draairichting.** Uit een OFS-bestand komen vakken, soort, draairichting, scharnierzijde en
+    borstwering terug zoals ze waren (rechthoekige kozijnen binnen 0,5 mm). Uit andere bestanden herkent OFS
+    ruiten, vleugels en deurbladen aan hun vorm, ook als kozijn en blad één vorm zijn. Een blad draait naar de
+    kant waar het tegenaan ligt; dat staat erbij als afgeleid. De scharnierzijde komt alleen uit het bestand of de naam.
+  - OFS schrijft nu ook scharnierzijde (`hingeSide`) en dubbele deur (`isDouble`) per vak.
+  - Nog niet: niet-rechthoekige kozijnvormen (komen rechthoekig binnen, met melding), gebogen of scheve wanden van
+    Open BIM Studio, kleuren, glas en beslag uit een OFS-bestand, en de webversie.
 
 ## In de release na 2026.52.0
 

@@ -44,14 +44,14 @@
  const asRows=(candidates,measures,parts)=>selectionRows(candidates.map(c=>({...c,width:measures[c.guid].width,height:measures[c.guid].height,m:measures[c.guid]})),valid,parts);
  async function loadIfcx(){
   const found=await importIfcxFiles();if(!found||request.signal.aborted||epoch!==projectSaveToken().epoch)return;
-  const {candidates,fits,filePaths,notes,schemaVersion}=found,parts=sceneParts(found.parts),measures=frameMeasures(fits,{gap,reveal});
+  const {candidates,fits,filePaths,notes,schemaVersion}=found,parts=sceneParts(found.parts),measures=frameMeasures(candidates,fits,{gap,reveal});
   ifcScene.set({projectId:$project.id,parts,measures,rows:asRows(candidates,measures,parts),ifcx:{candidates,fits,filePaths,notes,schemaVersion}});
   ids=[];query="";
   if(!candidates.length)error="Geen sparingen, ramen of deuren met een maat gevonden.";
  }
  function remeasure(){
   gap=Math.min(100,Math.max(0,Number(gap)||0));reveal=Math.min(500,Math.max(0,Number(reveal)||0));
-  const {candidates,fits}=source.ifcx,measures=frameMeasures(fits,{gap,reveal});
+  const {candidates,fits}=source.ifcx,measures=frameMeasures(candidates,fits,{gap,reveal});
   const rows=asRows(candidates,measures,source.parts);
   ids=ids.filter(id=>rows.some(c=>c.guid===id&&valid(c)));
   ifcScene.set({...source,measures,rows});

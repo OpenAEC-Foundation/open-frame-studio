@@ -1,5 +1,10 @@
 //! What the IFCX reader finds: cargo run -p ofs-core --example ifcx_openings -- <files>
 fn main() -> Result<(), String> {
+    if std::env::args().nth(1).as_deref() == Some("--json") {
+        let found = ofs_core::import::ifcx::read_files(&std::env::args().skip(2).collect::<Vec<_>>())?;
+        println!("{}", serde_json::json!({ "candidates": found.candidates, "fits": found.fits }));
+        return Ok(());
+    }
     let found = ofs_core::import::ifcx::read_files(&std::env::args().skip(1).collect::<Vec<_>>())?;
     println!("schema {:?}, {} kandidaten, {} vormen", found.schema_version, found.candidates.len(), found.parts.len());
     for c in &found.candidates {

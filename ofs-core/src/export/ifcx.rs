@@ -260,6 +260,15 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         if let Some(direction) = &cell.opening_direction {
             value["openingDirection"] = json!(direction);
         }
+        // As the drawing shows it, seen from the outside.
+        let drawn = r.vulling.as_ref().and_then(|v| v.hinge_side()).map(|side| if side == "links" { "left" } else { "right" });
+        let hinge = drawn.or(k.studio["cells"][r.cell_index.to_string()]["hinge"].as_str());
+        if let Some(side) = hinge.filter(|s| cell.panel_type.is_operable() && matches!(*s, "left" | "right")) {
+            value["hingeSide"] = json!(side);
+        }
+        if matches!(&r.vulling, Some(crate::layout::Vakvulling::Deur { door_kind, .. }) if door_kind == "dubbel") {
+            value["isDouble"] = json!(true);
+        }
         let mut a = Map::new();
         a.insert("openaec::label".into(), json!(label));
         a.insert("openaec::frame::cell".into(), value);
@@ -419,7 +428,8 @@ mod tests {
         p.kozijnen.push(k);
         let mut k = Kozijn::new("Draairaam", "K3", 900., 1200.);
         k.cells[0].panel_type = PanelType::Turn;
-        k.cells[0].opening_direction = Some(OpeningDirection::Left);
+        k.cells[0].opening_direction = Some(OpeningDirection::Outward);
+        k.studio = json!({ "cells": { "0": { "hinge": "left" } } });
         p.kozijnen.push(k);
         p
     }

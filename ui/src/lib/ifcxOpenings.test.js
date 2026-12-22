@@ -9,7 +9,7 @@ test("a frame in a hole leaves room all round and stands behind the outside of t
 
 test("a window or door keeps its own size and place", () => {
   const door = { width: 965, height: 2358, depth: 90, opening: false, note: "" };
-  const m = frameMeasures({ a: door, b: { ...door, depth: null } }, { gap: 10, reveal: 70 });
+  const m = frameMeasures([{ guid: "a", kind: "Deur" }, { guid: "b", kind: "Deur" }], { a: door, b: { ...door, depth: null } }, { gap: 10, reveal: 70 });
   assert.deepEqual([m.a.width, m.a.height, m.a.depth, m.a.offset], [965, 2358, 90, [0, 90, 0]]);
   assert.deepEqual([m.b.depth, m.b.offset], [114, [0, 114, 0]]);
 });
