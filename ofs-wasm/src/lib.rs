@@ -529,6 +529,16 @@ pub fn update_sub_arches(id: &str, on: bool) -> Result<String, String> {
     })?
 }
 
+/// Gives the mullions an S-bend (zweepslag), or makes them straight again (#17).
+#[wasm_bindgen]
+pub fn update_whiplash(id: &str, amplitude_mm: Option<f64>) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_whiplash(amplitude_mm)?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 /// Sets or takes away the glazing bars of a cell (#17).
 #[wasm_bindgen]
 pub fn update_cell_roeden(id: &str, cell_index: usize, roeden_json: &str) -> Result<String, String> {

@@ -59,6 +59,12 @@ Overig:
       onder elk boogje ligt een rondboogvak en erboven een zwikvak. De
       boogjes zijn gebogen delen (TD1.1, TD1.2, ...) met pen-en-gat in de
       stijlen.
+- [x] Zweepslag als vaste vorm: de tussenstijlen van een getoogd kozijn
+      zonder tussendorpel lopen als een S van de onderdorpel naar de boog,
+      met de uitslag als maat. De S is twee cirkelbogen; de stijl houdt
+      overal zijn breedte, de vakken volgen hem, en hij staat met pen-en-gat
+      in de onderdorpel en in de boog. Op de zaaglijst staat de straal en
+      de lengte langs de hartlijn.
 
 ## Open: te bouwen
 
@@ -73,7 +79,9 @@ Sierkozijnen:
 - [ ] Vrije kromme tussenstijl (zweepslag): de gebruiker tekent de hartlijn.
 - [ ] Vorktracering verder: een draaiend deel onder een boogje, één zwikvak
       over de hele breedte (zonder doorlopende stijl), en spitsboogjes.
-- [ ] Zweepslag-tussenstijl als vaste vorm (een stijl met een S-bocht).
+- [ ] Zweepslag verder: samen met een tussendorpel, in een recht kozijn, een
+      draaiend deel naast een S-stijl, de kitvoeg in 3D, en de S als contour
+      naar DXF voor de plank.
 - [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
       roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.

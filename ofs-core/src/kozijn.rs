@@ -635,6 +635,7 @@ impl Kozijn {
                 inner_arch_offset: None,
                 inner_arch_legs: false,
                 sub_arches: false,
+                whiplash: None,
                 columns: vec![GridDivision {
                     size: width - 2.0 * 67.0,
                     divider_profile: None,
@@ -720,6 +721,7 @@ impl Kozijn {
                 inner_arch_offset: None,
                 inner_arch_legs: false,
                 sub_arches: false,
+                whiplash: None,
                 columns: vec![GridDivision {
                     size: width - 2.0 * fw,
                     divider_profile: None,
@@ -1719,6 +1721,45 @@ impl Kozijn {
     /// As [`Kozijn::set_inner_arch`]; with `legs` a hoefijzer: the binnenboog
     /// comes down as two stiles of its own onto the sill, and the light round
     /// it is one U. A hoefijzer asks for one column and two rows.
+    /// Gives the mullions of an arched kozijn an S-bend (zweepslag) that
+    /// swings `amplitude_mm` off the straight line both ways, or makes them
+    /// straight again. Refused where it cannot be made; the kozijn is then
+    /// left as it was.
+    pub fn set_whiplash(&mut self, amplitude_mm: Option<f64>) -> Result<(), String> {
+        let Some(amplitude) = amplitude_mm else {
+            self.grid.whiplash = None;
+            return Ok(());
+        };
+        let least = crate::curved_timber::WHIPLASH_MIN_AMPLITUDE_MM;
+        if !amplitude.is_finite() || amplitude < least {
+            return Err(format!("Zweepslag: de uitslag is ten minste {least} mm"));
+        }
+        if self.frame.shape.shape_type != ShapeType::Arched {
+            return Err("Zweepslag: alleen in een getoogd kozijn".into());
+        }
+        if self.frame.material.is_profile_system() {
+            return Err("Zweepslag: alleen in een houten kozijn".into());
+        }
+        if self.layout.is_some() {
+            return Err("Zweepslag: niet in de vrije indeling".into());
+        }
+        if self.grid.columns.len() < 2 {
+            return Err("Zweepslag: zet eerst een tussenstijl in het kozijn; die krijgt de S-bocht".into());
+        }
+        if self.grid.rows.len() != 1 {
+            return Err("Zweepslag: alleen in een kozijn zonder tussendorpel; de stijl loopt van de onderdorpel tot de boog".into());
+        }
+        if self.grid.inner_arch_offset.is_some() || self.grid.sub_arches {
+            return Err("Zweepslag: niet samen met een binnenboog, hoefijzer of vorktracering".into());
+        }
+        let before = self.grid.whiplash.replace(amplitude);
+        if !crate::geometry::compute_2d_geometry(self).inner_arch.is_some_and(|a| a.whiplash) {
+            self.grid.whiplash = before;
+            return Err("Zweepslag: deze uitslag past niet. Naast elke tussenstijl moet een vak overblijven waar de S uitzwaait; kies een kleinere uitslag".into());
+        }
+        Ok(())
+    }
+
     /// Turns the first transom of an arched kozijn into a row of small round
     /// arches, one over each column (vorktracering), or back into a straight
     /// transom. Refused where the arches cannot be made; the kozijn is then
@@ -1727,6 +1768,9 @@ impl Kozijn {
         if !on {
             self.grid.sub_arches = false;
             return Ok(());
+        }
+        if self.grid.whiplash.is_some() {
+            return Err("Vorktracering: niet samen met een zweepslag; zet die eerst uit".into());
         }
         if self.frame.shape.shape_type != ShapeType::Arched {
             return Err("Vorktracering: alleen in een getoogd kozijn".into());
@@ -2096,6 +2140,10 @@ pub struct Grid {
     /// small round arch over each column; the mullions run on to the head.
     #[serde(default, skip_serializing_if = "is_false")]
     pub sub_arches: bool,
+    /// Zweepslag (#17): the mullions of an arched frame without a transom
+    /// run as an S, this far (mm) off the straight line both ways.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whiplash: Option<f64>,
     pub columns: Vec<GridDivision>,
     pub rows: Vec<GridDivision>,
 }

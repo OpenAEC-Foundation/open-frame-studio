@@ -50,6 +50,7 @@
     removeFrameExtension,
     updateInnerArch,
     updateSubArches,
+    updateWhiplash,
   } from "../../stores/kozijn.js";
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
   import VakVullingPanel from "./VakVullingPanel.svelte";
@@ -127,6 +128,15 @@
   async function setSubArches(on) {
     try {
       await updateSubArches(on);
+    } catch (error) {
+      toast.warning(String(error?.message || error));
+      currentKozijn.update((k) => k);
+    }
+  }
+
+  async function setWhiplash(amplitudeMm) {
+    try {
+      await updateWhiplash(amplitudeMm);
     } catch (error) {
       toast.warning(String(error?.message || error));
       currentKozijn.update((k) => k);
@@ -594,6 +604,23 @@
             <p class="hint-text">{$_('props.subArchesNotMade')}</p>
           {/if}
         </div>
+        <!-- Zweepslag (#17): the mullions as an S from the sill to the head -->
+        <div class="field">
+          <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+            <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={$currentKozijn.grid.whiplash != null}
+              disabled={$currentKozijn.grid.whiplash == null && ($currentKozijn.grid.columns.length < 2 || $currentKozijn.grid.rows.length !== 1)}
+              onchange={(e) => setWhiplash(e.currentTarget.checked ? 60 : null)} />
+            {$_('props.whiplash')}
+          </label>
+          {#if $currentKozijn.grid.whiplash != null}
+            <label>{$_('props.whiplashAmplitude')}</label>
+            <input type="number" min="10" step="1" value={$currentKozijn.grid.whiplash}
+              onchange={(e) => setWhiplash(Number(e.currentTarget.value))} />
+            {#if !$currentGeometry?.innerArch?.whiplash}<p class="hint-text">{$_('props.whiplashNotMade')}</p>{/if}
+          {:else if $currentKozijn.grid.columns.length < 2 || $currentKozijn.grid.rows.length !== 1}
+            <p class="hint-text">{$_('props.whiplashNeeds')}</p>
+          {/if}
+        </div>
         <!-- Binnenboog (#17): the first transom parallel to the head -->
         <div class="field">
           <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
@@ -708,11 +735,11 @@
               }}
               min="100"
               step="10"
-              disabled={!!$currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches && (i === 0 || (i === 1 && $currentKozijn.grid.rows.length === 2))}
+              disabled={!!$currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches && !$currentGeometry.innerArch.whiplash && (i === 0 || (i === 1 && $currentKozijn.grid.rows.length === 2))}
             />
           </div>
         {/each}
-        {#if $currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches}
+        {#if $currentGeometry?.innerArch && !$currentGeometry.innerArch.subArches && !$currentGeometry.innerArch.whiplash}
           <!-- the binnenboog sets the two lights it lies between (#17) -->
           <p class="hint-text">{$_('props.innerArchRowsHint')}</p>
         {/if}

@@ -698,6 +698,16 @@ pub fn update_sub_arches(state: State<'_, AppState>, id: String, on: bool) -> Re
     Ok(kozijn.clone())
 }
 
+/// Gives the mullions an S-bend (zweepslag), or makes them straight again (#17).
+#[tauri::command]
+pub fn update_whiplash(state: State<'_, AppState>, id: String, amplitude_mm: Option<f64>) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+    kozijn.set_whiplash(amplitude_mm)?;
+    Ok(kozijn.clone())
+}
+
 /// Sets or takes away the glazing bars of a cell (#17).
 #[tauri::command]
 pub fn update_cell_roeden(

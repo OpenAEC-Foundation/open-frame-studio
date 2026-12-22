@@ -694,6 +694,22 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             }
         }
     }
+    // Zweepslag (#17): each mullion is an S from the sill to the head; the
+    // lights follow its faces.
+    let whiplash = frame_curve
+        .as_ref()
+        .filter(|_| inner_arch.is_none() && sub_arches.is_none())
+        .and_then(|shape| crate::curved_timber::Whiplash::new(kozijn, shape, &v_dividers));
+    if let Some(whip) = &whiplash {
+        for k in 0..whip.mullions() {
+            if let Some((outline, ..)) = whip.piece(k) {
+                curved_dividers[k] = outline;
+            }
+        }
+        for cr in &mut cell_rects {
+            cr.rect = whip.light(cr.col, 0.0).bounds();
+        }
+    }
     let mut curved_divider_timber = crate::curved_timber::divider_members(
         &curved_dividers,
         &v_dividers,
@@ -708,6 +724,26 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         layout_geom.as_ref(),
         kozijn.frame.material.is_profile_system(),
     );
+    if let Some(whip) = &whiplash {
+        // each mullion is one bent piece, tenoned into the head and the sill
+        curved_divider_timber.clear();
+        for k in 0..whip.mullions() {
+            let Some((outline, top, bottom, length)) = whip.piece(k) else { continue };
+            if let Some(mut piece) = crate::curved_timber::upright_stile(outline, k, 0, top, bottom) {
+                let (radius, turn) = whip.bend_of(k);
+                piece.net_length_mm = length;
+                // an S: two arcs of this radius, each turning this far
+                piece.arc = Some(crate::curved_timber::TimberArc {
+                    outer_radius_mm: radius + whip.width / 2.0,
+                    outer_length_mm: length,
+                    centerline_radius_mm: radius,
+                    centerline_length_mm: length,
+                    sweep_deg: turn,
+                });
+                curved_divider_timber.push(piece);
+            }
+        }
+    }
     if let Some((arches, _)) = &sub_arches {
         // the transom itself is the arches: one bent piece over each column,
         // between the jambs and the mullions
@@ -857,7 +893,21 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
         );
         if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;}
-        if let Some((arches, shape)) = sub_arches.as_ref().filter(|_| cr.row <= 1) {
+        if let Some(whip) = &whiplash {
+            // a light between two S-bent mullions, or between one and a jamb
+            let contour = whip.light(cr.col, 0.0);
+            cr.opening_bounds = Some(contour.bounds());
+            cr.opening_contour = Some(contour);
+            for fit in [&mut cr.fit, &mut cr.second_fit] {
+                if fit.as_mut().is_some_and(|f| !whip.light_fit(cr.col, f)) {
+                    cr.missing_glass_panes += 1;
+                    *fit = None;
+                }
+            }
+            if cr.fit.is_none() {
+                cr.fit = cr.second_fit.take();
+            }
+        } else if let Some((arches, shape)) = sub_arches.as_ref().filter(|_| cr.row <= 1) {
             // a spandrel over an arch, or the round-headed light under it
             let spandrel = cr.row == 0;
             let contour = if spandrel { arches.spandrel(cr.col, shape, 0.0) } else { arches.light(cr.col, arch_floor, 0.0) };
@@ -1397,8 +1447,9 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         carvings: kozijn.carving_lines(&frame_rects, &curved_timber),
         inner_arch: inner_arch
             .as_ref()
-            .map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs, sub_arches: false })
-            .or_else(|| sub_arches.as_ref().map(|(arches, _)| InnerArchInfo { offset_mm: 0.0, width_mm: arches.width, legs: false, sub_arches: true })),
+            .map(|(arch, _)| InnerArchInfo { offset_mm: arch.offset, width_mm: arch.width, legs: arch.legs, sub_arches: false, whiplash: false })
+            .or_else(|| sub_arches.as_ref().map(|(arches, _)| InnerArchInfo { offset_mm: 0.0, width_mm: arches.width, legs: false, sub_arches: true, whiplash: false }))
+            .or_else(|| whiplash.as_ref().map(|whip| InnerArchInfo { offset_mm: whip.amplitude, width_mm: whip.width, legs: false, sub_arches: false, whiplash: true })),
         layout_divider_width: kozijn.layout.as_ref().map(|_| divider_width),
         perimeter_stop: crate::perimeter_stop::outline(
             &kozijn.frame,
@@ -1478,6 +1529,9 @@ pub struct InnerArchInfo {
     /// Vorktracering: the transom is a small round arch over each column.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sub_arches: bool,
+    /// Zweepslag: the mullions run as an S; `offset_mm` is its uitslag.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whiplash: bool,
 }
 
 /// Map the free-subdivision layout geometry onto renderable dividers + cells.
