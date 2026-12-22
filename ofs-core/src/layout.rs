@@ -110,6 +110,54 @@ impl Vakvulling {
         }
     }
 
+    /// The vulling as a cell of the grid, for consumers that know cells only.
+    /// Glass, sash stock and hardware come from `aligned`: the cell of this
+    /// vak when the tree and the cell list match, else the defaults.
+    pub fn to_cell(&self, aligned: Option<&crate::kozijn::Cell>, frame: &crate::kozijn::Frame) -> crate::kozijn::Cell {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        let kind = match self {
+            Vakvulling::Glas { .. } | Vakvulling::Buiten => PanelType::FixedGlass,
+            Vakvulling::Paneel { .. } => PanelType::Panel,
+            Vakvulling::Rooster => PanelType::Ventilation,
+            Vakvulling::Raam { open_type, .. } => match open_type.as_str() {
+                "draaikiep" => PanelType::TurnTilt,
+                "valraam" => PanelType::Tilt,
+                "uitzet" => PanelType::TopHung,
+                "tuimel" => PanelType::BottomHung,
+                "taats" => PanelType::Pivot,
+                "schuif" => PanelType::Sliding,
+                "hefschuif" => PanelType::LiftSlide,
+                _ => PanelType::Turn,
+            },
+            Vakvulling::Deur { door_kind, .. } => match door_kind.as_str() {
+                "taats" => PanelType::Pivot,
+                "schuif" => PanelType::Sliding,
+                "hefschuif" => PanelType::LiftSlide,
+                _ => PanelType::Door,
+            },
+        };
+        let mut cell = aligned.cloned().unwrap_or_default();
+        let direction = match self {
+            Vakvulling::Raam { opens_outward: Some(out), .. } | Vakvulling::Deur { opens_outward: Some(out), .. } =>
+                Some(if *out { OpeningDirection::Outward } else { OpeningDirection::Inward }),
+            _ => None,
+        };
+        cell.change_panel_opening(kind, direction, frame);
+        cell.roeden = self.roeden().cloned().or(cell.roeden);
+        if let Vakvulling::Paneel { filling: Some(filling) } = self {
+            cell.panel_filling = Some(filling.clone());
+        }
+        cell
+    }
+
+    /// Hinge side as the drawing stores it: "links" or "rechts".
+    pub fn hinge_side(&self) -> Option<&str> {
+        match self {
+            Vakvulling::Raam { hinge_side, .. } | Vakvulling::Deur { hinge_side, .. } => hinge_side.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Serialized tag of this vulling ("glas", "raam", "deur", "paneel",
     /// "rooster", "buiten") — the same string the JSON payload carries in
     /// `type`, for consumers that only need the kind.
@@ -152,6 +200,14 @@ pub enum VakNode {
 }
 
 impl VakNode {
+    /// The leaves from left to right and top to bottom, `Buiten` included.
+    pub fn leaves(&self) -> Vec<&Vakvulling> {
+        match self {
+            VakNode::Leaf { vulling, .. } => vec![vulling],
+            VakNode::Split { children, .. } => children.iter().flat_map(|c| c.node.leaves()).collect(),
+        }
+    }
+
     /// The number of vakken in the tree, `Buiten` included.
     pub fn leaf_count(&self) -> usize {
         match self {

@@ -1913,7 +1913,6 @@
   "ai.colors": "Colores: interior {inside}, exterior {outside}",
   "ai.duplicated": "Marco duplicado como {mark}",
   "ai.uw": "Valor Uw: {uw} W/m²K ({rating})",
-  "ifc.freeLayout": "la distribución libre aún no se exporta a IFC — use 'Volver a la retícula' en las propiedades para exportar este marco",
   "ifc.extensions": "las extensiones del marco aún no se exportan a IFC",
   "ifc.blocked": "No es posible exportar a IFC — {lines}.",
   "plaus.disclaimer": "Comprobación indicativa de aptitud al servicio (modelo de viga simple, sección maciza, valores E conservadores). No sustituye un cálculo estructural según Eurocódigo (NEN-EN 1991-1-4).",

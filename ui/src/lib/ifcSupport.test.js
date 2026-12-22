@@ -12,11 +12,9 @@ test("fixed glass passes at LOD 300 unchanged", () => {
   assert.deepEqual([r.ok, r.lod, r.downgraded, r.message], [true, "300", false, null]);
 });
 
-test("vrije indeling is blocked before the dialog and names the way out", () => {
-  const r = ifcPreflight([fixed, free], "200");
-  assert.equal(r.ok, false);
-  assert.match(r.message, /K03/);
-  assert.match(r.message, /Terug naar raster/);
+test("vrije indeling gaat naar IFC", () => {
+  const r = ifcPreflight([fixed, free], "300");
+  assert.deepEqual([r.ok, r.lod, r.message], [true, "300", null]);
 });
 
 test("modeluitvoer behoudt de boog en LOD 300 bij draaiende delen",()=>{

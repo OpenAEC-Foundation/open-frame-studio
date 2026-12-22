@@ -12,6 +12,12 @@ pub struct Part {
     pub role: &'static str,
     pub depth: f64,
     pub offset: f64,
+    /// The vak of a pane, panel or leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cell: Option<usize>,
+    /// The line of the cut list this piece is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cut: Option<usize>,
 }
 fn rect(r: &Rect2D) -> Path {
     let (x, y, w, h) = (r.x, r.y, r.width, r.height);
@@ -40,7 +46,7 @@ fn clip(mut path: Path, r: &Rect2D) -> Path {
     path
 }
 pub fn special(k: &Kozijn) -> bool {
-    k.frame.shape.shape_type != ShapeType::Rectangular || !k.ornaments.is_empty()
+    k.frame.shape.shape_type != ShapeType::Rectangular || !k.ornaments.is_empty() || k.layout.is_some()
 }
 #[derive(serde::Deserialize, Clone)]
 pub struct Stroke {
@@ -87,14 +93,30 @@ pub fn motifs(k: &Kozijn) -> Vec<Stroke> {
     }
     out
 }
+/// The solids with the frame in one ring, for a model of the whole.
 pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
+    build(k, false)
+}
+
+/// The solids with the frame timber and the dividers as the pieces of the cut
+/// list, where those have a contour.
+pub fn pieces(k: &Kozijn) -> Result<Vec<Part>, String> {
+    build(k, true)
+}
+
+fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
     let g = compute_2d_geometry(k);
+    let by_piece = by_piece && !g.curved_timber.is_empty();
+    let vakken: std::collections::HashMap<usize, crate::kozijn::Cell> = k.vakken().into_iter().collect();
     let f = &k.frame;
     let (w, h, d, t) = (f.outer_width, f.outer_height, f.frame_depth, f.frame_width);
     let mut result = vec![];
+    let (current_cell, current_cut) = (std::cell::Cell::new(None), std::cell::Cell::new(None));
     let mut add = |role, path: Path, hole: Path, depth: f64, offset: f64| {
         if path.len() >= 3 && depth > 0. {
             result.push(Part {
+                cell: current_cell.get(),
+                cut: current_cut.get(),
                 role,
                 path,
                 hole,
@@ -127,7 +149,15 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
         if outer.len() < 3 || inner.len() < 3 {
             return Err("Geen geldige buiten- en dagcontour voor export".into());
         }
-        add("FrameMember", outer, inner.clone(), d, 0.);
+        if by_piece {
+            for (i, piece) in g.curved_timber.iter().enumerate() {
+                current_cut.set(Some(i));
+                add("FrameMember", polygon_of(&piece.outline), vec![], d, 0.);
+            }
+            current_cut.set(None);
+        } else {
+            add("FrameMember", outer, inner.clone(), d, 0.);
+        }
         inner
     } else {
         if g.frame_polygons.is_empty() {
@@ -150,12 +180,15 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
     };
     // With a binnenboog (#17) the dividers are the pieces as they are cut:
     // the bent transom, and each mullion under it and as a stub above it.
-    if g.inner_arch.is_some() {
-        for piece in &g.curved_divider_timber {
+    let divider_pieces = g.inner_arch.is_some() || (by_piece && !g.curved_divider_timber.is_empty());
+    if divider_pieces {
+        for (i, piece) in g.curved_divider_timber.iter().enumerate() {
+            current_cut.set(by_piece.then_some(g.curved_timber.len() + i));
             add("Divider", polygon_of(&piece.outline), vec![], d, 0.)
         }
+        current_cut.set(None);
     }
-    for (i, r) in g.v_dividers.iter().chain(&g.h_dividers).enumerate().filter(|_| g.inner_arch.is_none()) {
+    for (i, r) in g.v_dividers.iter().chain(&g.h_dividers).enumerate().filter(|_| !divider_pieces) {
         // The grid rectangle starts at the spring line. Use the same head
         // contour as the viewer, including intentionally empty splitters.
         let path = g
@@ -166,15 +199,8 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
         add("Divider", path, vec![], d, 0.)
     }
     for c in &g.cell_rects {
-        let mut layout_cell;
-        let cell = if let Some(v)=&c.vulling {
-            layout_cell=crate::kozijn::Cell::default();
-            let kind=match v.type_str() {
-                "deur"=>PanelType::Door,"raam"=>PanelType::Turn,"paneel"=>PanelType::Panel,"rooster"=>PanelType::Ventilation,_=>PanelType::FixedGlass
-            };
-            layout_cell.change_panel_type(kind,f);
-            &layout_cell
-        }else{k.cells.get(c.cell_index).ok_or("Onbekend vak")?};
+        let cell = vakken.get(&c.cell_index).ok_or("Onbekend vak")?;
+        current_cell.set(Some(c.cell_index));
         let mut pane = c
             .opening_contour
             .as_ref()
@@ -268,6 +294,7 @@ pub fn parts(k: &Kozijn) -> Result<Vec<Part>, String> {
             }
         }
     }
+    current_cell.set(None);
     for line in motifs(k) {
         for seg in line.points.windows(2) {
             let (a, b) = (seg[0], seg[1]);

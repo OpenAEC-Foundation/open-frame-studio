@@ -24,9 +24,6 @@ function tr(key, fallback, values) {
 /** Structural reason a kozijn can never be exported to IFC (any LOD), or null. */
 export function ifcStructuralBlocker(k) {
   if (!k) return null;
-  if (k.layout) {
-    return tr("ifc.freeLayout", "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren");
-  }
   if (Array.isArray(k.extensions) && k.extensions.length) {
     return tr("ifc.extensions", "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd");
   }

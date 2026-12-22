@@ -7,6 +7,14 @@ runs:
       shell: bash
       run: node scripts/check-ifc-panes.mjs "$RUNNER_TEMP/ofs-ifc-acceptance"
 
+    - name: Read every frame shape with IfcOpenShell
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/ifc-venv"
+        "$RUNNER_TEMP/ifc-venv/bin/pip" install --quiet ifcopenshell==0.9.0.post1
+        cargo run --locked --quiet -p ofs-core --example shape_exports -- "$RUNNER_TEMP/ofs-ifc-vormen"
+        "$RUNNER_TEMP/ifc-venv/bin/python" scripts/check-ifc-geometry.py "$RUNNER_TEMP/ofs-ifc-vormen"
+
     - name: Save IFC files and validation reports
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v4
@@ -15,3 +23,4 @@ runs:
         path: |
           ${{ runner.temp }}/ofs-ifc-acceptance/run-*/*.ifc
           ${{ runner.temp }}/ofs-ifc-acceptance/run-*/*.json
+          ${{ runner.temp }}/ofs-ifc-vormen/*.ifc

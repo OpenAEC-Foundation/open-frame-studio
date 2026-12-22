@@ -1148,6 +1148,19 @@ impl Kozijn {
         }
     }
 
+    /// The vakken as they are made, with their index: the cells of the grid, or
+    /// the leaves of the free layout. An area outside the frame is no vak.
+    pub fn vakken(&self) -> Vec<(usize, Cell)> {
+        let Some(tree) = &self.layout else {
+            return self.cells.iter().cloned().enumerate().collect();
+        };
+        let leaves = tree.leaves();
+        let aligned = leaves.len() == self.cells.len();
+        leaves.into_iter().enumerate().filter(|(_, v)| !v.is_buiten())
+            .map(|(i, v)| (i, v.to_cell(self.cells.get(i).filter(|_| aligned), &self.frame)))
+            .collect()
+    }
+
     pub fn layout_divider_width(&self) -> f64 {
         match self.frame.shape.shape_type {
             ShapeType::Round | ShapeType::Arched | ShapeType::ArchedTrapezoid => self.default_divider_width(),

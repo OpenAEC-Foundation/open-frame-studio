@@ -1830,7 +1830,6 @@
   "ai.colors": "Värit: sisäpuoli {inside}, ulkopuoli {outside}",
   "ai.duplicated": "Ikkuna kopioitu tunnuksella {mark}",
   "ai.uw": "Uw-arvo: {uw} W/m²K ({rating})",
-  "ifc.freeLayout": "vapaata jakoa ei vielä viedä IFC-muotoon — käytä ominaisuuksien 'Takaisin ruudukkoon' -toimintoa viedäksesi tämän ikkunan",
   "ifc.extensions": "ikkunan laajennuksia ei vielä viedä IFC-muotoon",
   "ifc.blocked": "IFC-vienti ei ole mahdollinen — {lines}.",
   "plaus.disclaimer": "Suuntaa-antava käyttörajatilatarkastelu (yksinkertainen palkkimalli, täysi poikkileikkaus, varovaiset E-arvot). Ei korvaa Eurokoodin mukaista rakennelaskelmaa (NEN-EN 1991-1-4).",

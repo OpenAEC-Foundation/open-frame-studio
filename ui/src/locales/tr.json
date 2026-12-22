@@ -1864,7 +1864,6 @@
   "ai.colors": "Kleuren: binnen {inside}, buiten {outside}",
   "ai.duplicated": "Kozijn gedupliceerd als {mark}",
   "ai.uw": "Uw-waarde: {uw} W/m²K ({rating})",
-  "ifc.freeLayout": "vrije indeling wordt nog niet naar IFC geëxporteerd — gebruik 'Terug naar raster' in de eigenschappen om dit kozijn te exporteren",
   "ifc.extensions": "kozijnaanbouw (uitbreidingen) wordt nog niet naar IFC geëxporteerd",
   "ifc.blocked": "IFC-export niet mogelijk — {lines}.",
   "plaus.disclaimer": "Indicatieve serviceability-controle (simpel ligger-model, massieve doorsnede, conservatieve E-waarden). Géén vervanging voor een constructieberekening per Eurocode (NEN-EN 1991-1-4).",

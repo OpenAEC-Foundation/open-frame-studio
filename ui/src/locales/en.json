@@ -1918,7 +1918,6 @@
   "ai.colors": "Colours: inside {inside}, outside {outside}",
   "ai.duplicated": "Frame duplicated as {mark}",
   "ai.uw": "Uw value: {uw} W/m²K ({rating})",
-  "ifc.freeLayout": "free layout is not exported to IFC yet — use 'Back to grid' in the properties to export this frame",
   "ifc.extensions": "frame extensions are not exported to IFC yet",
   "ifc.blocked": "IFC export not possible — {lines}.",
   "plaus.disclaimer": "Indicative serviceability check (simple beam model, solid cross-section, conservative E values). Not a replacement for a structural calculation to Eurocode (NEN-EN 1991-1-4).",

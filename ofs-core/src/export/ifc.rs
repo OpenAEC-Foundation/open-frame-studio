@@ -121,7 +121,7 @@ pub fn generate_ifc_type_library(project: &Project, output_path: &str) -> Result
                 kozijn.mark
             ));
         }
-        if kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass){
+        if kozijn.vakken().iter().any(|(_, c)|c.panel_type!=PanelType::FixedGlass){
             return Err(format!("Kozijn {}: typebibliotheek vereist vaste beglazing",kozijn.mark));
         }
         validate_ifc_export(kozijn, LodLevel::Lod300)
@@ -183,7 +183,7 @@ pub fn generate_ifc_type_library(project: &Project, output_path: &str) -> Result
         let type_uuid =
             uuid::Uuid::from_u128(kozijn.id.as_u128() ^ 0x4f46535f57494e444f575f5459504500_u128);
         let type_guid = crate::ifc_guid::uuid_to_ifc_guid(&type_uuid);
-        let partition = if kozijn.cells.len() == 1 {
+        let partition = if kozijn.vakken().len() == 1 {
             ".SINGLE_PANEL."
         } else {
             ".NOTDEFINED."
@@ -221,12 +221,12 @@ fn add_library_type_properties(
         ifc.add_prop_real("BuitenwerksHoogte_mm", kozijn.frame.outer_height),
         ifc.add_prop_real("Kozijndiepte_mm", kozijn.frame.frame_depth),
         ifc.add_prop_label("Materiaal", material_label(&kozijn.frame.material)),
-        ifc.add_prop_int("AantalVakken", kozijn.cells.len() as i64),
+        ifc.add_prop_int("AantalVakken", kozijn.vakken().len() as i64),
     ];
     if let Some(series_id) = &kozijn.series_id {
         props.push(ifc.add_prop_label("SeriesId", series_id));
     }
-    for (index, cell) in kozijn.cells.iter().enumerate() {
+    for (index, cell) in kozijn.vakken() {
         props.push(ifc.add_prop_real(
             &format!("Vak_{}_Glasdikte_mm", index + 1),
             cell.glazing.thickness_mm,
@@ -258,15 +258,11 @@ fn generate_ifc_collection(
         if !ids.insert(kozijn.id) {
             return Err(format!("IFC-export: dubbel kozijn-ID bij {}", kozijn.mark));
         }
-        if parts && kozijn.layout.is_some() && kozijn.extensions.is_empty() {
-            if !kozijn.placement.x.is_finite()||!kozijn.placement.y.is_finite()||!kozijn.placement.z.is_finite(){return Err("Ongeldige positie".into())}
-            super::outline::parts(kozijn)?;
-        } else { validate_ifc_export(kozijn, lod)
+        validate_ifc_export(kozijn, lod)
             .map_err(|error| format!("Kozijn {}: {}", kozijn.mark, error))?;
-        }
         if parts {
             if outlined(kozijn) {
-                for (i,_) in super::outline::parts(kozijn)?.iter().enumerate(){
+                for (i,_) in super::outline::pieces(kozijn)?.iter().enumerate(){
                     if !ids.insert(kozijn.legacy_part_id(10000+i as u128)){return Err("Dubbel onderdeel-ID".into())}
                 }
                 continue;
@@ -363,8 +359,7 @@ fn generate_ifc_collection(
     let mut elements = Vec::with_capacity(sorted.len());
     for kozijn in sorted {
         let frame = &kozijn.frame;
-        let cells = &kozijn.cells;
-        let has_door = cells.iter().any(|c| c.panel_type == PanelType::Door);
+        let has_door = kozijn.vakken().iter().any(|(_, c)| c.panel_type == PanelType::Door);
         let ifc_class = if has_door { "IFCDOOR" } else { "IFCWINDOW" };
         let width_m = frame.outer_width / 1000.0;
         let height_m = frame.outer_height / 1000.0;
@@ -544,8 +539,8 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     if super::outline::special(kozijn) || (lod==LodLevel::Lod300 && kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())) {
         super::outline::parts(kozijn)?;
     }
-    if kozijn.layout.is_some() || !kozijn.extensions.is_empty() {
-        return Err("IFC-export ondersteunt nog geen vrije vakindeling of kozijnaanbouw".into());
+    if !kozijn.extensions.is_empty() {
+        return Err("IFC-export ondersteunt nog geen kozijnaanbouw".into());
     }
     let measures = [
         frame.outer_width,
@@ -565,6 +560,26 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
     {
         return Err("IFC-export: ongeldige kozijnmaat of plaatsing".into());
     }
+    if kozijn.layout.is_none() {
+        validate_grid(kozijn)?;
+    }
+    if lod == LodLevel::Lod300
+        && kozijn.vakken().iter().any(|(_, cell)| {
+            !matches!(cell.panel_type,PanelType::Panel|PanelType::Ventilation) && (!cell.glazing.thickness_mm.is_finite()
+                || cell.glazing.thickness_mm <= 0.0
+                || cell.glazing.thickness_mm > frame.frame_depth)
+        })
+    {
+        return Err(
+            "IFC LOD300 vereist een geldige glasdikte".into(),
+        );
+    }
+    Ok(())
+}
+
+/// The grid must fill the frame exactly.
+fn validate_grid(kozijn: &Kozijn) -> Result<(), String> {
+    let frame = &kozijn.frame;
     if kozijn.grid.columns.is_empty()
         || kozijn.grid.rows.is_empty()
         || kozijn.cells.len() != kozijn.grid.columns.len() * kozijn.grid.rows.len()
@@ -598,17 +613,6 @@ fn validate_ifc_export(kozijn: &Kozijn, lod: LodLevel) -> Result<(), String> {
         || (rows - expected_height).abs() > 0.01
     {
         return Err("IFC-export: vakmaten sluiten niet aan op de buitenmaat".into());
-    }
-    if lod == LodLevel::Lod300
-        && kozijn.cells.iter().any(|cell| {
-            !matches!(cell.panel_type,PanelType::Panel|PanelType::Ventilation) && (!cell.glazing.thickness_mm.is_finite()
-                || cell.glazing.thickness_mm <= 0.0
-                || cell.glazing.thickness_mm > frame.frame_depth)
-        })
-    {
-        return Err(
-            "IFC LOD300 vereist een geldige glasdikte".into(),
-        );
     }
     Ok(())
 }
@@ -675,7 +679,7 @@ fn add_lod300_body_representation(
 }
 
 fn outlined(k:&Kozijn)->bool{
-    k.layout.is_some()||super::outline::special(k)||k.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())
+    super::outline::special(k)||k.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some())
 }
 fn add_parts_assembly(
     ifc: &mut IfcWriter,
@@ -704,19 +708,45 @@ fn add_parts_assembly(
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let geometry = compute_2d_geometry(kozijn);
     if outlined(kozijn) {
-        let mut children=Vec::new();
-        for (i,part) in super::outline::parts(kozijn).expect("preflight").iter().enumerate(){
+        let (mut children,mut timber,mut panes)=(Vec::new(),Vec::new(),Vec::new());
+        let production=compute_production_data(kozijn);
+        for (i,part) in super::outline::pieces(kozijn).expect("preflight").iter().enumerate(){
             let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
             let solid=add_ring_solid(ifc,&coords(&part.path),&coords(&part.hole),part.offset/1000.,part.depth/1000.,part.role);
             let (class,role)=match part.role {
-                "Glazing"=>("IFCPLATE","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
+                "Glazing"=>("IFCWINDOW","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
                 "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
                 "Divider"=>("IFCMEMBER","Tussenhout"),"GlazingBar"=>("IFCMEMBER","Roede"),_=>("IFCMEMBER",part.role)
             };
-            children.push(add_parts_element(ifc,owner_history,body_context,kozijn,&part_placement,class,role,
-                1+i as u128,kozijn.legacy_part_id(10000+i as u128),&solid,None));
+            let pane=(part.role=="Glazing").then(||{
+                let span=|axis:usize|{
+                    let (lo,hi)=part.path.iter().fold((f64::MAX,f64::MIN),|(lo,hi),p|(lo.min(p[axis]),hi.max(p[axis])));
+                    hi-lo
+                };
+                (span(0),span(1),part.depth)
+            });
+            let element=add_parts_element(ifc,owner_history,body_context,kozijn,&part_placement,class,role,
+                1+i as u128,kozijn.legacy_part_id(10000+i as u128),&solid,pane);
+            if let Some(item)=part.cut.and_then(|n|production.cut_list.get(n)) {
+                add_indicative_cut_pset(ifc,owner_history,&element,item);
+            }
+            if pane.is_some() {
+                if let Some(item)=production.glass_list.iter().find(|item|Some(item.cell_index)==part.cell) {
+                    add_indicative_glass_pset(ifc,owner_history,&element,item);
+                }
+                panes.push(element.clone());
+            } else if matches!(part.role,"FrameMember"|"Divider") {
+                timber.push(element.clone());
+            }
+            children.push(element);
         }
         ifc.add_rel_aggregates(owner_history,"Kozijnonderdelen",&assembly,&children);
+        for (elements,material,category) in [(&timber,material_label(&kozijn.frame.material),"Kozijnprofiel"),(&panes,"Glas","Glas")] {
+            if !elements.is_empty() {
+                let material=ifc.add_entity(&format!("IFCMATERIAL('{}',$,'{category}')",step_str(material)));
+                ifc.add_rel_material(owner_history,elements,&material);
+            }
+        }
         return assembly;
     }
     let roles = ["Bovenregel", "Onderregel", "Linkerstijl", "Rechterstijl"];
@@ -1155,8 +1185,8 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
         }
     }
     let frame = &kozijn.frame;
-    let cells = &kozijn.cells;
-    let is_door = cells.iter().any(|c| c.panel_type == PanelType::Door);
+    let vakken = kozijn.vakken();
+    let is_door = vakken.iter().any(|(_, c)| c.panel_type == PanelType::Door);
     let pset_name = if is_door {
         "Pset_DoorCommon"
     } else {
@@ -1166,7 +1196,7 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
     let ow_mm = frame.outer_width;
     let oh_mm = frame.outer_height;
     let total_area = (ow_mm / 1000.0) * (oh_mm / 1000.0);
-    let glass_area = if cells.iter().all(|c| c.panel_type == PanelType::FixedGlass) {
+    let glass_area = if vakken.iter().all(|(_, c)| c.panel_type == PanelType::FixedGlass) {
         compute_2d_geometry(kozijn)
             .cell_rects
             .iter()
@@ -1206,7 +1236,7 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
 
     if !kozijn.studio["ifcLevel"].is_null(){
         let mut glazing=Vec::new();
-        for (i,c) in cells.iter().enumerate(){
+        for (i,c) in &vakken{
             if matches!(c.panel_type,PanelType::Panel|PanelType::Ventilation)||c.panel_filling.is_some(){continue}
             glazing.push(ifc.add_prop_label(&format!("Vak_{}_Glas",i+1),&format!("{} · {} mm",c.glazing.glass_type,c.glazing.thickness_mm)));
         }
@@ -1237,7 +1267,7 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
         )),
         ifc.add_entity(&format!(
             "IFCPROPERTYSINGLEVALUE('CellCount',$,IFCINTEGER({}),$)",
-            cells.len()
+            vakken.len()
         )),
     ];
     if let Some(series_id) = &kozijn.series_id {
@@ -1251,7 +1281,9 @@ fn add_standard_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Koz
 fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) {
     let frame = &kozijn.frame;
     let grid = &kozijn.grid;
-    let cells = &kozijn.cells;
+    let cells = kozijn.vakken();
+    let free = kozijn.layout.is_some();
+    let geometry = compute_2d_geometry(kozijn);
     let ow = frame.outer_width;
     let oh_mm = frame.outer_height;
     let fw = frame.frame_width;
@@ -1291,7 +1323,7 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
 
     // OFS_KozijnAlgemeen
     {
-        let kozijn_type = determine_kozijn_type(cells);
+        let kozijn_type = determine_kozijn_type(&cells.iter().map(|(_, c)| c.clone()).collect::<Vec<_>>());
         let props = vec![
             ifc.add_prop_label("Merkteken", &kozijn.mark),
             ifc.add_prop_label("Naam", &kozijn.name),
@@ -1309,15 +1341,25 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
             ifc.add_prop_real("BuitenwerksHoogte_mm", oh_mm),
             ifc.add_prop_real("KozijnprofielBreedte_mm", fw),
             ifc.add_prop_real("KozijnprofielDiepte_mm", fd),
-            ifc.add_prop_int("AantalKolommen", grid.columns.len() as i64),
-            ifc.add_prop_int("AantalRijen", grid.rows.len() as i64),
             ifc.add_prop_real("BinnenwerksBreedte_mm", ow - 2.0 * fw),
             ifc.add_prop_real("BinnenwerksHoogte_mm", oh_mm - 2.0 * fw),
         ];
-        for (i, col) in grid.columns.iter().enumerate() {
+        if free {
+            // no columns or rows: every vak has its own size
+            props.push(ifc.add_prop_label("Indeling", "vrije indeling"));
+            for cr in &geometry.cell_rects {
+                let n = cr.cell_index + 1;
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_Breedte_mm"), cr.rect.width));
+                props.push(ifc.add_prop_real(&format!("Cel_{n}_Hoogte_mm"), cr.rect.height));
+            }
+        } else {
+            props.push(ifc.add_prop_int("AantalKolommen", grid.columns.len() as i64));
+            props.push(ifc.add_prop_int("AantalRijen", grid.rows.len() as i64));
+        }
+        for (i, col) in grid.columns.iter().enumerate().filter(|_| !free) {
             props.push(ifc.add_prop_real(&format!("KolomBreedte_{}_mm", i + 1), col.size));
         }
-        for (i, row) in grid.rows.iter().enumerate() {
+        for (i, row) in grid.rows.iter().enumerate().filter(|_| !free) {
             props.push(ifc.add_prop_real(&format!("RijHoogte_{}_mm", i + 1), row.size));
         }
         ifc.add_property_set(oh, "OFS_KozijnAfmetingen", element, &props);
@@ -1355,7 +1397,7 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
 
         for (i, cell) in cells
             .iter()
-            .enumerate()
+            .map(|(i, cell)| (*i, cell))
             .filter(|(_, cell)| cell.panel_type == PanelType::FixedGlass)
         {
             glass_types.insert(cell.glazing.glass_type.clone());
@@ -1398,13 +1440,13 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
     {
         let mut props = vec![ifc.add_prop_int("AantalCellen", cells.len() as i64)];
         // the glazing bars as the geometry lays them, per cell (#17)
-        let roede_bars: Vec<(usize, Vec<crate::roeden::RoedeBar>)> = if cells.iter().any(|c| c.roeden.is_some()) {
-            compute_2d_geometry(kozijn).cell_rects.into_iter().map(|cr| (cr.cell_index, cr.roeden)).collect()
+        let roede_bars: Vec<(usize, Vec<crate::roeden::RoedeBar>)> = if cells.iter().any(|(_, c)| c.roeden.is_some()) {
+            geometry.cell_rects.iter().map(|cr| (cr.cell_index, cr.roeden.clone())).collect()
         } else {
             Vec::new()
         };
 
-        for (i, cell) in cells.iter().enumerate() {
+        for (i, cell) in cells.iter().map(|(i, cell)| (*i, cell)) {
             let ils_type = ils_panel_type(cell.panel_type);
             props.push(ifc.add_prop_label(&format!("Cel_{}_Type", i + 1), ils_type));
 
@@ -1414,7 +1456,10 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
             }
 
             if cell.panel_type.is_operable() {
-                if let Some(side) = kozijn.studio["cells"][i.to_string()]["hinge"].as_str() {
+                let drawn = geometry.cell_rects.iter().find(|cr| cr.cell_index == i)
+                    .and_then(|cr| cr.vulling.as_ref()).and_then(|v| v.hinge_side())
+                    .map(|side| if side == "links" { "left" } else { "right" });
+                if let Some(side) = drawn.or(kozijn.studio["cells"][i.to_string()]["hinge"].as_str()) {
                     if matches!(side, "left" | "right") {
                         props.push(ifc.add_prop_label(
                             &format!("Cel_{}_Scharnierzijde", i + 1),
@@ -1488,7 +1533,7 @@ fn add_ils_psets(ifc: &mut IfcWriter, oh: &str, element: &str, kozijn: &Kozijn) 
     {
         let mut props = Vec::new();
 
-        for (i, cell) in cells.iter().enumerate() {
+        for (i, cell) in cells.iter().map(|(i, cell)| (*i, cell)) {
             if let Some(ref hw) = cell.hardware_set {
                 props.push(ifc.add_prop_label(
                     &format!("Cel_{}_Beveiligingsklasse", i + 1),
@@ -2253,6 +2298,72 @@ mod tests {
         let content = export_to_string(&kozijn);
         assert_eq!(content.matches("'FrameMember'").count(), 4);
         assert_eq!(content.matches("'Glazing'").count(), 1);
+    }
+
+    /// A free layout goes to IFC with its own vakken: a door beside a stack of
+    /// windows, and no columns or rows that do not exist.
+    #[test]
+    fn a_free_layout_is_exported_with_its_own_vakken() {
+        use crate::layout::{leaf, SplitDirection, VakChild, VakNode, Vakvulling};
+        let vulling = |json: &str| leaf(serde_json::from_str::<Vakvulling>(json).unwrap());
+        let mut k = Kozijn::new("Vrij", "K-09", 2400.0, 2400.0);
+        let stack = VakNode::Split { id: None, direction: SplitDirection::Column, children: vec![
+            VakChild { size: 800.0, node: vulling(r#"{"type":"raam","openType":"draaikiep","hingeSide":"rechts"}"#) },
+            VakChild { size: 1400.0, node: vulling(r#"{"type":"glas"}"#) },
+        ] };
+        k.layout = Some(VakNode::Split { id: None, direction: SplitDirection::Row, children: vec![
+            VakChild { size: 950.0, node: vulling(r#"{"type":"deur","doorKind":"enkel","hingeSide":"links","opensOutward":true}"#) },
+            VakChild { size: 1250.0, node: stack },
+        ] });
+        let content = export_to_string(&k);
+        assert_eq!(content.matches("IFCDOOR(").count(), 1);
+        assert_eq!(content.matches("'DoorLeaf'").count(), 1);
+        assert_eq!(content.matches("'Sash'").count(), 1);
+        assert_eq!(content.matches("'Glazing'").count(), 3);
+        assert_eq!(content.matches("'Divider'").count(), 2);
+        assert!(content.contains("'Cel_1_Type','',IFCLABEL('deur')") && content.contains("'Cel_2_Type','',IFCLABEL('draai-kiep')"));
+        assert!(content.contains("'Cel_2_Scharnierzijde','',IFCLABEL('rechts')"));
+        assert!(content.contains("'Indeling','',IFCLABEL('vrije indeling')") && !content.contains("AantalKolommen"));
+
+        // an area outside the frame is no vak
+        let mut stepped = Kozijn::new("Melkmeisje", "K-10", 2000.0, 2300.0);
+        stepped.layout = Some(VakNode::Split { id: None, direction: SplitDirection::Row, children: vec![
+            VakChild { size: 900.0, node: vulling(r#"{"type":"deur","doorKind":"enkel"}"#) },
+            VakChild { size: 1000.0, node: VakNode::Split { id: None, direction: SplitDirection::Column, children: vec![
+                VakChild { size: 1300.0, node: vulling(r#"{"type":"glas"}"#) },
+                VakChild { size: 900.0, node: vulling(r#"{"type":"buiten"}"#) },
+            ] } },
+        ] });
+        let content = export_to_string(&stepped);
+        assert_eq!(content.matches("'Glazing'").count(), 2);
+        assert!(content.contains("'CellCount',$,IFCINTEGER(2)"));
+
+        // extensions still have no geometry
+        k.extensions = vec![crate::kozijn::FrameExtension {
+            extension_type: crate::kozijn::ExtensionType::Dorpel,
+            profile: k.frame.profile.clone(),
+            start_x: 0.0, start_y: 0.0, end_x: 100.0, end_y: 0.0,
+            member_width: 67.0,
+            connects_to: Vec::new(),
+        }];
+        assert!(validate_ifc_export(&k, LodLevel::Lod300).is_err());
+    }
+
+    /// The parts file of a shaped frame holds the pieces of the cut list.
+    #[test]
+    fn a_shaped_frame_is_exported_in_the_pieces_of_its_cut_list() {
+        let mut k = Kozijn::new("Puntgevel", "K-11", 1200.0, 1800.0);
+        k.frame.shape.shape_type = ShapeType::Polygon;
+        k.frame.shape.polygon_points = Some(vec![[0.0, 1800.0], [1200.0, 1800.0], [1200.0, 600.0], [600.0, 0.0], [0.0, 600.0]]);
+        k.add_column(500.0);
+        let mut project = Project::new("P", "1");
+        project.kozijnen = vec![k];
+        let content = export_parts_to_string(&project);
+        assert_eq!(content.matches("'Kozijnhout',$,$").count(), 5);
+        assert_eq!(content.matches("IFCWINDOW(").count(), 2);
+        for id in ["K-11-DB1", "K-11-DB2", "K-11-SL", "K-11-SR", "K-11-DO", "K-11-TS1"] {
+            assert!(content.contains(&format!("'ZaaglijstID','',IFCLABEL('{id}')")), "{id}");
+        }
     }
 
     #[test]

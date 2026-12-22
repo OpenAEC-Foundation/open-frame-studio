@@ -39,6 +39,13 @@ Overig:
       bogen, pennen, gaten en sleuven op lagen per diepte.
 - [x] Controle van gebogen stukken in de productielijst en op de PDF: uit de
       draad, plankbreedte, binnenradius en lengte (richtwaarden).
+- [x] De vrije indeling gaat naar IFC, ook in de gewone uitvoer: elk vak met
+      zijn eigen soort, draairichting en maat. Ook DXF en glTF tekenden bij
+      een vrije indeling nog het oude raster; dat is hersteld.
+- [x] IFC-onderdelen van een gebogen of vrij gevormd kozijn: elk stuk van de
+      zaaglijst als eigen element met zijn stuknummer en materiaal.
+- [x] Vaste controle in CI: IfcOpenShell leest elke kozijnvorm terug (schema,
+      gesloten lichamen en buitenmaat).
 
 ## In release 2026.52.2
 
@@ -91,8 +98,6 @@ Sierkozijnen:
       over de hele breedte (zonder doorlopende stijl), en spitsboogjes.
 - [ ] Zweepslag verder: samen met een tussendorpel, in een recht kozijn, een
       draaiend deel naast een S-stijl, en de kitvoeg in 3D.
-- [ ] De vrije indeling naar IFC (de uitvoer weigert die nu in zijn geheel;
-      roeden per vak horen daarbij).
 - [ ] G-code of een freesbaan voor snijwerk.
 - [ ] Een sierdeel als gesneden vorm in plaats van een rechthoekig blok.
 - [ ] Eigen bibliotheekelementen bewaren bij de werkplek in de SuperCloud.
@@ -109,8 +114,7 @@ Calculatie en uitvoer:
 Uit de roadmap (`alles-in-een-gap-analyse.md`, Must):
 
 - [ ] `ofs-cloud` verbinden tot één datamodel.
-- [ ] IFC extern valideren: beweegbare delen, deuren en bijzondere vormen, en
-      de proef in Tekla, SketchUp en hsbcad. Alleen Revit is als visuele link
+- [ ] IFC extern valideren met de hand: de proef in Revit, Tekla, SketchUp en hsbcad. Alleen Revit is als visuele link
       bevestigd.
 - [ ] Compliance verdiepen: DoP en Uw volgens de rekenmethode.
 - [ ] Een gevalideerde machinepostprocessor. G-code is bewust geblokkeerd tot
