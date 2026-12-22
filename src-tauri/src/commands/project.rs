@@ -45,18 +45,27 @@ pub fn get_project(state: State<'_, AppState>) -> Result<Project, String> {
 #[tauri::command]
 pub fn open_project(state: State<'_, AppState>, file_path: String) -> Result<Project, String> {
     let contents = std::fs::read_to_string(&file_path).map_err(|e| e.to_string())?;
-    let project: Project = serde_json::from_str(&contents).map_err(|e| e.to_string())?;
+    let project: Project = ofs_core::project_file::read(&contents, file_path.to_lowercase().ends_with(".ofs"))?;
     let mut current = state.project.lock().map_err(|e| e.to_string())?;
     *current = project.clone();
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
-    *path = Some(file_path);
+    *path = file_path.to_lowercase().ends_with(".ifcx").then_some(file_path);
     Ok(project)
+}
+
+#[tauri::command]
+pub fn save_project_ifcx(state: State<'_, AppState>) -> Result<String, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?;
+    ofs_core::project_file::write(&project)
 }
 
 #[tauri::command]
 pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<(), String> {
     let project = state.project.lock().map_err(|e| e.to_string())?;
-    let json = serde_json::to_string_pretty(&*project).map_err(|e| e.to_string())?;
+    if !file_path.to_lowercase().ends_with(".ifcx") {
+        return Err("Sla het project op als .ifcx".into());
+    }
+    let json = ofs_core::project_file::write(&project)?;
     write_project_file(Path::new(&file_path), json.as_bytes())?;
     drop(project);
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;

@@ -65,8 +65,8 @@ fn main() -> Result<(), String> {
     }
     let dir = std::path::Path::new(&a[2]);
     std::fs::write(
-        dir.join("3032-proef.ofs"),
-        serde_json::to_string_pretty(&p).unwrap(),
+        dir.join("3032-proef.ifcx"),
+        ofs_core::project_file::write(&p).unwrap(),
     )
     .map_err(|e| e.to_string())?;
     generate_project_ifc_with_lod(

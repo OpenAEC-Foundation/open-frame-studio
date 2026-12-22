@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-project = Path("/openaec/SuperCloud project.ofs")
+project = Path("/openaec/SuperCloud project.ifcx")
 settings = Path("/config/org.openaec.open-frame-studio/settings.json")
 x11 = c.CDLL("libX11.so.6")
 x11.XOpenDisplay.argtypes = [c.c_char_p]
@@ -17,7 +17,9 @@ xtest = c.CDLL("libXtst.so.6")
 xtest.XTestFakeKeyEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
 
 # Wait for the persisted UI settings. A Ctrl+S in the running desktop must
-# round-trip the actual requested document, adding its persistent project ID.
+# round-trip the actual requested document, preserving its original bytes.
+original = project.read_bytes()
+modified = project.stat().st_mtime_ns
 deadline = time.monotonic() + 100
 while time.monotonic() < deadline:
     try:
@@ -39,11 +41,12 @@ while time.monotonic() < deadline:
         xtest.XTestFakeKeyEvent(display, key, down, 0)
     x11.XFlush(display)
     time.sleep(1)
-    saved = json.loads(project.read_text())
-    if saved.get("id"):
+    if project.stat().st_mtime_ns != modified:
         break
 else:
     raise AssertionError("Desktop Save did not write the startup document to the mounted folder")
+assert project.read_bytes() == original
+saved = json.loads(original)["data"][0]["attributes"]["openaec::frame::project"]
 assert saved["projectInfo"]["name"] == "Container smoke"
 
 token = Path("/run/secrets/ofs-mcp").read_text().strip()

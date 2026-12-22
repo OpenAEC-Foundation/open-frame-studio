@@ -281,7 +281,7 @@ Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter gro
 
 ## Changelog v2026.46.1 (installer-prerelease, 2026-11-09)
 
-- SuperCloud Route A in ontwikkeling: een browserbundel met relatieve WASM-bestanden, een Docs-adapter voor `.ofs` openen/opslaan met versiecontrole en alleen-lezen, plus drie alleen-lezen `frame_*`-assistenttools. Echte werkplekintegratie en desktop-MCP-pariteit vragen nog acceptatie.
+- SuperCloud Route A in ontwikkeling: een browserbundel met relatieve WASM-bestanden, een Docs-adapter voor `.ifcx` openen en opslaan en oudere `.ofs`-bestanden importeren met versiecontrole en alleen-lezen, plus drie alleen-lezen `frame_*`-assistenttools. Echte werkplekintegratie en desktop-MCP-pariteit vragen nog acceptatie.
 - Docker-imageworkflow uit de Blueprint-template toegevoegd. Deze bouwt de grafische Linux-app uit de `.deb` van dezelfde release, test stream/gezondheid en publiceert na slagen een ondertekende GHCR-image. De GitHub-containerproef moet nog slagen voordat de image als beschikbaar geldt.
 - De releaseworkflow herstelt de GitHub-rechten voor conceptrelease-assets en koppelt conceptreleases expliciet aan de juiste tag.
 

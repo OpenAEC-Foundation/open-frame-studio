@@ -35,11 +35,13 @@ async function remember(){
  try{
   const p=await invoke("get_project");
   if(!isProjectTokenCurrent(token)||!p?.id||get(project)?.id!==p.id)return;
+  const json=await invoke("save_project_ifcx");
+  if(!isProjectTokenCurrent(token)||typeof json!=="string")return;
   const database=await db();
   const key=Date.now();
   await new Promise((resolve,reject)=>{
    const tx=database.transaction("copies","readwrite"),store=tx.objectStore("copies");
-   store.put({key,name:p.projectInfo?.name,frames:p.kozijnen.length,json:JSON.stringify(p)});
+   store.put({key,name:p.projectInfo?.name,frames:p.kozijnen.length,json});
    const req=store.getAllKeys();
    req.onsuccess=()=>req.result.slice(0,-5).forEach(id=>store.delete(id));
    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)

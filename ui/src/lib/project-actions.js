@@ -33,7 +33,7 @@ async function getDialogs() {
   if (isTauri) return desktopDialogs();
   return {
     open: async () => prompt("File path:"),
-    save: async () => prompt("Save path:", "project.ofs"),
+    save: async () => prompt("Save path:", "project.ifcx"),
   };
 }
 
@@ -106,7 +106,7 @@ export async function fileOpen() {
   }
   const { open } = await getDialogs();
   const path = await open({
-    filters: [{ name: "Open Frame Studio", extensions: ["ofs"] }],
+    filters: [{ name: "Open Frame Studio", extensions: ["ifcx", "ofs"] }],
     multiple: false,
   });
   if (path) {
@@ -146,10 +146,10 @@ export async function fileSave() {
   const host = getOpenAecHost();
   if (host) {
     const current = get(hostFileRef);
-    if (!current) return fileSaveAs();
+    if (!current || !/\.ifcx$/i.test(current.name)) return fileSaveAs();
     try {
       const token = projectSaveToken();
-      const json = await invoke("save_project");
+      const json = await invoke("save_project_ifcx");
       const saved = await writeHostProject(host, json, { current });
       reportHostSave(token, saved);
       return true;
@@ -166,12 +166,12 @@ export async function fileSave() {
   if (!path) {
     const { save } = await getDialogs();
     path = await save({
-      filters: [{ name: "Open Frame Studio", extensions: ["ofs"] }],
-      defaultPath: "project.ofs",
+      filters: [{ name: "Open Frame Studio", extensions: ["ifcx"] }],
+      defaultPath: "project.ifcx",
     });
   }
   if (path) {
-    await saveProject(path);
+    try { await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
     return true;
   }
@@ -188,11 +188,11 @@ function reportHostSave(token, saved) {
 export async function fileSaveAs() {
   const host = getOpenAecHost();
   if (host) {
-    const name = await chooseDocsFile({ mode: "save", name: get(hostFileRef)?.name || "project.ofs" });
+    const name = await chooseDocsFile({ mode: "save", name: get(hostFileRef)?.name?.replace(/\.ofs$/i, ".ifcx") || "project.ifcx" });
     if (name === null) return false;
     try {
       const token = projectSaveToken();
-      const json = await invoke("save_project");
+      const json = await invoke("save_project_ifcx");
       const saved = await writeHostProject(host, json, { name });
       reportHostSave(token, saved);
       return true;
@@ -207,11 +207,11 @@ export async function fileSaveAs() {
   }
   const { save } = await getDialogs();
   const path = await save({
-    filters: [{ name: "Open Frame Studio", extensions: ["ofs"] }],
-    defaultPath: "project.ofs",
+    filters: [{ name: "Open Frame Studio", extensions: ["ifcx"] }],
+    defaultPath: "project.ifcx",
   });
   if (path) {
-    await saveProject(path);
+    try { await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
     return true;
   }

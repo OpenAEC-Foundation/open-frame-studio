@@ -9,7 +9,7 @@ serde_json.workspace = true
 
 [dependencies]
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 uuid = { workspace = true, features = ["v5"] }
 thiserror.workspace = true
 printpdf = { version = "0.9", optional = true }

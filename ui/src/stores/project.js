@@ -72,7 +72,7 @@ export async function openProject(filePath) {
   projectEpoch += 1;
   projectRevision += 1;
   project.set(p);
-  projectPath.set(filePath);
+  projectPath.set(/\.ifcx$/i.test(filePath) ? filePath : null);
   hostFileRef.set(null);
   setHostReadOnly(false);
   isDirty.set(false);

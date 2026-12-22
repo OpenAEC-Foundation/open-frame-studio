@@ -1,3 +1,4 @@
+import {snapshotLayer} from "../ui/src/lib/projectLayer.js";
 // Recompute the trial minimum from the two line plans. Never transfer an
 // allowance between different material, profile, length or article revisions.
 import fs from "node:fs";
@@ -38,5 +39,5 @@ for(const [i,[,plan]] of revisions.entries()){
   for(const c of plan.cuts)assert.equal(jobs[i].cutList.find(v=>v.pieceId===c.pieceId)?.grossLengthMm,c.grossLengthMm,c.pieceId);
 }
 for(const [file,p] of revisions)fs.writeFileSync(file,JSON.stringify(p,null,2));
-for(const dir of [root,"docs/Orderproeven/"])fs.writeFileSync(dir+"Werkplaats.ofs",text);
+for(const dir of [root,"docs/Orderproeven/"])fs.writeFileSync(dir+"Werkplaats.ifcx",snapshotLayer(text));
 console.log("16 minima bevestigd door WASM. Vier materiaalplannen herberekend.");

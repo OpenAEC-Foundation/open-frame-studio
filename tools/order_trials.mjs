@@ -1,3 +1,4 @@
+import {snapshotLayer} from "../ui/src/lib/projectLayer.js";
 import * as w from "../ui/public/wasm/ofs_wasm.js";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -30,7 +31,7 @@ for(const k of original.kozijnen)delete k.stockMinima;
 w.open_project_json(JSON.stringify(original));
 const oldCuts=new Map(JSON.parse(w.get_production_data_project()).flatMap(job=>job.cutList.map(c=>[c.pieceId,c.grossLengthMm])));
 w.open_project_json(src);
-fs.writeFileSync(dir+"Werkplaats.ofs",src);
+fs.writeFileSync(dir+"Werkplaats.ifcx",snapshotLayer(src));
 const partsByOrder=JSON.parse(w.get_production_data_project());
 const records=evidence(true,{});
 fs.writeFileSync(dir+"Toetslijst.csv","\ufeffOnderdeel;Controle;Status;Onderbouwing;Bron\r\n"+records.map(r=>[r.key,r.title,r.status,"",r.url].join(";")).join("\r\n"));

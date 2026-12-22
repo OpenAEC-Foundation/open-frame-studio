@@ -88,8 +88,8 @@ fn main() -> Result<(), String> {
         ifc::LodLevel::Lod300,
     )?;
     std::fs::write(
-        format!("{dir}/Vormproef.ofs"),
-        serde_json::to_string_pretty(&project).unwrap(),
+        format!("{dir}/Vormproef.ifcx"),
+        ofs_core::project_file::write(&project).unwrap(),
     )
     .map_err(|e| e.to_string())
 }
