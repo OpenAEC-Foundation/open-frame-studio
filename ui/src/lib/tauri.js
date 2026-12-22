@@ -272,6 +272,9 @@ function wasmCommand(cmd, args) {
       case "update_sub_arches":
         if (typeof wasm.update_sub_arches !== "function") throw new Error(tr("app.err.subArchesNewer", "De vorktracering vraagt een nieuwere versie van de app."));
         return J(wasm.update_sub_arches(args?.id, !!args?.on));
+      case "update_whiplash":
+        if (typeof wasm.update_whiplash !== "function") throw new Error(tr("app.err.whiplashNewer", "De zweepslag vraagt een nieuwere versie van de app."));
+        return J(wasm.update_whiplash(args?.id, args?.amplitudeMm ?? undefined));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));

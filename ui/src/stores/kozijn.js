@@ -510,6 +510,18 @@ export async function updateSubArches(on) {
   markDirty();
 }
 
+export async function updateWhiplash(amplitudeMm) {
+  const k = get(currentKozijn);
+  if (!k) return;
+  const updated = await invoke("update_whiplash", { id: k.id, amplitudeMm: amplitudeMm ?? null });
+  if (!updated?.id) throw new Error(tr("app.err.whiplashNotSaved", "De zweepslag is niet opgeslagen"));
+  pushSnapshot();
+  currentKozijn.set(updated);
+  await refreshProject();
+  await refreshGeometry(k.id);
+  markDirty();
+}
+
 export async function updateInnerArch(offsetMm, legs = false) {
   const k = get(currentKozijn);
   if (!k) return;

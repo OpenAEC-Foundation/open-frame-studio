@@ -212,6 +212,15 @@ impl SubArches {
     /// distance outward of the day line. A light that opens has no place
     /// here; `false` leaves the light without glass.
     fn fit(fit: &mut GlazingFit, shape: impl Fn(f64) -> Contour) -> bool {
+        fit_outline(fit, shape)
+    }
+}
+
+/// Fits the glass of a light whose outline `shape` gives for each distance
+/// outward of the day line. A light that opens has no place in such a
+/// light; `false` leaves it without glass.
+pub(crate) fn fit_outline(fit: &mut GlazingFit, shape: impl Fn(f64) -> Contour) -> bool {
+    {
         if fit.sash_outer.is_some() {
             return false;
         }
@@ -244,7 +253,9 @@ impl SubArches {
         });
         true
     }
+}
 
+impl SubArches {
     pub(crate) fn light_fit(&self, col: usize, floor: f64, fit: &mut GlazingFit) -> bool {
         Self::fit(fit, |out| self.light(col, floor, out))
     }
