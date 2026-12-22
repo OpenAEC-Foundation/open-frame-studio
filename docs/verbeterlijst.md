@@ -1,6 +1,6 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 22 december 2026, bij de release van 2026.52.2. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 22 december 2026, bij de release van 2026.52.3. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
@@ -27,7 +27,7 @@ Overig:
 - [x] De controle "Headless API" bouwt weer (het glaslatmodel ging niet mee
       in de Docker-build).
 
-## In de release na 2026.52.2
+## In release 2026.52.3
 
 - [x] Vrije vormen (veelhoek, trapezium, driehoek, kielboog en zelf getekend):
       tussenstijlen en -dorpels korten af tegen de schuine of gebogen
@@ -175,7 +175,7 @@ Uit de roadmap (`alles-in-een-gap-analyse.md`, Must):
 
 ## Open: controleren door een mens
 
-- [ ] De desktop-app starten en de nieuwe schermen doorlopen (tarieven,
+- [ ] Met de hand de nieuwe schermen in de desktop-app doorlopen (tarieven,
       exploded view, binnenboog, hoefijzer). Alles is tot nu toe in de
       webversie en met tests gecontroleerd.
 - [ ] Spaanse en Finse vertalingen laten nalezen door een moedertaalspreker;

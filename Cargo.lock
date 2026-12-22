@@ -2962,7 +2962,7 @@ dependencies = [
 
 [[package]]
 name = "ofs-cloud"
-version = "2026.52.2"
+version = "2026.52.3"
 dependencies = [
  "axum",
  "chrono",
@@ -2977,7 +2977,7 @@ dependencies = [
 
 [[package]]
 name = "ofs-core"
-version = "2026.52.2"
+version = "2026.52.3"
 dependencies = [
  "calamine",
  "chrono",
@@ -2994,14 +2994,14 @@ dependencies = [
 
 [[package]]
 name = "ofs-sdk"
-version = "2026.52.2"
+version = "2026.52.3"
 dependencies = [
  "ofs-core",
 ]
 
 [[package]]
 name = "ofs-wasm"
-version = "2026.52.2"
+version = "2026.52.3"
 dependencies = [
  "getrandom 0.2.17",
  "ofs-core",
@@ -3031,7 +3031,7 @@ dependencies = [
 
 [[package]]
 name = "open-frame-studio"
-version = "2026.52.2"
+version = "2026.52.3"
 dependencies = [
  "anyhow",
  "axum",
