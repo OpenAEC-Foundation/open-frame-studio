@@ -1,4 +1,5 @@
 <script>
+ import {partPath} from "../../lib/partPaths.js";
  import {onDestroy,tick} from "svelte";
  import {project,markDirty,refreshProject,projectSaveToken} from "../../stores/project.js";
  import {currentKozijn,selectKozijn} from "../../stores/kozijn.js";
@@ -460,8 +461,8 @@
 <p>Verschil kostprijs {money(changes.reduce((s,r)=>s+r.delta,0))} · oude contour rood, huidige contour groen</p>
 
 <svg class="detail" viewBox={[-20,-20,Math.max(unit.width,prior?.width??0)+40,Math.max(unit.height,prior?.height??0)+40].join(" ")}>
-{#each prior?.parts??[] as part}<path d={path(part.path)+path(part.hole)} stroke="#cc4738" stroke-width="12" fill="none"/>{/each}
-{#each parts as part}<path d={path(part.path)+path(part.hole)} stroke="#14685b" stroke-width="6" fill="none"/>{/each}
+{#each prior?.parts??[] as part}<path d={partPath(part,path)} stroke="#cc4738" stroke-width="12" fill="none"/>{/each}
+{#each parts as part}<path d={partPath(part,path)} stroke="#14685b" stroke-width="6" fill="none"/>{/each}
 </svg>
 <button on:click={()=>csv("verschillen",["Merk","Status","Was","Nu","Verschil"],changes.map(r=>[r.mark,r.change,r.was,r.now,r.delta]))}>Verschillen downloaden</button>
 {#each changes as r}<p>{r.mark} · {r.change} · {money(r.was)} → {money(r.now)} · {money(r.delta)}</p>{/each}{/if}</article>

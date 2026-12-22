@@ -1,4 +1,5 @@
 <script>
+ import {holesOf} from "../../lib/partPaths.js";
  import * as T from "three";
  import {OrbitControls} from "three/addons/controls/OrbitControls.js";
  import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
@@ -39,7 +40,7 @@
    }
    const pts=path=>path.map(([x,y])=>new T.Vector2(x,-y));
    const shape=new T.Shape(pts(p.path));
-   if(p.hole.length)shape.holes.push(new T.Path(pts(p.hole)));
+   for(const h of holesOf(p))shape.holes.push(new T.Path(pts(h)));
    const geo=new T.ExtrudeGeometry(shape,{depth:p.depth,bevelEnabled:false});
    const glass=p.role==="Glazing";
    const mat=glass?new T.MeshPhysicalMaterial({color:0x9ac4d3,roughness:.08,transparent:true,opacity:.48,metalness:.18,clearcoat:1,depthWrite:false}):

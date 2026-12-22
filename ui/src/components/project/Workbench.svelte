@@ -1,4 +1,5 @@
 <script>
+ import {partPath} from "../../lib/partPaths.js";
  import {allProfiles} from "../../stores/profiles.js";
  import {project} from "../../stores/project.js";
  import {commit,clone} from "../../lib/editFrames.js";
@@ -116,7 +117,7 @@
 <p>Open punten per merk · kies een kaart om de positie te bekijken. Oranje geeft een blokkade aan.</p>
 <div class="cards">{#each auditRows as a}
 <button class:warn={a.errors.length>0} on:click={()=>go(items.find(i=>i.id===a.k.id))}>
-<svg viewBox={"0 0 "+a.k.frame.outerWidth+" "+a.k.frame.outerHeight}>{#each cache[a.k.id] as p}<path d={pathData(p.path)+pathData(p.hole)} fill-rule="evenodd" fill={p.role==="Glazing"?"#6098ac":"#c9935d"}/>{/each}</svg>
+<svg viewBox={"0 0 "+a.k.frame.outerWidth+" "+a.k.frame.outerHeight}>{#each cache[a.k.id] as p}<path d={partPath(p,pathData)} fill-rule="evenodd" fill={p.role==="Glazing"?"#6098ac":"#c9935d"}/>{/each}</svg>
 <b>{a.k.mark} · {count(a.k)}× · {a.errors.length} punten</b><br/>{a.errors[0]??"Controleer vrijgave"}
 </button>{/each}</div>
 <h3>{k.mark}</h3>
@@ -141,7 +142,7 @@
 {#if previous}
 <p>Oranje · {cfg.revisions[0].title} / blauw · actueel, in dezelfde schaal</p>
 <svg class="drawing" viewBox={"0 0 "+Math.max(previous.width,w)+" "+Math.max(previous.height,h)}>
-{#each [previous.parts??[],cache[k.id]] as set,i}{#each set as p}<path d={pathData(p.path)+pathData(p.hole)} fill="none" stroke={i?"#00adc9":"#ef9512"} stroke-width="2" vector-effect="non-scaling-stroke"/>{/each}{/each}
+{#each [previous.parts??[],cache[k.id]] as set,i}{#each set as p}<path d={partPath(p,pathData)} fill="none" stroke={i?"#00adc9":"#ef9512"} stroke-width="2" vector-effect="non-scaling-stroke"/>{/each}{/each}
 </svg>{/if}
 <button disabled={!old.length} on:click={()=>csv("revisiestaat",["Merk","Aantal","Breedte","Hoogte","Status"],[...totals.map(r=>{const a=old.find(o=>o.id===r.id);return [r.mark,r.qty,r.width,r.height,!a?"Nieuw":a.design!==cache["hash"+r.id]||a.qty!==r.qty||a.mark!==r.mark?"Gewijzigd":"Gelijk"]}),...old.filter(a=>!totals.some(t=>t.id===a.id)).map(a=>[a.mark,a.qty,a.width,a.height,"Vervallen"])])}>Revisiestaat CSV</button>
 <h3>IFC · OFS_Order</h3>

@@ -1,3 +1,4 @@
+import {holesOf,pathsOf} from "./partPaths.js";
 // Elevation in mm, clockwise screen coordinates. Keep all quantities unrounded until display.
 export const count=k=>k.studio?.ifcInstances?.length||1;
 export const roles={FrameMember:"Kozijnhout",Divider:"Tussenhout",Sash:"Raamhout",DoorLeaf:"Deurhout",Glazing:"Glas",Panel:"Paneel",GlazingBar:"Roede"};
@@ -11,15 +12,15 @@ export function metrics(path){
  return {area:Math.abs(area)/2,length};
 }
 export function measures(p){
- const a=metrics(p.path),b=metrics(p.hole);
- return {area:(a.area-b.area)/1e6,edge:(a.length+b.length)/1000};
+ const a=metrics(p.path),holes=holesOf(p).map(metrics),sum=key=>holes.reduce((n,h)=>n+h[key],0);
+ return {area:(a.area-sum("area"))/1e6,edge:(a.length+sum("length"))/1000};
 }
 export function section(parts,vertical,offset){
  const axis=vertical?0:1,other=1-axis;
  const result=[];
  for(const [index,p] of parts.entries()){
   const hits=[];
-  for(const path of [p.path,p.hole])for(let i=0;i<path.length;i++){
+  for(const path of pathsOf(p))for(let i=0;i<path.length;i++){
    const a=path[i],b=path[(i+1)%path.length];
    if((a[axis]>offset)===(b[axis]>offset))continue;
    hits.push(a[other]+(b[other]-a[other])*(offset-a[axis])/(b[axis]-a[axis]));
@@ -46,7 +47,7 @@ export function contourIssues(k,parts){
   const fail=text=>issues.push((i+1)+" · "+text);
   if(!(measures(p).area>0)||p.depth<=0)fail("Geen positieve oppervlakte of diepte");
   if(p.offset<-.1||p.offset+p.depth>f.frameDepth+.1)fail("Buiten profielvlak");
-  if([p.path,p.hole].some(path=>path.some(([x,y])=>!Number.isFinite(x+y)||x<-.1||y<-.1||x>f.outerWidth+.1||y>f.outerHeight+.1)))fail("Buiten kozijnmaat");
+  if(pathsOf(p).some(path=>path.some(([x,y])=>!Number.isFinite(x+y)||x<-.1||y<-.1||x>f.outerWidth+.1||y>f.outerHeight+.1)))fail("Buiten kozijnmaat");
  }
  return issues;
 }

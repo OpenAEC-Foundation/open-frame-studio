@@ -1,4 +1,5 @@
 <script>
+ import {partPath} from "../../lib/partPaths.js";
  import {onDestroy} from "svelte";
  import {project,projectSaveToken} from "../../stores/project.js";
  import {currentKozijn,selectKozijn} from "../../stores/kozijn.js";
@@ -102,7 +103,7 @@
  function drawingPages(){
   const pages=[{dimensions:"Sneden in mm · verticaal op "+mm(vertical?offset:f.outerWidth/2)+" vanaf links · horizontaal op "+mm(vertical?f.outerHeight/2:offset)+" vanaf boven",
    name:k.mark+" · buitenaanzicht "+f.outerWidth+" × "+f.outerHeight,w:f.outerWidth,h:f.outerHeight,left:0,top:0,
-   path:parts.map(p=>path(p.path)+path(p.hole)).join("")}];
+   path:parts.map(p=>partPath(p,path)).join("")}];
   for(const [v,pos] of [[vertical,offset],[!vertical,(vertical?f.outerHeight:f.outerWidth)/2]]){
    const spans=section(parts,v,pos);
    if(spans.length)pages.push({name:k.mark+" · "+(v?"verticaal vanaf links":"horizontaal vanaf boven")+" "+mm(pos)+" · contourdoorsnede",left:0,top:0,w:v?f.outerHeight:f.outerWidth,h:f.frameDepth,
@@ -219,7 +220,7 @@
  <article>
  <h3>{k.mark} · {f.outerWidth} × {f.outerHeight} mm · buitenaanzicht</h3>
  <svg class="front" viewBox={[-drawing*.04,-drawing*.04,f.outerWidth+drawing*.08,f.outerHeight+drawing*.08].join(" ")} aria-label="Buitenaanzicht">
- {#each parts as p,i}<path d={path(p.path)+path(p.hole)} fill-rule="evenodd" stroke="#283339" stroke-width={drawing/750} fill={colors[p.role]??"#b9aaa1"} opacity={focus<0||focus===i?1:.13}/>{/each}
+ {#each parts as p,i}<path d={partPath(p,path)} fill-rule="evenodd" stroke="#283339" stroke-width={drawing/750} fill={colors[p.role]??"#b9aaa1"} opacity={focus<0||focus===i?1:.13}/>{/each}
  <path d={vertical?"M"+offset+" 0V"+f.outerHeight:"M0 "+offset+"H"+f.outerWidth} stroke="#dd5311" stroke-width={drawing/230} stroke-dasharray={drawing/55}/>
  </svg>
  <div><select aria-label="Snederichting" bind:value={vertical}><option value={true}>Verticaal</option><option value={false}>Horizontaal</option></select>

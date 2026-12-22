@@ -1,3 +1,4 @@
+import {partPath} from "./partPaths.js";
 import {profileChecks} from "./orderEngineering.js";
 import {origin,revision,parseRates,count,mm,section,roles,contourIssues} from "./contourDesk.js";
 import {unzipSync,strFromU8} from "fflate";
@@ -95,7 +96,7 @@ export function drawingPages(frames,cache,details=false){
  for(const k of frames){
   const parts=cache[k.id],w=k.frame.outerWidth,h=k.frame.outerHeight;
   if(!parts?.length)throw Error("Geen contour voor "+k.mark);
-  if(!details){map.set(k.id,{name:k.mark+" · "+count(k)+" st.",left:0,top:0,w,h,path:parts.map(p=>path(p.path)+path(p.hole)).join(""),dimensions:w+" × "+h+" mm · buitenaanzicht · "+k.cells.map(c=>[c.panelType,c.openingDirection].filter(Boolean).join(" ")).join(" / ")});continue}
+  if(!details){map.set(k.id,{name:k.mark+" · "+count(k)+" st.",left:0,top:0,w,h,path:parts.map(p=>partPath(p,path)).join(""),dimensions:w+" × "+h+" mm · buitenaanzicht · "+k.cells.map(c=>[c.panelType,c.openingDirection].filter(Boolean).join(" ")).join(" / ")});continue}
   for(const vertical of [false,true]){
    const spans=section(parts,vertical,(vertical?w:h)/2);
    if(!spans.length)continue;

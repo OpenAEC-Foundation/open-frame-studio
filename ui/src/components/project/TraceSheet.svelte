@@ -1,4 +1,5 @@
 <script>
+ import {partPath} from "../../lib/partPaths.js";
  import {onDestroy} from "svelte";
  import {commit} from "../../lib/editFrames.js";
  import {invoke} from "../../lib/tauri.js";
@@ -191,7 +192,7 @@
 {#each originalIfc.m?.columns??[] as x}<line x1={x} x2={x} y1="0" y2={originalIfc.height}/>{/each}
 {#each originalIfc.m?.rows??[] as y}<line x1="0" x2={originalIfc.width} y1={y} y2={y}/>{/each}
 </g>{/if}
-{#each cache[k.id]??[] as p}<path d={pathData(p.path)+pathData(p.hole)} fill="none" stroke="#009ecc" vector-effect="non-scaling-stroke"/>{/each}
+{#each cache[k.id]??[] as p}<path d={partPath(p,pathData)} fill="none" stroke="#009ecc" vector-effect="non-scaling-stroke"/>{/each}
 </svg>
 {/if}
 {#if b.selected&&b.useScan}

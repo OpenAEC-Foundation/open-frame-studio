@@ -1,4 +1,5 @@
 <script>
+ import {holesOf,partPath} from "../../lib/partPaths.js";
  import {snapshots,removeCopy,recoveryMessage} from "../../lib/recovery.js";
  import {visuals,undo,redo,canUndo,canRedo} from "../../stores/history.js";
  let backups=[];
@@ -77,7 +78,7 @@
  $: needs=[...products(rows).values(),...(Array.isArray(extras)?extras:[])];
  $: cuts=safe(()=>optimise([...rows,...other],cfg.stock,cfg.kerf,cfg.remnants));
  $: rack=transport.result?.[rackIndex];
- $: rackParts=rack?.load.slice(0,loaded).flatMap((i,n)=>cache[i.id].map(p=>({...p,offset:p.offset+rack.load.slice(0,n).reduce((d,v)=>d+v.depth+cfg.rack.spacing,0),path:p.path.map(([x,y])=>[x,y+cfg.rack.height-i.height]),hole:p.hole.map(([x,y])=>[x,y+cfg.rack.height-i.height])})))??[];
+ $: rackParts=rack?.load.slice(0,loaded).flatMap((i,n)=>cache[i.id].map(p=>({...p,offset:p.offset+rack.load.slice(0,n).reduce((d,v)=>d+v.depth+cfg.rack.spacing,0),path:p.path.map(([x,y])=>[x,y+cfg.rack.height-i.height]),holes:holesOf(p).map(h=>h.map(([x,y])=>[x,y+cfg.rack.height-i.height]))})))??[];
  function go(i){scanTarget="";picked=i.id;key=i.key}
  function lookup(){
   const found=scan(frames,code);
@@ -213,7 +214,7 @@
 <p>{mm(view.w)} × {mm(view.h)} mm · groepeert op gevel of oriëntatie. Controleer verspringingen.</p>
 <svg viewBox={view.view} style="width:100%;height:360px;background:#fff">
 {#each view.boxes as b}<g transform={"translate("+b.x+" "+b.y+")"}>
-{#each b.parts as p}<path d={pathData(p.path)+pathData(p.hole)} stroke="#254561" stroke-width="8" fill={p.role==="Glazing"?"#aed5ed":"#cea375"} fill-rule="evenodd"/>{/each}
+{#each b.parts as p}<path d={partPath(p,pathData)} stroke="#254561" stroke-width="8" fill={p.role==="Glazing"?"#aed5ed":"#cea375"} fill-rule="evenodd"/>{/each}
 <text font-size="100" y="-45">{b.mark}</text><text font-size="72" y={b.height+100}>{b.width} × {b.height}</text>
 </g>{/each}</svg>
 <button on:click={()=>csv("positienummers",["Nummer","Merk","Positie"],ordered.map(i=>[i.code,i.mark,i.key]))}>Positienummers downloaden</button>
