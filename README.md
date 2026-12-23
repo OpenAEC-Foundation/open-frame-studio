@@ -289,7 +289,7 @@ Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter gro
 
 ## Changelog v2026.46.0 (installer-prerelease, 2026-11-09)
 
-- **Opslaan, Opslaan als en IFCX-export** schrijven één bewerkbaar `.ifcx`-bestand. Het bevat de ruimtelijke structuur, de geometrie per onderdeel, profielen, materialen, beslag en de volledige projectgegevens op de projectknoop in `openaec::frame::project`. De schemaversie staat in `imports`. Waar een wandreferentie beschikbaar is, koppelt `openaec::opening` de wand aan het kozijn.
+- **Opslaan, Opslaan als en IFCX-export** schrijven één bewerkbaar `.ifcx`-bestand. Het bevat de ruimtelijke structuur, de geometrie per onderdeel, profielen, materialen, beslag en bewerkbare ontwerpen per knoop in `openaec::frame::design`. De projectknoop bevat de projectinstellingen en verwijzingen naar deze ontwerpen in `openaec::frame::project`. De schemaversie staat in `imports`. Waar een wandreferentie beschikbaar is, koppelt `openaec::opening` de wand aan het kozijn.
 - **Openen** leest dit project ook vanuit Docs. Een bestaand `.ofs`-bestand blijft leesbaar. Sla het na import op als nieuw `.ifcx`-bestand. Gebruik voor IFCX-bestanden van derden de IFC-selectie.
 - IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, kozijncombinaties, vliesgevels, vakken, glas en zaaglijst met vormen per onderdeel.
 - IFCX-import van sparingen, ramen en deuren in de IFC-selectie, ook uit een model dat over meer bestanden is verdeeld. Een sparing wordt een kozijn met instelbare ruimte rondom en afstand tot de buitenkant van de wand. Kozijnvorm, vakken en draairichting komen mee voor zover het bestand ze bevat of de vorm ze laat zien; wat ontbreekt staat bij het kozijn. Uit een eigen IFCX-bestand komen ook kleuren, glas, roeden, beslag, materiaal en profielen terug, met de eigen profielen die het kozijn gebruikt.
@@ -458,7 +458,7 @@ Open `http://localhost:3000`. De tag `latest` volgt de laatste volledige contain
 | Instelling in deze bronversie | Gebruik |
 | --- | --- |
 | `/openaec`, `/config` | Openen, opslaan en exporteren beginnen in de werkmap. Het configuratievolume bewaart de voorkeuren. |
-| `OPENAEC_OPEN` | Opent een leesbaar `.ofs`-bestand onder `/openaec`, bijvoorbeeld `-e OPENAEC_OPEN='Projecten/Voordeur.ofs'`. Opslaan werkt hetzelfde bestand bij. |
+| `OPENAEC_OPEN` | Opent een leesbaar `.ifcx`-bestand onder `/openaec`, bijvoorbeeld `-e OPENAEC_OPEN='Projecten/Voordeur.ifcx'`. Opslaan werkt hetzelfde bestand bij. |
 | `OPENAEC_LANG`, `OPENAEC_THEME` | Starttaal `nl`, `en`, `de` of `tr` (ook regiocodes zoals `en-GB`). Kies `default`, `light`, `dark`, `blue`, `amber-navy`, `warm-ember` of `highContrast` als thema. Een ingestelde waarde geldt bij iedere start. Bij weglaten gelden de opgeslagen voorkeuren. |
 | `OPENAEC_SCREEN`, `OPENAEC_RESTART` | Schermmaat (standaard `1920x1080`) en automatisch herstarten van de app (`1` aan, `0` uit). |
 | `OPENAEC_MCP_TOKEN_FILE` | Activeert de alleen-lezen MCP-service. Mount een alleen-lezen secret, bijvoorbeeld in `/run/secrets/ofs-mcp`, en geef dit pad door. Een token van `openssl rand -hex 32` is geschikt. |

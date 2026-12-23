@@ -83,7 +83,12 @@ pub async fn export_ifc_parts_project(
 #[tauri::command]
 pub async fn export_ifcx(state: State<'_, AppState>, output_path: String) -> Result<String, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?.clone();
-    ofs_core::export::ifcx::generate_ifcx(&project, &output_path)?;
+    let current = state.project_path.lock().map_err(|e| e.to_string())?.clone();
+    if super::project::same_file(current.as_deref(), &output_path) {
+        super::project::save_project(state, output_path)?;
+    } else {
+        ofs_core::export::ifcx::generate_ifcx(&project, &output_path)?;
+    }
     Ok(ofs_core::export::ifcx::SCHEMA_VERSION.into())
 }
 

@@ -67,20 +67,32 @@ pub fn save_project_ifcx(state: State<'_, AppState>) -> Result<String, String> {
 
 #[tauri::command]
 pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<(), String> {
-    let project = state.project.lock().map_err(|e| e.to_string())?;
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
     if !file_path.to_lowercase().ends_with(".ifcx") {
         return Err("Sla het project op als .ifcx".into());
     }
-    let json = ofs_core::project_file::write(&project)?;
-    write_project_file(Path::new(&file_path), json.as_bytes())?;
-    drop(project);
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
+    let latest = if same_file(path.as_deref(), &file_path) {
+        Some(std::fs::read_to_string(&file_path).map_err(|e| format!("Project opnieuw lezen mislukt: {e}"))?)
+    } else {
+        None
+    };
+    let (json, source) = ofs_core::project_file::prepare_save(&project, latest.as_deref())?;
+    write_project_file(Path::new(&file_path), json.as_bytes())?;
+    project.source_ifcx = Some(source);
     *path = Some(file_path);
     Ok(())
 }
 
+pub(super) fn same_file(open: Option<&str>, target: &str) -> bool {
+    open.is_some_and(|path| path == target || matches!(
+        (std::fs::canonicalize(path), std::fs::canonicalize(target)),
+        (Ok(a), Ok(b)) if a == b
+    ))
+}
+
 /// Write beside the target, then replace it. A failed write leaves the
-/// previously saved .ofs file intact instead of truncating it first.
+/// previously saved .ifcx file intact instead of truncating it first.
 pub(crate) fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()
