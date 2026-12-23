@@ -1,6 +1,8 @@
-# Open Frame Studio v2026.52.5
+# Open Frame Studio v2026.52.6
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.52.6** · Het [verticale schuifraam](docs/verbeterlijst.md): een boven- en een onderraam die langs elkaar schuiven, met een smalle wisseldorpel en de kozijnstijl met scheidingslat in de doorsnede. Doorsneden arceren elk materiaal zoals het detailmodel (naaldhout enkel, loofhout gekruist, metselwerk, isolatie). De IFC-export geeft een ingelezen deur de draairichting van de deur zoals hij nu is.
 
 **Nieuw in 2026.52.5** · Een project bewaar je nu als `.ofs` of als [`.ifcx`](docs/verbeterlijst.md); bij Opslaan als kies je het formaat. Een `.ifcx`-project bevat het hele bewerkbare project en de 3D-vormen, houdt vast wat andere software erin zette en voegt wijzigingen van een collega samen. Vliesgevels en kozijncombinaties gaan nu ook naar IFCX en komen uit een eigen bestand terug. **Let op:** de randstijlen van een vliesgevel liggen nu binnen de buitenmaat, ook in bestaande projecten; glas en regels in de randvakken worden daardoor korter. Versie 2026.52.4 en ouder kunnen een `.ifcx`-project niet als project openen.
 
