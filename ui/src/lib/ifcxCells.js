@@ -111,7 +111,9 @@ export function cellsOf(fit, host) {
   const parts = fit.parts ?? [];
   const { width, height } = fit;
   const text = [host.name, host.typeName].join(" ");
-  const whole = panel(host.kind + " " + text, host.operation ?? "");
+  // the way the placement tells goes before one in the name
+  const told = panel(host.kind + " " + text, host.operation ?? "");
+  const whole = fit.swing ? told.replace(/:(in|out)ward$/, "") + ":" + fit.swing : told;
   const own = fit.cells?.length ? named(fit) : null;
   const upright = parts.map((p) => p.box).filter((b) => size(b, 0) >= 20 && size(b, 0) <= 200 && size(b, 2) > 3 * size(b, 0));
   const level = parts.map((p) => p.box).filter((b) => size(b, 2) >= 20 && size(b, 2) <= 200 && size(b, 0) > 3 * size(b, 2));
@@ -130,8 +132,8 @@ export function cellsOf(fit, host) {
       if (/^(sliding|turn|turn_tilt|tilt|top_hung|pivot)$/.test(kind)) only.kind = kind;
       if (TURNS.test(only.kind + ":")) only.side ||= side;
       else only.motion = "";
-      if (motion) [only.motion, only.seen] = [motion, false];
-    }
+      if (motion && !/^(fixed|panel)$/.test(only.kind)) [only.motion, only.seen] = [motion, false];
+    } else if (only && fit.swing) [only.motion, only.seen] = [fit.swing, false];
     if (fills.some((f) => f.seen && f.motion)) notes.push("Draairichting afgeleid uit de ligging van het blad");
     fills = fills.map((f) => ({ box: f.box, code: f.kind + ":" + f.side + (f.motion ? ":" + f.motion : "") }));
   }

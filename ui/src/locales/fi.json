@@ -1727,7 +1727,7 @@
   "ribbon.ifcRestoreTitle": "Palauta muokattava perusprojekti omasta OFS-osien IFC:stä; aloita tyhjästä projektista",
   "ribbon.gcodeTitle": "G-koodia ei vapauteta ilman validoitua valmistaja- ja konekokoonpanoa",
   "ribbon.partsIfcTitle": "Ikkunakokoonpanot erillisine profiileineen ja laseineen; ei vielä tuotanto-IFC",
-  "ribbon.ifcxTitle": "Projekti IFCX-muodossa (IFC5 kehitteillä): karmit, ruudut, lasit ja sahauslista yhteisellä OpenAEC-skeemalla",
+  "ribbon.ifcxTitle": "Projekti IFCX-muodossa (IFC5 kehitteillä): karmit, yhdistelmät, verhoseinät, ruudut, lasit ja sahauslista yhteisellä OpenAEC-skeemalla",
   "ribbon.handoffTitle": "IFC, JSON ja CSV linkitetyin osatunnuksin ja suuntaa-antavin listoin",
   "ribbon.typeLibTitle": "Uudelleenkäytettävät IFC4-ikkunatyypit",
   "ribbon.lod400": "LOD 400 (kehitteillä)",

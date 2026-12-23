@@ -118,3 +118,20 @@ test("the words of IFC for the way a window opens", () => {
   assert.deepEqual(["SIDEHUNGLEFTHAND", "TILTANDTURNRIGHTHAND", "BOTTOMHUNG", "TOPHUNG", "PIVOTVERTICAL", "SLIDINGHORIZONTAL", "FIXEDCASEMENT"].map(code),
     ["turn:left", "turn_tilt:right", "tilt:", "top_hung:", "pivot:", "sliding:", "fixed:"]);
 });
+
+test("the hinge side of IFC goes before that in a name", () => {
+  // DIN counts the other way round: a DIN left door is a right one in IFC
+  const side = (operation) => cellsOf(fit(1000, 2300, []), { ...door, name: "Deur links", operation }).panels[0];
+  assert.deepEqual(["SINGLE_SWING_RIGHT", "SINGLE_SWING_LEFT", ""].map(side), ["door:right", "door:left", "door:left"]);
+});
+
+test("the way the placement tells goes for the only leaf, before its place in the frame", () => {
+  const at = (swing, parts, host = door) => cellsOf({ ...fit(1015, 2358, parts), swing }, { ...host, operation: "SINGLE_SWING_RIGHT" }).panels;
+  const frame = part(0, 0, 0, 1015, 114, 2358);
+  const leaf = part(43, 66, 0, 973, 106, 2315);
+  assert.deepEqual([at("outward", [frame, leaf]), at("inward", [frame, leaf]), at(null, [frame, leaf])], [["door:right:outward"], ["door:right:inward"], ["door:right:inward"]]);
+  // without a shape, and a name that says otherwise
+  assert.deepEqual(at("inward", [], { ...door, name: "Buitendraaiend" }), ["door:right:inward"]);
+  const pair = [frame, part(43, 66, 0, 505, 106, 2315), part(510, 66, 0, 973, 106, 2315)];
+  assert.ok(cellsOf({ ...fit(1015, 2358, pair), swing: "outward" }, { ...door, operation: "DOUBLE_DOOR_SINGLE_SWING" }).codes.includes("double::outward"));
+});

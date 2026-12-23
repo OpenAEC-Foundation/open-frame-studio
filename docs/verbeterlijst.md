@@ -1,16 +1,16 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 22 december 2026, bij de release van 2026.52.3. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 22 december 2026, bij de release van 2026.52.4. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Op main, na release 2026.52.3
+## In release 2026.52.4
 
-- **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.0:
+- **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.1:
   kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
-  dezelfde ID's als in de onderdelen-IFC. Het bestand legt de schemaversie vast in de header en de import.
+  dezelfde ID's als in de onderdelen-IFC, ook die van project, bouwlocatie, gebouw en bouwlaag. Het bestand legt de schemaversie vast in de import.
   `scripts/check-ifc-geometry.py` vergelijkt elk lichaam met de IFC van dezelfde naam.
-  Nog niet: vliesgevels, kozijncombinaties, beslag, houtverbindingen en de gevelaansluiting; ook niet in
+  Nog niet in
   de webversie, net als de andere bestandsexports.
 - **IFCX inlezen: sparingen, ramen en deuren.** In de IFC-selectie, knop "IFCX openen". Meer bestanden van
   één model gaan samen. Leest de boomvorm (buildingSMART, Open BIM Suite), `openaec::opening` met wand en
@@ -21,7 +21,8 @@ klaar is en zet erbij in welke versie.
     sparing uit `bsi::ifc::prop::Width`, `Height` en `Depth`, en de buitenkant uit `exteriorDirection`; ligt buiten aan
     de andere kant, dan draait OFS het aanzicht en de scharnierzijde mee. OFS schrijft `bsi::ifc::prop::OperationType`
     als er één draaiend of schuivend deel is met niets ernaast. De schemaversie staat alleen nog in `imports`, vóór `data`.
-    De definitie van `OperationType` reist mee in het bestand tot OFS overstapt op de schemarelease na 2026.52.0.
+    In IFC draait een deur of raam naar de Y-as van zijn plaatsing. Bij OFS wijst die naar binnen; draait het deel naar
+    buiten, dan laat OFS `OperationType` weg. Bij het lezen volgt naar binnen of naar buiten uit die Y-as.
   - Een sparing zonder maat of plaats in het bestand kan niet worden overgenomen. In de proefexport van een
     school uit IFCX Explorer zijn dat er 296 van de 296 lege sparingen.
   - Zegt het bestand niet wat buiten is, dan staat dat bij de sparing; controleer dan de draairichting.
@@ -39,11 +40,29 @@ klaar is en zet erbij in welke versie.
     kozijnmaten in tienden van millimeters terug. Eigen profielen die een kozijn gebruikt reizen mee. Heeft het
     project al een ander profiel met hetzelfde nummer, dan geldt dat van het project en staat dat bij het kozijn.
     Een eigen profielset reist mee bij het kozijn; hij komt niet in de lijst met sets van het project.
-    Nog niet: de hoekverbindingen; OFS neemt de gebruikelijke van het materiaal.
   - **Kleuren, glas en beslag.** Uit een OFS-bestand komen terug: kleuren van kozijn, onderdelen en vakken, glasopbouw,
     glaslat, roeden, beslag, vluchtraam en houtsoort. Kan OFS een onderdeel niet lezen, dan staat dat bij het kozijn.
-  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de
-    paneelvulling, houtverbindingen, sierdelen en dorpel; en de webversie.
+  - **Paneelvulling, sierwerk, verbindingen en aansluiting.** Uit een OFS-bestand komen ook terug: paneelvulling, sierdelen,
+    snijwerk en motieven, houtverbindingen en de aansluiting op de wand.
+  - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de scharnierfreesplaatsen en
+    voorraadmaten; en de webversie.
+
+## Klaar voor de volgende release
+
+- **Vliesgevels en kozijncombinaties naar IFCX.** OFS weigert ze niet meer.
+  - Een vliesgevel gaat als `IfcCurtainWall` met een vorm per stijl, regel en paneel, zaaglijst, glasopbouw, ankers en
+    stijl- en regelprofiel. Een project met alleen vliesgevels kan nu ook naar IFCX.
+  - Een kozijncombinatie gaat als `IfcElementAssembly` met de kozijnen op hun plaats en de koppelingen als gegevens. Heeft een
+    kozijn al een plaats in het model, dan houdt het die en volgen de andere. Staat hetzelfde kozijn er vaker in, dan is
+    elk volgend exemplaar een verwijzing met een eigen plaats.
+  - De nieuwe begrippen (`openaec::frame::curtainWall`, `curtainPanel` en `combination`) reizen mee in het bestand.
+  - Nog niet: teruglezen. Vliesgevels worden overgeslagen en kozijnen uit een combinatie komen los over; het venster meldt dat.
+    Een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
+    De dikte van een dicht paneel (24 mm) en de plaats van het glas (midden in de stijl) zijn aannames.
+- **Vliesgevel: randstijlen binnen de buitenmaat.** De randstijlen en de onder- en bovenregel telden wel mee in de zaaglijst,
+  maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
+  bestaande projecten**. De tekening toont de randen en staat niet meer op zijn kop. De zaaglijst noemt het
+  gekozen materiaal in plaats van altijd aluminium.
 
 ## In de release na 2026.52.0
 

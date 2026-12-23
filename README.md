@@ -1,6 +1,8 @@
-# Open Frame Studio v2026.52.3
+# Open Frame Studio v2026.52.4
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
+
+**Nieuw in 2026.52.4** · OFS leest en schrijft nu [IFCX](docs/verbeterlijst.md), de opvolger van IFC: sparingen, ramen en deuren uit andere bestanden met vakken, kozijnvorm en draairichting, en een eigen project komt terug met profielen, kleuren, glas, beslag, paneelvulling, houtverbindingen, sierwerk en wandaansluiting. Vliesgevels en kozijncombinaties gaan nog niet naar IFCX. Verder is een ellips nu echt houtwerk en heeft een vouwdeur losse bladen; beslag en looprail van de vouwdeur ontbreken nog. **Let op:** zonder gekozen scharnierkant tekent OFS nu links, zoals het beslag al rekende; het tekenvlak toonde rechts.
 
 **Nieuw in 2026.52.3** · Vrije en gebogen vormen zijn nu maakbaar ([overzicht](docs/verbeterlijst.md)): een passende verbinding per hoek, tussenstijlen die tegen de contour afkorten, zelf getekende stijlen, draaiende ramen in boogvakken, werkplaatsbladen per verbinding en DXF op ware grootte. De vrije indeling gaat naar IFC. Verder een gedeelde bedrijfsbibliotheek, de Uw uit de werkelijke tekening, een prestatieverklaring zonder geraden klassen en een offerte met aantallen. **Let op:** een merk dat vaker in het gebouw staat telt nu voor al zijn posities mee; calculaties en offertes van zulke projecten vallen daardoor hoger uit.
 
@@ -287,7 +289,7 @@ Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter gro
 
 ## Changelog v2026.46.0 (installer-prerelease, 2026-11-09)
 
-- IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, vakken, glas en zaaglijst met vormen per onderdeel.
+- IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, kozijncombinaties, vliesgevels, vakken, glas en zaaglijst met vormen per onderdeel.
 - IFCX-import van sparingen, ramen en deuren in de IFC-selectie, ook uit een model dat over meer bestanden is verdeeld. Een sparing wordt een kozijn met instelbare ruimte rondom en afstand tot de buitenkant van de wand. Kozijnvorm, vakken en draairichting komen mee voor zover het bestand ze bevat of de vorm ze laat zien; wat ontbreekt staat bij het kozijn. Uit een eigen IFCX-bestand komen ook kleuren, glas, roeden, beslag, materiaal en profielen terug, met de eigen profielen die het kozijn gebruikt.
 - IFC4-export voor één kozijn, projectkozijnen, een beperkte `IfcWindowType`-bibliotheek en een onderdelenproject met stabiele `GlobalId`'s. Ongeschikte vormen en indelingen worden vóór bestandsschrijven afgewezen; LOD400 is uitgeschakeld totdat profiel- en verbindingsdetails zijn uitgewerkt.
 - Indicatieve producentenoverdracht met onderdelen-IFC, `overdracht.json` en `onderdelen.csv`. De kruisverwijzing koppelt IFC-onderdelen aan zaag- en glaslijstregels; zij is geen importadapter of CNC-vrijgave.

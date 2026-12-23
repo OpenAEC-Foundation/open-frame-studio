@@ -3135,6 +3135,318 @@
           }
         }
       }
+    },
+    "openaec::frame::curtainWall": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "mark": {
+              "dataType": "String"
+            },
+            "outerWidthMm": {
+              "dataType": "Real"
+            },
+            "outerHeightMm": {
+              "dataType": "Real"
+            },
+            "mullionWidthMm": {
+              "dataType": "Real"
+            },
+            "transomWidthMm": {
+              "dataType": "Real"
+            },
+            "mullionProfile": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              }
+            },
+            "transomProfile": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "name": {
+                    "dataType": "String"
+                  }
+                }
+              }
+            },
+            "mullions": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "xMm": {
+                        "dataType": "Real"
+                      },
+                      "profile": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "id": {
+                              "dataType": "String"
+                            },
+                            "name": {
+                              "dataType": "String"
+                            }
+                          }
+                        },
+                        "optional": true
+                      },
+                      "anchors": {
+                        "dataType": "Array",
+                        "arrayRestrictions": {
+                          "value": {
+                            "dataType": "Object",
+                            "objectRestrictions": {
+                              "values": {
+                                "alongMm": {
+                                  "dataType": "Real"
+                                },
+                                "anchorType": {
+                                  "dataType": "Enum",
+                                  "enumRestrictions": {
+                                    "options": [
+                                      "spigot",
+                                      "bolted",
+                                      "welded",
+                                      "bracket"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "optional": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "transoms": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "yMm": {
+                        "dataType": "Real"
+                      },
+                      "profile": {
+                        "dataType": "Object",
+                        "objectRestrictions": {
+                          "values": {
+                            "id": {
+                              "dataType": "String"
+                            },
+                            "name": {
+                              "dataType": "String"
+                            }
+                          }
+                        },
+                        "optional": true
+                      },
+                      "anchors": {
+                        "dataType": "Array",
+                        "arrayRestrictions": {
+                          "value": {
+                            "dataType": "Object",
+                            "objectRestrictions": {
+                              "values": {
+                                "alongMm": {
+                                  "dataType": "Real"
+                                },
+                                "anchorType": {
+                                  "dataType": "Enum",
+                                  "enumRestrictions": {
+                                    "options": [
+                                      "spigot",
+                                      "bolted",
+                                      "welded",
+                                      "bracket"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "optional": true
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "structuralType": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "stick",
+                  "unitised",
+                  "semi_unitised"
+                ]
+              },
+              "optional": true
+            },
+            "thermalBreakWidthMm": {
+              "dataType": "Real",
+              "optional": true
+            },
+            "panels": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Reference"
+                }
+              },
+              "optional": true
+            },
+            "pieces": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Reference"
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::curtainPanel": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "column": {
+              "dataType": "Integer"
+            },
+            "row": {
+              "dataType": "Integer"
+            },
+            "panelType": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "glass",
+                  "opaque_panel",
+                  "spandrel_panel",
+                  "ventilation",
+                  "door",
+                  "openable_window"
+                ]
+              }
+            },
+            "widthMm": {
+              "dataType": "Real"
+            },
+            "heightMm": {
+              "dataType": "Real"
+            },
+            "openingDirection": {
+              "dataType": "Enum",
+              "enumRestrictions": {
+                "options": [
+                  "left",
+                  "right",
+                  "inward",
+                  "outward"
+                ]
+              },
+              "optional": true
+            }
+          }
+        }
+      }
+    },
+    "openaec::frame::combination": {
+      "value": {
+        "dataType": "Object",
+        "objectRestrictions": {
+          "values": {
+            "mark": {
+              "dataType": "String"
+            },
+            "outerWidthMm": {
+              "dataType": "Real"
+            },
+            "outerHeightMm": {
+              "dataType": "Real"
+            },
+            "members": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "frame": {
+                        "dataType": "Reference"
+                      },
+                      "offsetXMm": {
+                        "dataType": "Real"
+                      },
+                      "offsetYMm": {
+                        "dataType": "Real"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "couplings": {
+              "dataType": "Array",
+              "arrayRestrictions": {
+                "value": {
+                  "dataType": "Object",
+                  "objectRestrictions": {
+                    "values": {
+                      "from": {
+                        "dataType": "Reference"
+                      },
+                      "to": {
+                        "dataType": "Reference"
+                      },
+                      "couplingType": {
+                        "dataType": "Enum",
+                        "enumRestrictions": {
+                          "options": [
+                            "side_to_side",
+                            "top_to_bottom",
+                            "corner"
+                          ]
+                        }
+                      },
+                      "widthMm": {
+                        "dataType": "Real"
+                      }
+                    }
+                  }
+                }
+              },
+              "optional": true
+            }
+          }
+        }
+      }
     }
   },
   "data": []

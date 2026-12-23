@@ -8,19 +8,20 @@ use std::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
-use super::{ifc, outline};
+use super::{ifc, ifcx_facade, outline};
 use crate::{
+    frame_detail::{self, FrameDetail},
     geometry::{compute_2d_geometry, KozijnGeometry2D},
     layout::Vakvulling as V,
-    kozijn::{Kozijn, Material, PanelType, Project, ShapeType},
+    kozijn::{Cell, Kozijn, Material, OpeningDirection, PanelType, Project, ShapeType},
     production::{compute_production_data, CutListItem, MemberType},
     profile::ProfileDefinition,
 };
 
 /// The release of the shared schema a file refers to.
-pub const SCHEMA_VERSION: &str = "2026.52.0";
-/// Our own definitions, travelling along: that release does not hold them yet.
+pub const SCHEMA_VERSION: &str = "2026.52.1";
 const OPERATION: &str = "bsi::ifc::prop::OperationType";
+/// Our own definitions, travelling along: that release does not hold all of them.
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
@@ -30,22 +31,27 @@ pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String>
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
-fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
-    if project.kozijnen.is_empty() {
-        return Err("IFCX-export: het project bevat geen kozijnen".into());
-    }
-    if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
-        return Err("IFCX-export ondersteunt nog geen vliesgevels of kozijncombinaties".into());
+pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
+    if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
+        return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
     }
     let mut nodes = Nodes::default();
-    let id = |name: &str| Uuid::new_v5(&project.id, format!("ifcx:{name}").as_bytes());
-    let (site, building, storey) = (id("site"), id("building"), id("storey"));
+    // The path of what is in the IFC too is the UUID of its GlobalId.
+    let [root, site, building, storey] = ifc::spatial_ids(&project.id);
 
     let mut frames = Map::new();
-    for k in &crate::ifc_marks::expand(&project.kozijnen)? {
+    let mut all = crate::ifc_marks::expand(&project.kozijnen)?;
+    let inside = ifcx_facade::add_combinations(&mut nodes, &project.combinations, &project.kozijnen, &mut all, &mut frames)?;
+    for k in &all {
         ifc::validate_ifc_export(k, ifc::LodLevel::Lod300).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
         add_frame(&mut nodes, k, &project.custom_profiles).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
-        child(&mut frames, &k.mark, k.id);
+        if !inside.contains(&k.id) {
+            child(&mut frames, &k.mark, k.id);
+        }
+    }
+    for vg in &project.vliesgevels {
+        ifcx_facade::add_curtain_wall(&mut nodes, vg, &project.custom_profiles).map_err(|e| format!("Vliesgevel {}: {e}", vg.mark))?;
+        child(&mut frames, &vg.mark, vg.id);
     }
 
     let name = &project.project_info.name;
@@ -53,8 +59,7 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
         attributes.insert("openaec::frame::declaration".into(), declared);
     }
-    let used: BTreeSet<String> = project.kozijnen.iter().flat_map(crate::ifc_marks::profile_ids).collect();
-    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| used.contains(&p.id)).map(|p| {
+    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id))).map(|p| {
         let mut plain = p.clone();
         let details = std::mem::take(&mut plain.details);
         let mut v = in_mm(without_null(json!(plain)));
@@ -66,14 +71,12 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if !library.is_empty() {
         attributes.insert("openaec::frame::profileLibrary".into(), json!(library));
     }
-    nodes.add(project.id, one("Bouwlocatie", site), attributes)?;
+    nodes.add(root, one("Bouwlocatie", site), attributes)?;
     nodes.add(site, one("Gebouw", building), labelled("IfcSite", "Bouwlocatie"))?;
     nodes.add(building, one("Kozijnen", storey), labelled("IfcBuilding", "Gebouw"))?;
     nodes.add(storey, frames, labelled("IfcBuildingStorey", "Kozijnen"))?;
 
-    let mut own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
-    // A shared name that the release above does not hold; the one after it does.
-    own["schemas"][OPERATION] = json!({ "value": { "dataType": "String" } });
+    let own: Value = serde_json::from_str(OWN_SCHEMA).map_err(|e| e.to_string())?;
     let doc = json!({
         "header": {
             "id": format!("urn:uuid:{}", project.id),
@@ -96,12 +99,12 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
 }
 
 #[derive(Default)]
-struct Nodes {
+pub(super) struct Nodes {
     data: Vec<Value>,
     seen: BTreeSet<Uuid>,
 }
 impl Nodes {
-    fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
+    pub(super) fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
         if !self.seen.insert(id) {
             return Err("IFCX-export: dubbel ID in het project".into());
         }
@@ -112,10 +115,17 @@ impl Nodes {
         self.data.push(node);
         Ok(())
     }
+
+    /// The same element once more, at another place.
+    pub(super) fn occurrence(&mut self, id: Uuid, of: Uuid, transform: Value) -> Result<(), String> {
+        self.add(id, Map::new(), Map::from_iter([("usd::xformop".into(), transform)]))?;
+        self.data.last_mut().ok_or("IFCX-export: leeg")?["inherits"] = json!({ "type": of.to_string() });
+        Ok(())
+    }
 }
 
 /// Names of children are unique within their parent.
-fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
+pub(super) fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
     // A slash separates the steps of a path.
     let name = name.replace('/', "-");
     let mut key = name.clone();
@@ -132,7 +142,7 @@ fn one(name: &str, id: Uuid) -> Map<String, Value> {
     children
 }
 
-fn labelled(class: &str, label: &str) -> Map<String, Value> {
+pub(super) fn labelled(class: &str, label: &str) -> Map<String, Value> {
     let mut a = Map::new();
     a.insert("bsi::ifc::class".into(), json!({
         "code": class,
@@ -142,7 +152,7 @@ fn labelled(class: &str, label: &str) -> Map<String, Value> {
     a
 }
 
-fn without_null(v: Value) -> Value {
+pub(super) fn without_null(v: Value) -> Value {
     match v {
         Value::Object(o) => o.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, without_null(v))).collect(),
         Value::Array(a) => a.into_iter().map(without_null).collect(),
@@ -284,16 +294,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));
         if let Some(cell) = solid.cell.and_then(|c| vakken.get(&c)).filter(|_| glass) {
-            let z = &cell.glazing;
-            a.insert("openaec::frame::glazing".into(), json!({
-                "glassType": z.glass_type,
-                "thicknessMm": z.thickness_mm,
-                "ugValue": z.ug_value,
-                "spacerType": z.spacer_type,
-                "panes": z.panes.iter()
-                    .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
-                    .collect::<Vec<_>>(),
-            }));
+            a.insert("openaec::frame::glazing".into(), glazing(&cell.glazing));
             a.insert("openaec::material".into(), json!({ "name": "Glas" }));
         } else if let Some(item) = item {
             a.insert("openaec::material".into(), json!({ "name": item.material }));
@@ -365,7 +366,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
             value["isDouble"] = json!(true);
         }
         if cell.panel_type.is_operable() {
-            leaves.push((r, cell.panel_type, double, value["hingeSide"].as_str().map(|s| s == "left")));
+            leaves.push((r, operation(cell, double, value["hingeSide"].as_str().map(|s| s == "left"))));
         }
         if let Some(colours) = colours(&k.studio["cells"][r.cell_index.to_string()]["colors"]) {
             value["colors"] = colours;
@@ -400,6 +401,9 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         let mut a = Map::new();
         a.insert("openaec::label".into(), json!(label));
         a.insert("openaec::frame::cell".into(), value);
+        if let Some(filling) = &cell.panel_filling {
+            a.insert(frame_detail::FILLING.into(), without_null(json!(filling)));
+        }
         if let Some(sash) = sash {
             a.insert("openaec::frame::sash".into(), sash);
         }
@@ -467,15 +471,18 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
     a.insert("bsi::ifc::prop::TypeName".into(), json!(k.mark));
     a.insert("bsi::ifc::prop::Height".into(), json!(height / 1000.));
     // For who does not know our cells, and only where one leaf is all there is across.
-    if let [(leaf, kind, double, left)] = leaves.as_slice() {
+    if let [(leaf, Some(way))] = leaves.as_slice() {
         // the boxes of cells along a bent mullion overlap, their middles do not
         let beside = |r: &crate::geometry::Rect2D| (r.x + r.width / 2. - leaf.rect.x - leaf.rect.width / 2.).abs() > leaf.rect.width / 2.;
-        if let Some(way) = operation(*kind, *double, *left).filter(|_| !g.cell_rects.iter().any(|r| beside(&r.rect))) {
+        if !g.cell_rects.iter().any(|r| beside(&r.rect)) {
             a.insert(OPERATION.into(), json!(way));
         }
     }
     a.insert("openaec::frame::frame".into(), value);
     a.insert("openaec::frame::profiles".into(), profile_refs(f));
+    let mut detail = Map::new();
+    FrameDetail::of(k).write(&mut detail);
+    a.extend(detail.into_iter().map(|(key, v)| (key, without_null(v))));
     a.insert("openaec::material".into(), json!({ "name": f.material.label_nl() }));
     let u = crate::thermal::calculate_uw(k, profiles);
     a.insert("openaec::frame::thermal".into(), json!({
@@ -483,17 +490,23 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         "areaTotalM2": u.area_total_m2, "areaGlassM2": u.area_glass_m2, "areaFrameM2": u.area_frame_m2,
         "glassPerimeterM": u.glass_perimeter_m, "notes": u.notes,
     }));
-    let (sin, cos) = k.placement.orientation.to_radians().sin_cos();
-    a.insert("usd::xformop".into(), json!({ "transform": [
-        [cos, sin, 0., 0.], [-sin, cos, 0., 0.], [0., 0., 1., 0.],
-        [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
-    ] }));
+    a.insert("usd::xformop".into(), ifcx_facade::transform(&k.placement));
     nodes.add(k.id, children, a)
 }
 
-/// How a door or window opens in the words of IFC 4.3. Left and right are seen
-/// along +Y, for windows from the outside; with us that is the same.
-fn operation(kind: PanelType, double: bool, left: Option<bool>) -> Option<&'static str> {
+/// How a door or window opens in the words of IFC 4.3. There a leaf always swings
+/// to +Y of its own placement, and left and right are seen that way. Ours points
+/// inwards, so a leaf that swings outwards has no word; its cell says it.
+fn operation(cell: &Cell, double: bool, left: Option<bool>) -> Option<&'static str> {
+    let kind = cell.panel_type;
+    let outwards = match cell.opening_direction {
+        Some(OpeningDirection::Outward) => true,
+        Some(OpeningDirection::Inward) => false,
+        _ => kind == PanelType::TopHung,
+    };
+    if outwards && matches!(kind, PanelType::Door | PanelType::Turn | PanelType::TurnTilt | PanelType::Tilt | PanelType::TopHung) {
+        return None;
+    }
     Some(match (kind, left) {
         (PanelType::Door, _) if double => "DOUBLE_DOOR_SINGLE_SWING",
         (PanelType::Door, Some(true)) => "SINGLE_SWING_LEFT",
@@ -578,7 +591,19 @@ fn cut_of_solids(k: &Kozijn, g: &KozijnGeometry2D, solids: &[outline::Part], lis
     cuts
 }
 
-fn piece(item: &CutListItem) -> Value {
+pub(super) fn glazing(z: &crate::kozijn::Glazing) -> Value {
+    json!({
+        "glassType": z.glass_type,
+        "thicknessMm": z.thickness_mm,
+        "ugValue": z.ug_value,
+        "spacerType": z.spacer_type,
+        "panes": z.panes.iter()
+            .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+pub(super) fn piece(item: &CutListItem) -> Value {
     let mut v = json!({
         "pieceId": item.piece_id,
         "memberType": item.member_type,
@@ -616,11 +641,11 @@ fn declaration(d: &crate::dop::Declaration) -> Option<Value> {
     Some(v)
 }
 
-fn round(v: f64) -> f64 {
+pub(super) fn round(v: f64) -> f64 {
     (v * 1000.).round() / 1000.
 }
 
-fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
+pub(super) fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
     let (mut points, mut faces) = (vec![], vec![]);
     for solid in solids {
         let (corners, triangles) = solid.mesh(height)?;
@@ -633,9 +658,8 @@ fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
-    use crate::kozijn::OpeningDirection;
 
     fn project() -> Project {
         let mut p = Project::new("Proef", "P1");
@@ -670,7 +694,8 @@ mod tests {
             "Boolean" => v.is_boolean(),
             "Enum" => desc["enumRestrictions"]["options"].as_array().unwrap().contains(v),
             "Object" => {
-                let known = desc["objectRestrictions"]["values"].as_object().unwrap();
+                // an object of others, without fields of its own
+                let Some(known) = desc["objectRestrictions"]["values"].as_object() else { return assert!(v.is_object(), "{at}: {v}") };
                 for (key, d) in known {
                     match v.get(key) {
                         Some(v) => valid(d, v, &format!("{at}.{key}")),
@@ -690,7 +715,58 @@ mod tests {
 
     #[test]
     fn the_file_is_one_tree_that_follows_our_schema() {
-        let p = project();
+        follows_our_schema(project());
+        follows_our_schema(crate::frame_detail::tests::full());
+    }
+
+    /// IFC swings to the Y axis of the element and looks that way, and ours points inwards.
+    #[test]
+    fn the_hinge_side_goes_to_ifc_and_back() {
+        use OpeningDirection::{Inward, Outward};
+        for (kind, side, way, expected) in [
+            (PanelType::Door, "left", Some(Inward), "SINGLE_SWING_LEFT"),
+            (PanelType::Door, "right", Some(Inward), "SINGLE_SWING_RIGHT"),
+            (PanelType::Turn, "left", Some(Inward), "SIDEHUNGLEFTHAND"),
+            (PanelType::Turn, "right", Some(Inward), "SIDEHUNGRIGHTHAND"),
+            (PanelType::TurnTilt, "left", Some(Inward), "TILTANDTURNLEFTHAND"),
+            (PanelType::TurnTilt, "right", Some(Inward), "TILTANDTURNRIGHTHAND"),
+            (PanelType::Tilt, "", Some(Inward), "BOTTOMHUNG"),
+            (PanelType::TopHung, "", Some(Inward), "TOPHUNG"),
+            // no word for these
+            (PanelType::Door, "left", Some(Outward), ""),
+            (PanelType::Door, "right", Some(Outward), ""),
+            (PanelType::Turn, "left", Some(Outward), ""),
+            (PanelType::Turn, "right", Some(Outward), ""),
+            (PanelType::Tilt, "", Some(Outward), ""),
+            (PanelType::TopHung, "", Some(Outward), ""),
+            // it swings outwards where nothing is said
+            (PanelType::TopHung, "", None, ""),
+            // sliding is no swing
+            (PanelType::Sliding, "", Some(Outward), "SLIDINGHORIZONTAL"),
+        ] {
+            let mut p = Project::new("Proef", "P1");
+            let mut k = Kozijn::new("Deur", "K1", 1000., 2300.);
+            k.placement.orientation = 90.;
+            k.cells[0].change_panel_opening(kind, way, &k.frame);
+            k.studio = json!({ "cells": { "0": { "hinge": side } } });
+            p.kozijnen.push(k);
+            let mut doc = document(&p, "").unwrap();
+            // our own file loses neither
+            let own = crate::import::ifcx::read(&[&doc.to_string()]).unwrap();
+            let cell = &own.fits.values().next().unwrap().cells[0];
+            assert_eq!((cell.hinge_side.as_str(), json!(cell.opening_direction)), (side, json!(way.map_or(json!(""), |w| json!(w)))));
+            // and back, for who does not know our own words
+            for n in doc["data"].as_array_mut().unwrap() {
+                let a = n["attributes"].as_object_mut().unwrap();
+                a.retain(|key, _| !key.starts_with("openaec::frame::"));
+            }
+            let found = crate::import::ifcx::read(&[&doc.to_string()]).unwrap();
+            let [door] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+            assert_eq!((door.operation.as_str(), door.placement.as_ref().unwrap().orientation), (expected, 90.));
+        }
+    }
+
+    pub(in crate::export) fn follows_our_schema(p: Project) {
         let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
         assert!(doc["header"].get("openaecSchema").is_none());
         assert!(doc["imports"][0]["uri"].as_str().unwrap().contains(&format!("/v{SCHEMA_VERSION}/")));
@@ -710,7 +786,7 @@ mod tests {
             }
         }
         // everything hangs on the project, once
-        assert!(paths.iter().all(|n| parents.get(n).copied().unwrap_or(0) == usize::from(*n != p.id.to_string())));
+        assert!(paths.iter().all(|n| parents.get(n).copied().unwrap_or(0) == usize::from(*n != ifc::spatial_ids(&p.id)[0].to_string())));
         for k in &p.kozijnen {
             assert!(paths.contains(k.id.to_string().as_str()));
             for item in compute_production_data(k).cut_list {
@@ -740,10 +816,38 @@ mod tests {
         bent.studio = json!({ "cells": { "0": { "hinge": "left" } } });
         p.kozijnen.extend([door, beside, bent]);
         let doc = document(&p, "").unwrap();
-        assert_eq!(doc["schemas"][OPERATION]["value"]["dataType"], "String");
+        // a shared name: the release defines it, not the file
+        assert!(doc["schemas"].get(OPERATION).is_none());
         let way = |k: &Kozijn| doc["data"].as_array().unwrap().iter().find(|n| n["path"] == json!(k.id)).unwrap()["attributes"][OPERATION].clone();
-        // a light above the door is no matter, one beside it is
-        assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, json!("SIDEHUNGLEFTHAND"), json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
+        // a light above the door is no matter, one beside it is; the third swings outwards
+        assert_eq!(p.kozijnen.iter().map(way).collect::<Vec<_>>(), [Value::Null, Value::Null, Value::Null, json!("SINGLE_SWING_RIGHT"), Value::Null, Value::Null]);
+    }
+
+    #[test]
+    fn the_paths_are_the_global_ids_of_the_ifc() {
+        for p in [project(), frame_detail::tests::full()] {
+            let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifc", Uuid::new_v4()));
+            ifc::generate_ifc_parts_project(&p, path.to_str().unwrap()).unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            let doc = document(&p, "").unwrap();
+            let mut same = 0;
+            for n in doc["data"].as_array().unwrap() {
+                let (id, a) = (n["path"].as_str().unwrap(), &n["attributes"]);
+                let class = a["bsi::ifc::class"]["code"].as_str().unwrap_or_default();
+                // a cell and a line of the saw list without a body are not in the IFC
+                if a.get("openaec::frame::cell").is_some() || (a.get("usd::usdgeom::mesh").is_none() && class == "IfcMember") {
+                    continue;
+                }
+                let guid = crate::ifc_guid::uuid_to_ifc_guid(&Uuid::parse_str(id).unwrap());
+                assert!(text.contains(&format!("('{guid}'")), "{class} {id}");
+                if matches!(class, "IfcProject" | "IfcSite" | "IfcBuilding" | "IfcBuildingStorey") {
+                    assert!(text.contains(&format!("{}('{guid}'", class.to_uppercase())), "{class}");
+                    same += 1;
+                }
+            }
+            assert_eq!(same, 4);
+        }
     }
 
     #[test]
@@ -766,6 +870,9 @@ mod tests {
         let mut p = project();
         p.kozijnen.clear();
         assert!(document(&p, "").unwrap_err().contains("geen kozijnen"));
+        p.vliesgevels.push(crate::vliesgevel::grid::create_regular_grid(1200., 1200., 1200., 1200.));
+        p.vliesgevels[0].mullion_width = 700.;
+        assert!(document(&p, "").unwrap_err().contains("geen ruimte"));
         let mut p = project();
         p.kozijnen[0].cells[0].glazing.ug_value = f64::NAN;
         assert!(document(&p, "").unwrap_err().contains("ongeldig"));

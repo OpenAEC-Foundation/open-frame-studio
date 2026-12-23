@@ -20,6 +20,7 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
     ...cells,
     colors: fit.colors ?? null,
     profiles: fit.profiles ?? null,
+    frame: fit.frame ?? null,
     shape,
     width,
     height,
@@ -27,7 +28,7 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
     // from the lower left corner on the outside, along the wall, inwards and up
     offset: [x, depth + (fit.opening ? reveal : 0), z],
     // equal frames become one mark with several places
-    signature: "ifcx" + (cells.layout || cells.grid || shape || fit.colors || fit.profiles ? JSON.stringify([cells.layout, cells.grid, shape, cells.details, fit.colors, fit.profiles]) : ""),
+    signature: "ifcx" + (cells.layout || cells.grid || shape || fit.colors || fit.profiles || fit.frame ? JSON.stringify([cells.layout, cells.grid, shape, cells.details, fit.colors, fit.profiles, fit.frame]) : ""),
     note: [fit.note, strange && "Vorm niet herkend: rechthoekig ingelezen", cells.note].filter(Boolean).join(" · "),
   };
 }

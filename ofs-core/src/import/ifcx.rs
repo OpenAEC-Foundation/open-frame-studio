@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use super::ifc_import::IfcCandidate;
 use crate::export::ifcx::colours;
+use crate::frame_detail::{self, FrameDetail};
 use crate::ifc_marks::{CellDetail, FrameColours, FrameProfiles, Measure};
 use crate::export::ifcx::from_mm;
 use crate::profile::ProfileDefinition;
@@ -60,12 +61,16 @@ pub struct Fit {
     pub parts: Vec<Component>,
     /// The cells the file itself names, in their order; empty when it names none.
     pub cells: Vec<Cell>,
+    /// The way a leaf swings, "inward" or "outward", where its placement tells it.
+    pub swing: Option<&'static str>,
     /// None for a rectangle, or when `shape_known` says it is something else.
     pub shape: Option<FrameShape>,
     pub shape_known: bool,
     /// The grid, where the file gives it.
     pub grid: Option<Grid>,
     pub profiles: Option<FrameProfiles>,
+    /// The ornaments, joints and wall connection, where the file gives them.
+    pub frame: Option<FrameDetail>,
     /// The width of the frame timber, where the file gives it.
     pub face: Option<f64>,
     /// The colours of the frame, where the file gives them.
@@ -246,7 +251,8 @@ impl Model {
                 name: name.into(),
                 class: class.clone(),
                 level: level.clone(),
-                host: owner,
+                // a combination holds frames, it is no wall
+                host: owner.and_then(|o| if out[o].class == "IfcElementAssembly" { out[o].host } else { Some(o) }),
                 matrix,
                 points: vec![],
                 idx: vec![],
@@ -319,6 +325,7 @@ impl Model {
             hardware_shown: h["shown"].as_bool(),
             colors: colours(&c["colors"]),
             is_escape: c["isEscape"] == true,
+            filling: self.attr(path, frame_detail::FILLING).and_then(|v| kept(v, "Paneelvulling", lost)),
             sash: kept(&self.attr(path, "openaec::frame::sash").map(from_mm).unwrap_or_default(), "Vleugelprofiel", lost),
         }
     }
@@ -416,6 +423,15 @@ pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
     }
 
     let paths = find(&model, &elements, &mut out);
+    let count = |key: &str| elements.iter().filter(|e| model.attr(&e.path, key).is_some()).count();
+    let walls = count("openaec::frame::curtainWall");
+    if walls > 0 {
+        out.notes.push(format!("Vliesgevels in het bestand: {walls}. Die neemt OFS nog niet over."));
+    }
+    let combinations = count("openaec::frame::combination");
+    if combinations > 0 {
+        out.notes.push(format!("Kozijncombinaties in het bestand: {combinations}. De kozijnen komen los over, op hun plaats."));
+    }
     scene(&elements, &paths, &mut out);
     let shelves = model.order.iter().filter_map(|path| model.nodes[path].attributes.get("openaec::frame::profileLibrary"));
     for given in shelves.filter_map(Value::as_array).flatten() {
@@ -525,11 +541,18 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
     let mut nth = HashMap::<&str, usize>::new();
     for (i, e) in elements.iter().enumerate() {
         let opening = e.class == "IfcOpeningElement";
+        // a door of our own curtain wall is no frame of its own
+        if e.host.is_some_and(|h| model.attr(&elements[h].path, "openaec::frame::curtainWall").is_some()) {
+            continue;
+        }
         if !(opening && !filled.contains(&i)) && !is_frame(&e.class) {
             continue;
         }
         let host = hosts.get(&i).copied().or(e.host).map(|h| &elements[h]).filter(|h| !matches!(h.class.as_str(), "IfcBuildingStorey" | "IfcBuilding" | "IfcSite" | "IfcProject"));
-        let Some((at, note)) = stated(model, e).or_else(|| along_wall(model, e, host)).or_else(|| measured(model, e, host, opening)) else {
+        let studio = along_wall(model, e, host);
+        // whether the outside is known; Open BIM Studio always draws from there
+        let mut known = studio.is_some();
+        let Some((at, note)) = stated(model, e).or(studio).or_else(|| measured(model, e, host, opening)) else {
             *(if opening { &mut unsized_openings } else { &mut unsized_frames }) += 1;
             continue;
         };
@@ -538,19 +561,25 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
         let mut operation = if own.is_some() { String::new() } else { operation(model, &e.path) };
         // our own frames are drawn from the outside already
         let faces = outward.get(&i).or_else(|| outward.get(&e.host.filter(|_| !opening)?)).filter(|_| own.is_none());
+        let mut turned = false;
         if let Some([x, y]) = faces {
             let across = y * at.angle.cos() - x * at.angle.sin();
-            if across.abs() < 0.7 {
+            known = across.abs() >= 0.7;
+            if !known {
                 note = [note.as_str(), "De buitenkant in het bestand past niet bij de wand: controleer de draairichting"].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
             } else if across > 0. {
                 at = at.turned();
-                // a door names its sides along its own axis, a window from the outside
-                if operation.contains("SWING") {
-                    operation = operation.split('_').map(|w| match w { "LEFT" => "RIGHT", "RIGHT" => "LEFT", w => w }).collect::<Vec<_>>().join("_");
-                }
+                turned = true;
             }
         } else if opening && external_wall(model, host) != Some(false) {
             note = [note.as_str(), "Buitenkant niet vastgelegd: controleer de draairichting"].into_iter().filter(|n| !n.is_empty()).collect::<Vec<_>>().join(" · ");
+        }
+        // IFC swings a leaf to +Y of its own placement, and sees left and right that way;
+        // we see them from the outside
+        let inward = own_y(model, e).map(|[x, y]| y * at.angle.cos() - x * at.angle.sin()).filter(|v| v.abs() >= 0.7);
+        let swing = inward.filter(|_| known && swings(&operation)).map(|v| if v > 0. { "inward" } else { "outward" });
+        if inward.map_or(turned, |v| v < 0.) {
+            operation = operation.replace("LEFT", "\0").replace("RIGHT", "LEFT").replace('\0', "RIGHT");
         }
         let number = nth.entry(&e.path).or_default();
         *number += 1;
@@ -583,6 +612,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             (p.width, p.depth) = (size("frameWidthMm", 300.)?, size("frameDepthMm", 500.)?);
             Some(p)
         });
+        let frame = own.map(|_| FrameDetail::read(|key| model.attr(&e.path, key), |what| { lost.insert(what); }));
         for what in &lost {
             note += &format!("{}{what} niet overgenomen", if note.is_empty() { "" } else { " · " });
         }
@@ -619,7 +649,7 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
             }),
             layers: host.map(|h| model.layers(&h.path)).unwrap_or_default(),
         });
-        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), shape, shape_known, grid, colors, profiles, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
+        out.fits.insert(guid, Fit { width, height, depth, opening, note, parts, cells: e.cells.clone(), swing, shape, shape_known, grid, colors, profiles, frame, face: own.and_then(|f| f["frameWidthMm"].as_f64()) });
     }
     if unsized_openings > 0 {
         out.notes.push(format!("{unsized_openings} sparing(en) zonder maat of plaats in het bestand zijn overgeslagen."));
@@ -859,6 +889,21 @@ fn operation(model: &Model, path: &str) -> String {
     found.unwrap_or_default().to_uppercase()
 }
 
+/// Whether it says that all leaves swing to one side.
+fn swings(operation: &str) -> bool {
+    let word = operation.replace('_', "");
+    word.contains("HUNG") || word.contains("TILTANDTURN") || (word.contains("SWING") && !word.contains("DOUBLESWING") && !word.contains("OPPOSITE"))
+}
+
+/// The Y axis of the placement the element has itself, seen from above.
+fn own_y(model: &Model, e: &Element) -> Option<[f64; 2]> {
+    if let Some(m) = model.attr(&e.path, "openaec::sourcePlacement") {
+        // columns: the axes and the origin
+        return Some([m[0][1].as_f64()?, m[1][1].as_f64()?]);
+    }
+    model.attr(&e.path, "usd::xformop").map(|_| [e.matrix[1][0], e.matrix[1][1]])
+}
+
 /// The loose bodies of a window or door. Some files hold the frame, the leaf and
 /// the glass as one mesh: what shares no corner is another body.
 fn components(e: &Element, at: &Box3) -> Vec<Component> {
@@ -996,11 +1041,16 @@ fn measured(model: &Model, e: &Element, host: Option<&Element>, opening: bool) -
             let lo = Box3::of(&[origin], angle)?.lo;
             let mut at = Box3 { angle, lo, hi: [lo[0] + w, lo[1], lo[2] + h] };
             if opening {
-                notes.push("Plaats gerekend vanaf de hoek linksonder: controleer de ligging");
-                match host.and_then(|h| Box3::of(&h.points, angle)) {
-                    // right through the wall
-                    Some(wall) => (at.lo[1], at.hi[1]) = (wall.lo[1], wall.hi[1]),
-                    None => at.hi[1] += metres("Depth").unwrap_or(0.),
+                // a box along the axes of its own placement; without a depth right through the wall
+                let depth = metres("Depth");
+                at.hi[1] += depth.unwrap_or(0.);
+                let wall = host.and_then(|h| Box3::of(&h.points, angle));
+                let within = wall.as_ref().is_none_or(|w| at.hi[1].min(w.hi[1]) - at.lo[1].max(w.lo[1]) > 1e-3);
+                if let Some(wall) = wall.filter(|_| depth.is_none() || !within) {
+                    (at.lo[1], at.hi[1]) = (wall.lo[1], wall.hi[1]);
+                }
+                if !own_place || (depth.is_some() && !within) {
+                    notes.push("Plaats gerekend vanaf de hoek linksonder: controleer de ligging");
                 }
             }
             at
@@ -1137,7 +1187,9 @@ fn scene(elements: &[Element], paths: &[String], out: &mut IfcxImport) {
         out.parts.push(ScenePart { guid: Some(c.guid.clone()), glass: false, xyz, idx });
     }
     let near: HashSet<&str> = out.candidates.iter().filter_map(|c| c.placement.as_ref()?.wall_id.as_deref()).collect();
-    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !is_frame(&e.class)
+    // the door of a curtain wall is no choice, but part of the picture
+    let chosen: HashSet<&str> = paths.iter().map(String::as_str).collect();
+    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !(is_frame(&e.class) && chosen.contains(e.path.as_str()))
         && !matches!(e.class.as_str(), "IfcOpeningElement" | "IfcSpace" | "IfcSpatialZone" | "IfcVirtualElement");
     let (hosts, rest): (Vec<_>, Vec<_>) = elements.iter().filter(around).partition(|e| near.contains(e.path.as_str()));
     let mut left_out = 0;
@@ -1238,11 +1290,11 @@ mod tests {
     fn a_hole_with_only_a_size_and_an_outside() {
         // the wall is turned a quarter and runs from (5, 0) along +Y
         let turned = json!({ "transform": [[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 1, 0], [5, 0, 0, 1]] });
-        let model = |out: Value, external: Value| file(json!([
+        let model = |out: Value, external: Value, across: [f64; 2]| file(json!([
             { "path": "w", "children": { "Gat": "o", "Los": "n", "Deurgat": "p" }, "attributes": { "bsi::ifc::class": class("IfcWall"), "usd::xformop": turned,
                 "bsi::ifc::prop::IsExternal": external, "usd::usdgeom::mesh": cuboid([0., 0., 0.], [6., 0.3, 3.]) } },
-            { "path": "o", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "bsi::ifc::prop::Width": 1.2, "bsi::ifc::prop::Height": 1.5, "bsi::ifc::prop::Depth": 0.3,
-                "usd::xformop": { "transform": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [2, 0, 0.9, 1]] },
+            { "path": "o", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "bsi::ifc::prop::Width": 1.2, "bsi::ifc::prop::Height": 1.5, "bsi::ifc::prop::Depth": across[1],
+                "usd::xformop": { "transform": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [2, across[0], 0.9, 1]] },
                 "openaec::opening": { "host": "w", "fills": [], "exteriorDirection": out } } },
             // a size without a place
             { "path": "n", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "bsi::ifc::prop::Width": 1, "bsi::ifc::prop::Height": 1 } },
@@ -1250,8 +1302,8 @@ mod tests {
                 "openaec::opening": { "host": "w", "fills": ["d"], "exteriorDirection": out } } },
             { "path": "d", "attributes": { "bsi::ifc::class": class("IfcDoor"), "bsi::ifc::prop::OperationType": "SINGLE_SWING_LEFT", "usd::usdgeom::mesh": cuboid([4., 0., 0.], [1., 0.1, 2.3]) } },
         ]));
-        let get = |out: Value, external: Value| {
-            let found = read(&[&model(out, external)]).unwrap();
+        let at = |out: Value, external: Value, across: [f64; 2]| {
+            let found = read(&[&model(out, external, across)]).unwrap();
             assert!(found.notes[0].contains("1 sparing(en) zonder maat of plaats"), "{:?}", found.notes);
             let one = |kind: &str| {
                 let c = found.candidates.iter().find(|c| c.kind == kind).unwrap();
@@ -1260,19 +1312,58 @@ mod tests {
             };
             (one("Sparing"), one("Deur"))
         };
+        let get = |out: Value, external: Value| at(out, external, [0., 0.3]);
         let place = "Plaats gerekend vanaf de hoek linksonder: controleer de ligging";
         // outside at -Y of the wall: as it is drawn already
         let (hole, door) = get(json!([0, -1, 0]), json!(true));
-        assert_eq!(hole, (1200., 1500., 5000., 2000., 900., 90., Some(300.), String::new(), place.into()));
+        assert_eq!(hole, (1200., 1500., 5000., 2000., 900., 90., Some(300.), String::new(), String::new()));
         assert_eq!((door.2, door.3, door.5, door.7.as_str()), (5000., 4000., 90., "SINGLE_SWING_LEFT"));
         // outside on the other face: seen from there, and left becomes right
         let (hole, door) = get(json!([0, 1, 0]), json!(true));
-        assert_eq!(hole, (1200., 1500., 4700., 3200., 900., 270., Some(300.), String::new(), place.into()));
+        assert_eq!(hole, (1200., 1500., 4700., 3200., 900., 270., Some(300.), String::new(), String::new()));
         assert_eq!((door.2, door.3, door.5, door.7.as_str()), (4900., 5000., 270., "SINGLE_SWING_RIGHT"));
         // not told, impossible, and an inner wall that has none
         assert!(get(Value::Null, json!(true)).0 .8.contains("Buitenkant niet vastgelegd"));
         assert!(get(json!([1, 0, 0]), json!(true)).0 .8.contains("past niet bij de wand"));
-        assert_eq!(get(Value::Null, json!(false)).0 .8, place);
+        assert_eq!(get(Value::Null, json!(false)).0 .8, "");
+        // a box from its own origin along Y, that need not go through the wall
+        let (hole, _) = at(json!([0, -1, 0]), json!(true), [0.1, 0.12]);
+        assert_eq!((hole.2, hole.3, hole.6, hole.8.as_str()), (4900., 2000., Some(120.), ""));
+        // beside the wall it cannot be: then right through, and that is said
+        let (hole, _) = at(json!([0, -1, 0]), json!(true), [0.3, 0.3]);
+        assert_eq!((hole.2, hole.3, hole.6, hole.8.as_str()), (5000., 2000., Some(300.), place));
+    }
+
+    /// IFC: a leaf swings to +Y of its own placement, left and right are seen that way.
+    #[test]
+    fn the_placement_tells_the_way_a_leaf_swings() {
+        let get = |class_: &str, operation: &str, inwards: bool, out: Value| {
+            // the same place in the wall, drawn from either side
+            let own = if inwards { json!([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [2, 0, 0, 1]]) } else { json!([[-1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [3, 0.1, 0, 1]]) };
+            let found = read(&[&file(json!([
+                { "path": "w", "children": { "Gat": "o", "Deur": "d" }, "attributes": { "bsi::ifc::class": class("IfcWall"), "usd::usdgeom::mesh": cuboid([0., 0., 0.], [6., 0.3, 3.]) } },
+                { "path": "o", "attributes": { "bsi::ifc::class": class("IfcOpeningElement"), "openaec::opening": { "host": "w", "fills": ["d"], "exteriorDirection": out } } },
+                { "path": "d", "attributes": { "bsi::ifc::class": class(class_), "bsi::ifc::prop::OperationType": operation,
+                    "usd::xformop": { "transform": own }, "usd::usdgeom::mesh": cuboid([0., 0., 0.], [1., 0.1, 2.3]) } },
+            ]))]).unwrap();
+            let [door] = found.candidates.as_slice() else { panic!("{:?}", found.candidates) };
+            let p = door.placement.as_ref().unwrap();
+            (door.operation.clone(), found.fits[&door.guid].swing, p.x, p.y, p.orientation)
+        };
+        let out = json!([0, -1, 0]);
+        for (class, left, right) in [("IfcDoor", "SINGLE_SWING_LEFT", "SINGLE_SWING_RIGHT"), ("IfcWindow", "SIDEHUNGLEFTHAND", "SIDEHUNGRIGHTHAND"), ("IfcWindow", "TILTANDTURNLEFTHAND", "TILTANDTURNRIGHTHAND")] {
+            for (given, other) in [(left, right), (right, left)] {
+                assert_eq!(get(class, given, true, out.clone()), (given.into(), Some("inward"), 2000., 0., 0.));
+                // outwards: the hand it names is the other one from the outside
+                assert_eq!(get(class, given, false, out.clone()), (other.into(), Some("outward"), 2000., 0., 0.));
+                // the outside is not known: as the element itself is drawn
+                assert_eq!(get(class, given, false, Value::Null), (given.into(), None, 3000., 100., 180.));
+            }
+        }
+        // the outside on the other face of the wall
+        assert_eq!(get("IfcDoor", "SINGLE_SWING_LEFT", true, json!([0, 1, 0])), ("SINGLE_SWING_RIGHT".into(), Some("outward"), 3000., 100., 180.));
+        let swing = |operation: &str| get("IfcDoor", operation, false, out.clone()).1;
+        assert_eq!(["DOUBLE_DOOR_SINGLE_SWING", "TOPHUNG", "SLIDING_TO_LEFT", "DOUBLE_SWING_LEFT", "DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT", ""].map(swing), [Some("outward"), Some("outward"), None, None, None, None]);
     }
 
     /// As Open BIM Studio writes it: the outside on the right of start to finish.
@@ -1462,11 +1553,13 @@ mod tests {
         assert_eq!((first.panel_type.as_str(), first.opening_direction.as_str(), first.hinge_side.as_str()), ("turn_tilt", "inward", "right"));
     }
 
-    #[test]
-    fn our_own_colours_glass_and_hardware_come_back() {
-        use crate::{ifc_marks, kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, WoodType}, layout::{VakNode, Vakvulling}};
+    /// A window and a door as version 2026.52.0 of the schema can hold them.
+    fn design() -> crate::kozijn::Project {
+        use crate::kozijn::{Kozijn, Material, OpeningDirection, PanelType, Project, WoodType};
         let mut p = Project::new("Test", "1");
+        p.id = Uuid::from_u128(0x11111111_11111111_11111111_11111111);
         let mut k = Kozijn::new("Raam", "K1", 2400., 1500.);
+        k.id = Uuid::from_u128(0x22222222_22222222_22222222_22222222);
         k.add_column(1100.);
         k.frame.material = Material::Wood(WoodType::Accoya);
         (k.frame.color_inside, k.frame.color_outside) = ("RAL9016".into(), "RAL7016".into());
@@ -1483,6 +1576,7 @@ mod tests {
         p.kozijnen.push(k);
         // a door beside a light on a parapet
         let mut k = Kozijn::new("Deur", "K2", 2000., 2300.);
+        k.id = Uuid::from_u128(0x33333333_33333333_33333333_33333333);
         k.layout = Some(serde_json::from_value(json!({ "kind": "split", "direction": "row", "children": [
             { "size": 900, "node": { "kind": "leaf", "vulling": { "type": "deur", "doorKind": "enkel", "hingeSide": "links", "opensOutward": true, "glaslat": "buiten", "hardware": true } } },
             { "size": 1000, "node": { "kind": "leaf", "vulling": { "type": "glas" } } } ] })).unwrap());
@@ -1490,7 +1584,57 @@ mod tests {
         k.cells[1].glazing.glass_type = "Mat".into();
         k.studio = json!({ "cells": { "1": { "colors": { "bead": { "inside": "RAL1015" } } } } });
         p.kozijnen.push(k);
+        p
+    }
 
+    /// The file is one that 2026.52.0 really wrote, of the same design.
+    #[test]
+    fn a_file_of_the_former_schema_loses_nothing() {
+        let old = include_str!("testdata/schema-2026.52.0.ifcx");
+        assert!(old.contains(r#""openaecSchema":"2026.52.0""#));
+        let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
+        crate::export::ifcx::generate_ifcx(&design(), path.to_str().unwrap()).unwrap();
+        let new = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let (old, new) = (read(&[old]).unwrap(), read(&[&new]).unwrap());
+        assert_eq!((old.schema_version.as_deref(), new.schema_version.as_deref()), (Some("2026.52.0"), Some("2026.52.1")));
+        assert!(old.notes.is_empty() && old.fits.len() == 2);
+        // what the old file does not know is absent, all the rest is the same
+        fn within(old: &Value, new: &Value, at: &str) {
+            match (old, new) {
+                (Value::Null, _) => {}
+                (Value::Object(a), Value::Object(b)) => a.iter().for_each(|(k, v)| within(v, b.get(k).unwrap_or(&Value::Null), &format!("{at}.{k}"))),
+                (Value::Array(a), Value::Array(b)) if a.len() == b.len() => a.iter().zip(b).for_each(|(a, b)| within(a, b, at)),
+                _ => assert_eq!(old, new, "{at}"),
+            }
+        }
+        within(&json!(old.fits), &json!(new.fits), "fits");
+        assert_eq!(json!(old.candidates), json!(new.candidates));
+        for fit in old.fits.values() {
+            assert!(fit.cells.iter().all(|c| c.detail.sash.is_none()) && fit.profiles.is_none());
+        }
+    }
+
+    #[test]
+    fn the_version_comes_from_the_imports_and_else_from_the_header() {
+        let file = |header: Option<&str>, import: Option<&str>| {
+            let mut doc = json!({ "header": { "ifcxVersion": "ifcx_alpha" }, "imports": [], "data": [] });
+            if let Some(v) = header { doc["header"]["openaecSchema"] = json!(v); }
+            if let Some(v) = import { doc["imports"] = json!([{ "uri": format!("https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v{v}/openaec.ifcx") }]); }
+            let found = read(&[&doc.to_string()]).unwrap();
+            (found.schema_version, found.notes.len())
+        };
+        let v = |v: &str| Some(v.to_string());
+        assert_eq!(file(None, Some("2026.52.1")), (v("2026.52.1"), 0));
+        assert_eq!(file(Some("2026.52.0"), None), (v("2026.52.0"), 0));
+        assert_eq!(file(Some("2026.52.0"), Some("2026.52.0")), (v("2026.52.0"), 0));
+        assert_eq!(file(Some("2026.52.0"), Some("2026.52.1")), (v("2026.52.1"), 1));
+    }
+
+    #[test]
+    fn our_own_colours_glass_and_hardware_come_back() {
+        use crate::{ifc_marks, kozijn::Project, layout::{VakNode, Vakvulling}};
+        let p = design();
         let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
         crate::export::ifcx::generate_ifcx(&p, path.to_str().unwrap()).unwrap();
         let found = read_files(&[path.to_str().unwrap().into()]);
@@ -1542,7 +1686,7 @@ mod tests {
                 let fit = &found.fits[id];
                 let kind = |c: &Cell| format!("{}:{}:{}", if c.panel_type == "fixed_glass" { "fixed" } else { &c.panel_type }, c.hinge_side, c.opening_direction);
                 (id.clone(), Measure { grid: fit.grid.clone(), panels: fit.cells.iter().map(kind).collect(), details: fit.cells.iter().map(|c| Some(c.detail.clone())).collect(),
-                    colors: fit.colors.clone(), profiles: fit.profiles.clone(), face: fit.face, width: fit.width, height: fit.height, depth: fit.depth.unwrap(), ..Default::default() })
+                    colors: fit.colors.clone(), profiles: fit.profiles.clone(), frame: fit.frame.clone(), face: fit.face, width: fit.width, height: fit.height, depth: fit.depth.unwrap(), ..Default::default() })
             }).collect();
             let from = q.kozijnen.len();
             add_frames(q, &found, &ids.iter().map(|id| (id.clone(), 0)).collect::<Vec<_>>(), &measures, "x").unwrap();
@@ -1576,12 +1720,7 @@ mod tests {
         let mut q = Project::new("Terug", "2");
         there_and_back(&p, &mut q);
         for (was, k) in p.kozijnen.iter().zip(&q.kozijnen) {
-            // the corner joints are not in the file yet, only the usual ones of the material
-            if !matches!(was.frame.material, Material::Wood(_)) {
-                assert_eq!(json!(k.frame.corner_joints), json!(was.frame.corner_joints), "{}", was.name);
-            }
-            let frame = |k: &Kozijn| { let mut f = json!(k.frame); f["cornerJoints"] = Value::Null; f };
-            assert_eq!(frame(k), frame(was), "{}", was.name);
+            assert_eq!(json!(k.frame), json!(was.frame), "{}", was.name);
             assert_eq!(json!([k.grid.columns, k.grid.rows]), json!([was.grid.columns, was.grid.rows]), "{}", was.name);
             for (a, b) in was.cells.iter().zip(&k.cells) {
                 let sash = |c: &crate::kozijn::Cell| json!([c.sash_profile, c.sash_top_profile, c.sash_bottom_profile, c.sash_width, c.sash_depth, c.sash_profile_snapshot]);

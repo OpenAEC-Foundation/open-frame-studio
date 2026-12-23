@@ -39,7 +39,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
                 .as_ref()
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| vg.mullion_profile.name.clone()),
-            material: "Aluminium".into(),
+            material: vg.material.label_nl().into(),
             net_length_mm: net,
             gross_length_mm: net + 2.0 * SAW_KERF_MM,
             miter_left_deg: 90.0,
@@ -67,7 +67,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
             piece_id: format!("{}-{}", mark, id_suffix),
             member_type,
             profile_name: vg.mullion_profile.name.clone(),
-            material: "Aluminium".into(),
+            material: vg.material.label_nl().into(),
             net_length_mm: net,
             gross_length_mm: net + 2.0 * SAW_KERF_MM,
             miter_left_deg: 90.0,
@@ -99,7 +99,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
                         .as_ref()
                         .map(|p| p.name.clone())
                         .unwrap_or_else(|| vg.transom_profile.name.clone()),
-                    material: "Aluminium".into(),
+                    material: vg.material.label_nl().into(),
                     net_length_mm: net,
                     gross_length_mm: net + 2.0 * SAW_KERF_MM,
                     miter_left_deg: 90.0,
@@ -131,7 +131,7 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
                     piece_id: format!("{}-{}-{}", mark, id_suffix, col + 1),
                     member_type,
                     profile_name: vg.transom_profile.name.clone(),
-                    material: "Aluminium".into(),
+                    material: vg.material.label_nl().into(),
                     net_length_mm: net,
                     gross_length_mm: net + 2.0 * SAW_KERF_MM,
                     miter_left_deg: 90.0,
@@ -275,6 +275,11 @@ mod tests {
 
         // 12 glass panels (4 x 3)
         assert_eq!(prod.glass_list.len(), 12);
+
+        // the pane at the corner fits between the edge members, with its clearance
+        assert_eq!((prod.glass_list[0].width_mm, prod.glass_list[0].height_mm), (1417.0, 1117.0));
+        let edge = prod.transom_list.iter().find(|t| t.piece_id == "VG01-TB-1").unwrap();
+        assert_eq!(edge.net_length_mm, 1425.0);
 
         // Each glass has inner + outer gasket = 24
         assert_eq!(prod.gasket_list.len(), 24);

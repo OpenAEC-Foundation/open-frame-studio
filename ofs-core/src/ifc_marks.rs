@@ -1,7 +1,9 @@
 //! An IFC mark owns one editable design and one or more immutable source references.
 use crate::{
+    frame_detail::FrameDetail,
     import::ifc_import::IfcCandidate,
     kozijn::{Kozijn, Material, PanelType, Placement, Project, WoodType},
+    panel_filling::PanelFilling,
     profile::{ProfileRef, ProfileSnapshot},
     template::KozijnSjabloon,
 };
@@ -45,6 +47,7 @@ pub struct Measure {
     pub details: Vec<Option<CellDetail>>,
     pub colors: Option<FrameColours>,
     pub profiles: Option<FrameProfiles>,
+    pub frame: Option<FrameDetail>,
 }
 /// The articles a frame is made of; those of the mullions stand in the grid.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
@@ -75,13 +78,16 @@ pub struct Sash {
     pub depth: Option<f64>,
     pub snapshot: Option<ProfileSnapshot>,
 }
-/// Every article a frame refers to.
-pub(crate) fn profile_ids(k: &Kozijn) -> std::collections::BTreeSet<String> {
-    let f = &k.frame;
-    let cells = k.cells.iter().flat_map(|c| [&c.sash_profile, &c.sash_top_profile, &c.sash_bottom_profile]);
-    let dividers = k.grid.columns.iter().chain(&k.grid.rows).map(|d| &d.divider_profile);
-    [&f.top_profile, &f.bottom_profile, &f.left_profile, &f.right_profile, &f.sill_profile].into_iter()
-        .chain(cells).chain(dividers).flatten().chain([&f.profile]).map(|p| p.id.clone()).collect()
+/// Whether a frame refers to this article, in whatever part.
+pub(crate) fn uses(k: &Kozijn, article: &str) -> bool {
+    fn within(v: &Value, article: &str) -> bool {
+        match v {
+            Value::Object(o) => o.get("id").is_some_and(|id| id == article) || o.values().any(|v| within(v, article)),
+            Value::Array(a) => a.iter().any(|v| within(v, article)),
+            _ => false,
+        }
+    }
+    within(&json!(k), article)
 }
 /// What a cell holds besides its kind: each part only where the source gives it.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
@@ -98,6 +104,7 @@ pub struct CellDetail {
     pub is_escape: bool,
     /// None: the source does not say, the sash follows the frame.
     pub sash: Option<Sash>,
+    pub filling: Option<PanelFilling>,
 }
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -290,6 +297,16 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
     k.recovered_from_ifc = true;
     k.layout = m.layout.clone();
     set_details(&mut k, m).map_err(|e| format!("{}: {e}", if c.tag.is_empty() { &c.name } else { &c.tag }))?;
+    if let Some(frame) = &m.frame {
+        // wall layers that were chosen on import go before those in the file
+        let wall = (order != 0 && c.layers.len() >= 3).then(|| k.frame.aansluiting.wall.clone());
+        for refused in frame.give(&mut k) {
+            remark(&mut note, &format!("Niet overgenomen: {refused}"));
+        }
+        if let Some(wall) = wall {
+            k.frame.aansluiting.wall = wall;
+        }
+    }
     k.studio["ifcReview"] = json!(note);
     let i = Instance {
         id: k.id,
@@ -344,7 +361,7 @@ fn set_profiles(k: &mut Kozijn, material: &str, p: &FrameProfiles, note: &mut St
 /// project already has or uses in another form stays as it is.
 pub(crate) fn adopt_profiles(p: &mut Project, added: std::ops::Range<usize>, library: &[crate::profile::ProfileDefinition]) {
     for own in library {
-        let users: Vec<usize> = added.clone().filter(|i| profile_ids(&p.kozijnen[*i]).contains(&own.id)).collect();
+        let users: Vec<usize> = added.clone().filter(|i| uses(&p.kozijnen[*i], &own.id)).collect();
         if users.is_empty() {
             continue;
         }
@@ -352,7 +369,7 @@ pub(crate) fn adopt_profiles(p: &mut Project, added: std::ops::Range<usize>, lib
         if held.is_some_and(|q| json!(q) == json!(own)) {
             continue;
         }
-        if held.is_none() && !p.kozijnen[..added.start].iter().any(|k| profile_ids(k).contains(&own.id)) {
+        if held.is_none() && !p.kozijnen[..added.start].iter().any(|k| uses(k, &own.id)) {
             p.set_custom_profile(own.clone());
             continue;
         }
@@ -391,6 +408,7 @@ fn set_details(k: &mut Kozijn, m: &Measure) -> Result<(), String> {
                 V::Glas { glaslat, roeden } => (*glaslat, *roeden) = (d.bead_side.clone(), d.bars.clone()),
                 V::Raam { glaslat, roeden, hardware, .. } | V::Deur { glaslat, roeden, hardware, .. } =>
                     (*glaslat, *roeden, *hardware) = (d.bead_side.clone(), d.bars.clone(), d.hardware_shown),
+                V::Paneel { filling } => *filling = d.filling.clone(),
                 _ => {}
             }
         }
@@ -412,6 +430,9 @@ fn set_details(k: &mut Kozijn, m: &Measure) -> Result<(), String> {
         cell.hardware_set = d.hardware_set.clone();
         cell.hardware = d.hardware.clone();
         cell.is_escape = d.is_escape;
+        if d.filling.is_some() {
+            cell.panel_filling = d.filling.clone();
+        }
         if let (Some(s), true) = (&d.sash, cell.panel_type.is_operable()) {
             (cell.sash_profile, cell.sash_top_profile, cell.sash_bottom_profile) = (s.profile.clone(), s.top_profile.clone(), s.bottom_profile.clone());
             (cell.sash_width, cell.sash_depth) = (s.width, s.depth);
@@ -491,7 +512,12 @@ pub fn import(
         }
         k.studio["ifcSource"] = json!(path);
         k.studio["ifcInstances"] = json!(list);
+        // a new frame gets the usual joints, one out of a file has its own
+        let joints = measures.get(&list[0].guid).and_then(|m| m.frame.as_ref()?.joints.as_ref()).map(|j| j.corners.clone());
         p.add_new_kozijn(k);
+        if let (Some(joints), Some(k)) = (joints, p.kozijnen.last_mut()) {
+            k.frame.corner_joints = joints;
+        }
     }
     Ok(first)
 }
