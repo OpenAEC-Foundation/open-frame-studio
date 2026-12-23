@@ -43,7 +43,7 @@ profiles/          Kozijnprofiel JSON data (wood, pvc, aluminum, wood-aluminum)
 ## Conventions
 
 - Internal unit: **millimeters**
-- Project file format: `.ofs` (JSON)
+- Project file format: `.ofs` (JSON), or `.ifcx` with the editable project per node (`ofs-core/src/project_file.rs`)
 - UI: Ribbon toolbar, Backstage file menu, dark/light themes
 - Design tokens: Amber #D97706, Space Grotesk (headings), Inter (body)
 - Language in code: English. UI strings via svelte-i18n (nl, en, de). Domain terms: Dutch where appropriate (kozijn, stijl, dorpel, etc.)

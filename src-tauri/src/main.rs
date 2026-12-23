@@ -42,6 +42,7 @@ fn main() {
             commands::project::new_project,
             commands::project::open_project,
             commands::project::save_project,
+            commands::project::get_shapeless,
             commands::project::get_project,
             commands::project::update_workshop,
             commands::project::get_container_startup,

@@ -65,6 +65,13 @@ klaar is en zet erbij in welke versie.
   maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
   bestaande projecten**. De tekening toont de randen en staat niet meer op zijn kop. De zaaglijst noemt het
   gekozen materiaal in plaats van altijd aluminium.
+- **Project opslaan als `.ifcx`** ([#33](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/33)). In Opslaan als kies je tussen
+  `.ofs` en `.ifcx`; daarna houdt een project zijn formaat. `.ofs` verandert niet.
+  - Het `.ifcx`-bestand bevat het hele bewerkbare project en de vormen, en houdt vast wat andere software erin zette.
+  - Kan een kozijn niet naar IFC, dan wordt het bewaard met al zijn gegevens maar zonder vorm, met een melding.
+  - Sloeg iemand anders het bestand intussen op, dan gaan de wijzigingen samen. Wijzigden beiden hetzelfde kozijn, dan
+    slaat OFS niet op en noemt het dat kozijn. Voor `.ofs` geldt dit niet: daar blijft de laatste opslag over.
+  - Versie 2026.52.4 en ouder openen een `.ifcx`-project niet als project.
 
 ## In de release na 2026.52.0
 

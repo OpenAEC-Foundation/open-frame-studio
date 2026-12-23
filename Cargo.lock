@@ -2124,6 +2124,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ifcx-save"
+version = "0.1.0"
+source = "git+https://github.com/OpenAEC-Foundation/ifcx.git?rev=84343f3188068ad10b9d3bb62d7fc77e22dc2638#84343f3188068ad10b9d3bb62d7fc77e22dc2638"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
 name = "indexmap"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2983,6 +2993,7 @@ dependencies = [
  "chrono",
  "earcutr",
  "i_overlay",
+ "ifcx-save",
  "lopdf",
  "printpdf",
  "rust_xlsxwriter",

@@ -1,9 +1,11 @@
 //! cargo run -p ofs-core --example dts_workshop -- docs/DTS-montage.ofs
 #[cfg(feature = "export")]
 fn main() {
-    let input = std::path::PathBuf::from(std::env::args_os().nth(1).expect("Projectbestand .ofs"));
-    let project: ofs_core::kozijn::Project =
-        serde_json::from_slice(&std::fs::read(&input).unwrap()).unwrap();
+    let input = std::path::PathBuf::from(std::env::args_os().nth(1).expect("Projectbestand .ofs of .ifcx"));
+    let project = ofs_core::project_file::read(
+        &std::fs::read_to_string(&input).unwrap(),
+        input.extension().is_some_and(|s| s.eq_ignore_ascii_case("ofs")),
+    ).unwrap();
     for (i, k) in project.kozijnen.iter().enumerate() {
         if ofs_core::dts::selected(k).is_none() && !k.frame.edges.get(3).is_some_and(|e|e.hs_study.is_some()) {
             continue;

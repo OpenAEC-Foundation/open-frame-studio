@@ -83,6 +83,11 @@ pub async fn export_ifc_parts_project(
 #[tauri::command]
 pub async fn export_ifcx(state: State<'_, AppState>, output_path: String) -> Result<String, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    let current = state.project_path.lock().map_err(|e| e.to_string())?.clone();
+    if super::project::same_file(current.as_deref(), &output_path) {
+        // the export has no editable project in it
+        return Err("Dit is het geopende projectbestand. Kies voor de export een andere naam.".into());
+    }
     ofs_core::export::ifcx::generate_ifcx(&project, &output_path)?;
     Ok(ofs_core::export::ifcx::SCHEMA_VERSION.into())
 }

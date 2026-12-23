@@ -141,3 +141,17 @@ test("late Docs open also ignores a core mutation before the dirty flag updates"
   assert.equal(await pending, false);
   assert.equal(applied, false);
 });
+
+test("a Docs project keeps its format, and name and content belong together", async () => {
+  const layer = JSON.stringify({ header: { ifcxVersion: "ifcx_alpha" }, data: [] });
+  const sent = [];
+  const host = { save: async (_bytes, options) => { sent.push(options); return { id: "x", name: options.name ?? "a.ifcx", version: 2 }; } };
+  await writeHostProject(host, layer, { current: { id: "x", name: "a.ifcx", version: 1 } });
+  await writeHostProject(host, layer, { name: "b.IFCX" });
+  await writeHostProject(host, "{}", { name: "c" });
+  assert.deepEqual(sent, [{ id: "x", expectedVersion: 1 }, { name: "b.IFCX" }, { name: "c.ofs" }]);
+  await assert.rejects(writeHostProject(host, "{}", { name: "d.ifcx" }));
+  await assert.rejects(writeHostProject(host, layer, { current: { id: "x", name: "a.ofs", version: 1 } }));
+  const files = [{ id: "1", name: "a.ofs" }, { id: "2", name: "b.ifcx" }, { id: "3", name: "c.ifc" }];
+  assert.deepEqual((await listHostProjects({ list: async () => files })).map((f) => f.id), ["1", "2"]);
+});

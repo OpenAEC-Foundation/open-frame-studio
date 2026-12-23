@@ -3,7 +3,7 @@ import { handleMcpRequest, rpcError } from "./protocol.mjs";
 import { createFrameFileContext } from "./project-file.mjs";
 
 if (process.argv.length > 3) {
-  console.error("Usage: node packaging/mcp/stdio.mjs [project.ofs]");
+  console.error("Usage: node packaging/mcp/stdio.mjs [project.ofs|project.ifcx]");
   process.exit(2);
 }
 const loadContext = createFrameFileContext(process.argv[2]);
