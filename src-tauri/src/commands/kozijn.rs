@@ -728,6 +728,16 @@ pub fn update_mullion_path(state: State<'_, AppState>, id: String, index: usize,
     Ok(kozijn.clone())
 }
 
+/// Sets how the verticaal schuifraam of a cell is divided.
+#[tauri::command]
+pub fn update_cell_sash_window(state: State<'_, AppState>, id: String, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: Option<bool>) -> Result<Kozijn, String> {
+    let mut project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
+    kozijn.set_cell_sash_window(cell_index, meeting_rail_mm, upper_fixed.unwrap_or(false))?;
+    Ok(kozijn.clone())
+}
+
 /// Sets or takes away the glazing bars of a cell (#17).
 #[tauri::command]
 pub fn update_cell_roeden(

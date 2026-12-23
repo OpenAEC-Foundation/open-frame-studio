@@ -13,6 +13,7 @@ export const PANEL_TYPE_KEYS = {
   sliding: "panel.sliding",
   lift_slide: "panel.liftSlide",
   pivot: "panel.pivot",
+  sash_window: "panel.sashWindow",
   door: "panel.door",
   panel: "panel.panel",
   ventilation: "panel.ventilation",

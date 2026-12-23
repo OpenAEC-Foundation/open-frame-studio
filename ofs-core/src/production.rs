@@ -2257,7 +2257,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 | PanelType::TopHung
                 | PanelType::BottomHung
                 | PanelType::LiftSlide
-                | PanelType::Pivot => {}
+                | PanelType::Pivot
+                | PanelType::SashWindow => {}
                 PanelType::Panel => {
                     let panel_w = cell_w - 2.0 * GLASS_CLEARANCE_MM;
                     let panel_h = cell_h - 2.0 * GLASS_CLEARANCE_MM;
@@ -2375,7 +2376,14 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 if matches!(&cr.vulling, Some(Vakvulling::Deur { door_kind, .. }) if door_kind == "vouw") {
                     piece_id.push_str(&format!("-{}", index + 1));
                 } else {
-                    piece_id.push_str(if index == 0 { "-L" } else { "-R" });
+                    // a verticaal schuifraam has an upper and a lower sash (boven, onder)
+                    let stacked = cell.is_some_and(|c| c.panel_type == PanelType::SashWindow);
+                    piece_id.push_str(match (stacked, index) {
+                        (true, 0) => "-B",
+                        (true, _) => "-O",
+                        (false, 0) => "-L",
+                        (false, _) => "-R",
+                    });
                 }
             }
             if let Some(outer) = &fit.sash_outer {

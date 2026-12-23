@@ -17,5 +17,5 @@ export function leafData(k){
  })
 }
 export function movingIndices(cells){
- return cells.flatMap((c,j)=>["door","turn","tilt","turn_tilt","top_hung","bottom_hung","sliding","lift_slide","pivot"].includes(c.panelType)?[j]:[])
+ return cells.flatMap((c,j)=>["door","turn","tilt","turn_tilt","top_hung","bottom_hung","sliding","lift_slide","pivot","sash_window"].includes(c.panelType)?[j]:[])
 }

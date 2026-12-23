@@ -562,7 +562,8 @@ pub fn default_hardware_set(
             })
         }
 
-        PanelType::Sliding => {
+        // a verticaal schuifraam is held and locked as a sliding window is
+        PanelType::Sliding | PanelType::SashWindow => {
             Some(HardwareSet {
                 hinges: None, // sliding has rollers, not hinges
                 handle: Some(HandleConfig {

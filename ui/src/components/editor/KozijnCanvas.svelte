@@ -622,6 +622,7 @@
       turn: "D",
       tilt: "K",
       sliding: "S",
+      sash_window: "VS",
       door: "DR",
       panel: "P",
       ventilation: "V",
@@ -657,6 +658,19 @@
     // Tilt symbol: triangle from bottom, apex at top center
     if (type === "tilt" || type === "turn_tilt") {
       paths.push({ d: `M${x},${y + h} L${cx},${y} L${x + w},${y + h} Z`, label: "tilt" });
+    }
+
+    // Verticaal schuifraam: the lower sash slides up, the upper one down unless it is fixed
+    if (type === "sash_window") {
+      const spec = kozijn.cells[cellIndex]?.sashWindow;
+      const meet = y + h - Math.min(h * 0.8, Math.max(h * 0.2, spec?.meetingRailMm ?? h / 2));
+      const head = Math.min(w * 0.07, h * 0.05);
+      const arrow = (from, to) => {
+        const back = to + Math.sign(from - to) * head * 1.4;
+        return `M${cx},${from} L${cx},${to} M${cx - head},${back} L${cx},${to} L${cx + head},${back}`;
+      };
+      paths.push({ d: arrow(y + h - (y + h - meet) * 0.2, meet + (y + h - meet) * 0.25), label: "slide" });
+      if (!spec?.upperFixed) paths.push({ d: arrow(y + (meet - y) * 0.2, meet - (meet - y) * 0.25), label: "slide" });
     }
 
     // Sliding: horizontal arrows

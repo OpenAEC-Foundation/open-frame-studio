@@ -93,6 +93,9 @@ impl Rect2D {
     }
 }
 
+/// The least day of a sash of a verticaal schuifraam, in mm.
+pub const SASH_WINDOW_MIN_DAY_MM: f64 = 100.0;
+
 /// A leaf of a folding door is seldom wider than this.
 const FOLDING_LEAF_MM: f64 = 900.0;
 
@@ -115,6 +118,9 @@ struct SashSpec {
     folds: usize,
     hinged: bool,
     outward: bool,
+    /// A verticaal schuifraam: two sashes, one above the other, that meet
+    /// at this height above the bottom of the opening (None = halfway).
+    stacked: Option<Option<f64>>,
 }
 
 pub(crate) struct SashMount {
@@ -261,6 +267,7 @@ pub(crate) fn glazing_fits(
                     "schuif" | "hefschuif" | "vouw" | "taats"
                 ),
                 outward: opens_outward.unwrap_or(false),
+                stacked: None,
             }),
             glaslat.as_deref(),
         ),
@@ -277,9 +284,11 @@ pub(crate) fn glazing_fits(
             };
             let sash = pt.is_operable().then_some(SashSpec {
                 door: pt == PanelType::Door,
+                stacked: (pt == PanelType::SashWindow).then(|| cell.and_then(|c| c.sash_window.as_ref()).and_then(|s| s.meeting_rail_mm)),
                 hinged: !matches!(
                     pt,
                     PanelType::Sliding
+                        | PanelType::SashWindow
                         | PanelType::LiftSlide
                         | PanelType::Pivot
                         | PanelType::BottomHung
@@ -525,6 +534,20 @@ pub(crate) fn glazing_fits(
         let width = ((outer.width - gap * (folds - 1) as f64) / folds as f64).max(0.0);
         let mut leaves = (0..folds).map(|i| make_fit(Rect2D { x: outer.x + i as f64 * (width + gap), width, ..outer }));
         (leaves.next(), leaves.next(), leaves.collect(), mount)
+    } else if let Some(meeting) = sash.as_ref().and_then(|s| s.stacked) {
+        // Two sashes that slide past each other: the upper one outside, the
+        // lower one inside. Their meeting rails stand one behind the other,
+        // so in the elevation the two overlap by one rail.
+        let rail = sash_width.min(outer.height / 4.0);
+        let least = 2.0 * rail + SASH_WINDOW_MIN_DAY_MM;
+        let up = meeting
+            .filter(|m| m.is_finite())
+            .unwrap_or(outer.height / 2.0)
+            .clamp(least.min(outer.height / 2.0), (outer.height - least).max(outer.height / 2.0));
+        let middle = outer.y + outer.height - up;
+        let upper = Rect2D { height: middle + rail / 2.0 - outer.y, ..outer };
+        let lower = Rect2D { y: middle - rail / 2.0, height: outer.y + outer.height - (middle - rail / 2.0), ..outer };
+        (Some(make_fit(upper)), Some(make_fit(lower)), vec![], mount)
     } else if sash.as_ref().map_or(false, |s| s.pair) {
         // Two independent leaves meet at the centre; the frame overlap
         // applies only at the jambs. A 6 mm meeting gap is the model default.
@@ -580,5 +603,96 @@ mod glass_range_tests {
         assert_eq!(glazing_limits(Some(&reopened), None, true).1, Some(46.));
         assert_eq!(glazing_limits(None, catalog, false).1, Some(62.));
         assert_eq!(glazing_limits(None, catalog, true).1, Some(72.));
+    }
+}
+
+#[cfg(test)]
+mod sash_window_tests {
+    use crate::geometry::compute_2d_geometry;
+    use crate::kozijn::{Kozijn, PanelType};
+    use crate::production::compute_production_data;
+
+    fn window() -> Kozijn {
+        let mut k = Kozijn::new("Schuifraam", "K50", 1000.0, 1800.0);
+        k.change_cell_opening(0, PanelType::SashWindow, None).unwrap();
+        k
+    }
+
+    #[test]
+    fn a_verticaal_schuifraam_is_two_sashes_that_overlap_by_their_meeting_rail() {
+        let k = window();
+        let g = compute_2d_geometry(&k);
+        let fw = k.frame.frame_width;
+        let cell = &g.cell_rects[0];
+        let (upper, lower) = (cell.fit.as_ref().expect("the upper sash"), cell.second_fit.as_ref().expect("the lower sash"));
+        let (up, low) = (upper.sash_outer.as_ref().unwrap(), lower.sash_outer.as_ref().unwrap());
+        // both between the jambs, the upper one under the head, the lower one on the sill
+        for sash in [up, low] {
+            assert!((sash.x - fw).abs() < 1e-6 && (sash.width - (1000.0 - 2.0 * fw)).abs() < 1e-6, "{sash:?}");
+        }
+        assert!((up.y - fw).abs() < 1e-6 && (low.y + low.height - (1800.0 - fw)).abs() < 1e-6);
+        // their meeting rails stand one behind the other, halfway up
+        let rail = up.y + up.height - low.y;
+        assert!((rail - (upper.day.y - up.y)).abs() < 1e-6, "one rail of overlap: {rail}");
+        let middle = (up.y + up.height + low.y) / 2.0;
+        assert!((middle - 900.0).abs() < 1e-6, "{middle}");
+        // each has its own glass, inside its own wood
+        for (fit, sash) in [(upper, up), (lower, low)] {
+            assert!(fit.day.height > 500.0 && fit.glass.height > fit.day.height && fit.glass.y > sash.y);
+        }
+        assert!(upper.day.y + upper.day.height < lower.day.y, "wood between the two panes");
+        let prod = compute_production_data(&k);
+        assert_eq!(prod.glass_list.iter().map(|p| p.quantity).sum::<u32>(), 2, "{:?}", prod.glass_list.iter().map(|p| (&p.piece_id, p.quantity)).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn the_wisseldorpel_is_set_by_its_height_and_keeps_glass_in_both_sashes() {
+        let mut k = window();
+        k.set_cell_sash_window(0, Some(1100.0), true).unwrap();
+        let g = compute_2d_geometry(&k);
+        let (up, low) = (g.cell_rects[0].fit.as_ref().unwrap().sash_outer.clone().unwrap(), g.cell_rects[0].second_fit.as_ref().unwrap().sash_outer.clone().unwrap());
+        let middle = (up.y + up.height + low.y) / 2.0;
+        assert!((1800.0 - k.frame.frame_width - middle - 1100.0).abs() < 1e-6, "{middle}");
+        // saved and read again
+        let json = serde_json::to_value(&k).unwrap();
+        assert_eq!(json["cells"][0]["panelType"], "sash_window");
+        assert_eq!(json["cells"][0]["sashWindow"]["meetingRailMm"], 1100.0);
+        assert_eq!(json["cells"][0]["sashWindow"]["upperFixed"], true);
+        let again: Kozijn = serde_json::from_value(json).unwrap();
+        assert_eq!(again.cells[0].sash_window, k.cells[0].sash_window);
+        // too high or too low: refused with the nearest height, and nothing changes
+        let error = k.set_cell_sash_window(0, Some(1650.0), false).unwrap_err();
+        assert!(error.contains("geen glas"), "{error}");
+        assert_eq!(k.cells[0].sash_window.as_ref().unwrap().meeting_rail_mm, Some(1100.0));
+        assert!(k.set_cell_sash_window(0, Some(-5.0), false).is_err());
+        // back to halfway up, both sliding: nothing is kept
+        k.set_cell_sash_window(0, None, false).unwrap();
+        assert!(k.cells[0].sash_window.is_none());
+        // another kind of window has no wisseldorpel
+        let mut plain = Kozijn::new("Vast", "K51", 1000.0, 1800.0);
+        assert!(plain.set_cell_sash_window(0, Some(900.0), false).is_err());
+        assert!(serde_json::to_value(&plain).unwrap()["cells"][0].get("sashWindow").is_none());
+    }
+}
+
+#[cfg(test)]
+mod sash_window_list_tests {
+    use crate::kozijn::{Kozijn, PanelType};
+
+    #[test]
+    fn the_sashes_are_listed_as_upper_and_lower_and_must_fit_one_behind_the_other() {
+        let mut k = Kozijn::new("Schuifraam", "K52", 1000.0, 1800.0);
+        k.change_cell_opening(0, PanelType::SashWindow, None).unwrap();
+        let prod = crate::production::compute_production_data(&k);
+        let glass: Vec<_> = prod.glass_list.iter().map(|p| p.piece_id.as_str()).collect();
+        assert_eq!(glass, ["K52-V1-B", "K52-V1-O"]);
+        assert!(prod.cut_list.iter().any(|c| c.piece_id.starts_with("K52-V1-B-")) && prod.cut_list.iter().any(|c| c.piece_id.starts_with("K52-V1-O-")));
+        // two sashes of 90 in a frame of 114: said, not hidden
+        let too_deep = |k: &Kozijn| crate::validation::validate(k).iter().any(|e| matches!(e, crate::validation::ValidationError::SashWindowTooDeep(0, ..)));
+        assert!(too_deep(&k));
+        k.cells[0].sash_depth = Some(56.0);
+        assert!(!too_deep(&k));
+        // it is held and locked, like a sliding window
+        assert!(k.cells[0].hardware_set.as_ref().is_some_and(|h| h.hinges.is_none() && h.locking.is_some()), "{:?}", k.cells[0].hardware_set);
     }
 }

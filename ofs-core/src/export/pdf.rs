@@ -1102,6 +1102,7 @@ fn panel_label(pt: PanelType) -> &'static str {
         PanelType::Panel => "P", PanelType::Ventilation => "V",
         PanelType::TopHung => "KL", PanelType::BottomHung => "TM",
         PanelType::LiftSlide => "HS", PanelType::Pivot => "TA",
+        PanelType::SashWindow => "VS",
     }
 }
 

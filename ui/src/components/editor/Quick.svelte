@@ -11,7 +11,7 @@
  import {picked,menu,fields,clone,align,changeType,commit,syncLeaf,applySet,readLibrary,FALLBACK_PRESETS} from "../../lib/editFrames.js";
  import {gridToLayout,ensureIds,splitLeaf,mergeAt,melkmeisje1,melkmeisje2,deurMetBovenlicht,freeGrid} from "../../lib/layout.js";
  import {RAL_COLORS} from "../../lib/ral-colors.js";
- const types={fixed_glass:"Vast glas",turn_tilt:"Draaikiep",turn:"Draai",tilt:"Kiep",door:"Deur",panel:"Paneel",ventilation:"Rooster",sliding:"Schuif",lift_slide:"Hefschuif",top_hung:"Uitzet",bottom_hung:"Valraam",pivot:"Taats"};
+ const types={fixed_glass:"Vast glas",turn_tilt:"Draaikiep",turn:"Draai",tilt:"Kiep",door:"Deur",panel:"Paneel",ventilation:"Rooster",sliding:"Schuif",lift_slide:"Hefschuif",top_hung:"Uitzet",bottom_hung:"Valraam",pivot:"Taats",sash_window:"Verticaal schuif"};
  const layouts=[["Melkmeisje links",melkmeisje1],["Melkmeisje dubbel",melkmeisje2],["Deur + bovenlicht",deurMetBovenlicht],["Raster 3 × 2",()=>freeGrid(3,2)],["Raster 9 × 4",()=>freeGrid(9,4)]];
  let previous,all=false,side="outside",role="sash",ready=!!clipboard;
  $: k=$currentKozijn;

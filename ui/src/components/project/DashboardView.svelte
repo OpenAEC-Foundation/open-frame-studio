@@ -35,7 +35,7 @@
 
   $: escapeCount = allCells.filter((c) => c.isEscape).length;
 
-  const OPERABLE = new Set(["turn_tilt", "turn", "tilt", "sliding", "door", "top_hung", "bottom_hung", "lift_slide", "pivot"]);
+  const OPERABLE = new Set(["turn_tilt", "turn", "tilt", "sliding", "door", "top_hung", "bottom_hung", "lift_slide", "pivot", "sash_window"]);
   $: operableCount = allCells.filter((c) => OPERABLE.has(c.panelType)).length;
 
   $: ugValues = allCells.map((c) => c.glazing?.ugValue).filter((v) => typeof v === "number" && v > 0);
