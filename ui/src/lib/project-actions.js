@@ -1,3 +1,4 @@
+import { saveNews } from "./saveNews.js";
 import {ifcScene} from "./ifcSession.js";
 import {activeWorkspaceView,activeRibbonTab} from "../stores/ui.js";
 import {clearVliesgevelSelection,vliesgevels} from "../stores/vliesgevel.js";
@@ -152,6 +153,7 @@ export async function fileSave() {
       const json = await invoke("save_project_ifcx");
       const saved = await writeHostProject(host, json, { current });
       reportHostSave(token, saved);
+      await tellAfterSave();
       return true;
     } catch (error) {
       toast.error(get(_)("docs.saveFailed", { values: { error: error?.message || String(error) } }));
@@ -171,11 +173,25 @@ export async function fileSave() {
     });
   }
   if (path) {
-    try { await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
+    let others;
+    try { others = await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
+    await tellAfterSave(others);
     return true;
   }
   return false;
+}
+
+let told = "";
+/** What someone should know after saving. The same news is told once. */
+async function tellAfterSave(others) {
+  const say = get(_);
+  let shapeless = [];
+  try { shapeless = (await invoke("get_shapeless")) ?? []; } catch { /* the file itself is saved */ }
+  const news = saveNews(others, shapeless).map(({ key, values }) => say(key, { values }));
+  const all = news.join("\n");
+  if (all !== told) news.forEach((text) => toast.warning(text));
+  told = all;
 }
 
 function reportHostSave(token, saved) {
@@ -195,6 +211,7 @@ export async function fileSaveAs() {
       const json = await invoke("save_project_ifcx");
       const saved = await writeHostProject(host, json, { name });
       reportHostSave(token, saved);
+      await tellAfterSave();
       return true;
     } catch (error) {
       toast.error(get(_)("docs.saveAsFailed", { values: { error: error?.message || String(error) } }));
@@ -211,8 +228,10 @@ export async function fileSaveAs() {
     defaultPath: "project.ifcx",
   });
   if (path) {
-    try { await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
+    let others;
+    try { others = await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
+    await tellAfterSave(others);
     return true;
   }
   return false;

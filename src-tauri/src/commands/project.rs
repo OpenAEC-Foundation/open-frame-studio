@@ -66,22 +66,34 @@ pub fn save_project_ifcx(state: State<'_, AppState>) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<(), String> {
+pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<ofs_core::project_file::Others, String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
     if !file_path.to_lowercase().ends_with(".ifcx") {
         return Err("Sla het project op als .ifcx".into());
     }
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
     let latest = if same_file(path.as_deref(), &file_path) {
-        Some(std::fs::read_to_string(&file_path).map_err(|e| format!("Project opnieuw lezen mislukt: {e}"))?)
+        match std::fs::read_to_string(&file_path) {
+            Ok(text) => Some(text),
+            // moved or removed since: then this is a new file again
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(format!("Project opnieuw lezen mislukt: {e}")),
+        }
     } else {
         None
     };
-    let (json, source) = ofs_core::project_file::prepare_save(&project, latest.as_deref())?;
-    write_project_file(Path::new(&file_path), json.as_bytes())?;
-    project.source_ifcx = Some(source);
+    let saved = ofs_core::project_file::prepare_save(&project, latest.as_deref())?;
+    write_project_file(Path::new(&file_path), saved.text.as_bytes())?;
+    project.source_ifcx = Some(saved.source);
     *path = Some(file_path);
-    Ok(())
+    Ok(saved.others)
+}
+
+/// What is in the project file without a shape, with the reason.
+#[tauri::command]
+pub fn get_shapeless(state: State<'_, AppState>) -> Result<Vec<ofs_core::export::ifcx::Shapeless>, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?.clone();
+    ofs_core::export::ifcx::shapeless(&project)
 }
 
 pub(super) fn same_file(open: Option<&str>, target: &str) -> bool {

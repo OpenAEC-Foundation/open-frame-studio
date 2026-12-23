@@ -43,6 +43,7 @@ fn main() {
             commands::project::open_project,
             commands::project::save_project,
             commands::project::save_project_ifcx,
+            commands::project::get_shapeless,
             commands::project::convert_project_ifcx,
             commands::project::get_project,
             commands::project::update_workshop,

@@ -933,6 +933,9 @@
   "dialog.save": "Opslaan",
   "dialog.discard": "Niet opslaan",
   "alert.saved": "Project opgeslagen",
+  "alert.savedShapeless": "Alle gegevens zijn bewaard, maar zonder 3D-vorm: {list}",
+  "alert.savedOthers": "Iemand anders wijzigde dit bestand ook: {list}. Dat is bewaard. Open het project opnieuw om het te zien.",
+  "alert.savedDouble": "Dit merk komt nu twee keer voor: {list}",
 
   "settings.title": "Instellingen",
   "settings.cat.general": "Algemeen",

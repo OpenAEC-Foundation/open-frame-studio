@@ -802,6 +802,9 @@
   "dialog.save": "Save",
   "dialog.discard": "Don't save",
   "alert.saved": "Project saved",
+  "alert.savedShapeless": "All data is saved, but without a 3D shape: {list}",
+  "alert.savedOthers": "Someone else also changed this file: {list}. Their work is kept. Reopen the project to see it.",
+  "alert.savedDouble": "This mark now occurs twice: {list}",
 
   "settings.title": "Settings",
   "settings.cat.general": "General",

@@ -816,6 +816,9 @@
   "dialog.save": "Guardar",
   "dialog.discard": "No guardar",
   "alert.saved": "Proyecto guardado",
+  "alert.savedShapeless": "Todos los datos están guardados, pero sin forma 3D: {list}",
+  "alert.savedOthers": "Otra persona también modificó este archivo: {list}. Se ha conservado. Vuelva a abrir el proyecto para verlo.",
+  "alert.savedDouble": "Esta marca aparece ahora dos veces: {list}",
 
   "settings.title": "Configuración",
   "settings.cat.general": "General",

@@ -67,6 +67,13 @@ pub fn convert_project_ifcx(json: String) -> Result<String, String> {
     ofs_core::project_file::write(&project)
 }
 
+/// What is in the project file without a shape, with the reason.
+#[wasm_bindgen]
+pub fn get_shapeless() -> Result<String, String> {
+    let list = with_project(|p| ofs_core::export::ifcx::shapeless(p))??;
+    serde_json::to_string(&list).map_err(|e| e.to_string())
+}
+
 #[wasm_bindgen]
 pub fn save_project_ifcx() -> Result<String, String> {
     with_project(|p| ofs_core::project_file::write(p))?

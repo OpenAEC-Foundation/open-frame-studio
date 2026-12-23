@@ -85,6 +85,9 @@ pub async fn export_ifcx(state: State<'_, AppState>, output_path: String) -> Res
     let project = state.project.lock().map_err(|e| e.to_string())?.clone();
     let current = state.project_path.lock().map_err(|e| e.to_string())?.clone();
     if super::project::same_file(current.as_deref(), &output_path) {
+        if let Some(s) = ofs_core::export::ifcx::shapeless(&project)?.first() {
+            return Err(s.to_string());
+        }
         super::project::save_project(state, output_path)?;
     } else {
         ofs_core::export::ifcx::generate_ifcx(&project, &output_path)?;

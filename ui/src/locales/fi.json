@@ -699,6 +699,9 @@
   "dialog.save": "Tallenna",
   "dialog.discard": "Älä tallenna",
   "alert.saved": "Projekti tallennettu",
+  "alert.savedShapeless": "Kaikki tiedot on tallennettu, mutta ilman 3D-muotoa: {list}",
+  "alert.savedOthers": "Joku muu muutti myös tätä tiedostoa: {list}. Muutokset säilyivät. Avaa projekti uudelleen nähdäksesi ne.",
+  "alert.savedDouble": "Tämä tunnus esiintyy nyt kahdesti: {list}",
 
   "settings.title": "Asetukset",
   "settings.cat.general": "Yleiset",

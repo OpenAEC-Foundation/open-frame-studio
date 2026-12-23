@@ -802,6 +802,9 @@
   "dialog.save": "Speichern",
   "dialog.discard": "Nicht speichern",
   "alert.saved": "Projekt gespeichert",
+  "alert.savedShapeless": "Alle Daten sind gespeichert, aber ohne 3D-Form: {list}",
+  "alert.savedOthers": "Jemand anderes hat diese Datei auch geändert: {list}. Das bleibt erhalten. Öffnen Sie das Projekt erneut, um es zu sehen.",
+  "alert.savedDouble": "Diese Positionsnummer kommt jetzt zweimal vor: {list}",
 
   "settings.title": "Einstellungen",
   "settings.cat.general": "Allgemein",

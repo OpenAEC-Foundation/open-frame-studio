@@ -94,10 +94,11 @@ export async function openProjectJson(json, ref) {
 
 export async function saveProject(filePath) {
   const token=projectSaveToken();
-  await invoke("save_project", { filePath });
-  if(!isProjectTokenCurrent(token))return;
+  const others = await invoke("save_project", { filePath });
+  if(!isProjectTokenCurrent(token))return others;
   projectPath.set(filePath);
   isDirty.set(false);
+  return others;
 }
 
 export async function refreshProject() {
