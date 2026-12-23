@@ -1330,11 +1330,15 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       left: { x: rect.x, y: rect.y + cutV, width: w, height: rect.height - 2*cutV },
       right: { x: rect.x + rect.width-w, y: rect.y + cutV, width: w, height: rect.height - 2*cutV },
     };
+    // the wisseldorpel of a verticaal schuifraam is slimmer than the other rails
+    const slim = sash?.narrow && sash.narrow.width < w - 0.5 ? sash.narrow : null;
+    if (slim?.side === "top") members.top.height = slim.width;
+    if (slim?.side === "bottom") Object.assign(members.bottom, { y: rect.y + rect.height - slim.width, height: slim.width });
     for (const [side, r] of Object.entries(members)) {
       const { orientation, mirrored } = memberDefaults[side];
       for (const part of machiningSpans(r, orientation === "v", finger ? null : sash?.pocket, miter, miter)) {
         const stocks = sash?.bySide?.get(side)?.parts ?? sash?.profiles;
-        const pieces = !sash || sash.meetingSide===side ? [section] : part.cut ? stocks : stoppedSection(stocks.at(-1));
+        const pieces = slim?.side === side ? [fitSection(section, slim.width)] : !sash || sash.meetingSide===side ? [section] : part.cut ? stocks : stoppedSection(stocks.at(-1));
         for (const piece of pieces) {
           if (finger) {
             const vertical = orientation === "v";
@@ -1694,7 +1698,9 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
             const corners = job.joint ? { miter: miterCorners, stilesThrough: true } : sashCorners(job);
             addRing(fit.sashOuter, job.sash, job.sashInner, sashMat, "sash", corners.miter, corners.stilesThrough,
               { pocket: fit.rebate, profiles: job.sashParts, bySide:job.joint?job.studySides:job.systemFit?.bySide, finger: corners.finger,
-                meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null });
+                meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null,
+                narrow: stacked ? { side: fit === job.fits[0] ? "bottom" : "top",
+                  width: job.fits[0].sashOuter.y + job.fits[0].sashOuter.height - job.fits[1].sashOuter.y } : null });
           }
         }
         addGlazing(job, fit);

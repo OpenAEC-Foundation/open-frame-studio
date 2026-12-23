@@ -225,10 +225,11 @@ van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
 - [x] De kozijnstijl in de doorsnede: buitenaanslag aan het hout, bovenraam,
       scheidingslat, onderraam en binnenaanslaglat. De raamdikte past zich
       aan de kozijndiepte aan.
-- [ ] De wisseldorpels in 3D op hun eigen breedte, en hun profiel met de
-      schuine sluitnaad; nu rechthoekig.
-- [ ] De onderdorpel met het onderraam erop, en de doorsnede over de
-      wisseldorpel op het detailblad.
+- [x] De wisseldorpels in 3D op hun eigen breedte.
+- [x] De onderdorpel in de doorsnede met het onderraam erop, achter de
+      binnenaanslaglat.
+- [ ] Het profiel van de wisseldorpel met de schuine sluitnaad (nu
+      rechthoekig), en een doorsnede over de wisseldorpel op het detailblad.
 - [ ] Veerbalans of klemmen als beslag; nu het beslag van een schuifraam.
 - [ ] Het verticale schuifraam in de vrije indeling en in kunststof of
       aluminium, en de doorsnede over de wisseldorpel op het detailblad.
