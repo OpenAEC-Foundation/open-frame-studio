@@ -4,6 +4,12 @@ Bijgewerkt op 23 december 2026, bij de release van 2026.52.5. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## In de release na 2026.52.4
+
+- **IFCX uit Open BIM Studio.** Een deur of raam in een gebogen wand komt op de plek en in de maat van de sparing die Studio
+  schrijft. De borstwering telt vanaf de bouwlaag, ook als de voet van de wand hoger of lager staat.
+  Nog niet: scheve wanden, en gebogen wanden in oudere bestanden, zonder sparing.
+
 ## In release 2026.52.4
 
 - **IFCX schrijven.** Lint IFC > IFCX bewaart het project op het gedeelde OpenAEC-schema 2026.52.1:
