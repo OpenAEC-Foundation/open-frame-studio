@@ -10,13 +10,12 @@ import {
   writeHostProject,
 } from "./platformHost.js";
 
-const layer = JSON.stringify({header:{ifcxVersion:"ifcx_alpha"}, data:[{attributes:{"openaec::frame::project":{}}}]});
 const bytes = (text) => new TextEncoder().encode(text);
 
 test("host download outside a Docs folder has no document id", async () => {
   const host = { save: async (_bytes, { name }) => ({ id: "", name, version: 0 }) };
-  const saved = await writeHostProject(host, layer, { name: "download" });
-  assert.deepEqual(saved, { id: "", name: "download.ifcx", version: 0, readOnly: false });
+  const saved = await writeHostProject(host, "{}", { name: "download" });
+  assert.deepEqual(saved, { id: "", name: "download.ofs", version: 0, readOnly: false });
 });
 
 test("opens UTF-8 OFS bytes and preserves the host version and read-only flag", async () => {
@@ -46,22 +45,22 @@ test("save sends expectedVersion and follows a host-created conflict copy", asyn
   const host = {
     save: async (content, options) => {
       received = { json: decodeOfsBytes(content), options };
-      return { id: "conflict-copy", name: "project (conflict).ifcx", version: 1 };
+      return { id: "conflict-copy", name: "project (conflict).ofs", version: 1 };
     },
   };
-  const ref = await writeHostProject(host, layer, {
-    current: { id: "doc-1", name: "project.ifcx", version: "v7", readOnly: false },
+  const ref = await writeHostProject(host, '{"formatVersion":"1.3"}', {
+    current: { id: "doc-1", name: "project.ofs", version: "v7", readOnly: false },
   });
   assert.deepEqual(received, {
-    json: layer,
+    json: '{"formatVersion":"1.3"}',
     options: { id: "doc-1", expectedVersion: "v7" },
   });
   assert.deepEqual(ref, {
-    id: "conflict-copy", name: "project (conflict).ifcx", version: 1, readOnly: false,
+    id: "conflict-copy", name: "project (conflict).ofs", version: 1, readOnly: false,
   });
 });
 
-test("read-only documents require Save As and new names have an IFCX extension", async () => {
+test("read-only documents require Save As and new names have an OFS extension", async () => {
   let options;
   const host = {
     save: async (_content, value) => {
@@ -70,14 +69,14 @@ test("read-only documents require Save As and new names have an IFCX extension",
     },
   };
   const current = { id: "old", name: "old.ofs", version: 2, readOnly: true };
-  await assert.rejects(writeHostProject(host, layer, { current }), /alleen-lezen/);
-  await assert.rejects(writeHostProject(host, layer, {
+  await assert.rejects(writeHostProject(host, "{}", { current }), /alleen-lezen/);
+  await assert.rejects(writeHostProject(host, "{}", {
     current: { id: "old", name: "old.ofs", readOnly: false },
   }), /geen versie/);
-  const saved = await writeHostProject(host, layer, { current, name: "kopie" });
-  assert.deepEqual(options, { name: "kopie.ifcx" });
-  assert.equal(saved.name, "kopie.ifcx");
-  assert.equal(ensureOfsName("Kozijn.OFS"), "Kozijn.ifcx");
+  const saved = await writeHostProject(host, "{}", { current, name: "kopie" });
+  assert.deepEqual(options, { name: "kopie.ofs" });
+  assert.equal(saved.name, "kopie.ofs");
+  assert.equal(ensureOfsName("Kozijn.OFS"), "Kozijn.OFS");
 });
 
 test("only OFS files are listed and malformed host bytes are rejected", async () => {
@@ -143,8 +142,16 @@ test("late Docs open also ignores a core mutation before the dirty flag updates"
   assert.equal(applied, false);
 });
 
-test("Docs cannot overwrite a legacy project or write renamed JSON", async () => {
-  const host = {save:async()=>assert.fail("no write expected")};
-  await assert.rejects(writeHostProject(host,layer,{current:{name:"old.ofs",version:1}}),/Opslaan als/);
-  await assert.rejects(writeHostProject(host,"{}",{name:"new.ifcx"}),/IFCX/);
+test("a Docs project keeps its format, and name and content belong together", async () => {
+  const layer = JSON.stringify({ header: { ifcxVersion: "ifcx_alpha" }, data: [] });
+  const sent = [];
+  const host = { save: async (_bytes, options) => { sent.push(options); return { id: "x", name: options.name ?? "a.ifcx", version: 2 }; } };
+  await writeHostProject(host, layer, { current: { id: "x", name: "a.ifcx", version: 1 } });
+  await writeHostProject(host, layer, { name: "b.IFCX" });
+  await writeHostProject(host, "{}", { name: "c" });
+  assert.deepEqual(sent, [{ id: "x", expectedVersion: 1 }, { name: "b.IFCX" }, { name: "c.ofs" }]);
+  await assert.rejects(writeHostProject(host, "{}", { name: "d.ifcx" }));
+  await assert.rejects(writeHostProject(host, layer, { current: { id: "x", name: "a.ofs", version: 1 } }));
+  const files = [{ id: "1", name: "a.ofs" }, { id: "2", name: "b.ifcx" }, { id: "3", name: "c.ifc" }];
+  assert.deepEqual((await listHostProjects({ list: async () => files })).map((f) => f.id), ["1", "2"]);
 });

@@ -39,7 +39,7 @@ fn main() -> Result<(), String> {
         )
     }
     assert_eq!(expand(&p.kozijnen)?.len(), sel.len());
-    save("merken.ifcx", ofs_core::project_file::write(&p)?)?;
+    save("merken.ofs", serde_json::to_string_pretty(&p).unwrap())?;
     let initial = p.kozijnen.len();
     if let Some(shared) = p.kozijnen.iter_mut().find(|k| count(k) == 3) {
         shared.frame.color_outside = "RAL6009".into();
@@ -59,6 +59,6 @@ fn main() -> Result<(), String> {
         assert_eq!(p.kozijnen.len(), initial + 1);
     }
     assert_eq!(expand(&p.kozijnen)?.len(), sel.len());
-    save("gesplitst.ifcx", ofs_core::project_file::write(&p)?)?;
+    save("gesplitst.ofs", serde_json::to_string_pretty(&p).unwrap())?;
     generate_ifc_parts_project(&p, &dir.join("kozijnen.ifc").to_string_lossy())
 }

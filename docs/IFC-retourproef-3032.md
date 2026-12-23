@@ -7,7 +7,7 @@ $bron = "D:/Project/3032_model R25.ifc"
 $map = Join-Path $env:TEMP ("ofs-retour-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $map
 cargo run --locked -p ofs-core --example ifc_return -- $bron $map
-cargo run --locked -p ofs-core --example ifc_model_return -- $bron "$map/3032-proef.ifcx" "$map/gebouw-retour.ifc"
+cargo run --locked -p ofs-core --example ifc_model_return -- $bron "$map/3032-proef.ofs" "$map/gebouw-retour.ifc"
 cargo run --locked -p ofs-core --example shape_exports -- "$map/Vormproef"
 ```
 

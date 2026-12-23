@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-project = Path("/openaec/SuperCloud project.ifcx")
+project = Path("/openaec/SuperCloud project.ofs")
 settings = Path("/config/org.openaec.open-frame-studio/settings.json")
 x11 = c.CDLL("libX11.so.6")
 x11.XOpenDisplay.argtypes = [c.c_char_p]
@@ -17,8 +17,7 @@ xtest = c.CDLL("libXtst.so.6")
 xtest.XTestFakeKeyEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
 
 # Wait for the persisted UI settings. A Ctrl+S in the running desktop must
-# upgrade the old single-node project in place, then preserve its bytes.
-modified = project.stat().st_mtime_ns
+# round-trip the actual requested document, adding its persistent project ID.
 deadline = time.monotonic() + 100
 while time.monotonic() < deadline:
     try:
@@ -35,22 +34,16 @@ display = x11.XOpenDisplay(b":0")
 assert display, "X display unavailable"
 ctrl = x11.XKeysymToKeycode(display, 0xFFE3)
 key_s = x11.XKeysymToKeycode(display, ord("s"))
-def save_and_wait(previous):
-    while time.monotonic() < deadline:
-        for key, down in [(ctrl, 1), (key_s, 1), (key_s, 0), (ctrl, 0)]:
-            xtest.XTestFakeKeyEvent(display, key, down, 0)
-        x11.XFlush(display)
-        time.sleep(1)
-        if project.stat().st_mtime_ns != previous:
-            return project.read_bytes()
+while time.monotonic() < deadline:
+    for key, down in [(ctrl, 1), (key_s, 1), (key_s, 0), (ctrl, 0)]:
+        xtest.XTestFakeKeyEvent(display, key, down, 0)
+    x11.XFlush(display)
+    time.sleep(1)
+    saved = json.loads(project.read_text())
+    if saved.get("id"):
+        break
+else:
     raise AssertionError("Desktop Save did not write the startup document to the mounted folder")
-
-original = save_and_wait(modified)
-assert save_and_wait(project.stat().st_mtime_ns) == original
-layer = json.loads(original)
-assert layer["imports"][0]["uri"].endswith("/v2026.52.1/openaec.ifcx")
-saved, = [n["attributes"]["openaec::frame::project"] for n in layer["data"]
-          if "openaec::frame::project" in n["attributes"]]
 assert saved["projectInfo"]["name"] == "Container smoke"
 
 token = Path("/run/secrets/ofs-mcp").read_text().strip()

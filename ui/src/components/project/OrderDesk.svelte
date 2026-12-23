@@ -1,5 +1,4 @@
 <script>
- import {downloadRecovery} from "../../lib/recovery.js";
  import {holesOf,partPath} from "../../lib/partPaths.js";
  import {snapshots,removeCopy,recoveryMessage} from "../../lib/recovery.js";
  import {visuals,undo,redo,canUndo,canRedo} from "../../stores/history.js";
@@ -293,10 +292,10 @@
 {#key unit.key}<OrderFlow {k} {frames} {unit} {items} {rows} {totals} {cfg} {cache} {save} {run} {money} {values} {csv} {download} {audit} {needs} {scanTarget} {jump}/>{/key}
 {:else if mode===8}
 <article><h3>Lokale herstelkopieën</h3>
-<p>Bij wijzigingen in een lokaal project blijven de laatste vijf kopieën in dit gebruikersprofiel beschikbaar. Download de gewenste kopie en open het IFCX-bestand. {$recoveryMessage}</p>
+<p>Bij wijzigingen in een lokaal project blijven de laatste vijf kopieën in dit gebruikersprofiel beschikbaar. Download de gewenste kopie en open het OFS-bestand. {$recoveryMessage}</p>
 <button on:click={()=>run(listCopies)}>Kopieën ophalen</button>
 {#each backups as b}<p>{new Date(b.key).toLocaleString("nl-NL")} · {b.name} · {b.frames} merken
-<button on:click={()=>downloadRecovery(b,download)}>Herstelbestand</button>
+<button on:click={()=>download("herstel-"+b.key+".ofs",b.json,"application/json")}>Herstelbestand</button>
 <button on:click={()=>run(async()=>{await removeCopy(b.key);await listCopies()})}>Kopie verwijderen</button></p>{/each}
 <h3>Bewerkingen van de actieve editorselectie</h3>
 <button disabled={!$canUndo} on:click={()=>run(undo)}>Stap terug</button>

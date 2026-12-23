@@ -1,7 +1,7 @@
 //! cargo run -p ofs-core --example dts_workshop -- docs/DTS-montage.ofs
 #[cfg(feature = "export")]
 fn main() {
-    let input = std::path::PathBuf::from(std::env::args_os().nth(1).expect("Projectbestand .ifcx of .ofs"));
+    let input = std::path::PathBuf::from(std::env::args_os().nth(1).expect("Projectbestand .ofs of .ifcx"));
     let project = ofs_core::project_file::read(
         &std::fs::read_to_string(&input).unwrap(),
         input.extension().is_some_and(|s| s.eq_ignore_ascii_case("ofs")),

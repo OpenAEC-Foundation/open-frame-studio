@@ -24,6 +24,7 @@ const OPERATION: &str = "bsi::ifc::prop::OperationType";
 /// Our own definitions, travelling along: that release does not hold all of them.
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
+/// The model for others: shapes and data, without the project of the editor with its quotations.
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
     if !std::path::Path::new(output_path).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ifcx")) {
         return Err("Kies een bestand met extensie .ifcx".into());
@@ -32,10 +33,12 @@ pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String>
         return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
     }
     // An export is for others: rather no file than one with a part missing.
-    if let Some(s) = shapeless(project)?.first() {
+    let (doc, without) = tree(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
+    if let Some(s) = without.first() {
         return Err(s.to_string());
     }
-    let text = crate::project_file::write(project)?;
+    // The version stands before the data, for who reads only the beginning.
+    let text = format!("{{{}}}", ["header", "imports", "schemas", "data"].map(|key| format!("\"{key}\":{}", doc[key])).join(","));
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
@@ -76,7 +79,7 @@ pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, Stri
     without.first().map_or(Ok(doc), |s| Err(s.to_string()))
 }
 
-/// The same tree for Save, Docs and export. A new, empty project has a spatial tree too.
+/// The same tree for the project file and the export. A new, empty project has a spatial tree too.
 /// Someone's work can always be saved: what has no shape gets a node without one.
 pub(crate) fn tree(project: &Project, timestamp: &str) -> Result<(Value, Vec<Shapeless>), String> {
     let mut nodes = Nodes::default();
@@ -997,7 +1000,7 @@ pub(super) mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert!(text.find("\"imports\":").unwrap() < text.find("\"data\":").unwrap());
-        let (mut a, mut b) = (serde_json::from_str::<Value>(&text).unwrap(), crate::project_file::document(&p, "").unwrap().0);
+        let (mut a, mut b) = (serde_json::from_str::<Value>(&text).unwrap(), document(&p, "").unwrap());
         for d in [&mut a, &mut b] {
             d["header"]["timestamp"] = Value::Null;
         }

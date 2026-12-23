@@ -1,3 +1,4 @@
+//! The project as an IFCX file, beside the .ofs of the editor itself.
 //! One editable project and its derived IFCX geometry in a single spatial tree.
 use crate::export::{ifc, ifcx::{self, Shapeless}};
 use crate::kozijn::Project;
@@ -51,6 +52,9 @@ pub fn read(text: &str, legacy: bool) -> Result<Project, String> {
         return serde_json::from_str(text).map_err(parse);
     }
     let layer: Layer = serde_json::from_str(text).map_err(parse)?;
+    if !layer.data.iter().any(|n| n.attributes.contains_key(KEY)) {
+        return Err("Dit IFCX-bestand bevat geen bewerkbaar OFS-project. Open het via IFC-selectie.".into());
+    }
     if layer.header["ifcxVersion"].as_str().is_none()
         || layer.imports.iter().any(|i| !i["uri"].is_string())
         || !layer.schemas.contains_key(KEY)
@@ -648,6 +652,18 @@ mod tests {
         let mut back = read(&right, false).unwrap();
         back.kozijnen[1].cells[0].glazing.thickness_mm = 0.;
         assert!(!shape(&write(&back).unwrap()));
+    }
+
+    #[test]
+    fn an_export_for_others_is_no_project() {
+        let mut p = Project::new("Test", "1");
+        p.kozijnen.push(frame("A"));
+        let path = std::env::temp_dir().join(format!("{}.ifcx", p.id));
+        ifcx::generate_ifcx(&p, path.to_str().unwrap()).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(!text.contains(KEY) && !text.contains(DESIGN));
+        assert!(read(&text, false).unwrap_err().contains("IFC-selectie"));
     }
 
     #[test]

@@ -38,5 +38,5 @@ for(const [i,[,plan]] of revisions.entries()){
   for(const c of plan.cuts)assert.equal(jobs[i].cutList.find(v=>v.pieceId===c.pieceId)?.grossLengthMm,c.grossLengthMm,c.pieceId);
 }
 for(const [file,p] of revisions)fs.writeFileSync(file,JSON.stringify(p,null,2));
-for(const dir of [root,"docs/Orderproeven/"])fs.writeFileSync(dir+"Werkplaats.ifcx",wasm.save_project_ifcx());
+for(const dir of [root,"docs/Orderproeven/"])fs.writeFileSync(dir+"Werkplaats.ofs",text);
 console.log("16 minima bevestigd door WASM. Vier materiaalplannen herberekend.");

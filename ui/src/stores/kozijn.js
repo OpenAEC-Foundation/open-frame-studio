@@ -104,7 +104,7 @@ export async function selectKozijn(id) {
 /**
  * Persist the free-subdivision layout tree onto the current kozijn.
  * Optimistically updates the store so the UI reflects it immediately; the IPC
- * persists it server-side (and into .ifcx) once the wasm bundle exposes the cmd.
+ * persists it server-side (and into .ofs) once the wasm bundle exposes the cmd.
  */
 export async function setKozijnLayout(tree) {
   const k = get(currentKozijn);

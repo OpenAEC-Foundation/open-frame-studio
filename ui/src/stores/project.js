@@ -72,7 +72,7 @@ export async function openProject(filePath) {
   projectEpoch += 1;
   projectRevision += 1;
   project.set(p);
-  projectPath.set(/\.ifcx$/i.test(filePath) ? filePath : null);
+  projectPath.set(filePath);
   hostFileRef.set(null);
   setHostReadOnly(false);
   isDirty.set(false);
@@ -80,7 +80,7 @@ export async function openProject(filePath) {
   return p;
 }
 
-/** Restore a Docs-hosted IFCX or legacy .ofs snapshot through the same WASM parser as web mode. */
+/** Restore a Docs-hosted OFS or IFCX project through the same WASM parser as web mode. */
 export async function openProjectJson(json, ref) {
   const p = await invoke("open_project", { json });
   projectEpoch += 1;

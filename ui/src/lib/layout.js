@@ -17,7 +17,7 @@
 import { get } from "svelte/store";
 import { _ } from "svelte-i18n";
 
-// Node ids persist through the Rust roundtrip and into .ifcx files, so a bare
+// Node ids persist through the Rust roundtrip and into .ofs files, so a bare
 // sequential counter would collide with ids loaded from an earlier session
 // (every session would regenerate n1, n2, ...). A session-unique prefix keeps
 // fresh ids disjoint from any previously persisted ones.

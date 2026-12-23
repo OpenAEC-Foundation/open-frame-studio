@@ -1,5 +1,4 @@
 <script>
- import {downloadRecovery} from "../../lib/recovery.js";
  import {partPath} from "../../lib/partPaths.js";
  import {onDestroy,tick} from "svelte";
  import {project,markDirty,refreshProject,projectSaveToken} from "../../stores/project.js";
@@ -301,7 +300,7 @@
 {#if !k}<p>Maak een kozijn aan of open een project.</p>
 <button on:click={()=>run(listRecovery)}>Lokale herstelkopieën tonen</button>
 {#each restoreList as b}<p>{new Date(b.key).toLocaleString("nl-NL")} · {b.name} · {b.frames} merken
-<button on:click={()=>downloadRecovery(b,download)}>Herstelbestand</button></p>{/each}
+<button on:click={()=>download("herstel-"+b.key+".ofs",b.json,"application/json")}>Herstelbestand</button></p>{/each}
 {:else if fault}<p role="alert">{fault}</p>
 {:else if !loaded}<p>Onderdelen en prijzen berekenen…</p>
 {:else}

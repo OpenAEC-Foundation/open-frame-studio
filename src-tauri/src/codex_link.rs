@@ -106,9 +106,9 @@ mod local {
         }
     }
     fn pair(args: &[String]) -> Result<(), String> {
-        let path = args.first().ok_or("Kies een opgeslagen IFCX-project")?;
-        if !std::path::Path::new(path).is_absolute() || !path.to_lowercase().ends_with(".ifcx") {
-            return Err("Gebruik een absoluut IFCX-pad".into());
+        let path = args.first().ok_or("Kies een opgeslagen OFS-project")?;
+        if !std::path::Path::new(path).is_absolute() || ![".ofs", ".ifcx"].iter().any(|e| path.to_lowercase().ends_with(e)) {
+            return Err("Gebruik een absoluut pad naar een .ofs- of .ifcx-project".into());
         }
         if args[1..]
             .iter()
@@ -117,7 +117,7 @@ mod local {
             return Err("Onbekende optie".into());
         }
         let project: ofs_core::kozijn::Project =
-            ofs_core::project_file::read(&fs::read_to_string(path).map_err(|e| e.to_string())?, false)?;
+            ofs_core::project_file::read(&fs::read_to_string(path).map_err(|e| e.to_string())?, path.to_lowercase().ends_with(".ofs"))?;
         let has = |flag: &str| args[1..].iter().any(|a| a == flag);
         save(&Saved {
             profile: Profile {
@@ -144,7 +144,7 @@ mod local {
                 .map(|t| json!({"tools":t}))
                 .unwrap_or_else(|| json!({"tools":[]})),
             _ => {
-                return json!({"jsonrpc":"2.0","id":id,"error":{"code":-32001,"message":"Geen antwoord. Open het gekoppelde IFCX-project en controleer de status voor u een opdracht herhaalt."}})
+                return json!({"jsonrpc":"2.0","id":id,"error":{"code":-32001,"message":"Geen antwoord. Open het gekoppelde OFS-project en controleer de status voor u een opdracht herhaalt."}})
             }
         };
         json!({"jsonrpc":"2.0","id":id,"result":result})

@@ -1,5 +1,4 @@
 <script>
-  import {ornamentLayer, libraryContent} from "../../lib/projectLayer.js";
   import { _ } from "svelte-i18n";
   import { updateCarvings, updateTrimParts } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
@@ -34,8 +33,8 @@
   }
 
   function download() {
-    const url = URL.createObjectURL(new Blob([ornamentLayer(serializeLibrary($ornamentLibrary))], { type: "application/json" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: "sierelementen.ifcx" });
+    const url = URL.createObjectURL(new Blob([serializeLibrary($ornamentLibrary)], { type: "application/json" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: "sierelementen.ofs-library.json" });
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -49,7 +48,7 @@
       return;
     }
     try {
-      const taken = await keepEntries(parseLibrary(libraryContent(await file.text())));
+      const taken = await keepEntries(parseLibrary(await file.text()));
       toast.success($_("library.read", { values: { count: taken } }));
     } catch {
       toast.warning($_("library.notALibrary"));
@@ -93,7 +92,7 @@
     <div class="entry">
       <button class="remove-btn" type="button" disabled={!$ornamentLibrary.length} onclick={download}>{$_("library.save")}</button>
       <button class="remove-btn" type="button" onclick={() => fileInput.click()}>{$_("library.open")}</button>
-      <input bind:this={fileInput} type="file" accept=".ifcx,.json,application/json" hidden onchange={readFile} />
+      <input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={readFile} />
     </div>
     <p class="hint-text">{$_("library.hint")}</p>
   {/if}

@@ -49,29 +49,21 @@ pub fn open_project(state: State<'_, AppState>, file_path: String) -> Result<Pro
     let mut current = state.project.lock().map_err(|e| e.to_string())?;
     *current = project.clone();
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
-    *path = file_path.to_lowercase().ends_with(".ifcx").then_some(file_path);
+    *path = Some(file_path);
     Ok(project)
 }
 
-#[tauri::command]
-pub fn convert_project_ifcx(json: String) -> Result<String, String> {
-    let project = ofs_core::project_file::read(&json, true)?;
-    ofs_core::project_file::write(&project)
-}
-
-#[tauri::command]
-pub fn save_project_ifcx(state: State<'_, AppState>) -> Result<String, String> {
-    let project = state.project.lock().map_err(|e| e.to_string())?;
-    ofs_core::project_file::write(&project)
-}
-
+/// The extension says which of the two formats it becomes.
 #[tauri::command]
 pub fn save_project(state: State<'_, AppState>, file_path: String) -> Result<ofs_core::project_file::Others, String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    if !file_path.to_lowercase().ends_with(".ifcx") {
-        return Err("Sla het project op als .ifcx".into());
-    }
     let mut path = state.project_path.lock().map_err(|e| e.to_string())?;
+    if !file_path.to_lowercase().ends_with(".ifcx") {
+        let json = serde_json::to_string_pretty(&*project).map_err(|e| e.to_string())?;
+        write_project_file(Path::new(&file_path), json.as_bytes())?;
+        *path = Some(file_path);
+        return Ok(Default::default());
+    }
     let latest = if same_file(path.as_deref(), &file_path) {
         match std::fs::read_to_string(&file_path) {
             Ok(text) => Some(text),
@@ -104,7 +96,7 @@ pub(super) fn same_file(open: Option<&str>, target: &str) -> bool {
 }
 
 /// Write beside the target, then replace it. A failed write leaves the
-/// previously saved .ifcx file intact instead of truncating it first.
+/// previously saved file intact instead of truncating it first.
 pub(crate) fn write_project_file(path: &Path, contents: &[u8]) -> Result<(), String> {
     let parent = path
         .parent()

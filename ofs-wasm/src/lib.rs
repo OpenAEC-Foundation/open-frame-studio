@@ -61,12 +61,6 @@ pub fn open_project_json(json: &str) -> Result<String, String> {
     Ok(result)
 }
 
-#[wasm_bindgen]
-pub fn convert_project_ifcx(json: String) -> Result<String, String> {
-    let project = ofs_core::project_file::read(&json, true)?;
-    ofs_core::project_file::write(&project)
-}
-
 /// What is in the project file without a shape, with the reason.
 #[wasm_bindgen]
 pub fn get_shapeless() -> Result<String, String> {

@@ -17,7 +17,7 @@ import {
   currentKozijn, currentGeometry, selectedCellIndex, selectedMember, selectedLayoutLeafId,
 } from "../stores/kozijn.js";
 import { invoke, isTauri } from "./tauri.js";
-import { getOpenAecHost, listHostProjects, openHostProjectIfCurrent, writeHostProject } from "./platformHost.js";
+import { ensureOfsName, isIfcx, getOpenAecHost, listHostProjects, openHostProjectIfCurrent, writeHostProject } from "./platformHost.js";
 import { toast } from "../stores/toast.js";
 import { chooseDocsFile } from "./docsDialog.js";
 import { desktopDialogs } from "./desktopDialogs.js";
@@ -30,11 +30,20 @@ function clearKozijnSelection() {
   selectedLayoutLeafId.set(null);
 }
 
+/** The two formats of a project, with that of the open file first. */
+function saveOptions(path) {
+  const formats = [{ name: "Open Frame Studio", extensions: ["ofs"] }, { name: "IFCX", extensions: ["ifcx"] }];
+  if (isIfcx(path)) formats.reverse();
+  return { filters: formats, defaultPath: "project." + formats[0].extensions[0] };
+}
+/** The project as text, in the format that goes with the name. */
+const contentFor = (name) => invoke(isIfcx(name) ? "save_project_ifcx" : "save_project");
+
 async function getDialogs() {
   if (isTauri) return desktopDialogs();
   return {
     open: async () => prompt("File path:"),
-    save: async () => prompt("Save path:", "project.ifcx"),
+    save: async () => prompt("Save path:", "project.ofs"),
   };
 }
 
@@ -107,7 +116,7 @@ export async function fileOpen() {
   }
   const { open } = await getDialogs();
   const path = await open({
-    filters: [{ name: "Open Frame Studio", extensions: ["ifcx", "ofs"] }],
+    filters: [{ name: "Open Frame Studio", extensions: ["ofs", "ifcx"] }],
     multiple: false,
   });
   if (path) {
@@ -147,13 +156,13 @@ export async function fileSave() {
   const host = getOpenAecHost();
   if (host) {
     const current = get(hostFileRef);
-    if (!current || !/\.ifcx$/i.test(current.name)) return fileSaveAs();
+    if (!current) return fileSaveAs();
     try {
       const token = projectSaveToken();
-      const json = await invoke("save_project_ifcx");
+      const json = await contentFor(current.name);
       const saved = await writeHostProject(host, json, { current });
       reportHostSave(token, saved);
-      await tellAfterSave();
+      await tellAfterSave(saved.name);
       return true;
     } catch (error) {
       toast.error(get(_)("docs.saveFailed", { values: { error: error?.message || String(error) } }));
@@ -167,16 +176,13 @@ export async function fileSave() {
   let path = get(projectPath);
   if (!path) {
     const { save } = await getDialogs();
-    path = await save({
-      filters: [{ name: "Open Frame Studio", extensions: ["ifcx"] }],
-      defaultPath: "project.ifcx",
-    });
+    path = await save(saveOptions());
   }
   if (path) {
     let others;
     try { others = await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
-    await tellAfterSave(others);
+    await tellAfterSave(path, others);
     return true;
   }
   return false;
@@ -184,7 +190,8 @@ export async function fileSave() {
 
 let told = "";
 /** What someone should know after saving. The same news is told once. */
-async function tellAfterSave(others) {
+async function tellAfterSave(name, others) {
+  if (!isIfcx(name)) return;
   const say = get(_);
   let shapeless = [];
   try { shapeless = (await invoke("get_shapeless")) ?? []; } catch { /* the file itself is saved */ }
@@ -204,14 +211,14 @@ function reportHostSave(token, saved) {
 export async function fileSaveAs() {
   const host = getOpenAecHost();
   if (host) {
-    const name = await chooseDocsFile({ mode: "save", name: get(hostFileRef)?.name?.replace(/\.ofs$/i, ".ifcx") || "project.ifcx" });
+    const name = await chooseDocsFile({ mode: "save", name: get(hostFileRef)?.name || "project.ofs" });
     if (name === null) return false;
     try {
       const token = projectSaveToken();
-      const json = await invoke("save_project_ifcx");
+      const json = await contentFor(ensureOfsName(name));
       const saved = await writeHostProject(host, json, { name });
       reportHostSave(token, saved);
-      await tellAfterSave();
+      await tellAfterSave(saved.name);
       return true;
     } catch (error) {
       toast.error(get(_)("docs.saveAsFailed", { values: { error: error?.message || String(error) } }));
@@ -223,15 +230,12 @@ export async function fileSaveAs() {
     return false;
   }
   const { save } = await getDialogs();
-  const path = await save({
-    filters: [{ name: "Open Frame Studio", extensions: ["ifcx"] }],
-    defaultPath: "project.ifcx",
-  });
+  const path = await save(saveOptions(get(projectPath)));
   if (path) {
     let others;
     try { others = await saveProject(path); } catch (error) { toast.error(String(error)); return false; }
     toast.success(get(_)("alert.saved"));
-    await tellAfterSave(others);
+    await tellAfterSave(path, others);
     return true;
   }
   return false;

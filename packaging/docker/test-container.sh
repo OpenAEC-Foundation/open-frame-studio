@@ -83,9 +83,9 @@ code=$(docker inspect -f '{{.State.ExitCode}}' "$name")
 [ "$code" = 0 ] || [ "$code" = 143 ] || { echo "::error::the container ended with code $code"; exit 1; }
 
 echo "Opening and saving a mounted document with the managed settings, offline"
-project="SuperCloud project.ifcx"
+project="SuperCloud project.ofs"
 cat >"$files/$project" <<'JSON'
-{"header":{"ifcxVersion":"ifcx_alpha"},"imports":[],"schemas":{"openaec::frame::project":{"value":{"dataType":"Object"}}},"data":[{"path":"smoke","attributes":{"openaec::frame::project":{"id":"b3b06b2e-ad29-4243-8ef5-318615a13eb7","formatVersion":"1.3","projectInfo":{"name":"Container smoke","number":"TEST","address":"","client":""},"kozijnen":[]}}}]}
+{"formatVersion":"1.3","projectInfo":{"name":"Container smoke","number":"TEST","address":"","client":""},"kozijnen":[]}
 JSON
 test_token=$(mktemp)
 openssl rand -hex 32 >"$test_token"

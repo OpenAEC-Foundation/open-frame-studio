@@ -4,17 +4,6 @@ import {invoke,isPlatformBuild} from "./tauri.js";
 import {projectWarnings} from "./orderControl.js";
 
 export const recoveryMessage=writable("");
-
-// Older IndexedDB entries contain plain project JSON. Convert those in isolation.
-export async function downloadRecovery(copy, download) {
- try {
-  const text = await invoke("convert_project_ifcx", {json:copy.json});
-  if (!text) throw new Error("Geen projectgegevens");
-  download("herstel-"+copy.key+".ifcx",text,"application/json");
- } catch (error) {
-  recoveryMessage.set("Herstelkopie niet geschreven: "+String(error));
- }
-}
 export const inspection=writable([]);
 let open;
 function db(){
@@ -46,13 +35,11 @@ async function remember(){
  try{
   const p=await invoke("get_project");
   if(!isProjectTokenCurrent(token)||!p?.id||get(project)?.id!==p.id)return;
-  const json=await invoke("save_project_ifcx");
-  if(!isProjectTokenCurrent(token)||typeof json!=="string")return;
   const database=await db();
   const key=Date.now();
   await new Promise((resolve,reject)=>{
    const tx=database.transaction("copies","readwrite"),store=tx.objectStore("copies");
-   store.put({key,name:p.projectInfo?.name,frames:p.kozijnen.length,json});
+   store.put({key,name:p.projectInfo?.name,frames:p.kozijnen.length,json:JSON.stringify(p)});
    const req=store.getAllKeys();
    req.onsuccess=()=>req.result.slice(0,-5).forEach(id=>store.delete(id));
    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)

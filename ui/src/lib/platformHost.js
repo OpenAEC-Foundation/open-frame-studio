@@ -2,8 +2,11 @@ import { tr } from "./tr.js";
 /** OpenAEC SuperCloud Docs bridge for the browser build.
  *
  * The host owns permissions, version conflicts, and storage. OFS only handles
- * IFCX projects and legacy .ofs imports. This module has no browser storage fallback.
+ * its own projects: UTF-8 .ofs JSON or IFCX. This module has no browser storage fallback.
  */
+
+export const isIfcx = (name) => /\.ifcx$/i.test(name || "");
+const isProject = (name) => /\.(?:ofs|ifcx)$/i.test(name || "");
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -17,8 +20,8 @@ export function getOpenAecHost(target = globalThis.window) {
 
 export function ensureOfsName(name) {
   const trimmed = String(name || "").trim();
-  if (!trimmed) throw new Error(tr("docs.err.nameRequired", "Geef een naam voor het .ifcx-project op"));
-  return /\.ifcx$/i.test(trimmed) ? trimmed : trimmed.replace(/\.(?:ofs|ifcx)$/i, "") + ".ifcx";
+  if (!trimmed) throw new Error(tr("docs.err.nameRequired", "Geef een naam voor het project op"));
+  return isProject(trimmed) ? trimmed : `${trimmed}.ofs`;
 }
 
 export function decodeOfsBytes(bytes) {
@@ -26,7 +29,7 @@ export function decodeOfsBytes(bytes) {
   if (ArrayBuffer.isView(bytes)) {
     return decoder.decode(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
   }
-  throw new Error(tr("docs.err.unreadable", "Docs leverde geen leesbare .ifcx-bestandsinhoud"));
+  throw new Error(tr("docs.err.unreadable", "Docs leverde geen leesbare projectinhoud"));
 }
 
 function fileRef(value, readOnly = false) {
@@ -39,10 +42,8 @@ function fileRef(value, readOnly = false) {
 export async function readHostProject(host, id, version) {
   const file = await host.open(id, version);
   const ref = fileRef(file, file?.readOnly);
-  if (!/\.(?:ofs|ifcx)$/i.test(ref.name)) throw new Error(tr("docs.err.onlyOfs", "Alleen .ifcx-projecten kunnen worden geopend"));
-  const json = decodeOfsBytes(file.bytes);
-  if (/[.]ifcx$/i.test(ref.name) && !JSON.parse(json)?.header?.ifcxVersion) throw new Error("Geen IFCX-project");
-  return { json, ref };
+  if (!isProject(ref.name)) throw new Error(tr("docs.err.onlyOfs", "Alleen .ofs- en .ifcx-projecten kunnen worden geopend"));
+  return { json: decodeOfsBytes(file.bytes), ref };
 }
 
 /** Ignore a late Docs response if the local project changed while it loaded. */
@@ -58,7 +59,7 @@ export async function listHostProjects(host) {
   if (typeof host.list !== "function") throw new Error(tr("docs.err.noList", "Docs ondersteunt de bestandslijst niet"));
   const files = await host.list();
   if (!Array.isArray(files)) throw new Error(tr("docs.err.badList", "Docs leverde geen geldige bestandslijst"));
-  return files.filter((file) => typeof file?.id === "string" && file.id && typeof file.name === "string" && /\.(?:ofs|ifcx)$/i.test(file.name));
+  return files.filter((file) => typeof file?.id === "string" && file.id && typeof file.name === "string" && isProject(file.name));
 }
 
 export async function writeHostProject(host, json, { current = null, name = null } = {}) {
@@ -67,15 +68,14 @@ export async function writeHostProject(host, json, { current = null, name = null
   if (current && !name && (current.version === undefined || current.version === null)) {
     throw new Error(tr("docs.err.noVersion", "Docs leverde geen versie voor veilig opslaan; gebruik Opslaan als"));
   }
-  if (current && !name && !/[.]ifcx$/i.test(current.name)) throw new Error("Gebruik Opslaan als voor dit oude project.");
-  const layer = JSON.parse(json);
-  if (!layer?.header?.ifcxVersion || !Array.isArray(layer.data) ||
-      !layer.data.some(n => n?.attributes?.["openaec::frame::project"])) throw new Error("Geen IFCX-project");
+  const target = name ? ensureOfsName(name) : current?.name ?? "project.ofs";
+  // The name says which of the two it is.
+  if (isIfcx(target) !== !!JSON.parse(json)?.header?.ifcxVersion) throw new Error(tr("docs.err.unreadable", "De inhoud past niet bij de bestandsnaam"));
   const options = name
-    ? { name: ensureOfsName(name) }
+    ? { name: target }
     : current
       ? { id: current.id, expectedVersion: current.version }
-      : { name: "project.ifcx" };
+      : { name: target };
   const saved = await host.save(encoder.encode(json), options);
   if (saved?.id === "" && typeof saved.name === "string" && saved.name) {
     // A host without a Docs folder delivers a download with an empty identifier.

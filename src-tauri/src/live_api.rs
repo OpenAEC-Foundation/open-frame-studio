@@ -179,9 +179,9 @@ pub async fn live_start(
             .ok_or("Sla het project eerst op")?;
         if project.id != project_id
             || !std::path::Path::new(&path).is_absolute()
-            || !path.to_lowercase().ends_with(".ifcx")
+            || ![".ofs", ".ifcx"].iter().any(|e| path.to_lowercase().ends_with(e))
         {
-            return Err("Gebruik een lokaal opgeslagen IFCX-project".into());
+            return Err("Gebruik een lokaal opgeslagen OFS-project".into());
         }
         let profile = crate::codex_link::Profile {
             path: path.clone(),

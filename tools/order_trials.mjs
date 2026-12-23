@@ -30,7 +30,7 @@ for(const k of original.kozijnen)delete k.stockMinima;
 w.open_project_json(JSON.stringify(original));
 const oldCuts=new Map(JSON.parse(w.get_production_data_project()).flatMap(job=>job.cutList.map(c=>[c.pieceId,c.grossLengthMm])));
 w.open_project_json(src);
-fs.writeFileSync(dir+"Werkplaats.ifcx",w.save_project_ifcx());
+fs.writeFileSync(dir+"Werkplaats.ofs",src);
 const partsByOrder=JSON.parse(w.get_production_data_project());
 const records=evidence(true,{});
 fs.writeFileSync(dir+"Toetslijst.csv","\ufeffOnderdeel;Controle;Status;Onderbouwing;Bron\r\n"+records.map(r=>[r.key,r.title,r.status,"",r.url].join(";")).join("\r\n"));

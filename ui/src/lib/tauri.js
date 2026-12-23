@@ -194,7 +194,6 @@ function wasmCommand(cmd, args) {
       case "update_workshop": return wasm.update_workshop(args.projectId, args.payload);
       case "new_project": return J(wasm.new_project(args?.name || "New", args?.number || ""));
       case "open_project": return J(wasm.open_project_json(args?.json || "{}"));
-      case "convert_project_ifcx": return wasm.convert_project_ifcx(args.json);
       case "get_shapeless": return J(wasm.get_shapeless());
       case "save_project_ifcx": return wasm.save_project_ifcx();
       case "save_project": return wasm.save_project_json();
