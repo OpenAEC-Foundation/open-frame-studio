@@ -575,11 +575,27 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
             } else {
                 ops.push(Op::SetOutlineColor { col: col(DEEP_FORGE) });
                 ops.push(Op::SetOutlineThickness { pt: Pt(0.3) });
-                ops.push(Op::SetFillColor { col: col(section_fill(shape.kind).unwrap_or(WHITE_C)) });
+                // the material in its hatch, as the detail model draws it
+                let hatch = crate::hatch::of_section(shape.kind, &kozijn.frame.material);
+                let shade = |c: [u8; 3]| (c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0);
+                let fill = hatch.as_ref().map(|h| shade(h.background)).or(section_fill(shape.kind)).unwrap_or(WHITE_C);
+                ops.push(Op::SetFillColor { col: col(fill) });
                 ops.push(Op::DrawPolygon { polygon: Polygon {
                     rings: vec![PolygonRing { points }], mode: PaintMode::FillStroke,
                     winding_order: WindingOrder::NonZero,
                 }});
+                if let Some(hatch) = hatch.filter(|h| !h.lines.is_empty()) {
+                    let outline: Vec<[f64; 2]> = shape.points.iter().map(|p| [px(p[0]) as f64, py(p[1]) as f64]).collect();
+                    ops.push(Op::SetLineDashPattern { dash: LineDashPattern::default() });
+                    ops.push(Op::SetOutlineColor { col: col(shade(hatch.color)) });
+                    ops.push(Op::SetOutlineThickness { pt: Pt(0.2) });
+                    for line in &hatch.lines {
+                        for [a, b] in crate::hatch::segments(&outline, line) {
+                            let end = |p: [f64; 2]| LinePoint { p: Point { x: Mm(p[0] as f32).into(), y: Mm(p[1] as f32).into() }, bezier: false };
+                            ops.push(Op::DrawLine { line: Line { points: vec![end(a), end(b)], is_closed: false } });
+                        }
+                    }
+                }
             }
         }
         ops.push(Op::SetLineDashPattern { dash: LineDashPattern::default() });
@@ -1142,6 +1158,12 @@ mod connection_pages {
         let polygons = ops.iter().filter(|op| matches!(op, Op::DrawPolygon { .. })).count();
         // the header band, and per side the wall (3), the member and the carrier, the seal
         assert!(polygons >= 1 + 4 * 6, "{polygons}");
+        // each material in its hatch: the lines of the wood, the wall and the insulation
+        let hatch_lines = ops.iter().filter(|op| matches!(op, Op::DrawLine { line } if line.points.len() == 2 && !line.is_closed)).count();
+        assert!(hatch_lines > 200, "{hatch_lines}");
+        if let Ok(keep) = std::env::var("OFS_KEEP_PDF") {
+            generate_workshop_pdf(&kozijn, &project, &keep).unwrap();
+        }
         // a line each for the water layer and the foils, dashed once for the dampopen one
         assert_eq!(ops.iter().filter(|op| matches!(op, Op::DrawLine { .. })).count() >= 4 * 3, true);
         let dashed = ops.iter().filter(|op| matches!(op, Op::SetLineDashPattern { dash } if dash.dash_1.is_some())).count();

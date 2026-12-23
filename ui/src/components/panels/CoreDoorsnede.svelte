@@ -2,6 +2,7 @@
   import { _, locale } from "svelte-i18n";
   import { connectionSection } from "../../stores/kozijn.js";
   import { aansluitSvg, centreOf, legendRow, pathOf } from "../../lib/coreDoorsnede.js";
+  import { hatchOf, patternDefs, patternId } from "../../lib/hatches.js";
 
   let { kozijn, side } = $props();
 
@@ -19,12 +20,14 @@
   });
 
   let box = $derived(section?.bounds || [0, 0, 100, 100]);
+  // each part in the hatch of its material, as the detail model draws it
+  let hatched = $derived((section?.shapes || []).map((shape) => (shape.line ? null : hatchOf(shape.kind, kozijn.frame.material))));
 
   // The section as a file for print, 1:5 on paper, with its legend.
   function download() {
     if (!section) return;
     const title = `${kozijn.mark} ${kozijn.name} — ${$_("edge.side." + ["left", "right", "top", "bottom"][side])}`;
-    const svg = aansluitSvg(section, { title, outside: $_("edge.outside"), rows: section.legend.map(legendRow) });
+    const svg = aansluitSvg(section, { material: kozijn.frame.material, title, outside: $_("edge.outside"), rows: section.legend.map(legendRow) });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     const name = `${kozijn.mark}-aansluiting-${["links", "rechts", "boven", "onder"][side]}.svg`.replace(/[^\w.-]+/g, "_");
     const link = Object.assign(document.createElement("a"), { href: url, download: name });
@@ -36,13 +39,18 @@
 {#if section}
   <div class="doorsnede">
     <svg viewBox="{box[0]} {box[1]} {box[2] - box[0]} {box[3] - box[1]}" role="img" aria-label={$_("edge.section")}>
-      {#each section.shapes as shape}
+      <defs>{@html patternDefs(hatched)}</defs>
+      {#each section.shapes as shape, i}
+        {@const hatch = hatched[i]}
         {#if shape.line}
           <path d={pathOf(shape.points, false)} class="line {shape.kind}"
             stroke-dasharray={shape.dash ? `${shape.dash[0]} ${shape.dash[1]}` : null} />
         {:else}
-          <path d={pathOf(shape.points, true)} class="part {shape.kind}"
+          <path d={pathOf(shape.points, true)} class="part {shape.kind}" style:fill={hatch?.background}
             stroke-dasharray={shape.dash ? `${shape.dash[0]} ${shape.dash[1]}` : null} />
+          {#each hatch?.lines || [] as _line, j}
+            <path d={pathOf(shape.points, true)} fill="url(#{patternId(hatch, j)})" stroke="none" pointer-events="none" />
+          {/each}
         {/if}
       {/each}
       {#each section.shapes.filter((s) => s.n) as shape}

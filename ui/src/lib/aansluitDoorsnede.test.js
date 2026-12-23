@@ -113,7 +113,10 @@ test("the section as an SVG for print: 1:5 on paper, with a title and the legend
   assert.ok(svg.startsWith("<svg xmlns=") && svg.trimEnd().endsWith("</svg>"));
   assert.ok(svg.includes("K01 links &lt;jamb&gt;") && svg.includes("&amp;"), "text is escaped");
   assert.equal(svg.match(/<circle/g).length, section.legend.length);
-  assert.equal(svg.match(/<path/g).length, section.shapes.length + section.dimensions.length);
+  // every part once, and over it a layer for each family of lines of its hatch
+  const layers = (svg.match(/fill="url\(#arcering-/g) || []).length;
+  assert.ok(layers > 0, "the materials are hatched");
+  assert.equal(svg.match(/<path/g).length - layers, section.shapes.length + section.dimensions.length);
   const mmWide = Number(svg.match(/width="([\d.]+)mm"/)[1]);
   assert.ok(Math.abs(mmWide - section.box.width / 5) < 0.02 || mmWide >= 24, `${mmWide}`);
   assert.ok(svg.includes('stroke-dasharray="5 2"'), "the dampopen foil is dashed");

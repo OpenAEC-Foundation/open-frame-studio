@@ -1,0 +1,32 @@
+{
+  "source": "Arceringen per materiaal, overgenomen van de detail-arceringen (filled region types FR_.._5) uit het Revit-detailmodel van project 2645. Lijnafstand en streep in mm op papier bij schaal 1:5.",
+  "paperScale": 5,
+  "hatches": {
+    "naaldhout": { "label": "Naaldhout", "revit": "FR_12_naaldhout_5", "background": [230, 190, 155], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }] },
+    "naaldhout_vuren": { "label": "Naaldhout, vuren", "revit": "FR_DP_12_naaldhout_vuren_5", "background": [240, 220, 185], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }] },
+    "naaldhout_oregon_pine": { "label": "Naaldhout, oregon pine", "revit": "FR_DP_12_naaldhout_oregon pine_5", "background": [205, 160, 100], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }] },
+    "loofhout": { "label": "Loofhout", "revit": "FR_DP_13_loofhout_5", "background": [210, 175, 135], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }, { "angle": 135, "spacing": 1 }] },
+    "loofhout_meranti": { "label": "Loofhout, meranti", "revit": "FR_DP_13_meranti_5", "background": [180, 115, 75], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }, { "angle": 135, "spacing": 1 }] },
+    "loofhout_eiken": { "label": "Loofhout, eiken", "revit": "FR_DP_13_eiken_5", "background": [210, 175, 135], "color": [0, 0, 0], "lines": [{ "angle": 45, "spacing": 1 }, { "angle": 135, "spacing": 1 }] },
+    "plaat_hout": { "label": "Houtachtig plaatmateriaal", "revit": "FR_DP_16_houtachtig_plaatmateriaal_OSB_5", "background": [220, 200, 160], "color": [0, 0, 0], "lines": [{ "angle": 0, "spacing": 1.9 }, { "angle": 0, "spacing": 1.9, "offset": 0.95, "dash": [0.95, 0.47] }] },
+    "metselwerk": { "label": "Metselwerk, gebakken steen", "revit": "FR_DP_01_metselwerk_rood_5", "background": [205, 124, 97], "color": [80, 80, 80], "lines": [{ "angle": 45, "spacing": 10.16 }] },
+    "kalkzandsteen": { "label": "Metselwerk, niet gebakken kunststeen", "revit": "FR_03_metselwerk_niet_gebakken_kunststeen_5", "background": [234, 234, 234], "color": [81, 81, 81], "lines": [{ "angle": 45, "spacing": 6 }] },
+    "kunststeen": { "label": "Kunststeen", "revit": "FR_03_kunststeen_5", "background": [91, 91, 91], "color": [255, 255, 255], "lines": [{ "angle": 45, "spacing": 6 }] },
+    "hardsteen": { "label": "Natuursteen, Belgisch hardsteen", "revit": "FR_DP_09_natuursteen_belgisch_hardsteen", "background": [64, 62, 72], "color": [192, 192, 192], "lines": [{ "angle": 45, "spacing": 2.41 }, { "angle": 45, "spacing": 2.41, "offset": 1.2, "dash": [1.21, 0.6] }] },
+    "minerale_wol": { "label": "Isolatie, minerale wol", "revit": "FR_17_glaswol_isolatie_5", "background": [255, 240, 160], "color": [100, 100, 100], "lines": [{ "angle": 60, "spacing": 6 }, { "angle": 120, "spacing": 6 }] },
+    "isolatie_hard": { "label": "Isolatie, harde persing (PIR)", "revit": "FR_DP_17_PIR_isolatie_5", "background": [245, 235, 195], "color": [100, 100, 100], "lines": [{ "angle": 45, "spacing": 3 }, { "angle": 135, "spacing": 3 }] },
+    "glas": { "label": "Glas", "revit": "FR_18_glas_5", "background": [217, 255, 255], "color": [0, 0, 0], "lines": [] },
+    "aluminium": { "label": "Aluminium", "revit": "FR_19_aluminium_brons_koper_5", "background": [5, 209, 143], "color": [0, 0, 0], "lines": [] },
+    "kunststof": { "label": "Kunststof", "revit": "FR_22_kunststof_5", "background": [255, 255, 149], "color": [0, 0, 0], "lines": [] },
+    "afdichting": { "label": "Compriband, rugvulling", "revit": "FR_23_compriband_rugvulling_5", "background": [255, 255, 255], "color": [0, 0, 255], "lines": [{ "angle": 0, "spacing": 0.75 }, { "angle": 90, "spacing": 0.75 }] }
+  },
+  "wood": { "meranti": "loofhout_meranti", "eiken": "loofhout_eiken", "vuren": "naaldhout_vuren", "accoya": "naaldhout" },
+  "timberKinds": ["frame", "sash", "bead", "doorLeaf", "panelBead", "finish"],
+  "turnedKinds": ["sash", "bead", "panelBead", "lat"],
+  "kinds": {
+    "glass": "glas", "pane": "glas",
+    "outerLeaf": "metselwerk", "innerLeaf": "kalkzandsteen", "insulation": "minerale_wol",
+    "carrier": "naaldhout_vuren", "lat": "naaldhout_vuren",
+    "leafPanel": "plaat_hout", "threshold": "kunststeen", "seal": "afdichting"
+  }
+}
