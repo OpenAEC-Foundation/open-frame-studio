@@ -1759,6 +1759,18 @@ impl Kozijn {
     /// whether the upper sash is fixed. Refused where the cell is no
     /// verticaal schuifraam or a sash would have no day left.
     pub fn set_cell_sash_window(&mut self, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: bool) -> Result<(), String> {
+        let width = self.cells.get(cell_index).and_then(|c| c.sash_window.as_ref()).and_then(|s| s.meeting_rail_width_mm);
+        self.set_cell_sash_window_with(cell_index, meeting_rail_mm, upper_fixed, width)
+    }
+
+    /// As [`Kozijn::set_cell_sash_window`], with the face width of the
+    /// wisseldorpels (None = the usual 40 mm).
+    pub fn set_cell_sash_window_with(&mut self, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: bool, meeting_rail_width_mm: Option<f64>) -> Result<(), String> {
+        if let Some(width) = meeting_rail_width_mm {
+            if !width.is_finite() || !(20.0..=120.0).contains(&width) {
+                return Err("Wisseldorpel: de breedte ligt tussen 20 en 120 mm".into());
+            }
+        }
         let cell = self.cells.get(cell_index).ok_or("Vak niet gevonden")?;
         if cell.panel_type != PanelType::SashWindow {
             return Err("Wisseldorpel: dit vak is geen verticaal schuifraam".into());
@@ -1768,7 +1780,7 @@ impl Kozijn {
                 return Err("Wisseldorpel: geef de hoogte boven de onderdorpel in mm".into());
             }
             // the geometry keeps a day in both sashes; say so where it had to move the rail
-            let before = self.cells[cell_index].sash_window.replace(SashWindow { meeting_rail_mm: Some(height), upper_fixed });
+            let before = self.cells[cell_index].sash_window.replace(SashWindow { meeting_rail_mm: Some(height), upper_fixed, meeting_rail_width_mm });
             let geometry = crate::geometry::compute_2d_geometry(self);
             let placed = geometry.cell_rects.iter().find(|c| c.cell_index == cell_index).and_then(|c| {
                 let (upper, lower) = (c.fit.as_ref()?.sash_outer.as_ref()?, c.second_fit.as_ref()?.sash_outer.as_ref()?);
@@ -1788,7 +1800,7 @@ impl Kozijn {
             }
             return Ok(());
         }
-        self.cells[cell_index].sash_window = upper_fixed.then(|| SashWindow { meeting_rail_mm: None, upper_fixed });
+        self.cells[cell_index].sash_window = (upper_fixed || meeting_rail_width_mm.is_some()).then(|| SashWindow { meeting_rail_mm: None, upper_fixed, meeting_rail_width_mm });
         Ok(())
     }
 
@@ -2340,6 +2352,27 @@ pub struct SashWindow {
     /// The upper sash is fixed; only the lower one slides.
     #[serde(default, skip_serializing_if = "is_false")]
     pub upper_fixed: bool,
+    /// The face width of the wisseldorpels, in mm. None = the usual 40.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meeting_rail_width_mm: Option<f64>,
+}
+
+/// The usual face width of a wisseldorpel, in mm.
+pub const SASH_WINDOW_MEETING_RAIL_MM: f64 = 40.0;
+/// What the jamb of a verticaal schuifraam holds beside its two sashes, along
+/// its depth: the outside stop, the scheidingslat and the inside stop.
+pub const SASH_WINDOW_OUTER_STOP_MM: f64 = 15.0;
+pub const SASH_WINDOW_PARTING_MM: f64 = 10.0;
+pub const SASH_WINDOW_INNER_STOP_MM: f64 = 15.0;
+pub const SASH_WINDOW_STOPS_MM: f64 = SASH_WINDOW_OUTER_STOP_MM + SASH_WINDOW_PARTING_MM + SASH_WINDOW_INNER_STOP_MM;
+/// The thinnest and the usual thickness of the sashes of a verticaal schuifraam.
+pub const SASH_WINDOW_MIN_DEPTH_MM: f64 = 38.0;
+pub const SASH_WINDOW_DEPTH_MM: f64 = 56.0;
+
+/// The thickness the two sashes of a verticaal schuifraam can have in a
+/// frame of this depth: the usual one, or thinner where the frame asks it.
+pub fn sash_window_depth(frame_depth: f64) -> f64 {
+    ((frame_depth - SASH_WINDOW_STOPS_MM) / 2.0).floor().clamp(SASH_WINDOW_MIN_DEPTH_MM, SASH_WINDOW_DEPTH_MM)
 }
 
 impl Default for Cell {

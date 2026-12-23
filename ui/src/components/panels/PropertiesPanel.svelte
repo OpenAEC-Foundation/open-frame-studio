@@ -129,9 +129,9 @@
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
 
-  async function setSashWindow(meetingRailMm, upperFixed) {
+  async function setSashWindow(meetingRailMm, upperFixed, widthMm = selectedCell?.sashWindow?.meetingRailWidthMm ?? null) {
     try {
-      await updateCellSashWindow($selectedCellIndex, meetingRailMm, upperFixed);
+      await updateCellSashWindow($selectedCellIndex, meetingRailMm, upperFixed, widthMm);
     } catch (error) {
       toast.warning(String(error?.message || error));
       currentKozijn.update((k) => k);
@@ -908,6 +908,10 @@
             <input type="number" min="1" step="1" placeholder={$_('props.meetingRailHalf')}
               value={selectedCell.sashWindow?.meetingRailMm ?? ""}
               onchange={(e) => setSashWindow(e.currentTarget.value === "" ? null : Number(e.currentTarget.value), !!selectedCell.sashWindow?.upperFixed)} />
+            <label>{$_('props.meetingRailWidth')}</label>
+            <input type="number" min="20" max="120" step="1" placeholder="40"
+              value={selectedCell.sashWindow?.meetingRailWidthMm ?? ""}
+              onchange={(e) => setSashWindow(selectedCell.sashWindow?.meetingRailMm ?? null, !!selectedCell.sashWindow?.upperFixed, e.currentTarget.value === "" ? null : Number(e.currentTarget.value))} />
             <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
               <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!selectedCell.sashWindow?.upperFixed}
                 onchange={(e) => setSashWindow(selectedCell.sashWindow?.meetingRailMm ?? null, e.currentTarget.checked)} />

@@ -219,10 +219,16 @@ Software en uitvoer:
 Verticaal schuifraam (eerste versie gebouwd: twee ramen in één vak, hoogte
 van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
 
-- [ ] De wisseldorpel smaller dan het overige raamhout, met zijn eigen profiel
-      en de afdichting tussen de twee ramen.
-- [ ] De kozijnstijl met twee sponningen achter elkaar en de geleiding; nu
-      staat het kozijn als gewoon kozijnhout in de doorsnede.
+- [x] De wisseldorpel smaller dan het overige raamhout (standaard 40 mm,
+      instelbaar), als eigen regel op de zaaglijst, met de afdichting tussen
+      de twee ramen op de lijst.
+- [x] De kozijnstijl in de doorsnede: buitenaanslag aan het hout, bovenraam,
+      scheidingslat, onderraam en binnenaanslaglat. De raamdikte past zich
+      aan de kozijndiepte aan.
+- [ ] De wisseldorpels in 3D op hun eigen breedte, en hun profiel met de
+      schuine sluitnaad; nu rechthoekig.
+- [ ] De onderdorpel met het onderraam erop, en de doorsnede over de
+      wisseldorpel op het detailblad.
 - [ ] Veerbalans of klemmen als beslag; nu het beslag van een schuifraam.
 - [ ] Het verticale schuifraam in de vrije indeling en in kunststof of
       aluminium, en de doorsnede over de wisseldorpel op het detailblad.

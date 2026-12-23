@@ -439,6 +439,7 @@
   "props.whiplashNeeds": "Ein Peitschenhieb braucht einen Pfosten.",
   "props.meetingRail": "Mittelriegel \u00fcber der Schwelle (mm)",
   "props.meetingRailHalf": "auf halber H\u00f6he",
+  "props.meetingRailWidth": "Breite des Mittelriegels (mm)",
   "props.upperSashFixed": "Der obere Fl\u00fcgel ist fest",
   "props.sashWindowHint": "Zwei Fl\u00fcgel, die aneinander vorbeigleiten: der untere innen, der obere au\u00dfen. Die Mittelriegel stehen hintereinander.",
   "mullion.title": "Gebogener Pfosten",

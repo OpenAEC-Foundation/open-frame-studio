@@ -552,10 +552,10 @@ export async function updateMullionPath(index, points) {
 }
 
 /** The wisseldorpel of a verticaal schuifraam: its height above the sill (null = halfway) and whether the upper sash is fixed. */
-export async function updateCellSashWindow(cellIndex, meetingRailMm, upperFixed = false) {
+export async function updateCellSashWindow(cellIndex, meetingRailMm, upperFixed = false, meetingRailWidthMm = null) {
   const k = get(currentKozijn);
   if (!k) return;
-  const updated = await invoke("update_cell_sash_window", { id: k.id, cellIndex, meetingRailMm: meetingRailMm ?? null, upperFixed: !!upperFixed });
+  const updated = await invoke("update_cell_sash_window", { id: k.id, cellIndex, meetingRailMm: meetingRailMm ?? null, upperFixed: !!upperFixed, meetingRailWidthMm: meetingRailWidthMm ?? null });
   if (!updated?.id) throw new Error(tr("app.err.sashWindowNotSaved", "Het verticale schuifraam is niet opgeslagen"));
   pushSnapshot();
   currentKozijn.set(updated);

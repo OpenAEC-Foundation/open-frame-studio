@@ -2428,12 +2428,35 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                             .filter(|p| compatible_profile(&p.id, mat))
                             .map(|p| p.name.as_str())
                     };
+                    // the wisseldorpel of a verticaal schuifraam: the bottom rail of
+                    // the upper sash, the top rail of the lower one
+                    let meeting = cell.filter(|c| c.panel_type == PanelType::SashWindow).map(|c| {
+                        let width = c.sash_window.as_ref().and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
+                        match c.sash_depth.filter(|d| d.is_finite() && *d > 0.0) {
+                            Some(depth) => format!("Wisseldorpel {width}x{depth} mm"),
+                            None => format!("Wisseldorpel {width} mm"),
+                        }
+                    });
+                    let rails = match (&meeting, index) {
+                        (Some(name), 0) => [rail(|c| c.sash_top_profile.as_ref()), Some(name.as_str())],
+                        (Some(name), _) => [Some(name.as_str()), rail(|c| c.sash_bottom_profile.as_ref())],
+                        (None, _) => [rail(|c| c.sash_top_profile.as_ref()), rail(|c| c.sash_bottom_profile.as_ref())],
+                    };
+                    if meeting.is_some() && index == 0 && !is_system {
+                        // the brush or strip between the two wisseldorpels
+                        gasket_list.push(GasketListItem {
+                            reference: None,
+                            gasket_type: GasketType::SashSeal,
+                            length_mm: outer.width + GASKET_OVERLAP_MM,
+                            quantity: 1,
+                        });
+                    }
                     push_sash_members(
                         &mut cut_list,
                         &piece_id,
                         prefix,
                         &profile,
-                        [rail(|c| c.sash_top_profile.as_ref()), rail(|c| c.sash_bottom_profile.as_ref())],
+                        rails,
                         mat,
                         &mat_name,
                         is_miter,
