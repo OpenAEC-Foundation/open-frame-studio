@@ -36,6 +36,14 @@ export function frameMeasure(fit, { gap = 5, reveal = 0 } = {}, host = {}) {
 export const frameMeasures = (candidates, fits, options) =>
   Object.fromEntries(candidates.map((c) => [c.guid, frameMeasure(fits[c.guid], options, c)]));
 
+/** The curtain walls of a file as rows of the list, beside the frames. */
+export const curtainRows = (walls = []) =>
+  walls.map((w) => ({
+    curtain: true, guid: w.guid, name: w.name, tag: w.mark, level: w.level, material: "", typeName: w.name, kind: "Vliesgevel", label: "Vliesgevel",
+    width: Math.round(w.overallWidth), height: Math.round(w.overallHeight), panels: w.panels.length,
+    movements: [], tags: [], layers: [], operation: "",
+  }));
+
 /** What the viewer needs, out of the plain numbers from the reader. */
 export const sceneParts = (parts) =>
   parts.map((p) => ({ guid: p.guid, role: p.glass ? "glass" : "frame", xyz: Float32Array.from(p.xyz), idx: Uint32Array.from(p.idx) }));

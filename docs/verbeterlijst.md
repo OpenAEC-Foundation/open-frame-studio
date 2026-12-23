@@ -56,8 +56,10 @@ klaar is en zet erbij in welke versie.
     kozijn al een plaats in het model, dan houdt het die en volgen de andere. Staat hetzelfde kozijn er vaker in, dan is
     elk volgend exemplaar een verwijzing met een eigen plaats.
   - De nieuwe begrippen (`openaec::frame::curtainWall`, `curtainPanel` en `combination`) reizen mee in het bestand.
-  - Nog niet: teruglezen. Vliesgevels worden overgeslagen en kozijnen uit een combinatie komen los over; het venster meldt dat.
-    Een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
+  - **Terug uit een OFS-bestand.** In de IFC-selectie staat een vliesgevel als regel in de lijst; hij komt terug met indeling,
+    panelen, glas, ankers, profielen en plaats. Kies je alle kozijnen van een combinatie, dan komt ook de combinatie met haar
+    koppelingen mee. Een merk dat al bestaat krijgt een volgnummer. Een vliesgevel uit een ander programma leest OFS nog niet.
+  - Nog niet: een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
     De dikte van een dicht paneel (24 mm) en de plaats van het glas (midden in de stijl) zijn aannames.
 - **Vliesgevel: randstijlen binnen de buitenmaat.** De randstijlen en de onder- en bovenregel telden wel mee in de zaaglijst,
   maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
