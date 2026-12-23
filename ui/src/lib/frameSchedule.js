@@ -2,7 +2,7 @@ import { panelLabel } from "./labels.js";
 
 const layoutTypes = { glas: "fixed_glass", deur: "door", paneel: "panel", rooster: "ventilation" };
 const openings = { draai: "turn", draaikiep: "turn_tilt", valraam: "tilt", uitzet: "top_hung",
-  tuimel: "bottom_hung", taats: "pivot", schuif: "sliding", hefschuif: "lift_slide" };
+  tuimel: "bottom_hung", taats: "pivot", schuif: "sliding", hefschuif: "lift_slide", verticaalschuif: "sash_window" };
 
 function fields(node) {
   if (node.kind === "split") return node.children.flatMap(child => fields(child.node));

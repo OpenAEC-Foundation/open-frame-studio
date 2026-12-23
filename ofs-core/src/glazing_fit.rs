@@ -245,8 +245,13 @@ pub(crate) fn glazing_fits(
             Some(SashSpec {
                 hinged: !matches!(
                     open_type.as_str(),
-                    "schuif" | "hefschuif" | "taats" | "tuimel"
+                    "schuif" | "hefschuif" | "taats" | "tuimel" | "verticaalschuif"
                 ),
+                // a verticaal schuifraam in the free layout: the wisseldorpel halfway up
+                stacked: (open_type == "verticaalschuif").then(|| {
+                    let spec = cell.and_then(|c| c.sash_window.as_ref());
+                    (spec.and_then(|s| s.meeting_rail_mm), spec.and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM))
+                }),
                 outward: opens_outward.unwrap_or(open_type == "uitzet"),
                 ..Default::default()
             }),
@@ -821,10 +826,40 @@ mod sash_window_hardware_tests {
         k.set_cell_sash_window(0, None, true).unwrap();
         assert_eq!(balances(&k), 2, "the upper sash is fixed");
         let list = crate::production::compute_production_data(&k).hardware_list;
+        // each balance carries half of its sash: the lower sash of 866 x 900 with two panes of glass
+        let lower = list.iter().find(|h| h.component == "Veerbalans").unwrap();
+        assert_eq!(lower.piece_id.as_deref(), Some("K54-V1-O"));
+        assert!(lower.description.starts_with("onderraam: geschat ") && lower.description.contains(" kg per balans"), "{}", lower.description);
+        let kilos: f64 = lower.description.split("geschat ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+        assert!((15.0..45.0).contains(&kilos), "{kilos}");
         assert!(list.iter().all(|h| h.component != "Scharnier"), "no hinges on a sash that slides");
         assert!(list.iter().any(|h| h.component == "Sluiting"));
         // another window has none
         let plain = Kozijn::new("Vast", "K55", 1000.0, 1800.0);
         assert_eq!(balances(&plain), 0);
+    }
+}
+
+#[cfg(test)]
+mod sash_window_layout_tests {
+    use crate::kozijn::Kozijn;
+
+    #[test]
+    fn a_verticaal_schuifraam_in_the_free_layout_has_its_two_sashes_too() {
+        let mut k = Kozijn::new("Vrij", "K56", 1000.0, 1800.0);
+        k.layout = Some(crate::layout::raam("verticaalschuif"));
+        let g = crate::geometry::compute_2d_geometry(&k);
+        let cell = &g.cell_rects[0];
+        let (up, low) = (cell.fit.as_ref().unwrap().sash_outer.clone().expect("upper"), cell.second_fit.as_ref().expect("the lower sash").sash_outer.clone().unwrap());
+        assert!((up.y + up.height - low.y - 40.0).abs() < 1e-6, "they overlap by the wisseldorpel");
+        assert!((up.x - low.x).abs() < 1e-6 && (up.width - low.width).abs() < 1e-6);
+        let prod = crate::production::compute_production_data(&k);
+        let glass: Vec<_> = prod.glass_list.iter().map(|p| p.piece_id.as_str()).collect();
+        assert_eq!(glass, ["K56-V1-B", "K56-V1-O"]);
+        assert_eq!(prod.cut_list.iter().filter(|c| c.profile_name.starts_with("Wisseldorpel")).count(), 2);
+        // a plain window in the free layout is one sash, as before
+        let mut plain = Kozijn::new("Vrij", "K57", 1000.0, 1800.0);
+        plain.layout = Some(crate::layout::raam("draai"));
+        assert!(crate::geometry::compute_2d_geometry(&plain).cell_rects[0].second_fit.is_none());
     }
 }

@@ -1687,7 +1687,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       }
       // A verticaal schuifraam: the upper sash slides outside the lower one,
       // so it stands one sash depth further out.
-      const stacked = job.type === "sash_window" && job.fits.length === 2 && job.sash;
+      const stacked = (job.type === "sash_window" || job.v?.openType === "verticaalschuif") && job.fits.length === 2 && job.sash;
       const outerPlane = job.sashInner;
       for (const fit of job.fits) {
         if (stacked) job.sashInner = outerPlane - (fit === job.fits[0] ? job.sash.d : 0);

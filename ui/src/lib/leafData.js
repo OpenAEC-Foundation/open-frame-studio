@@ -4,7 +4,7 @@ export function leafNodes(tree){
  if(tree.kind==="leaf")return [tree];
  return tree.children.flatMap(c=>leafNodes(c.node))
 }
-const motions={draai:"turn",draaikiep:"turn_tilt",valraam:"tilt",schuif:"sliding",uitzet:"top_hung",tuimel:"bottom_hung",hefschuif:"lift_slide",taats:"pivot"};
+const motions={draai:"turn",draaikiep:"turn_tilt",valraam:"tilt",schuif:"sliding",uitzet:"top_hung",tuimel:"bottom_hung",hefschuif:"lift_slide",taats:"pivot",verticaalschuif:"sash_window"};
 export function leafData(k){
  if(!k.layout)return k.cells;
  const nodes=leafNodes(k.layout);

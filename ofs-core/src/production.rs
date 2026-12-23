@@ -2319,14 +2319,31 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 }
                 // a verticaal schuifraam: each sash that slides hangs on a spring balance in each jamb
                 if cell.panel_type == PanelType::SashWindow {
-                    let sliding = if cell.sash_window.as_ref().is_some_and(|s| s.upper_fixed) { 1 } else { 2 };
-                    hardware_list.push(HardwareListItem {
-                        piece_id: None,
-                        cell_index: i,
-                        component: "Veerbalans".into(),
-                        description: format!("twee per schuivend raam, in de stijlen; {sliding} schuivend(e) ra(a)m(en), draagkracht op het raamgewicht kiezen"),
-                        quantity: 2 * sliding,
-                    });
+                    let upper_fixed = cell.sash_window.as_ref().is_some_and(|s| s.upper_fixed);
+                    let sashes: Vec<_> = geometry
+                        .cell_rects
+                        .iter()
+                        .find(|c| c.cell_index == i)
+                        .map(|c| c.fits().filter_map(|f| f.sash_outer.clone()).collect())
+                        .unwrap_or_default();
+                    // the panes weigh, not the cavity between them
+                    let panes: f64 = cell.glazing.panes.iter().map(|p| p.thickness_mm).sum();
+                    let glass = if panes > 0.0 { panes } else { cell.glazing.thickness_mm.min(8.0) };
+                    for (index, sash) in sashes.iter().enumerate().skip(usize::from(upper_fixed)) {
+                        let weight = crate::hardware::estimate_sash_weight(sash.width, sash.height, glass, mat);
+                        hardware_list.push(HardwareListItem {
+                            piece_id: Some(format!("{}-V{}-{}", mark, i + 1, if index == 0 { "B" } else { "O" })),
+                            cell_index: i,
+                            component: "Veerbalans".into(),
+                            description: format!(
+                                "{}: geschat {:.0} kg, {:.1} kg per balans; een in elke stijl",
+                                if index == 0 { "bovenraam" } else { "onderraam" },
+                                weight,
+                                weight / 2.0
+                            ),
+                            quantity: 2,
+                        });
+                    }
                 }
                 if let Some(ref locking) = hw.locking {
                     hardware_list.push(HardwareListItem {
@@ -2388,7 +2405,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     piece_id.push_str(&format!("-{}", index + 1));
                 } else {
                     // a verticaal schuifraam has an upper and a lower sash (boven, onder)
-                    let stacked = cell.is_some_and(|c| c.panel_type == PanelType::SashWindow);
+                    let stacked = cell.is_some_and(|c| c.panel_type == PanelType::SashWindow)
+                        || matches!(&cr.vulling, Some(Vakvulling::Raam { open_type, .. }) if open_type == "verticaalschuif");
                     piece_id.push_str(match (stacked, index) {
                         (true, 0) => "-B",
                         (true, _) => "-O",
@@ -2441,9 +2459,10 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     };
                     // the wisseldorpel of a verticaal schuifraam: the bottom rail of
                     // the upper sash, the top rail of the lower one
-                    let meeting = cell.filter(|c| c.panel_type == PanelType::SashWindow).map(|c| {
-                        let width = c.sash_window.as_ref().and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
-                        match c.sash_depth.filter(|d| d.is_finite() && *d > 0.0) {
+                    let in_layout = matches!(&cr.vulling, Some(Vakvulling::Raam { open_type, .. }) if open_type == "verticaalschuif");
+                    let meeting = (in_layout || cell.is_some_and(|c| c.panel_type == PanelType::SashWindow)).then(|| {
+                        let width = cell.and_then(|c| c.sash_window.as_ref()).and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
+                        match cell.and_then(|c| c.sash_depth).filter(|d| d.is_finite() && *d > 0.0) {
                             Some(depth) => format!("Wisseldorpel {width}x{depth} mm"),
                             None => format!("Wisseldorpel {width} mm"),
                         }

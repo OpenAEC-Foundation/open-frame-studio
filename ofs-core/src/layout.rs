@@ -130,6 +130,7 @@ impl Vakvulling {
                 "taats" => PanelType::Pivot,
                 "schuif" => PanelType::Sliding,
                 "hefschuif" => PanelType::LiftSlide,
+                "verticaalschuif" => PanelType::SashWindow,
                 _ => PanelType::Turn,
             },
             Vakvulling::Deur { door_kind, .. } => match door_kind.as_str() {

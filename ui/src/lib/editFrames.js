@@ -51,7 +51,7 @@ export function fields(k){
  return k.layout?leaves(k.layout):k.cells.map((c,i)=>({id:i}));
 }
 const types={glas:"fixed_glass",deur:"door",paneel:"panel",rooster:"ventilation",raam:"turn"};
-const motion={draai:"turn",draaikiep:"turn_tilt",valraam:"tilt",schuif:"sliding",uitzet:"top_hung",tuimel:"bottom_hung",hefschuif:"lift_slide",taats:"pivot"};
+const motion={draai:"turn",draaikiep:"turn_tilt",valraam:"tilt",schuif:"sliding",uitzet:"top_hung",tuimel:"bottom_hung",hefschuif:"lift_slide",taats:"pivot",verticaalschuif:"sash_window"};
 export function align(k){
  if(!k.layout)return;
  const list=fields(k);
