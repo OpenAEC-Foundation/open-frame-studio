@@ -30,6 +30,33 @@ impl Default for LodLevel {
 }
 
 /// Generate an IFC4 file from a kozijn definition.
+/// The OperationType of a door that came from a file (#36). IFC says a door
+/// swings toward +Y of its own placement, and left and right are seen that
+/// way; ours points inwards. So the word is read from the door as it now is,
+/// its hinge side and its direction, and not from what the file once said: a
+/// door that swings outwards has no word, and neither has a frame with more
+/// than one door.
+fn door_operation(kozijn: &Kozijn) -> &'static str {
+    if !kozijn.studio["ifcOperation"].is_string() {
+        return "$";
+    }
+    let doors: Vec<_> = kozijn.vakken().into_iter().filter(|(_, c)| c.panel_type == PanelType::Door).collect();
+    let [(index, cell)] = doors.as_slice() else { return "$" };
+    if cell.opening_direction == Some(crate::kozijn::OpeningDirection::Outward) {
+        return "$";
+    }
+    let hinge = kozijn.studio["cells"][index.to_string()]["hinge"].as_str().or(match cell.opening_direction {
+        Some(crate::kozijn::OpeningDirection::Left) => Some("left"),
+        Some(crate::kozijn::OpeningDirection::Right) => Some("right"),
+        _ => None,
+    });
+    match hinge {
+        Some("left") => ".SINGLE_SWING_LEFT.",
+        Some("right") => ".SINGLE_SWING_RIGHT.",
+        _ => "$",
+    }
+}
+
 pub fn generate_ifc(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
     generate_ifc_with_lod(kozijn, output_path, LodLevel::default())
 }
@@ -431,9 +458,7 @@ fn generate_ifc_collection(
         // PartitioningType/OperationType, UserDefinedPartitioningType/
         // UserDefinedOperationType. The merkteken travels in Tag.
         let guid_elem = crate::ifc_guid::uuid_to_ifc_guid(&kozijn.id);
-        let operation=if has_door {match kozijn.studio["ifcOperation"].as_str(){
-            Some("SINGLE_SWING_LEFT")=>".SINGLE_SWING_LEFT.",Some("SINGLE_SWING_RIGHT")=>".SINGLE_SWING_RIGHT.",_=>"$"
-        }}else{"$"};
+        let operation = door_operation(kozijn);
         let element = ifc.add_entity(&format!(
             "{}('{}',{},'{}',$,$,{},{},'{}',{:.6},{:.6},$,{operation},$)",
             ifc_class,
@@ -2978,5 +3003,44 @@ mod tests {
         // De glasmaat volgt de sponningregel (dagmaat + 2×(sponning − speling)) en
         // is dus altijd positief; de oude "te klein kozijn → negatieve ruit"-
         // weigering kan niet meer optreden. De validatie blijft als vangnet.
+    }
+}
+
+#[cfg(test)]
+mod door_operation_tests {
+    use super::door_operation;
+    use crate::kozijn::{Kozijn, OpeningDirection, PanelType};
+
+    fn read_door(operation: &str, hinge: &str) -> Kozijn {
+        let mut k = Kozijn::new("Deur", "D1", 1000.0, 2300.0);
+        k.cells[0].change_panel_type(PanelType::Door, &k.frame);
+        k.studio = serde_json::json!({"ifcOperation": operation, "cells": {"0": {"hinge": hinge}}});
+        k
+    }
+
+    #[test]
+    fn a_read_door_keeps_its_swing_and_follows_what_is_changed_afterwards() {
+        // as read: the word of the file
+        assert_eq!(door_operation(&read_door("SINGLE_SWING_LEFT", "left")), ".SINGLE_SWING_LEFT.");
+        assert_eq!(door_operation(&read_door("SINGLE_SWING_RIGHT", "right")), ".SINGLE_SWING_RIGHT.");
+        // the hinge side is changed in the app: the export follows the door, not the file
+        assert_eq!(door_operation(&read_door("SINGLE_SWING_LEFT", "right")), ".SINGLE_SWING_RIGHT.");
+        // it now swings outwards: IFC has no word for that with our placement
+        for hinge in ["left", "right"] {
+            let mut out = read_door("SINGLE_SWING_LEFT", hinge);
+            out.cells[0].opening_direction = Some(OpeningDirection::Outward);
+            assert_eq!(door_operation(&out), "$");
+        }
+        // no hinge side known, or no longer a door: nothing is claimed
+        let mut bare = read_door("SINGLE_SWING_LEFT", "left");
+        bare.studio = serde_json::json!({"ifcOperation": "SINGLE_SWING_LEFT"});
+        assert_eq!(door_operation(&bare), "$");
+        let mut window = read_door("SINGLE_SWING_LEFT", "left");
+        window.cells[0].change_panel_type(PanelType::FixedGlass, &window.frame);
+        assert_eq!(door_operation(&window), "$");
+        // a door drawn in the app says nothing, as before
+        let mut own = Kozijn::new("Deur", "D2", 1000.0, 2300.0);
+        own.cells[0].change_panel_type(PanelType::Door, &own.frame);
+        assert_eq!(door_operation(&own), "$");
     }
 }

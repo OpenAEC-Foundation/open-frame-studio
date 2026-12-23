@@ -770,7 +770,9 @@ mod sash_window_section_tests {
         assert!((139.0 - 15.0 - lower.1 - 0.5).abs() < 1e-6);
         // both slide along the same face of the jamb
         assert_eq!(span(&sashes[0], 0), span(&sashes[1], 0));
-        assert_eq!(of(ShapeKind::Lat).len() - k.connection_section_in(3, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Lat && !s.line).count(), 2, "the scheidingslat and the binnenaanslaglat");
+        let mut hinged = k.clone();
+        hinged.cells[0].change_panel_type(PanelType::FixedGlass, &hinged.frame);
+        assert_eq!(of(ShapeKind::Lat).len() - hinged.connection_section_in(0, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Lat && !s.line).count(), 2, "the scheidingslat and the binnenaanslaglat");
         assert_eq!(of(ShapeKind::Glass).len(), 2);
         let legend: Vec<_> = jamb.legend.iter().map(|l| l.text.as_str()).collect();
         for word in ["Bovenraam 49 × 69", "Onderraam 49 × 69", "Scheidingslat", "Binnenaanslaglat"] {
@@ -783,6 +785,12 @@ mod sash_window_section_tests {
         let head = k.connection_section_in(2, Lang::Nl);
         assert_eq!(head.shapes.iter().filter(|s| s.kind == ShapeKind::Sash).count(), 1);
         assert!(k.connection_section_in(0, Lang::En).legend.iter().any(|l| l.text.starts_with("Upper sash")));
+        // on the sill stands the lower sash, behind the binnenaanslaglat; nothing of it in the wood of the sill
+        let sill = k.connection_section_in(3, Lang::Nl);
+        let on_sill: Vec<_> = sill.shapes.iter().filter(|s| s.kind == ShapeKind::Sash).collect();
+        assert_eq!(on_sill.len(), 1);
+        assert!(sill.legend.iter().any(|l| l.text.starts_with("Onderraam 49 × 69")), "{:?}", sill.legend.iter().map(|l| &l.text).collect::<Vec<_>>());
+        assert!(sill.legend.iter().any(|l| l.text.starts_with("Binnenaanslaglat")));
     }
 
     #[test]

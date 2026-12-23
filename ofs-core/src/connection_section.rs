@@ -600,6 +600,35 @@ impl Frame {
                 format!("{} {} × {}", text(lang, "leg.innerStop"), size(INNER), size(SLIDE_STOP)),
                 None,
             ));
+        } else if let (Some(cell), Some((thick, face)), true) = (sash, sash.and_then(|c| c.stacked), side == 3 && assembly.is_none() && !threshold_on && !self.material.is_profile_system()) {
+            // the sill of a verticaal schuifraam: the lower sash stands on it, behind the binnenaanslaglat
+            use crate::kozijn::SASH_WINDOW_INNER_STOP_MM as INNER;
+            let y1 = depth - INNER;
+            let y0 = y1 - thick;
+            match floor_under(&member_outline, y0, y1).or_else(|| Some(mm(rightmost_at(&member_outline, (y0 + y1) / 2.0))).filter(|v| v.is_finite())) {
+                Some(floor) if y0 > 0.0 => {
+                    let x0 = floor + 1.0;
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Sash, n: None, line: false, dash: None, points: rect(x0, y0 + 0.5, x0 + face, y1 - 0.5) },
+                        format!("{} {} × {}", text(lang, "leg.lowerSash"), size(thick), size(face)),
+                        None,
+                    ));
+                    let glass = (if cell.glass_mm > 0.0 { cell.glass_mm } else { 24.0 }).min((thick - 12.0).max(4.0));
+                    let v = y0 + (thick - glass) / 2.0;
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect(x0 + face - 15.0, v, x0 + face + 60.0, v + glass) },
+                        format!("{} ({} mm)", text(lang, "leg.glass"), size(glass)),
+                        None,
+                    ));
+                    let stop = floor_under(&member_outline, y1, depth - 0.5).unwrap_or(floor);
+                    sash_shapes.push((
+                        SectionShape { kind: ShapeKind::Lat, n: None, line: false, dash: None, points: rect(stop, y1, stop + SLIDE_STOP, depth) },
+                        format!("{} {} × {}", text(lang, "leg.innerStop"), size(INNER), size(SLIDE_STOP)),
+                        None,
+                    ));
+                }
+                _ => notes.push("noRebate"),
+            }
         } else if let Some(cell) = sash.filter(|_| assembly.is_none() && sash.is_some_and(|c| c.stacked.is_none())) {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
