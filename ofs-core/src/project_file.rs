@@ -202,7 +202,7 @@ pub fn prepare_save(
     if let Some(s) = &project.source_ifcx {
         if let Some(latest) = current.filter(|t| *t != s.original) {
             merged = Some(
-                ifcx_save::save_onto(latest, &s.original, &s.baseline, &ours, &[])
+                ifcx_save::save_onto(latest, &s.original, &s.baseline, &ours, &[KEY])
                     .map_err(|e| e.to_string())?,
             );
         }
@@ -296,6 +296,16 @@ mod tests {
     fn concurrent_edits_and_repeated_contributions() {
         let text = write(&Project::new("Opened", "01")).unwrap();
         let mut p = read(&text, false).unwrap();
+        // A colleague adds a frame while we edit the project name.
+        let mut colleague = read(&text, false).unwrap();
+        colleague.add_new_kozijn(crate::kozijn::Kozijn::new("Other", "K1", 900., 1600.));
+        let disk = write(&colleague).unwrap();
+        p.project_info.name = "Local".into();
+        let (both, _) = prepare_save(&p, Some(&disk)).unwrap();
+        let result = read(&both, false).unwrap();
+        assert_eq!(result.kozijnen.len(), 1);
+        assert_eq!(result.project_info.name, "Local");
+
         let disk = text.replacen(
             "\"data\":[",
             r#""data":[{"path":"wall","attributes":{"a":1}},{"path":"wall","attributes":{"b":2}},"#,
