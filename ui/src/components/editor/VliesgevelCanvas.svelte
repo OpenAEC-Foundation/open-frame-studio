@@ -17,6 +17,9 @@
     return PANEL_COLORS[panelType] || PANEL_COLORS.Glass;
   }
 
+  // the grid counts from the ground, the screen from the top
+  const top = (r) => geom.overallHeight - r.y - r.height;
+
   function handlePanelClick(col, row) {
     const nc = vg?.mullions?.length + 1 || 1;
     const idx = row * nc + col;
@@ -33,7 +36,7 @@
       {@const idx = panel.row * nc + panel.col}
       <rect
         x={panel.x}
-        y={panel.y}
+        y={top(panel)}
         width={panel.width}
         height={panel.height}
         fill={colors.fill}
@@ -45,20 +48,20 @@
       <!-- Glass cross pattern for glass panels -->
       {#if panel.panelType === "Glass" || panel.panelType === "OpenableWindow"}
         <line
-          x1={panel.x} y1={panel.y}
-          x2={panel.x + panel.width} y2={panel.y + panel.height}
+          x1={panel.x} y1={top(panel)}
+          x2={panel.x + panel.width} y2={top(panel) + panel.height}
           stroke={colors.stroke} stroke-width="0.3" opacity="0.4"
         />
         <line
-          x1={panel.x + panel.width} y1={panel.y}
-          x2={panel.x} y2={panel.y + panel.height}
+          x1={panel.x + panel.width} y1={top(panel)}
+          x2={panel.x} y2={top(panel) + panel.height}
           stroke={colors.stroke} stroke-width="0.3" opacity="0.4"
         />
       {/if}
       <!-- Panel type label -->
       <text
         x={panel.x + panel.width / 2}
-        y={panel.y + panel.height / 2}
+        y={top(panel) + panel.height / 2}
         text-anchor="middle"
         dominant-baseline="central"
         font-size="10"
@@ -72,7 +75,7 @@
     <!-- Mullions (vertical members) -->
     {#each geom.mullionRects as rect}
       <rect
-        x={rect.x} y={rect.y}
+        x={rect.x} y={top(rect)}
         width={rect.width} height={rect.height}
         fill="var(--text-primary, #333)"
         opacity="0.8"
@@ -82,7 +85,7 @@
     <!-- Transoms (horizontal members) -->
     {#each geom.transomRects as rect}
       <rect
-        x={rect.x} y={rect.y}
+        x={rect.x} y={top(rect)}
         width={rect.width} height={rect.height}
         fill="var(--text-primary, #333)"
         opacity="0.7"

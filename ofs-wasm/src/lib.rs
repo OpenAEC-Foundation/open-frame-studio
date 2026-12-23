@@ -54,11 +54,23 @@ pub fn new_project(name: &str, number: &str) -> Result<String, String> {
 
 #[wasm_bindgen]
 pub fn open_project_json(json: &str) -> Result<String, String> {
-    let project: Project = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let project = ofs_core::project_file::read(json, true)?;
     let result = serde_json::to_string(&project).map_err(|e| e.to_string())?;
     let mut guard = PROJECT.lock().map_err(|e| e.to_string())?;
     *guard = Some(project);
     Ok(result)
+}
+
+/// What is in the project file without a shape, with the reason.
+#[wasm_bindgen]
+pub fn get_shapeless() -> Result<String, String> {
+    let list = with_project(|p| ofs_core::export::ifcx::shapeless(p))??;
+    serde_json::to_string(&list).map_err(|e| e.to_string())
+}
+
+#[wasm_bindgen]
+pub fn save_project_ifcx() -> Result<String, String> {
+    with_project(|p| ofs_core::project_file::write(p))?
 }
 
 #[wasm_bindgen]

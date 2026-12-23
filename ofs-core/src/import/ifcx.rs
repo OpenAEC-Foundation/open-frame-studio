@@ -42,6 +42,10 @@ pub struct IfcxImport {
     pub fits: BTreeMap<String, Fit>,
     pub parts: Vec<ScenePart>,
     pub notes: Vec<String>,
+    /// Of our own files.
+    pub curtain_walls: Vec<super::ifcx_facade::FoundWall>,
+    #[serde(skip)]
+    pub combinations: Vec<super::ifcx_facade::FoundCombination>,
     /// The sections of the user's own that the frames refer to.
     #[serde(skip)]
     pub library: Vec<ProfileDefinition>,
@@ -143,20 +147,20 @@ struct Node {
 }
 
 #[derive(Default)]
-struct Model {
+pub(super) struct Model {
     nodes: HashMap<String, Node>,
     /// In the order of the files, so that the outcome is always the same.
     order: Vec<String>,
 }
 
 /// One place of a node in the tree; a type gives its parts to every instance.
-struct Element {
-    path: String,
+pub(super) struct Element {
+    pub(super) path: String,
     name: String,
     class: String,
-    level: String,
+    pub(super) level: String,
     host: Option<usize>,
-    matrix: M4,
+    pub(super) matrix: M4,
     points: Vec<P3>,
     idx: Vec<u32>,
     bodies: Vec<Body>,
@@ -184,7 +188,7 @@ struct Above {
 }
 
 impl Model {
-    fn attr<'a>(&'a self, path: &str, key: &str) -> Option<&'a Value> {
+    pub(super) fn attr<'a>(&'a self, path: &str, key: &str) -> Option<&'a Value> {
         self.attr_at(path, key, 0)
     }
     fn attr_at<'a>(&'a self, path: &str, key: &str, depth: usize) -> Option<&'a Value> {
@@ -195,7 +199,7 @@ impl Model {
             None => node.inherits.iter().rev().find_map(|(_, t)| self.attr_at(t, key, depth + 1)),
         }
     }
-    fn children(&self, path: &str) -> Vec<(String, String)> {
+    pub(super) fn children(&self, path: &str) -> Vec<(String, String)> {
         let mut all = vec![];
         self.children_at(path, 0, &mut all);
         all
@@ -216,7 +220,7 @@ impl Model {
     fn class(&self, path: &str) -> String {
         self.attr(path, "bsi::ifc::class").and_then(|c| c["code"].as_str()).unwrap_or_default().to_string()
     }
-    fn label(&self, path: &str) -> String {
+    pub(super) fn label(&self, path: &str) -> String {
         ["openaec::label", "bsi::ifc::prop::Name"].iter().map(|k| self.text(path, k)).find(|s| !s.is_empty()).unwrap_or_default()
     }
 
@@ -251,7 +255,8 @@ impl Model {
                 name: name.into(),
                 class: class.clone(),
                 level: level.clone(),
-                host: owner,
+                // a combination holds frames, it is no wall
+                host: owner.and_then(|o| if out[o].class == "IfcElementAssembly" { out[o].host } else { Some(o) }),
                 matrix,
                 points: vec![],
                 idx: vec![],
@@ -422,6 +427,7 @@ pub fn read(texts: &[&str]) -> Result<IfcxImport, String> {
     }
 
     let paths = find(&model, &elements, &mut out);
+    super::ifcx_facade::find(&model, &elements, &mut out);
     scene(&elements, &paths, &mut out);
     let shelves = model.order.iter().filter_map(|path| model.nodes[path].attributes.get("openaec::frame::profileLibrary"));
     for given in shelves.filter_map(Value::as_array).flatten() {
@@ -536,6 +542,10 @@ fn find(model: &Model, elements: &[Element], out: &mut IfcxImport) -> Vec<String
     let mut nth = HashMap::<&str, usize>::new();
     for (i, e) in elements.iter().enumerate() {
         let opening = e.class == "IfcOpeningElement";
+        // a door of our own curtain wall is no frame of its own
+        if e.host.is_some_and(|h| model.attr(&elements[h].path, super::ifcx_facade::WALL).is_some()) {
+            continue;
+        }
         if !(opening && !filled.contains(&i)) && !is_frame(&e.class) {
             continue;
         }
@@ -1101,7 +1111,7 @@ fn direction(points: &[P3], idx: &[u32]) -> Option<f64> {
     Some(best.1 .2.atan2(best.1 .1))
 }
 
-fn uuid_of(path: &str) -> Uuid {
+pub(super) fn uuid_of(path: &str) -> Uuid {
     let last = path.rsplit('/').next().unwrap_or(path);
     Uuid::parse_str(last).unwrap_or_else(|_| Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("ifcx:{path}").as_bytes()))
 }
@@ -1192,7 +1202,9 @@ fn scene(elements: &[Element], paths: &[String], out: &mut IfcxImport) {
         out.parts.push(ScenePart { guid: Some(c.guid.clone()), glass: false, xyz, idx });
     }
     let near: HashSet<&str> = out.candidates.iter().filter_map(|c| c.placement.as_ref()?.wall_id.as_deref()).collect();
-    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !is_frame(&e.class)
+    // the door of a curtain wall is no choice of its own, but part of that wall
+    let chosen: HashSet<&str> = paths.iter().map(String::as_str).collect();
+    let around = |e: &&Element| !e.points.is_empty() && !e.idx.is_empty() && !(is_frame(&e.class) && chosen.contains(e.path.as_str()))
         && !matches!(e.class.as_str(), "IfcOpeningElement" | "IfcSpace" | "IfcSpatialZone" | "IfcVirtualElement");
     let (hosts, rest): (Vec<_>, Vec<_>) = elements.iter().filter(around).partition(|e| near.contains(e.path.as_str()));
     let mut left_out = 0;
@@ -1202,7 +1214,9 @@ fn scene(elements: &[Element], paths: &[String], out: &mut IfcxImport) {
             continue;
         }
         size += e.points.len() * 3;
-        out.parts.push(ScenePart { guid: None, glass: false, xyz: e.points.iter().flat_map(up).collect(), idx: e.idx.clone() });
+        let wall = e.host.map(|h| uuid_of(&elements[h].path)).and_then(|id| out.curtain_walls.iter().find(|w| w.wall.id == id)).map(|w| w.guid.clone());
+        let glass = wall.is_some() && e.bodies.iter().any(|b| b.glass);
+        out.parts.push(ScenePart { guid: wall, glass, xyz: e.points.iter().flat_map(up).collect(), idx: e.idx.clone() });
     }
     if left_out > 0 {
         out.notes.push(format!("{left_out} onderdeel of onderdelen van de omgeving zijn niet in beeld: het model is te groot."));

@@ -80,7 +80,7 @@ export async function openProject(filePath) {
   return p;
 }
 
-/** Restore a Docs-hosted .ofs snapshot through the same WASM parser as web mode. */
+/** Restore a Docs-hosted OFS or IFCX project through the same WASM parser as web mode. */
 export async function openProjectJson(json, ref) {
   const p = await invoke("open_project", { json });
   projectEpoch += 1;
@@ -94,10 +94,11 @@ export async function openProjectJson(json, ref) {
 
 export async function saveProject(filePath) {
   const token=projectSaveToken();
-  await invoke("save_project", { filePath });
-  if(!isProjectTokenCurrent(token))return;
+  const others = await invoke("save_project", { filePath });
+  if(!isProjectTokenCurrent(token))return others;
   projectPath.set(filePath);
   isDirty.set(false);
+  return others;
 }
 
 export async function refreshProject() {

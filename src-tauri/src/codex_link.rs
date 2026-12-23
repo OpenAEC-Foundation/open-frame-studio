@@ -107,8 +107,8 @@ mod local {
     }
     fn pair(args: &[String]) -> Result<(), String> {
         let path = args.first().ok_or("Kies een opgeslagen OFS-project")?;
-        if !std::path::Path::new(path).is_absolute() || !path.to_lowercase().ends_with(".ofs") {
-            return Err("Gebruik een absoluut OFS-pad".into());
+        if !std::path::Path::new(path).is_absolute() || ![".ofs", ".ifcx"].iter().any(|e| path.to_lowercase().ends_with(e)) {
+            return Err("Gebruik een absoluut pad naar een .ofs- of .ifcx-project".into());
         }
         if args[1..]
             .iter()
@@ -117,8 +117,7 @@ mod local {
             return Err("Onbekende optie".into());
         }
         let project: ofs_core::kozijn::Project =
-            serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
-                .map_err(|e| e.to_string())?;
+            ofs_core::project_file::read(&fs::read_to_string(path).map_err(|e| e.to_string())?, path.to_lowercase().ends_with(".ofs"))?;
         let has = |flag: &str| args[1..].iter().any(|a| a == flag);
         save(&Saved {
             profile: Profile {

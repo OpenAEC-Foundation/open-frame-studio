@@ -8,6 +8,23 @@ import { spawnSync } from "node:child_process";
 import { createFrameFileContext } from "./project-file.mjs";
 import { frameToolNames } from "../../ui/src/lib/frameTools.js";
 
+test("IFCX resolves designs in project order and rejects missing nodes", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "frame-mcp-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "project.ifcx");
+  const collections = { kozijnen: ["b", "a"], vliesgevels: [], combinations: [], customProfiles: [], customSjablonen: [], bcfTopics: [], quotations: [] };
+  const doc = { header: { ifcxVersion: "ifcx_alpha" }, data: [
+    { path: "root", attributes: { "openaec::frame::project": { collections } } },
+    ...["a", "b"].map(path => ({ path, attributes: { "openaec::frame::design": { id: path } } })),
+  ] };
+  await writeFile(file, JSON.stringify(doc));
+  const read = createFrameFileContext(file);
+  assert.deepEqual((await read()).project.kozijnen, [{ id: "b" }, { id: "a" }]);
+  doc.data.pop();
+  await writeFile(file, JSON.stringify(doc));
+  await assert.rejects(read());
+});
+
 test("stdio negotiates MCP and calls the browser's area tool on a saved OFS file", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "ofs-mcp-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

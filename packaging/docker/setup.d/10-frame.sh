@@ -18,8 +18,8 @@ if [[ -n ${OPENAEC_OPEN:-} ]]; then
   candidate=$OPENAEC_OPEN
   [[ $candidate == /* ]] || candidate="/openaec/$candidate"
   canonical=$(realpath -e -- "$candidate") || { echo 'OPENAEC_OPEN does not exist' >&2; exit 1; }
-  if [[ $canonical != /openaec/* || ${canonical,,} != *.ofs || ! -f $canonical || ! -r $canonical ]]; then
-    echo 'OPENAEC_OPEN must be a readable .ofs file inside /openaec' >&2
+  if [[ $canonical != /openaec/* || ( ${canonical,,} != *.ofs && ${canonical,,} != *.ifcx ) || ! -f $canonical || ! -r $canonical ]]; then
+    echo 'OPENAEC_OPEN must be a readable .ofs or .ifcx file inside /openaec' >&2
     exit 1
   fi
   export OPENAEC_OPEN="$canonical"

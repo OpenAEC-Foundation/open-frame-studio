@@ -8,8 +8,9 @@ rust-version.workspace = true
 serde_json.workspace = true
 
 [dependencies]
+ifcx-save = { git = "https://github.com/OpenAEC-Foundation/ifcx.git", rev = "84343f3188068ad10b9d3bb62d7fc77e22dc2638" }
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 uuid = { workspace = true, features = ["v5"] }
 thiserror.workspace = true
 printpdf = { version = "0.9", optional = true }

@@ -84,13 +84,17 @@ fn main() -> Result<(), String> {
     ifcx::generate_ifcx(&plain, &format!("{dir}/Rechthoekig.ifcx"))?;
     ifc::generate_project_ifc_with_lod(
         &project,
-        &format!("{dir}/Vormproef.ifc"),
+        &format!("{dir}/Vormproef-LOD300.ifc"),
         ifc::LodLevel::Lod300,
     )?;
-    std::fs::write(
-        format!("{dir}/Vormproef.ofs"),
-        serde_json::to_string_pretty(&project).unwrap(),
-    )
+    // The editable project contains individual members and panes. Compare all
+    // of them with the parts IFC, in addition to the LOD300 check above.
+    ifc::generate_ifc_parts_project(&project, &format!("{dir}/Vormproef.ifc"))?;
+    let saved = ofs_core::project_file::write(&project)?;
+    let opened = ofs_core::project_file::read(&saved, false)?;
+    assert_eq!(opened.kozijnen.len(), project.kozijnen.len());
+    assert_eq!(ofs_core::project_file::write(&opened)?, saved);
+    std::fs::write(format!("{dir}/Vormproef.ifcx"), saved)
     .map_err(|e| e.to_string())
 }
 

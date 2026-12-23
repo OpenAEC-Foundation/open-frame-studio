@@ -2662,6 +2662,8 @@ pub struct Placement {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self", rename_all = "camelCase")]
 pub struct Project {
+    #[serde(skip)]
+    pub source_ifcx: Option<std::sync::Arc<crate::project_file::Source>>,
     /// Persistent identity for project-level IFC GlobalIds. Older .ofs files
     /// receive one on load and retain it after the next save.
     #[serde(default = "Uuid::new_v4")]
@@ -2818,6 +2820,7 @@ impl Project {
         Self {
             id: Uuid::new_v4(),
             format_version: "1.3".into(),
+            source_ifcx: None,
             project_info: ProjectInfo {
                 name: name.to_string(),
                 number: number.to_string(),

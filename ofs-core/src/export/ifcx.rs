@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::{json, Map, Value};
 use uuid::Uuid;
 
-use super::{ifc, outline};
+use super::{ifc, ifcx_facade, outline};
 use crate::{
     frame_detail::{self, FrameDetail},
     geometry::{compute_2d_geometry, KozijnGeometry2D},
@@ -24,37 +24,184 @@ const OPERATION: &str = "bsi::ifc::prop::OperationType";
 /// Our own definitions, travelling along: that release does not hold all of them.
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
+/// The model for others: shapes and data, without the project of the editor with its quotations.
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
-    let doc = document(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
+    if !std::path::Path::new(output_path).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ifcx")) {
+        return Err("Kies een bestand met extensie .ifcx".into());
+    }
+    if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
+        return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
+    }
+    // An export is for others: rather no file than one with a part missing.
+    let (doc, without) = tree(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
+    if let Some(s) = without.first() {
+        return Err(s.to_string());
+    }
     // The version stands before the data, for who reads only the beginning.
     let text = format!("{{{}}}", ["header", "imports", "schemas", "data"].map(|key| format!("\"{key}\":{}", doc[key])).join(","));
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
-fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
-    if project.kozijnen.is_empty() {
-        return Err("IFCX-export: het project bevat geen kozijnen".into());
+/// Something that is kept in the file with all its data, but without a shape.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Shapeless {
+    pub what: String,
+    pub reason: String,
+}
+impl std::fmt::Display for Shapeless {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.what, self.reason)
     }
-    if !project.vliesgevels.is_empty() || !project.combinations.is_empty() {
-        return Err("IFCX-export ondersteunt nog geen vliesgevels of kozijncombinaties".into());
+}
+
+/// What this project cannot show as a shape in IFCX.
+pub fn shapeless(project: &Project) -> Result<Vec<Shapeless>, String> {
+    Ok(tree(project, "")?.1)
+}
+
+/// The nodes of one element. Whatever is wrong with it, the rest of the project goes on.
+fn trial(build: impl FnOnce(&mut Nodes) -> Result<(), String>) -> Result<Nodes, String> {
+    let nodes = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut nodes = Nodes::default();
+        build(&mut nodes).map(|_| nodes)
+    }))
+    .map_err(|_| "de vorm is niet te berekenen".to_string())??;
+    if nodes.data.iter().any(has_null) {
+        return Err("IFCX-export: een maat of waarde is ongeldig".into());
     }
+    Ok(nodes)
+}
+
+/// The tree of a project of which everything has a shape.
+#[cfg(test)]
+pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
+    let (doc, without) = tree(project, timestamp)?;
+    without.first().map_or(Ok(doc), |s| Err(s.to_string()))
+}
+
+/// The same tree for the project file and the export. A new, empty project has a spatial tree too.
+/// Someone's work can always be saved: what has no shape gets a node without one.
+pub(crate) fn tree(project: &Project, timestamp: &str) -> Result<(Value, Vec<Shapeless>), String> {
     let mut nodes = Nodes::default();
     // The path of what is in the IFC too is the UUID of its GlobalId.
     let [root, site, building, storey] = ifc::spatial_ids(&project.id);
 
     let mut frames = Map::new();
-    for k in &crate::ifc_marks::expand(&project.kozijnen)? {
-        ifc::validate_ifc_export(k, ifc::LodLevel::Lod300).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
-        add_frame(&mut nodes, k, &project.custom_profiles).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
-        child(&mut frames, &k.mark, k.id);
+    let mut without = vec![];
+    let mut bare = vec![];
+    let mut claimed = BTreeSet::from([root, site, building, storey]);
+    let twice = || "IFCX-export: dubbel ID in het project".to_string();
+    let mut claim = |ids: &BTreeSet<Uuid>| {
+        let free = ids.is_disjoint(&claimed);
+        if free {
+            claimed.extend(ids);
+        }
+        free
+    };
+    let (mut originals, mut all, mut built) = (vec![], vec![], std::collections::HashMap::new());
+    for k in &project.kozijnen {
+        let shape = crate::ifc_marks::expand(std::slice::from_ref(k)).and_then(|places| {
+            let mut own = Nodes::default();
+            for f in &places {
+                let part = trial(|n| {
+                    ifc::validate_ifc_export(f, ifc::LodLevel::Lod300)?;
+                    add_frame(n, f, &project.custom_profiles)
+                })?;
+                if !own.seen.is_disjoint(&part.seen) {
+                    return Err(twice());
+                }
+                own.seen.extend(part.seen);
+                built.insert(f.id, part.data);
+            }
+            if claim(&own.seen) { Ok(places) } else { Err(twice()) }
+        });
+        match shape {
+            Ok(places) => {
+                originals.push(k.clone());
+                all.extend(places);
+            }
+            Err(reason) => {
+                without.push(Shapeless { what: format!("Kozijn {}", k.mark), reason });
+                bare.push((k.id, "IfcWindow", &k.mark, &k.placement));
+            }
+        }
+    }
+    let combinations: Vec<_> = project.combinations.iter().filter(|c| {
+        let free = claim(&BTreeSet::from([c.id]));
+        if !free {
+            without.push(Shapeless { what: format!("Kozijncombinatie {}", c.mark), reason: twice() });
+        }
+        free
+    }).cloned().collect();
+    // Keep host references in world space before combinations make placements relative.
+    let mut walls = std::collections::BTreeMap::<String, Map<String, Value>>::new();
+    let taken: BTreeSet<String> = built.values().flatten().filter_map(|n| Some(n["path"].as_str()?.to_string()))
+        .chain([root, site, building, storey].map(|id| id.to_string()))
+        .chain(project.combinations.iter().map(|c| c.id.to_string()))
+        .chain(project.vliesgevels.iter().map(|vg| vg.id.to_string()))
+        .chain(project.kozijnen.iter().map(|k| k.id.to_string())).collect();
+    for frame in &all {
+        let Some(host) = frame.placement.wall_id.as_deref().filter(|s| !s.trim().is_empty()) else { continue };
+        if taken.contains(host) {
+            without.push(Shapeless { what: format!("Wand van kozijn {}", frame.mark), reason: format!("Dubbel IFCX-pad voor wand {host}") });
+            continue;
+        }
+        let opening = Uuid::new_v5(&frame.id, b"frame-opening");
+        let mut attrs = labelled("IfcOpeningElement", &frame.mark);
+        attrs.insert("openaec::opening".into(), json!({"host":host, "fills":[frame.id]}));
+        // A placed frame does not establish the rough opening dimensions or wall thickness.
+        attrs.insert("usd::xformop".into(), ifcx_facade::transform(&frame.placement));
+        nodes.add(opening, Map::new(), attrs)?;
+        child(walls.entry(host.to_owned()).or_default(), &frame.mark, opening);
+    }
+    let inside = ifcx_facade::add_combinations(&mut nodes, &combinations, &originals, &mut all, &mut frames)?;
+    for k in &all {
+        if inside.contains(&k.id) {
+            // its place is now that in the combination
+            add_frame(&mut nodes, k, &project.custom_profiles).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
+        } else {
+            nodes.data.extend(built.remove(&k.id).unwrap_or_default());
+            child(&mut frames, &k.mark, k.id);
+        }
+    }
+    for vg in &project.vliesgevels {
+        let shape = trial(|n| ifcx_facade::add_curtain_wall(n, vg, &project.custom_profiles))
+            .and_then(|part| if claim(&part.seen) { Ok(part.data) } else { Err(twice()) });
+        match shape {
+            Ok(data) => {
+                nodes.data.extend(data);
+                child(&mut frames, &vg.mark, vg.id);
+            }
+            Err(reason) => {
+                without.push(Shapeless { what: format!("Vliesgevel {}", vg.mark), reason });
+                bare.push((vg.id, "IfcCurtainWall", &vg.mark, &vg.placement));
+            }
+        }
+    }
+    for (id, class, mark, at) in bare {
+        // of two with one ID the first has the node
+        if claim(&BTreeSet::from([id])) {
+            let mut attributes = labelled(class, mark);
+            if [at.x, at.y, at.z, at.orientation].iter().all(|v| v.is_finite()) {
+                attributes.insert("usd::xformop".into(), ifcx_facade::transform(at));
+            }
+            nodes.data.push(json!({ "path": id.to_string(), "attributes": attributes }));
+            child(&mut frames, mark, id);
+        }
     }
 
+    for (host, openings) in walls {
+        let mut key = format!("Wand {}", host.replace('/', "-"));
+        while frames.contains_key(&key) { key.push('_'); }
+        frames.insert(key, json!(host));
+        nodes.data.push(json!({"path":host,"children":openings,"attributes":labelled("IfcWall", &host)}));
+    }
     let name = &project.project_info.name;
     let mut attributes = labelled("IfcProject", if name.is_empty() { "Project" } else { name });
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
         attributes.insert("openaec::frame::declaration".into(), declared);
     }
-    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id))).map(|p| {
+    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id)) || project.vliesgevels.iter().any(|vg| crate::ifc_marks::refers(&json!(vg), &p.id))).map(|p| {
         let mut plain = p.clone();
         let details = std::mem::take(&mut plain.details);
         let mut v = in_mm(without_null(json!(plain)));
@@ -90,16 +237,16 @@ fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if has_null(&doc["data"]) {
         return Err("IFCX-export: een maat of waarde is ongeldig".into());
     }
-    Ok(doc)
+    Ok((doc, without))
 }
 
 #[derive(Default)]
-struct Nodes {
+pub(super) struct Nodes {
     data: Vec<Value>,
     seen: BTreeSet<Uuid>,
 }
 impl Nodes {
-    fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
+    pub(super) fn add(&mut self, id: Uuid, children: Map<String, Value>, attributes: Map<String, Value>) -> Result<(), String> {
         if !self.seen.insert(id) {
             return Err("IFCX-export: dubbel ID in het project".into());
         }
@@ -110,10 +257,17 @@ impl Nodes {
         self.data.push(node);
         Ok(())
     }
+
+    /// The same element once more, at another place.
+    pub(super) fn occurrence(&mut self, id: Uuid, of: Uuid, transform: Value) -> Result<(), String> {
+        self.add(id, Map::new(), Map::from_iter([("usd::xformop".into(), transform)]))?;
+        self.data.last_mut().ok_or("IFCX-export: leeg")?["inherits"] = json!({ "type": of.to_string() });
+        Ok(())
+    }
 }
 
 /// Names of children are unique within their parent.
-fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
+pub(super) fn child(children: &mut Map<String, Value>, name: &str, id: Uuid) {
     // A slash separates the steps of a path.
     let name = name.replace('/', "-");
     let mut key = name.clone();
@@ -130,7 +284,7 @@ fn one(name: &str, id: Uuid) -> Map<String, Value> {
     children
 }
 
-fn labelled(class: &str, label: &str) -> Map<String, Value> {
+pub(super) fn labelled(class: &str, label: &str) -> Map<String, Value> {
     let mut a = Map::new();
     a.insert("bsi::ifc::class".into(), json!({
         "code": class,
@@ -140,7 +294,7 @@ fn labelled(class: &str, label: &str) -> Map<String, Value> {
     a
 }
 
-fn without_null(v: Value) -> Value {
+pub(super) fn without_null(v: Value) -> Value {
     match v {
         Value::Object(o) => o.into_iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k, without_null(v))).collect(),
         Value::Array(a) => a.into_iter().map(without_null).collect(),
@@ -282,16 +436,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));
         if let Some(cell) = solid.cell.and_then(|c| vakken.get(&c)).filter(|_| glass) {
-            let z = &cell.glazing;
-            a.insert("openaec::frame::glazing".into(), json!({
-                "glassType": z.glass_type,
-                "thicknessMm": z.thickness_mm,
-                "ugValue": z.ug_value,
-                "spacerType": z.spacer_type,
-                "panes": z.panes.iter()
-                    .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
-                    .collect::<Vec<_>>(),
-            }));
+            a.insert("openaec::frame::glazing".into(), glazing(&cell.glazing));
             a.insert("openaec::material".into(), json!({ "name": "Glas" }));
         } else if let Some(item) = item {
             a.insert("openaec::material".into(), json!({ "name": item.material }));
@@ -487,11 +632,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         "areaTotalM2": u.area_total_m2, "areaGlassM2": u.area_glass_m2, "areaFrameM2": u.area_frame_m2,
         "glassPerimeterM": u.glass_perimeter_m, "notes": u.notes,
     }));
-    let (sin, cos) = k.placement.orientation.to_radians().sin_cos();
-    a.insert("usd::xformop".into(), json!({ "transform": [
-        [cos, sin, 0., 0.], [-sin, cos, 0., 0.], [0., 0., 1., 0.],
-        [k.placement.x / 1000., k.placement.y / 1000., k.placement.z / 1000., 1.],
-    ] }));
+    a.insert("usd::xformop".into(), ifcx_facade::transform(&k.placement));
     nodes.add(k.id, children, a)
 }
 
@@ -592,7 +733,19 @@ fn cut_of_solids(k: &Kozijn, g: &KozijnGeometry2D, solids: &[outline::Part], lis
     cuts
 }
 
-fn piece(item: &CutListItem) -> Value {
+pub(super) fn glazing(z: &crate::kozijn::Glazing) -> Value {
+    json!({
+        "glassType": z.glass_type,
+        "thicknessMm": z.thickness_mm,
+        "ugValue": z.ug_value,
+        "spacerType": z.spacer_type,
+        "panes": z.panes.iter()
+            .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+pub(super) fn piece(item: &CutListItem) -> Value {
     let mut v = json!({
         "pieceId": item.piece_id,
         "memberType": item.member_type,
@@ -630,11 +783,11 @@ fn declaration(d: &crate::dop::Declaration) -> Option<Value> {
     Some(v)
 }
 
-fn round(v: f64) -> f64 {
+pub(super) fn round(v: f64) -> f64 {
     (v * 1000.).round() / 1000.
 }
 
-fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
+pub(super) fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
     let (mut points, mut faces) = (vec![], vec![]);
     for solid in solids {
         let (corners, triangles) = solid.mesh(height)?;
@@ -647,7 +800,7 @@ fn mesh(solids: &[&outline::Part], height: f64) -> Result<Value, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     fn project() -> Project {
@@ -755,7 +908,7 @@ mod tests {
         }
     }
 
-    fn follows_our_schema(p: Project) {
+    pub(in crate::export) fn follows_our_schema(p: Project) {
         let doc = document(&p, "2026-12-22T00:00:00Z").unwrap();
         assert!(doc["header"].get("openaecSchema").is_none());
         assert!(doc["imports"][0]["uri"].as_str().unwrap().contains(&format!("/v{SCHEMA_VERSION}/")));
@@ -858,7 +1011,10 @@ mod tests {
     fn nothing_is_written_that_the_file_cannot_hold() {
         let mut p = project();
         p.kozijnen.clear();
-        assert!(document(&p, "").unwrap_err().contains("geen kozijnen"));
+        assert!(generate_ifcx(&p, "empty.ifcx").unwrap_err().contains("geen kozijnen"));
+        p.vliesgevels.push(crate::vliesgevel::grid::create_regular_grid(1200., 1200., 1200., 1200.));
+        p.vliesgevels[0].mullion_width = 700.;
+        assert!(document(&p, "").unwrap_err().contains("geen ruimte"));
         let mut p = project();
         p.kozijnen[0].cells[0].glazing.ug_value = f64::NAN;
         assert!(document(&p, "").unwrap_err().contains("ongeldig"));

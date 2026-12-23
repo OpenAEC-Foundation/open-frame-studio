@@ -16,7 +16,7 @@ pub fn create_regular_grid(
 
     let mut mullions = Vec::new();
     let mut x = mullion_spacing;
-    while x < width - mullion_width {
+    while x < width - 1.5 * mullion_width {
         mullions.push(MullionLine {
             x_position: x,
             profile: None,
@@ -27,7 +27,7 @@ pub fn create_regular_grid(
 
     let mut transoms = Vec::new();
     let mut y = transom_spacing;
-    while y < height - transom_width {
+    while y < height - 1.5 * transom_width {
         transoms.push(TransomLine {
             y_position: y,
             profile: None,

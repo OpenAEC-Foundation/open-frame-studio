@@ -1,6 +1,6 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 22 december 2026, bij de release van 2026.52.4. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 23 december 2026, bij de release van 2026.52.5. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
@@ -16,7 +16,7 @@ klaar is en zet erbij in welke versie.
   kozijnen, vakken, glas, zaaglijst, Uw en de opgegeven prestaties, met vormen per onderdeel en
   dezelfde ID's als in de onderdelen-IFC, ook die van project, bouwlocatie, gebouw en bouwlaag. Het bestand legt de schemaversie vast in de import.
   `scripts/check-ifc-geometry.py` vergelijkt elk lichaam met de IFC van dezelfde naam.
-  Nog niet: vliesgevels en kozijncombinaties (OFS weigert dan te schrijven); ook niet in
+  Nog niet in
   de webversie, net als de andere bestandsexports.
 - **IFCX inlezen: sparingen, ramen en deuren.** In de IFC-selectie, knop "IFCX openen". Meer bestanden van
   één model gaan samen. Leest de boomvorm (buildingSMART, Open BIM Suite), `openaec::opening` met wand en
@@ -52,6 +52,32 @@ klaar is en zet erbij in welke versie.
     snijwerk en motieven, houtverbindingen en de aansluiting op de wand.
   - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de scharnierfreesplaatsen en
     voorraadmaten; en de webversie.
+
+## In release 2026.52.5
+
+- **Vliesgevels en kozijncombinaties naar IFCX.** OFS weigert ze niet meer.
+  - Een vliesgevel gaat als `IfcCurtainWall` met een vorm per stijl, regel en paneel, zaaglijst, glasopbouw, ankers en
+    stijl- en regelprofiel. Een project met alleen vliesgevels kan nu ook naar IFCX.
+  - Een kozijncombinatie gaat als `IfcElementAssembly` met de kozijnen op hun plaats en de koppelingen als gegevens. Heeft een
+    kozijn al een plaats in het model, dan houdt het die en volgen de andere. Staat hetzelfde kozijn er vaker in, dan is
+    elk volgend exemplaar een verwijzing met een eigen plaats.
+  - De nieuwe begrippen (`openaec::frame::curtainWall`, `curtainPanel` en `combination`) reizen mee in het bestand.
+  - **Terug uit een OFS-bestand.** In de IFC-selectie staat een vliesgevel als regel in de lijst; hij komt terug met indeling,
+    panelen, glas, ankers, profielen en plaats. Kies je alle kozijnen van een combinatie, dan komt ook de combinatie met haar
+    koppelingen mee. Een merk dat al bestaat krijgt een volgnummer. Een vliesgevel uit een ander programma leest OFS nog niet.
+  - Nog niet: een koppelprofiel en een hoek van 90 graden hebben geen vorm: het model kent alleen een breedte en een soort.
+    De dikte van een dicht paneel (24 mm) en de plaats van het glas (midden in de stijl) zijn aannames.
+- **Vliesgevel: randstijlen binnen de buitenmaat.** De randstijlen en de onder- en bovenregel telden wel mee in de zaaglijst,
+  maar glas en regels liepen door tot de buitenmaat. Randvakken zijn nu een stijl- of regelbreedte kleiner, **ook in
+  bestaande projecten**. De tekening toont de randen en staat niet meer op zijn kop. De zaaglijst noemt het
+  gekozen materiaal in plaats van altijd aluminium.
+- **Project opslaan als `.ifcx`** ([#33](https://github.com/OpenAEC-Foundation/open-frame-studio/issues/33)). In Opslaan als kies je tussen
+  `.ofs` en `.ifcx`; daarna houdt een project zijn formaat. `.ofs` verandert niet.
+  - Het `.ifcx`-bestand bevat het hele bewerkbare project en de vormen, en houdt vast wat andere software erin zette.
+  - Kan een kozijn niet naar IFC, dan wordt het bewaard met al zijn gegevens maar zonder vorm, met een melding.
+  - Sloeg iemand anders het bestand intussen op, dan gaan de wijzigingen samen. Wijzigden beiden hetzelfde kozijn, dan
+    slaat OFS niet op en noemt het dat kozijn. Voor `.ofs` geldt dit niet: daar blijft de laatste opslag over.
+  - Versie 2026.52.4 en ouder openen een `.ifcx`-project niet als project.
 
 ## In de release na 2026.52.0
 

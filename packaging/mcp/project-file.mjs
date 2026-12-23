@@ -10,7 +10,7 @@ export function createFrameFileContext(filePath, { root } = {}) {
   const path = filePath && resolve(filePath);
   return async () => {
     if (!path) throw new FrameToolError("geen_project");
-    if (extname(path).toLowerCase() !== ".ofs") throw new FrameToolError("ongeldig_bestand");
+    if (![".ofs", ".ifcx"].includes(extname(path).toLowerCase())) throw new FrameToolError("ongeldig_bestand");
     const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
       if (root) {
@@ -32,7 +32,30 @@ export function createFrameFileContext(filePath, { root } = {}) {
       }
       const now = await file.stat();
       if (now.size !== stat.size || now.mtimeMs !== stat.mtimeMs) throw new FrameToolError("project_gewijzigd");
-      const project = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      const records = parsed?.data?.filter?.(node => node?.attributes?.["openaec::frame::project"]);
+      const project = extname(path).toLowerCase() === ".ofs" ? parsed :
+        parsed?.header?.ifcxVersion && records?.length === 1 && records[0].attributes["openaec::frame::project"];
+      if (!project) throw new FrameToolError("ongeldig_bestand");
+      if (project.collections && records?.length === 1) {
+        const designs = new Map();
+        for (const node of parsed.data) {
+          const design = node?.attributes?.["openaec::frame::design"];
+          if (!design) continue;
+          if (designs.has(node.path)) throw new FrameToolError("ongeldig_bestand");
+          designs.set(node.path, design);
+        }
+        for (const key of ["kozijnen", "vliesgevels", "combinations", "customProfiles", "customSjablonen", "bcfTopics", "quotations"]) {
+          if (!Array.isArray(project.collections[key])) throw new FrameToolError("ongeldig_bestand");
+          project[key] = project.collections[key].map(id => {
+            const design = designs.get(id);
+            if (!design) throw new FrameToolError("ongeldig_bestand");
+            designs.delete(id);
+            return design;
+          });
+        }
+        delete project.collections;
+      }
       const name = basename(path);
       return { project, hostFileRef: { id: name, name, version: stat.mtime.toISOString(), readOnly: true } };
     } finally {

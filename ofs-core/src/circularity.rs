@@ -186,7 +186,7 @@ fn hardware_mass_kg(component: &str) -> f64 {
 
 /// Parse a `WxH` cross-section (mm) from a profile name, e.g. "67x114",
 /// "Dorpel 67x114", "Raamhout 67x114". Returns None if no token matches.
-fn parse_cross_section_mm(name: &str) -> Option<(f64, f64)> {
+pub(crate) fn parse_cross_section_mm(name: &str) -> Option<(f64, f64)> {
     for token in name.split(|c: char| c.is_whitespace()) {
         let lower = token.to_ascii_lowercase();
         if let Some((a, b)) = lower.split_once('x') {
