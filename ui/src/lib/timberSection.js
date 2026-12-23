@@ -85,7 +85,7 @@ export function timberSection({kozijn:k,side,field,profiles,edge,member,W,D,push
   const v=field.vulling;
   const type=v?.type || cell?.panelType;
   const door=["deur","door"].includes(type);
-  if (!f.material?.wood || fit.systemSeals || ["sliding","lift_slide","pivot","bottom_hung"].includes(type)
+  if (!f.material?.wood || fit.systemSeals || ["sliding","lift_slide","pivot","bottom_hung","sash_window"].includes(type)
       || ["schuif","hefschuif","vouw","taats","tuimel"].includes(v?.doorKind || v?.openType)) {
     notes.push("otherSystem");
     return null;

@@ -1754,6 +1754,44 @@ impl Kozijn {
     /// As [`Kozijn::set_inner_arch`]; with `legs` a hoefijzer: the binnenboog
     /// comes down as two stiles of its own onto the sill, and the light round
     /// it is one U. A hoefijzer asks for one column and two rows.
+    /// Sets how the verticaal schuifraam of a cell is divided: the height of
+    /// the middle of its wisseldorpel above the sill (None = halfway up) and
+    /// whether the upper sash is fixed. Refused where the cell is no
+    /// verticaal schuifraam or a sash would have no day left.
+    pub fn set_cell_sash_window(&mut self, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: bool) -> Result<(), String> {
+        let cell = self.cells.get(cell_index).ok_or("Vak niet gevonden")?;
+        if cell.panel_type != PanelType::SashWindow {
+            return Err("Wisseldorpel: dit vak is geen verticaal schuifraam".into());
+        }
+        if let Some(height) = meeting_rail_mm {
+            if !height.is_finite() || height <= 0.0 {
+                return Err("Wisseldorpel: geef de hoogte boven de onderdorpel in mm".into());
+            }
+            // the geometry keeps a day in both sashes; say so where it had to move the rail
+            let before = self.cells[cell_index].sash_window.replace(SashWindow { meeting_rail_mm: Some(height), upper_fixed });
+            let geometry = crate::geometry::compute_2d_geometry(self);
+            let placed = geometry.cell_rects.iter().find(|c| c.cell_index == cell_index).and_then(|c| {
+                let (upper, lower) = (c.fit.as_ref()?.sash_outer.as_ref()?, c.second_fit.as_ref()?.sash_outer.as_ref()?);
+                let middle = (upper.y + upper.height + lower.y) / 2.0;
+                Some((lower.y + lower.height - middle, lower.height.min(upper.height)))
+            });
+            match placed {
+                Some((at, _)) if (at - height).abs() < 0.5 => {}
+                Some((at, _)) => {
+                    self.cells[cell_index].sash_window = before;
+                    return Err(format!("Wisseldorpel: op {height:.0} mm blijft er in een van de ramen geen glas over. De dichtstbijzijnde hoogte is {at:.0} mm"));
+                }
+                None => {
+                    self.cells[cell_index].sash_window = before;
+                    return Err("Wisseldorpel: dit vak is te klein voor twee ramen".into());
+                }
+            }
+            return Ok(());
+        }
+        self.cells[cell_index].sash_window = upper_fixed.then(|| SashWindow { meeting_rail_mm: None, upper_fixed });
+        Ok(())
+    }
+
     /// Gives the mullions of an arched kozijn an S-bend (zweepslag) that
     /// swings `amplitude_mm` off the straight line both ways, or makes them
     /// straight again. Refused where it cannot be made; the kozijn is then
@@ -2282,9 +2320,26 @@ pub struct Cell {
     /// Glazing bars over the glass of the cell (roeden, #17). None = none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roeden: Option<crate::roeden::Roeden>,
+    /// The two sashes of a verticaal schuifraam. None = the wisseldorpel
+    /// halfway up, both sashes sliding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sash_window: Option<SashWindow>,
     /// Designated as an escape window (vluchtraam) — triggers Bouwbesluit checks.
     #[serde(default)]
     pub is_escape: bool,
+}
+
+/// How a verticaal schuifraam is divided (PanelType::SashWindow).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SashWindow {
+    /// The middle of the wisseldorpel above the day line of the sill, in mm.
+    /// None = halfway up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meeting_rail_mm: Option<f64>,
+    /// The upper sash is fixed; only the lower one slides.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub upper_fixed: bool,
 }
 
 impl Default for Cell {
@@ -2304,6 +2359,7 @@ impl Default for Cell {
             panel_filling: None,
             glaslat: None,
             roeden: None,
+            sash_window: None,
             is_escape: false,
         }
     }
@@ -2496,6 +2552,9 @@ pub enum PanelType {
     BottomHung,  // tuimelraam
     LiftSlide,   // hefschuifpui
     Pivot,       // taatsraam: turns about an upright axis, pivots mid top and bottom
+    /// Verticaal schuifraam: an upper and a lower sash that slide past each
+    /// other, the lower one on the inside, meeting at the wisseldorpel.
+    SashWindow,
 }
 
 impl PanelType {
@@ -2513,6 +2572,7 @@ impl PanelType {
             Self::BottomHung => "Tuimelraam",
             Self::LiftSlide => "Hefschuifpui",
             Self::Pivot => "Taatsraam",
+            Self::SashWindow => "Verticaal schuifraam",
         }
     }
 
@@ -2528,6 +2588,7 @@ impl PanelType {
                 | Self::BottomHung
                 | Self::LiftSlide
                 | Self::Pivot
+                | Self::SashWindow
         )
     }
 }

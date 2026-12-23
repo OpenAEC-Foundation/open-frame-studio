@@ -661,6 +661,7 @@ fn operation(cell: &Cell, double: bool, left: Option<bool>) -> Option<&'static s
         (PanelType::TopHung, _) => "TOPHUNG",
         (PanelType::Sliding | PanelType::LiftSlide, _) => "SLIDINGHORIZONTAL",
         (PanelType::Pivot, _) => "PIVOTVERTICAL",
+        (PanelType::SashWindow, _) => "SLIDINGVERTICAL",
         _ => return None,
     })
 }

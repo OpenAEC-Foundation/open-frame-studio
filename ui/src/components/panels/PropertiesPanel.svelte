@@ -50,6 +50,7 @@
     removeFrameExtension,
     updateInnerArch,
     updateSubArches,
+    updateCellSashWindow,
     updateWhiplash,
   } from "../../stores/kozijn.js";
   import { gridToLayout, ensureIds, layoutToRects } from "../../lib/layout.js";
@@ -127,6 +128,15 @@
   $: supportsStop = ["rectangular", "arched", "round", "trapezoid", "arched_trapezoid"].includes(
     $currentKozijn?.frame.shape?.shapeType ?? "rectangular"
   ) && !containsOutsideLeaf($currentKozijn?.layout);
+
+  async function setSashWindow(meetingRailMm, upperFixed) {
+    try {
+      await updateCellSashWindow($selectedCellIndex, meetingRailMm, upperFixed);
+    } catch (error) {
+      toast.warning(String(error?.message || error));
+      currentKozijn.update((k) => k);
+    }
+  }
 
   async function setSubArches(on) {
     try {
@@ -891,6 +901,21 @@
           </label>
         {/if}
 
+        {#if selectedCell.panelType === "sash_window"}
+          <!-- Verticaal schuifraam: where its two sashes meet -->
+          <div class="field">
+            <label>{$_('props.meetingRail')}</label>
+            <input type="number" min="1" step="1" placeholder={$_('props.meetingRailHalf')}
+              value={selectedCell.sashWindow?.meetingRailMm ?? ""}
+              onchange={(e) => setSashWindow(e.currentTarget.value === "" ? null : Number(e.currentTarget.value), !!selectedCell.sashWindow?.upperFixed)} />
+            <label style="display:flex;align-items:flex-start;gap:8px;text-transform:none;letter-spacing:0">
+              <input type="checkbox" style="width:auto;flex:none;margin-top:2px" checked={!!selectedCell.sashWindow?.upperFixed}
+                onchange={(e) => setSashWindow(selectedCell.sashWindow?.meetingRailMm ?? null, e.currentTarget.checked)} />
+              {$_('props.upperSashFixed')}
+            </label>
+            <p class="hint-text">{$_('props.sashWindowHint')}</p>
+          </div>
+        {/if}
         {#if ["turn_tilt", "turn", "sliding", "lift_slide"].includes(selectedCell.panelType)}
           <div class="field">
             <label>{$_('props.openingDirection')}</label>
@@ -901,7 +926,7 @@
             </select>
           </div>
         {/if}
-        {#if ["turn_tilt", "turn", "tilt", "top_hung", "bottom_hung", "pivot", "sliding", "lift_slide"].includes(selectedCell.panelType)}
+        {#if ["turn_tilt", "turn", "tilt", "top_hung", "bottom_hung", "pivot", "sliding", "lift_slide", "sash_window"].includes(selectedCell.panelType)}
           <ProfileSelector
             label={$_(systemMaterial ? 'system.sashProfile' : 'props.sashProfile')}
             filter={systemMaterial && ["sliding", "lift_slide"].includes(selectedCell.panelType) ? "sliding_sash" : "sash"}

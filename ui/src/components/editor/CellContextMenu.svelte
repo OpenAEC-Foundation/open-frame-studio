@@ -15,6 +15,7 @@
     { type: "sliding", icon: "S", color: "#34D399" },
     { type: "lift_slide", icon: "HS", color: "#10B981" },
     { type: "pivot", icon: "TA", color: "#A78BFA", dir: "inward" },
+    { type: "sash_window", icon: "VS", color: "#059669" },
     { type: "door", icon: "DR", color: "#F97316", dir: "inward" },
     { type: "panel", icon: "P", color: "#A8A29E" },
     { type: "ventilation", icon: "V", color: "#F59E0B" },

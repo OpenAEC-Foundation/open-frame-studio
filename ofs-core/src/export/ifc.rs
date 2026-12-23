@@ -1701,6 +1701,7 @@ fn ils_panel_type(pt: PanelType) -> &'static str {
         PanelType::BottomHung => "tuimelraam",
         PanelType::LiftSlide => "hefschuif",
         PanelType::Pivot => "taatsraam",
+        PanelType::SashWindow => "verticaal schuifraam",
     }
 }
 

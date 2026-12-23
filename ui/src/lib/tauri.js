@@ -289,6 +289,9 @@ function wasmCommand(cmd, args) {
       case "update_mullion_path":
         if (typeof wasm.update_mullion_path !== "function") throw new Error(tr("app.err.mullionPathNewer", "Een gebogen tussenstijl vraagt een nieuwere versie van de app."));
         return J(wasm.update_mullion_path(args?.id, args?.index, JSON.stringify(args?.points ?? [])));
+      case "update_cell_sash_window":
+        if (typeof wasm.update_cell_sash_window !== "function") throw new Error(tr("app.err.sashWindowNewer", "Het verticale schuifraam vraagt een nieuwere versie van de app."));
+        return J(wasm.update_cell_sash_window(args?.id, args?.cellIndex, args?.meetingRailMm ?? undefined, !!args?.upperFixed));
       case "update_cell_roeden":
         if (typeof wasm.update_cell_roeden !== "function") throw new Error(tr("app.err.roedenNewer", "Roeden vragen een nieuwere versie van de app."));
         return J(wasm.update_cell_roeden(args?.id, args?.cellIndex, args?.roedenJson));

@@ -30,7 +30,7 @@ const fields={
   widthMm:dimension,heightMm:dimension,interior:{type:"boolean"},colorInside:color,colorOutside:color,
   cells:{type:"array",minItems:1,items:{type:"object",additionalProperties:false,required:["index","panelType"],properties:{
     index:{type:"integer",minimum:0,description:"Rastervak, vanaf nul."},
-    panelType:{type:"string",enum:["fixed_glass","turn_tilt","turn","tilt","sliding","door","panel","ventilation","top_hung","bottom_hung","lift_slide","pivot"]},
+    panelType:{type:"string",enum:["fixed_glass","turn_tilt","turn","tilt","sliding","door","panel","ventilation","top_hung","bottom_hung","lift_slide","pivot","sash_window"]},
     openingDirection:{type:"string",enum:["left","right","inward","outward"]}
   }}}
 };

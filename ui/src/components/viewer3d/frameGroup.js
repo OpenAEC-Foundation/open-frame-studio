@@ -52,7 +52,7 @@ const SEAL_MM = 2; // modelled compressed glazing gasket at each glass face
 // Operable sash types (mirror PanelType::is_operable in ofs-core).
 const OPERABLE_TYPES = new Set([
   "turn_tilt", "turn", "tilt", "sliding", "door",
-  "top_hung", "bottom_hung", "lift_slide", "pivot",
+  "top_hung", "bottom_hung", "lift_slide", "pivot", "sash_window",
 ]);
 
 // Panel-filling tint per FillingType (serde snake_case).
@@ -1681,7 +1681,12 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
           else addSweep(insetPolygon(opening, -reach), insetPolygon(opening, sealWidth-reach), [seal], compressionFace, sealMat, "sash-seal");
         } else addRing(insetRectBy(job.rect, -reach), seal, compressionFace, sealMat, "sash-seal");
       }
+      // A verticaal schuifraam: the upper sash slides outside the lower one,
+      // so it stands one sash depth further out.
+      const stacked = job.type === "sash_window" && job.fits.length === 2 && job.sash;
+      const outerPlane = job.sashInner;
       for (const fit of job.fits) {
+        if (stacked) job.sashInner = outerPlane - (fit === job.fits[0] ? job.sash.d : 0);
         if (job.sash && fit.sashOuter) {
           if (fit.contours) addCurvedSash(job, fit);
           else {
@@ -1694,6 +1699,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
         }
         addGlazing(job, fit);
       }
+      if (stacked) { job.sashInner = outerPlane; continue; }
       if (job.fits.length === 2 && job.sash) {
         const a = job.fits[0].sashOuter, b = job.fits[1].sashOuter;
         const seam = (a.x + a.width + b.x) / 2;

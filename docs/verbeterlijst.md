@@ -216,6 +216,18 @@ Software en uitvoer:
 
 ## Open: te bouwen
 
+Verticaal schuifraam (eerste versie gebouwd: twee ramen in één vak, hoogte
+van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
+
+- [ ] De wisseldorpel smaller dan het overige raamhout, met zijn eigen profiel
+      en de afdichting tussen de twee ramen.
+- [ ] De kozijnstijl met twee sponningen achter elkaar en de geleiding; nu
+      staat het kozijn als gewoon kozijnhout in de doorsnede.
+- [ ] Veerbalans of klemmen als beslag; nu het beslag van een schuifraam.
+- [ ] Het verticale schuifraam in de vrije indeling en in kunststof of
+      aluminium, en de doorsnede over de wisseldorpel op het detailblad.
+- [ ] Het historische schuifraam met gewichten en koof.
+
 Sierkozijnen:
 
 - [ ] Binnenboog en hoefijzer in de vrije indeling en in kunststof of

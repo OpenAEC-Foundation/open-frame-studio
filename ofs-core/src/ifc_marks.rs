@@ -277,6 +277,7 @@ fn build(c: &IfcCandidate, order: i8, m: &Measure) -> Result<(Kozijn, Instance),
                 "bottom_hung" => PanelType::BottomHung,
                 "lift_slide" => PanelType::LiftSlide,
                 "pivot" => PanelType::Pivot,
+                "sash_window" => PanelType::SashWindow,
                 _ => PanelType::FixedGlass,
             };
             let direction = if code.ends_with(":outward") {

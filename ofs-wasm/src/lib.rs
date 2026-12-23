@@ -590,6 +590,16 @@ pub fn update_mullion_path(id: &str, index: usize, points_json: &str) -> Result<
     })?
 }
 
+/// Sets how the verticaal schuifraam of a cell is divided.
+#[wasm_bindgen]
+pub fn update_cell_sash_window(id: &str, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: Option<bool>) -> Result<String, String> {
+    with_project(|p| {
+        let idx = find_kozijn(p, id)?;
+        p.kozijnen[idx].set_cell_sash_window(cell_index, meeting_rail_mm, upper_fixed.unwrap_or(false))?;
+        Ok(serde_json::to_string(&p.kozijnen[idx]).unwrap())
+    })?
+}
+
 /// Sets or takes away the glazing bars of a cell (#17).
 #[wasm_bindgen]
 pub fn update_cell_roeden(id: &str, cell_index: usize, roeden_json: &str) -> Result<String, String> {
