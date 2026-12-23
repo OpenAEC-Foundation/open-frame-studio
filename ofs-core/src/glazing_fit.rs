@@ -806,3 +806,25 @@ mod sash_window_section_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod sash_window_hardware_tests {
+    use crate::kozijn::{Kozijn, PanelType};
+
+    #[test]
+    fn each_sliding_sash_hangs_on_two_spring_balances() {
+        let mut k = Kozijn::new("Schuifraam", "K54", 1000.0, 1800.0);
+        k.frame.frame_depth = 139.0;
+        k.change_cell_opening(0, PanelType::SashWindow, None).unwrap();
+        let balances = |k: &Kozijn| crate::production::compute_production_data(k).hardware_list.iter().filter(|h| h.component == "Veerbalans").map(|h| h.quantity).sum::<u32>();
+        assert_eq!(balances(&k), 4, "both sashes slide");
+        k.set_cell_sash_window(0, None, true).unwrap();
+        assert_eq!(balances(&k), 2, "the upper sash is fixed");
+        let list = crate::production::compute_production_data(&k).hardware_list;
+        assert!(list.iter().all(|h| h.component != "Scharnier"), "no hinges on a sash that slides");
+        assert!(list.iter().any(|h| h.component == "Sluiting"));
+        // another window has none
+        let plain = Kozijn::new("Vast", "K55", 1000.0, 1800.0);
+        assert_eq!(balances(&plain), 0);
+    }
+}

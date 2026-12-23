@@ -169,6 +169,7 @@
   "fitting.flush_bolt": "Gömme sürgü",
   "fitting.closer": "Kapı kapatıcı",
   "fitting.vent": "Havalandırma",
+  "fitting.balance": "Yaylı dengeleyici",
   "system.perimeter": "Kasa çevresindeki dış dayama",
   "system.incompatible_set": "Seçilen donanımlar bu açılım tipine uygun değil. Seti yeniden hesaplamak için otomatik seçimi kullanın.",
   "system.profile": "Profil adı veya parça numarası",

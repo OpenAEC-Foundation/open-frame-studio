@@ -24,6 +24,8 @@ pub enum FittingKind {
     FlushBolt,
     Closer,
     Vent,
+    /// The spring balance that carries a sash of a verticaal schuifraam.
+    Balance,
 }
 
 impl FittingKind {
@@ -40,6 +42,7 @@ impl FittingKind {
             Self::FlushBolt => "Kantschuif",
             Self::Closer => "Deurdranger",
             Self::Vent => "Ventilatierooster",
+            Self::Balance => "Veerbalans",
         }
     }
 }
@@ -556,6 +559,12 @@ fn fit_components(
         PanelType::TopHung | PanelType::Tilt => {
             for flank in [HingeSide::Left, HingeSide::Right] {
                 parts.push(rim.mid(flank)?.part(Stay, Sash, face));
+            }
+        }
+        PanelType::SashWindow => {
+            // a sash is carried by a spring balance in each jamb
+            for flank in [HingeSide::Left, HingeSide::Right] {
+                parts.push(rim.mid(flank)?.part(Balance, HardwareMount::Frame, face));
             }
         }
         PanelType::Sliding | PanelType::LiftSlide => {

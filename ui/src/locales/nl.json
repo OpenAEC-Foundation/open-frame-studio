@@ -169,6 +169,7 @@
   "fitting.flush_bolt": "Kantschuif",
   "fitting.closer": "Deurdranger",
   "fitting.vent": "Ventilatierooster",
+  "fitting.balance": "Veerbalans",
   "system.perimeter": "Aanslag tegen de dagkant",
   "system.incompatible_set": "Het gekozen beslag past niet bij deze openingswijze. Met ‘Automatisch selecteren’ bereken je een passende set.",
   "system.profile": "Profielnaam of artikelnummer",

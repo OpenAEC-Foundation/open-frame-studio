@@ -94,6 +94,7 @@
   "fitting.flush_bolt": "Pasador embutido",
   "fitting.closer": "Cierrapuertas",
   "fitting.vent": "Rejilla de ventilación",
+  "fitting.balance": "Compensador de muelle",
   "system.perimeter": "Tope contra el vano",
   "system.incompatible_set": "Los herrajes seleccionados no corresponden a este tipo de apertura. Con ‘Selección automática’ se calcula un juego adecuado.",
   "system.profile": "Nombre del perfil o referencia",

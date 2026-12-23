@@ -29,6 +29,7 @@ export function fittingDrawing(part, set) {
     case "keeper": return { face: "rebate", boxes: [[0,0,0,27,8,3],[-8,1,3,7,6,5],[8,1,3,7,6,5]] };
     case "stay": return { face: "rebate", boxes: [[0,0,0,57,6,4],[-23,2,4,11,10,3]] };
     case "roller": return { face: "rebate", boxes: [[0,1,0,36,12,8],[0,-4,2,18,8,6]] };
+    case "balance": return { face: "rebate", boxes: [[0,0,0,16,300,12]] };
     case "flush_bolt": return { face: "rebate", boxes: [[0,0,0,14,30,5],[0,-14,2,8,23,5]] };
     default: return null;
   }
