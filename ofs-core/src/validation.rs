@@ -15,8 +15,8 @@ pub enum ValidationError {
     CellTooSmall(usize, f64, f64, f64),
     #[error("Aantal cellen ({0}) komt niet overeen met grid ({1} kolommen x {2} rijen = {3})")]
     CellCountMismatch(usize, usize, usize, usize),
-    #[error("Cel {0}: twee schuiframen van {1:.0} mm dik achter elkaar passen niet in een kozijn van {2:.0} mm diep; kies dunner raamhout of een dieper kozijn")]
-    SashWindowTooDeep(usize, f64, f64),
+    #[error("Cel {0}: twee schuiframen van {1:.0} mm dik met hun aanslagen en scheidingslat vragen een kozijn van {3:.0} mm diep; dit kozijn is {2:.0} mm. Kies dunner raamhout of een dieper kozijn")]
+    SashWindowTooDeep(usize, f64, f64, f64),
     #[error("Cel {0}: beweegbaar vak zonder hang- en sluitwerk")]
     MissingHardware(usize),
     #[error("Cel {0}: {1} scharnieren, minimaal {2} vereist voor dit gewicht/hoogte")]
@@ -177,9 +177,6 @@ fn validate_curved_frame(
         }
     }
 }
-
-/// The depth of the raamhout where a cell does not say its own.
-const SASH_DEPTH_DEFAULT_MM: f64 = 90.0;
 
 pub fn validate(kozijn: &Kozijn) -> Vec<ValidationError> {
     let mut errors = Vec::new();
@@ -350,9 +347,10 @@ pub fn validate(kozijn: &Kozijn) -> Vec<ValidationError> {
         }
         // the two sashes of a verticaal schuifraam stand one behind the other
         if cell.panel_type == crate::kozijn::PanelType::SashWindow {
-            let depth = cell.sash_depth.filter(|d| d.is_finite() && *d > 0.0).unwrap_or(SASH_DEPTH_DEFAULT_MM);
-            if 2.0 * depth > kozijn.frame.frame_depth + 1e-6 {
-                errors.push(ValidationError::SashWindowTooDeep(i, depth, kozijn.frame.frame_depth));
+            let depth = cell.sash_depth.filter(|d| d.is_finite() && *d > 0.0).unwrap_or(crate::kozijn::SASH_WINDOW_DEPTH_MM);
+            let needed = 2.0 * depth + crate::kozijn::SASH_WINDOW_STOPS_MM;
+            if needed > kozijn.frame.frame_depth + 1e-6 {
+                errors.push(ValidationError::SashWindowTooDeep(i, depth, kozijn.frame.frame_depth, needed));
             }
         }
         // Vluchtraam (escape window): must be operable and meet the minimum free opening.

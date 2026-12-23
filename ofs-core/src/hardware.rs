@@ -394,6 +394,15 @@ impl crate::kozijn::Kozijn {
         let c = &mut self.cells[index];
         let previous = c.opening_direction;
         c.change_panel_opening(panel, direction, &self.frame);
+        // the two sashes of a verticaal schuifraam stand one behind the other:
+        // raamhout that is too thick for that is made as thick as fits the frame
+        if panel == PanelType::SashWindow {
+            let fits = crate::kozijn::sash_window_depth(self.frame.frame_depth);
+            let room = self.frame.frame_depth - crate::kozijn::SASH_WINDOW_STOPS_MM;
+            if c.sash_depth.is_none_or(|d| !(d > 0.0) || 2.0 * d > room + 1e-6) {
+                c.sash_depth = Some(fits);
+            }
+        }
         if self.frame.material.is_profile_system() {
             if let Some(set) = c.hardware_set.as_mut().filter(|s| !s.auto_selected) {
                 if set.supports_motion(panel) {

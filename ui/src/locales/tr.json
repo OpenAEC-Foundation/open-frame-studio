@@ -424,6 +424,7 @@
   "props.whiplashNeeds": "Kırbaç kıvrımı için bir dikey kayıt gerekir.",
   "props.meetingRail": "Eşiğin üstünde buluşma kaydı (mm)",
   "props.meetingRailHalf": "yarı yükseklikte",
+  "props.meetingRailWidth": "Buluşma kaydının genişliği (mm)",
   "props.upperSashFixed": "Üst kanat sabit",
   "props.sashWindowHint": "Birbirinin yanından kayan iki kanat: alttaki içte, üstteki dışta. Buluşma kayıtları arka arkaya durur.",
   "mullion.title": "Kavisli dikey kayıt",

@@ -730,11 +730,11 @@ pub fn update_mullion_path(state: State<'_, AppState>, id: String, index: usize,
 
 /// Sets how the verticaal schuifraam of a cell is divided.
 #[tauri::command]
-pub fn update_cell_sash_window(state: State<'_, AppState>, id: String, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: Option<bool>) -> Result<Kozijn, String> {
+pub fn update_cell_sash_window(state: State<'_, AppState>, id: String, cell_index: usize, meeting_rail_mm: Option<f64>, upper_fixed: Option<bool>, meeting_rail_width_mm: Option<f64>) -> Result<Kozijn, String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
     let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
     let kozijn = project.kozijnen.iter_mut().find(|k| k.id == id).ok_or("Kozijn niet gevonden")?;
-    kozijn.set_cell_sash_window(cell_index, meeting_rail_mm, upper_fixed.unwrap_or(false))?;
+    kozijn.set_cell_sash_window_with(cell_index, meeting_rail_mm, upper_fixed.unwrap_or(false), meeting_rail_width_mm)?;
     Ok(kozijn.clone())
 }
 

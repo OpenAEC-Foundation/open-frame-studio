@@ -441,6 +441,7 @@
   "props.whiplashNeeds": "Een zweepslag vraagt een tussenstijl.",
   "props.meetingRail": "Wisseldorpel boven de onderdorpel (mm)",
   "props.meetingRailHalf": "halverwege",
+  "props.meetingRailWidth": "Breedte van de wisseldorpel (mm)",
   "props.upperSashFixed": "Het bovenraam is vast",
   "props.sashWindowHint": "Twee ramen die langs elkaar schuiven: het onderraam binnen, het bovenraam buiten. De wisseldorpels staan achter elkaar.",
   "mullion.title": "Gebogen tussenstijl",

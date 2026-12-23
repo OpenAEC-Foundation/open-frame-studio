@@ -98,6 +98,10 @@ const TEXTS: &[(&str, [&str; 4])] = &[
         "Duvar girilmedi; yalnızca kasa ve bağlantı çizildi.",
     ]),
     ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
+    ("leg.upperSash", ["Bovenraam", "Upper sash", "Oberer Flügel", "Üst kanat"]),
+    ("leg.lowerSash", ["Onderraam", "Lower sash", "Unterer Flügel", "Alt kanat"]),
+    ("leg.partingBead", ["Scheidingslat", "Parting bead", "Trennleiste", "Ayırma çıtası"]),
+    ("leg.innerStop", ["Binnenaanslaglat", "Inner stop bead", "Innere Anschlagleiste", "İç dayama çıtası"]),
     ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
     ("leg.threshold", ["Dorpel", "Threshold", "Schwelle", "Eşik"]),
     ("leg.manchet", ["Manchet", "Collar sleeve", "Manschette", "Manşet"]),
@@ -439,7 +443,16 @@ impl Frame {
             _ => None,
         };
         let threshold_bi = threshold_on && self.aansluiting.threshold == Threshold::PremaxBi;
-        let (outline, member_name) = if let Some(a) = assembly {
+        // a verticaal schuifraam at a jamb or the head: the member is made for two sashes
+        let slide = sash
+            .and_then(|c| c.stacked)
+            .filter(|_| side < 3 && assembly.is_none() && !threshold_on && !self.material.is_profile_system())
+            .and_then(|(thick, face)| Some((slide_member(self.frame_width, self.frame_depth, thick)?, thick, face)));
+        let (outline, member_name) = if let Some(((points, _), ..)) = &slide {
+            let outline = wall_profile(points.clone(), edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type),
+                edge.filter(|e| e.custom_rebate).map(|e| (e.randsponning_depth, e.randsponning_width)));
+            (outline, Some(format!("{} × {}", size(self.frame_width), size(self.frame_depth))))
+        } else if let Some(a) = assembly {
             // only the extent matters here: the wall and the seals are placed by it
             (vec![[0.0, 0.0], [a.height, 0.0], [a.height, 114.0], [0.0, 114.0]], Some(a.name.to_string()))
         } else if threshold_bi {
@@ -551,7 +564,43 @@ impl Frame {
         // ── the stile of a hinged window beside the jamb ──
         let mut sash_notes = false;
         let mut sash_shapes: Vec<(SectionShape, String, Option<&'static str>)> = Vec::new();
-        if let Some(cell) = sash.filter(|_| assembly.is_none()) {
+        if let (Some(cell), Some(((_, lip), thick, face))) = (sash, &slide) {
+            use crate::kozijn::{SASH_WINDOW_INNER_STOP_MM as INNER, SASH_WINDOW_PARTING_MM as PARTING};
+            let (thick, face, lip) = (*thick, *face, *lip);
+            let jamb = self.frame_width - SLIDE_STOP;
+            // 2 mm of play between the sash and the face it slides along
+            let (x0, x1) = (jamb + 2.0, jamb + 2.0 + face);
+            let glass = (if cell.glass_mm > 0.0 { cell.glass_mm } else { 24.0 }).min((thick - 12.0).max(4.0));
+            let mut sash_at = |y0: f64, key: &str| {
+                sash_shapes.push((
+                    SectionShape { kind: ShapeKind::Sash, n: None, line: false, dash: None, points: rect(x0, y0 + 0.5, x1, y0 + thick - 0.5) },
+                    format!("{} {} × {}", text(lang, key), size(thick), size(face)),
+                    None,
+                ));
+                let v = y0 + (thick - glass) / 2.0;
+                sash_shapes.push((
+                    SectionShape { kind: ShapeKind::Glass, n: None, line: false, dash: None, points: rect(x1 - 15.0, v, x1 + 60.0, v + glass) },
+                    if key == "leg.upperSash" { format!("{} ({} mm)", text(lang, "leg.glass"), size(glass)) } else { String::new() },
+                    None,
+                ));
+            };
+            sash_at(lip, "leg.upperSash");
+            let parting = lip + thick;
+            // at the head only the upper sash reaches the frame
+            if side < 2 {
+                sash_at(parting + PARTING, "leg.lowerSash");
+            }
+            sash_shapes.push((
+                SectionShape { kind: ShapeKind::Lat, n: None, line: false, dash: None, points: rect(jamb - 5.0, parting, self.frame_width, parting + PARTING) },
+                format!("{} {} × {}", text(lang, "leg.partingBead"), size(PARTING), size(SLIDE_STOP + 5.0)),
+                None,
+            ));
+            sash_shapes.push((
+                SectionShape { kind: ShapeKind::Lat, n: None, line: false, dash: None, points: rect(jamb, self.frame_depth - INNER, self.frame_width, self.frame_depth) },
+                format!("{} {} × {}", text(lang, "leg.innerStop"), size(INNER), size(SLIDE_STOP)),
+                None,
+            ));
+        } else if let Some(cell) = sash.filter(|_| assembly.is_none() && sash.is_some_and(|c| c.stacked.is_none())) {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
             let pick = if threshold_bi {
@@ -916,6 +965,25 @@ pub struct SashCell {
     pub outward: Option<bool>,
     /// A door leaf and not a window: its edge only, no glass.
     pub door: bool,
+    /// A verticaal schuifraam: the thickness and the face width of its two
+    /// sashes, which stand one behind the other in the jamb.
+    pub stacked: Option<(f64, f64)>,
+}
+
+/// How far the stops of a verticaal schuifraam stand proud of the jamb.
+const SLIDE_STOP: f64 = 15.0;
+
+/// The jamb or head of a verticaal schuifraam: a block with the outside stop
+/// left on it. The sashes slide along its face, kept apart by the
+/// scheidingslat and held in by the binnenaanslaglat. `None` where the
+/// frame is too shallow for two sashes of this thickness.
+fn slide_member(width: f64, depth: f64, sash: f64) -> Option<(Vec<[f64; 2]>, f64)> {
+    use crate::kozijn::{SASH_WINDOW_INNER_STOP_MM, SASH_WINDOW_PARTING_MM};
+    let lip = depth - SASH_WINDOW_INNER_STOP_MM - SASH_WINDOW_PARTING_MM - 2.0 * sash;
+    (lip >= 5.0 && width > 2.0 * SLIDE_STOP).then(|| {
+        let face = width - SLIDE_STOP;
+        (vec![[0.0, 0.0], [width, 0.0], [width, lip], [face, lip], [face, depth], [0.0, depth]], lip)
+    })
 }
 
 /// How far the member goes toward the daylight side at depth `y`.
@@ -1039,7 +1107,7 @@ impl crate::kozijn::Kozijn {
         let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
         let cr = rects.iter().find(|cr| {
             edge(cr) <= outermost + 1.0
-                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door))
+                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::SashWindow))
         })?;
         let cell = self.cells.get(cr.cell_index)?;
         let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
@@ -1051,6 +1119,10 @@ impl crate::kozijn::Kozijn {
             bead_u: usual(bead.map_or(0.0, |b| b.height_mm), BEAD_U),
             bead_inside: bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
             door: cell.panel_type == PanelType::Door,
+            stacked: (cell.panel_type == PanelType::SashWindow).then(|| {
+                let thick = cell.sash_depth.filter(|d| d.is_finite() && *d > 0.0).unwrap_or_else(|| crate::kozijn::sash_window_depth(self.frame.frame_depth));
+                (thick, cell.sash_width.filter(|w| w.is_finite() && *w > 0.0).unwrap_or(69.0))
+            }),
             outward: match cell.opening_direction {
                 Some(crate::kozijn::OpeningDirection::Outward) => Some(true),
                 Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
