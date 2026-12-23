@@ -94,6 +94,7 @@
   "fitting.flush_bolt": "Upotettu salpa",
   "fitting.closer": "Ovensuljin",
   "fitting.vent": "Tuuletusventtiili",
+  "fitting.balance": "Jousitasapainotin",
   "system.perimeter": "Karmin ulkovaste",
   "system.incompatible_set": "Valitut helat eivät sovi tähän avautumistapaan. Laske sarja uudelleen automaattisella valinnalla.",
   "system.profile": "Profiilin nimi tai osanumero",

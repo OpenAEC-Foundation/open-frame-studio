@@ -169,6 +169,7 @@
   "fitting.flush_bolt": "Flush bolt",
   "fitting.closer": "Door closer",
   "fitting.vent": "Vent",
+  "fitting.balance": "Spring balance",
   "system.perimeter": "Exterior frame stop",
   "system.incompatible_set": "The selected fittings do not suit this opening type. Use automatic selection to recalculate the set.",
   "system.profile": "Profile name or part number",

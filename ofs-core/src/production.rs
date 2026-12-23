@@ -2317,6 +2317,17 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                         quantity: 1,
                     });
                 }
+                // a verticaal schuifraam: each sash that slides hangs on a spring balance in each jamb
+                if cell.panel_type == PanelType::SashWindow {
+                    let sliding = if cell.sash_window.as_ref().is_some_and(|s| s.upper_fixed) { 1 } else { 2 };
+                    hardware_list.push(HardwareListItem {
+                        piece_id: None,
+                        cell_index: i,
+                        component: "Veerbalans".into(),
+                        description: format!("twee per schuivend raam, in de stijlen; {sliding} schuivend(e) ra(a)m(en), draagkracht op het raamgewicht kiezen"),
+                        quantity: 2 * sliding,
+                    });
+                }
                 if let Some(ref locking) = hw.locking {
                     hardware_list.push(HardwareListItem {
                         piece_id: None,

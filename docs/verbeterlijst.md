@@ -230,7 +230,10 @@ van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
       binnenaanslaglat.
 - [ ] Het profiel van de wisseldorpel met de schuine sluitnaad (nu
       rechthoekig), en een doorsnede over de wisseldorpel op het detailblad.
-- [ ] Veerbalans of klemmen als beslag; nu het beslag van een schuifraam.
+- [x] Veerbalansen op de beslaglijst: twee per schuivend raam (vier, of twee
+      bij een vast bovenraam), naast de greep en de sluiting.
+- [ ] De draagkracht van de veerbalans uit het raamgewicht, en een eigen
+      schuifraamsluiting op de wisseldorpel in plaats van de schuifsluiting.
 - [ ] Het verticale schuifraam in de vrije indeling en in kunststof of
       aluminium, en de doorsnede over de wisseldorpel op het detailblad.
 - [ ] Het historische schuifraam met gewichten en koof.

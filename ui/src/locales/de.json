@@ -169,6 +169,7 @@
   "fitting.flush_bolt": "Kantriegel",
   "fitting.closer": "Türschließer",
   "fitting.vent": "Lüftungsgitter",
+  "fitting.balance": "Federausgleich",
   "system.perimeter": "Anschlag an der Laibung",
   "system.incompatible_set": "Die gewählten Beschläge passen nicht zu dieser Öffnungsart. Mit der automatischen Auswahl lässt sich ein passender Satz berechnen.",
   "system.profile": "Profilname oder Artikelnummer",
