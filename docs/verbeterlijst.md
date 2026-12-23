@@ -1,6 +1,6 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 22 december 2026, bij de release van 2026.52.4. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 23 december 2026, bij de release van 2026.52.5. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
@@ -47,7 +47,7 @@ klaar is en zet erbij in welke versie.
   - Nog niet: gebogen of scheve wanden van Open BIM Studio; uit een OFS-bestand de scharnierfreesplaatsen en
     voorraadmaten; en de webversie.
 
-## Klaar voor de volgende release
+## In release 2026.52.5
 
 - **Vliesgevels en kozijncombinaties naar IFCX.** OFS weigert ze niet meer.
   - Een vliesgevel gaat als `IfcCurtainWall` met een vorm per stijl, regel en paneel, zaaglijst, glasopbouw, ankers en
