@@ -83,7 +83,7 @@ pub(crate) fn document(project: &Project, timestamp: &str) -> Result<Value, Stri
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
         attributes.insert("openaec::frame::declaration".into(), declared);
     }
-    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id))).map(|p| {
+    let library: Vec<Value> = project.custom_profiles.iter().filter(|p| project.kozijnen.iter().any(|k| crate::ifc_marks::uses(k, &p.id)) || project.vliesgevels.iter().any(|vg| crate::ifc_marks::refers(&json!(vg), &p.id))).map(|p| {
         let mut plain = p.clone();
         let details = std::mem::take(&mut plain.details);
         let mut v = in_mm(without_null(json!(plain)));

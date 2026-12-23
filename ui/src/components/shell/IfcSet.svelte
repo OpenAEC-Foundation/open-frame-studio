@@ -2,19 +2,20 @@
  import {onMount} from "svelte";
  import {project,markDirty,refreshProject,projectSaveToken} from "../../stores/project.js";
  import {currentKozijn,selectKozijn} from "../../stores/kozijn.js";
- import {clearVliesgevelSelection} from "../../stores/vliesgevel.js";
+ import {clearVliesgevelSelection,selectVliesgevel} from "../../stores/vliesgevel.js";
  import {activeWorkspaceView} from "../../stores/ui.js";
  import {invoke} from "../../lib/tauri.js";
+ import {toast} from "../../stores/toast.js";
  import {importIfcFile,importIfcxFiles,exportIfcPartsProject} from "../../lib/export.js";
  import {makeScene,ifcScene,occurrences,amount} from "../../lib/ifcSession.js";
  import {unsupported,selectionRows} from "../../lib/ifcScene.js";
- import {frameMeasures,sceneParts} from "../../lib/ifcxOpenings.js";
+ import {frameMeasures,sceneParts,curtainRows} from "../../lib/ifcxOpenings.js";
  import {shapeName} from "../../lib/ifcxShape.js";
  import IfcModel from "./IfcModel.svelte";
  export let close,mode="import";
  let dialog,tab=mode,query="",ids=[],order=0,busy=false,error="",chosen="",newMark="",request=new AbortController(),gap=5,reveal=0;
  const epoch=projectSaveToken().epoch;
- const valid=c=>!unsupported(c)&&!!(c.guid&&c.placement&&c.width>=200&&c.width<=12000&&c.height>=200&&c.height<=12000);
+ const valid=c=>c.curtain||!unsupported(c)&&!!(c.guid&&c.placement&&c.width>=200&&c.width<=12000&&c.height>=200&&c.height<=12000);
  const guid=k=>occurrences(k).map(i=>i.guid);
  $: frames=$project?.kozijnen||[];
  $: source=$ifcScene?.projectId===$project?.id?$ifcScene:null;
@@ -45,15 +46,15 @@
  const asRows=(candidates,measures,parts)=>selectionRows(candidates.map(c=>({...c,width:measures[c.guid].width,height:measures[c.guid].height,m:measures[c.guid]})),valid,parts);
  async function loadIfcx(){
   const found=await importIfcxFiles();if(!found||request.signal.aborted||epoch!==projectSaveToken().epoch)return;
-  const {candidates,fits,filePaths,notes,schemaVersion}=found,parts=sceneParts(found.parts),measures=frameMeasures(candidates,fits,{gap,reveal});
-  ifcScene.set({projectId:$project.id,parts,measures,rows:asRows(candidates,measures,parts),ifcx:{candidates,fits,filePaths,notes,schemaVersion}});
+  const {candidates,fits,filePaths,notes,schemaVersion,curtainWalls}=found,parts=sceneParts(found.parts),measures=frameMeasures(candidates,fits,{gap,reveal});
+  ifcScene.set({projectId:$project.id,parts,measures,rows:[...asRows(candidates,measures,parts),...curtainRows(curtainWalls)],ifcx:{candidates,fits,filePaths,notes,schemaVersion,curtainWalls}});
   ids=[];query="";
-  if(!candidates.length)error="Geen sparingen, ramen of deuren met een maat gevonden.";
+  if(!candidates.length&&!curtainWalls?.length)error="Geen sparingen, ramen, deuren of vliesgevels met een maat gevonden.";
  }
  function remeasure(){
   gap=Math.min(100,Math.max(0,Number(gap)||0));reveal=Math.min(500,Math.max(0,Number(reveal)||0));
-  const {candidates,fits}=source.ifcx,measures=frameMeasures(candidates,fits,{gap,reveal});
-  const rows=asRows(candidates,measures,source.parts);
+  const {candidates,fits,curtainWalls}=source.ifcx,measures=frameMeasures(candidates,fits,{gap,reveal});
+  const rows=[...asRows(candidates,measures,source.parts),...curtainRows(curtainWalls)];
   ids=ids.filter(id=>rows.some(c=>c.guid===id&&valid(c)));
   ifcScene.set({...source,measures,rows});
  }
@@ -68,7 +69,18 @@
   if(tab==="marks")run(()=>select(k,occurrences(k).find(i=>i.guid===g).id));else toggle(k.id)
  }
  async function add(){
-  const first=await invoke(source.ifcx?"add_ifcx_frames":"add_ifc_frames",{...(source.ifcx?{filePaths:source.ifcx.filePaths}:{filePath:source.path}),selection:ids.map(id=>[id,order]),measures:Object.fromEntries(ids.filter(id=>source.measures[id]).map(id=>[id,source.measures[id]]))});
+  const of=list=>Object.fromEntries(list.filter(id=>source.measures[id]).map(id=>[id,source.measures[id]]));
+  let first;
+  if(source.ifcx){
+   const curtainWalls=ids.filter(id=>source.rows.some(c=>c.guid===id&&c.curtain)),frames=ids.filter(id=>!curtainWalls.includes(id));
+   const added=await invoke("add_ifcx_frames",{filePaths:source.ifcx.filePaths,selection:frames.map(id=>[id,order]),measures:of(frames),curtainWalls});
+   for(const note of added.notes)toast.warning(note);
+   if(added.combinations)toast.success("Kozijncombinaties overgenomen: "+added.combinations);
+   first=added.frame;
+   if(!first){
+    markDirty();await refreshProject();await selectVliesgevel(added.curtainWall);activeWorkspaceView.set("editor");close();return
+   }
+  }else first=await invoke("add_ifc_frames",{filePath:source.path,selection:ids.map(id=>[id,order]),measures:of(ids)});
   markDirty();await refreshProject();await select({id:first});activeWorkspaceView.set("editor");switchTo("marks");
  }
  async function detach(){
@@ -120,7 +132,7 @@
  {#if c.movements.length}<small>{c.movements.join(" · ")}</small>{/if}
  {#if c.tags.length}<small>Inbegrepen in dit merk · {c.tags.join(", ")}</small>{/if}
  <small>{c.level} · {c.typeName||c.name} · {c.operation}</small>
- <small>{c.m?"Geometrie · "+(shapeName(c.m.shape)?shapeName(c.m.shape)+" · ":"")+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>
+ <small>{c.curtain?c.panels+" panelen":c.m?"Geometrie · "+(shapeName(c.m.shape)?shapeName(c.m.shape)+" · ":"")+(c.m.layout?leaves(c.m.layout):c.m.panels.length||1)+" vak(ken)":unsupported(c)||"Alleen bronmaat"} {c.m?.note||""}</small>
  {#if c.layers.length}<small>{c.layers.map(([n,d])=>n+" "+Math.round(d)+" mm").join(" / ")}</small>{/if}
  {:else}{c.mark} · {amount(c)}× · {c.name}{/if}</label>
  {/if}

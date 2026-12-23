@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { frameMeasure, frameMeasures, sceneParts } from "./ifcxOpenings.js";
+import { curtainRows, frameMeasure, frameMeasures, sceneParts } from "./ifcxOpenings.js";
 
 test("a frame in a hole leaves room all round and stands behind the outside of the wall", () => {
   const m = frameMeasure({ width: 1200, height: 1500, depth: 330, opening: true, note: "Let op" }, { gap: 10, reveal: 70 });
@@ -20,6 +20,12 @@ test("frames that differ only in their ornaments do not become one mark", () => 
   const [a, b, c] = ["x", "x", "y"].map((n) => frameMeasure(fit(frame(n))));
   assert.deepEqual(a.frame, frame("x"));
   assert.ok(a.signature === b.signature && a.signature !== c.signature);
+});
+
+test("a curtain wall is a row that can be found and chosen", () => {
+  assert.deepEqual(curtainRows(undefined), []);
+  const [w] = curtainRows([{ guid: "g", name: "Winkelpui", mark: "VG01", level: "Kozijnen", overallWidth: 18000.4, overallHeight: 3600, panels: [{}, {}] }]);
+  assert.deepEqual([w.curtain, w.guid, w.tag, w.width, w.height, w.panels], [true, "g", "VG01", 18000, 3600, 2]);
 });
 
 test("the viewer gets typed arrays", () => {

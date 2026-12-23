@@ -70,17 +70,18 @@ pub async fn add_ifcx_frames(
     file_paths: Vec<String>,
     selection: Vec<(String, i8)>,
     measures: std::collections::HashMap<String, ofs_core::ifc_marks::Measure>,
-) -> Result<String, String> {
-    if selection.is_empty() || selection.len() > 2000 {
-        return Err("Selecteer 1 tot 2000 kozijnen".into());
+    curtain_walls: Option<Vec<String>>,
+) -> Result<ofs_core::import::ifcx_facade::Added, String> {
+    let walls = curtain_walls.unwrap_or_default();
+    if !(1..=2000).contains(&(selection.len() + walls.len())) {
+        return Err("Selecteer 1 tot 2000 kozijnen of vliesgevels".into());
     }
     if selection.iter().any(|(guid, _)| !measures.contains_key(guid)) {
         return Err("Een maat ontbreekt; open het bestand opnieuw".into());
     }
     let found = ofs_core::import::ifcx::read_files(&file_paths)?;
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    ofs_core::import::ifcx::add_frames(&mut project, &found, &selection, &measures, &file_paths.join("; "))
-        .map(|id| id.to_string())
+    ofs_core::import::ifcx_facade::add(&mut project, &found, &selection, &measures, &walls, &file_paths.join("; "))
 }
 
 #[tauri::command]

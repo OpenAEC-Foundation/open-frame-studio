@@ -80,14 +80,14 @@ pub struct Sash {
 }
 /// Whether a frame refers to this article, in whatever part.
 pub(crate) fn uses(k: &Kozijn, article: &str) -> bool {
-    fn within(v: &Value, article: &str) -> bool {
-        match v {
-            Value::Object(o) => o.get("id").is_some_and(|id| id == article) || o.values().any(|v| within(v, article)),
-            Value::Array(a) => a.iter().any(|v| within(v, article)),
-            _ => false,
-        }
+    refers(&json!(k), article)
+}
+pub(crate) fn refers(v: &Value, article: &str) -> bool {
+    match v {
+        Value::Object(o) => o.get("id").is_some_and(|id| id == article) || o.values().any(|v| refers(v, article)),
+        Value::Array(a) => a.iter().any(|v| refers(v, article)),
+        _ => false,
     }
-    within(&json!(k), article)
 }
 /// What a cell holds besides its kind: each part only where the source gives it.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
