@@ -12,7 +12,7 @@ EXPORT = set("ifcx ifc ifczip bcf bcfzip pdf png svg jpg jpeg webp dxf dwg csv x
 DEST = re.compile(
     r"(?i)\b(defaultPath|suggestedName|download|fileName|projectFileName|projectExtension|"
     r"project_ext|project_extension|projectFileExtension|fileExtension|saveProject|saveAs|"
-    r"saveFile|downloadFile|set_file_name|with_extension|writeFileSync|writeFile|fs::write|"
+    r"save|saveFile|downloadFile|set_file_name|with_extension|writeFileSync|writeFile|fs::write|"
     r"add_filter|extensions?)\b\s*(?:[:=](?![=>])|\()\s*"
     r"(\[[^\]]{0,500}\]|[^;\n]{1,400})")
 STRING = re.compile(r"""(['"`])([^'"`\n]*)\1""")
@@ -23,7 +23,7 @@ def violations(text):
     for match in DEST.finditer(text):
         key, value = match.groups()
         key = key.lower()
-        if key == "saveproject":
+        if key in ("saveproject", "save"):
             value = value.split(")", 1)[0]
         if key == "saveproject" and not value:
             continue
@@ -44,7 +44,7 @@ def violations(text):
                 continue
             if key in ("download", "downloadfile") and ext in {"json", "cam.json"} and "project" not in value.partition(",")[0].lower():
                 continue
-            if key in ("fs::write", "writefilesync", "writefile", "with_extension") and ext in {"json", "yaml", "bin", "tmp", "json.tmp", "lock", "rs"}:
+            if key in ("save", "fs::write", "writefilesync", "writefile", "with_extension") and ext in {"json", "yaml", "bin", "tmp", "json.tmp", "lock", "rs"}:
                 continue
             if ext == "ifcx" or ("project" not in key and ext in EXPORT):
                 continue
@@ -62,7 +62,7 @@ def check_layer(text):
 
 
 def main():
-    for code in ('suggestedName: "x.IFCENERGY"', 'projectExtension = "foo"',
+    for code in ('save("legacy.ofs", payload)', 'suggestedName: "x.IFCENERGY"', 'projectExtension = "foo"',
                  'downloadFile(name + ".new.json", text)', 'extensions: [\n"ifcx", "abc"]',
                  'path.with_extension("xyz")', 'fs::write("x.custom", bytes)'):
         if not list(violations(code)):

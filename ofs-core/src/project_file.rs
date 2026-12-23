@@ -67,7 +67,7 @@ pub fn read(text: &str, legacy: bool) -> Result<Project, String> {
 }
 
 pub(crate) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
-    let mut doc = ifcx::model(project, timestamp)?;
+    let mut doc = ifcx::document(project, timestamp)?;
     let id = ifc::spatial_ids(&project.id)[0].to_string();
     let root = doc["data"]
         .as_array_mut()

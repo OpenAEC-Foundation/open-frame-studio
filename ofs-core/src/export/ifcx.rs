@@ -28,20 +28,15 @@ pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String>
     if !std::path::Path::new(output_path).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ifcx")) {
         return Err("Kies een bestand met extensie .ifcx".into());
     }
+    if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
+        return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
+    }
     let text = crate::project_file::write(project)?;
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
-#[cfg(test)]
-pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
-    if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
-        return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
-    }
-    model(project, timestamp)
-}
-
 /// The same tree for Save, Docs and export. A new, empty project has a spatial tree too.
-pub(crate) fn model(project: &Project, timestamp: &str) -> Result<Value, String> {
+pub(crate) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     let mut nodes = Nodes::default();
     // The path of what is in the IFC too is the UUID of its GlobalId.
     let [root, site, building, storey] = ifc::spatial_ids(&project.id);
@@ -898,7 +893,7 @@ pub(super) mod tests {
     fn nothing_is_written_that_the_file_cannot_hold() {
         let mut p = project();
         p.kozijnen.clear();
-        assert!(document(&p, "").unwrap_err().contains("geen kozijnen"));
+        assert!(generate_ifcx(&p, "empty.ifcx").unwrap_err().contains("geen kozijnen"));
         p.vliesgevels.push(crate::vliesgevel::grid::create_regular_grid(1200., 1200., 1200., 1200.));
         p.vliesgevels[0].mullion_width = 700.;
         assert!(document(&p, "").unwrap_err().contains("geen ruimte"));
