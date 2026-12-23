@@ -4,6 +4,17 @@ import {invoke,isPlatformBuild} from "./tauri.js";
 import {projectWarnings} from "./orderControl.js";
 
 export const recoveryMessage=writable("");
+
+// Older IndexedDB entries contain plain project JSON. Convert those in isolation.
+export async function downloadRecovery(copy, download) {
+ try {
+  const text = await invoke("convert_project_ifcx", {json:copy.json});
+  if (!text) throw new Error("Geen projectgegevens");
+  download("herstel-"+copy.key+".ifcx",text,"application/json");
+ } catch (error) {
+  recoveryMessage.set("Herstelkopie niet geschreven: "+String(error));
+ }
+}
 export const inspection=writable([]);
 let open;
 function db(){

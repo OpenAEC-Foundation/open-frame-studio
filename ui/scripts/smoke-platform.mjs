@@ -66,7 +66,7 @@ try {
       open: async id => { reads.push(id); return { id, name: id === "old" ? "Historisch.ofs" : "Project.ifcx", version: 1,
         readOnly: id === "old", bytes: new TextEncoder().encode(id === "old" ? model.legacy : model.ifcx) }; },
       save: async (bytes, ref) => {
-        saves.push({ ref, project: JSON.parse(new TextDecoder().decode(bytes)).data[0].attributes["openaec::frame::project"].projectInfo.name });
+        saves.push({ ref, project: JSON.parse(new TextDecoder().decode(bytes)).data.find(n => n.attributes?.["openaec::frame::project"]).attributes["openaec::frame::project"].projectInfo.name });
         return ref.id ? { id: "conflict", name: "Project (conflict).ifcx", version: 2 } : { id: "copy", name: ref.name, version: 1 };
       },
     };

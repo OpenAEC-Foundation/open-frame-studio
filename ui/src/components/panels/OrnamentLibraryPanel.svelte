@@ -1,5 +1,5 @@
 <script>
-  import {snapshotLayer, libraryContent} from "../../lib/projectLayer.js";
+  import {ornamentLayer, libraryContent} from "../../lib/projectLayer.js";
   import { _ } from "svelte-i18n";
   import { updateCarvings, updateTrimParts } from "../../stores/kozijn.js";
   import { toast } from "../../stores/toast.js";
@@ -34,7 +34,7 @@
   }
 
   function download() {
-    const url = URL.createObjectURL(new Blob([snapshotLayer(serializeLibrary($ornamentLibrary), "ornaments")], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([ornamentLayer(serializeLibrary($ornamentLibrary))], { type: "application/json" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: "sierelementen.ifcx" });
     link.click();
     URL.revokeObjectURL(url);

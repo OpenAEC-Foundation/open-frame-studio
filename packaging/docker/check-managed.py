@@ -17,8 +17,7 @@ xtest = c.CDLL("libXtst.so.6")
 xtest.XTestFakeKeyEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
 
 # Wait for the persisted UI settings. A Ctrl+S in the running desktop must
-# round-trip the actual requested document, preserving its original bytes.
-original = project.read_bytes()
+# upgrade the old single-node project in place, then preserve its bytes.
 modified = project.stat().st_mtime_ns
 deadline = time.monotonic() + 100
 while time.monotonic() < deadline:
@@ -36,17 +35,22 @@ display = x11.XOpenDisplay(b":0")
 assert display, "X display unavailable"
 ctrl = x11.XKeysymToKeycode(display, 0xFFE3)
 key_s = x11.XKeysymToKeycode(display, ord("s"))
-while time.monotonic() < deadline:
-    for key, down in [(ctrl, 1), (key_s, 1), (key_s, 0), (ctrl, 0)]:
-        xtest.XTestFakeKeyEvent(display, key, down, 0)
-    x11.XFlush(display)
-    time.sleep(1)
-    if project.stat().st_mtime_ns != modified:
-        break
-else:
+def save_and_wait(previous):
+    while time.monotonic() < deadline:
+        for key, down in [(ctrl, 1), (key_s, 1), (key_s, 0), (ctrl, 0)]:
+            xtest.XTestFakeKeyEvent(display, key, down, 0)
+        x11.XFlush(display)
+        time.sleep(1)
+        if project.stat().st_mtime_ns != previous:
+            return project.read_bytes()
     raise AssertionError("Desktop Save did not write the startup document to the mounted folder")
-assert project.read_bytes() == original
-saved = json.loads(original)["data"][0]["attributes"]["openaec::frame::project"]
+
+original = save_and_wait(modified)
+assert save_and_wait(project.stat().st_mtime_ns) == original
+layer = json.loads(original)
+assert layer["imports"][0]["uri"].endswith("/v2026.52.1/openaec.ifcx")
+saved, = [n["attributes"]["openaec::frame::project"] for n in layer["data"]
+          if "openaec::frame::project" in n["attributes"]]
 assert saved["projectInfo"]["name"] == "Container smoke"
 
 token = Path("/run/secrets/ofs-mcp").read_text().strip()

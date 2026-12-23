@@ -1,12 +1,11 @@
-// Recovery copies and ornament libraries do not require a live editor.
-export function snapshotLayer(text, kind = "project") {
+// Ornament libraries are standalone assets. Project snapshots use the Rust writer.
+export function ornamentLayer(text) {
   const value = JSON.parse(text);
-  if (kind === "project" && value?.header?.ifcxVersion && Array.isArray(value.data)) return text;
-  const key = "openaec::frame::" + kind;
+  const key = "openaec::frame::ornaments";
   const path = value.id || crypto.randomUUID();
   return JSON.stringify({
     header: {id:"urn:uuid:"+path, ifcxVersion:"ifcx_alpha", dataVersion:"1.0.0",author:"Open Frame Studio"},
-    imports: [{uri:"https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.0/openaec.ifcx"}],
+    imports: [{uri:"https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.1/openaec.ifcx"}],
     schemas: {[key]:{value:{dataType:"Object"}}},
     data: [{path, attributes:{[key]:value}}],
   });

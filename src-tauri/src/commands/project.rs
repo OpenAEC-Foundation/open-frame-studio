@@ -54,6 +54,12 @@ pub fn open_project(state: State<'_, AppState>, file_path: String) -> Result<Pro
 }
 
 #[tauri::command]
+pub fn convert_project_ifcx(json: String) -> Result<String, String> {
+    let project = ofs_core::project_file::read(&json, true)?;
+    ofs_core::project_file::write(&project)
+}
+
+#[tauri::command]
 pub fn save_project_ifcx(state: State<'_, AppState>) -> Result<String, String> {
     let project = state.project.lock().map_err(|e| e.to_string())?;
     ofs_core::project_file::write(&project)

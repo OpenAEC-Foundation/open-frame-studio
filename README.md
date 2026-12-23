@@ -289,6 +289,8 @@ Beperkingen van deze eerste versie: een sierdeel is een rechthoekig blok ter gro
 
 ## Changelog v2026.46.0 (installer-prerelease, 2026-11-09)
 
+- **Opslaan, Opslaan als en IFCX-export** schrijven één bewerkbaar `.ifcx`-bestand. Het bevat de ruimtelijke structuur, de geometrie per onderdeel, profielen, materialen, beslag en de volledige projectgegevens op de projectknoop in `openaec::frame::project`. De schemaversie staat in `imports`. Waar een wandreferentie beschikbaar is, koppelt `openaec::opening` de wand aan het kozijn.
+- **Openen** leest dit project ook vanuit Docs. Een bestaand `.ofs`-bestand blijft leesbaar. Sla het na import op als nieuw `.ifcx`-bestand. Gebruik voor IFCX-bestanden van derden de IFC-selectie.
 - IFCX-export (IFC5 in ontwikkeling, alfa) van het project op het gedeelde [OpenAEC-schema](https://github.com/OpenAEC-Foundation/ifcx-schema): kozijnen, kozijncombinaties, vliesgevels, vakken, glas en zaaglijst met vormen per onderdeel.
 - IFCX-import van sparingen, ramen en deuren in de IFC-selectie, ook uit een model dat over meer bestanden is verdeeld. Een sparing wordt een kozijn met instelbare ruimte rondom en afstand tot de buitenkant van de wand. Kozijnvorm, vakken en draairichting komen mee voor zover het bestand ze bevat of de vorm ze laat zien; wat ontbreekt staat bij het kozijn. Uit een eigen IFCX-bestand komen ook kleuren, glas, roeden, beslag, materiaal en profielen terug, met de eigen profielen die het kozijn gebruikt.
 - IFC4-export voor één kozijn, projectkozijnen, een beperkte `IfcWindowType`-bibliotheek en een onderdelenproject met stabiele `GlobalId`'s. Ongeschikte vormen en indelingen worden vóór bestandsschrijven afgewezen; LOD400 is uitgeschakeld totdat profiel- en verbindingsdetails zijn uitgewerkt.

@@ -25,22 +25,41 @@ const OPERATION: &str = "bsi::ifc::prop::OperationType";
 const OWN_SCHEMA: &str = include_str!("open-frame-studio.ifcx");
 
 pub fn generate_ifcx(project: &Project, output_path: &str) -> Result<(), String> {
-    let doc = document(project, &chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string())?;
-    // The version stands before the data, for who reads only the beginning.
-    let text = format!("{{{}}}", ["header", "imports", "schemas", "data"].map(|key| format!("\"{key}\":{}", doc[key])).join(","));
+    if !std::path::Path::new(output_path).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("ifcx")) {
+        return Err("Kies een bestand met extensie .ifcx".into());
+    }
+    let text = crate::project_file::write(project)?;
     std::fs::write(output_path, text).map_err(|e| format!("IFCX-bestand niet geschreven: {e}"))
 }
 
+#[cfg(test)]
 pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, String> {
     if project.kozijnen.is_empty() && project.vliesgevels.is_empty() {
         return Err("IFCX-export: het project bevat geen kozijnen of vliesgevels".into());
     }
+    model(project, timestamp)
+}
+
+/// The same tree for Save, Docs and export. A new, empty project has a spatial tree too.
+pub(crate) fn model(project: &Project, timestamp: &str) -> Result<Value, String> {
     let mut nodes = Nodes::default();
     // The path of what is in the IFC too is the UUID of its GlobalId.
     let [root, site, building, storey] = ifc::spatial_ids(&project.id);
 
     let mut frames = Map::new();
     let mut all = crate::ifc_marks::expand(&project.kozijnen)?;
+    // Keep host references in world space before combinations make placements relative.
+    let mut walls = std::collections::BTreeMap::<String, Map<String, Value>>::new();
+    for frame in &all {
+        let Some(host) = frame.placement.wall_id.as_deref().filter(|s| !s.trim().is_empty()) else { continue };
+        let opening = Uuid::new_v5(&frame.id, b"frame-opening");
+        let mut attrs = labelled("IfcOpeningElement", &frame.mark);
+        attrs.insert("openaec::opening".into(), json!({"host":host, "fills":[frame.id]}));
+        // A placed frame does not establish the rough opening dimensions or wall thickness.
+        attrs.insert("usd::xformop".into(), ifcx_facade::transform(&frame.placement));
+        nodes.add(opening, Map::new(), attrs)?;
+        child(walls.entry(host.to_owned()).or_default(), &frame.mark, opening);
+    }
     let inside = ifcx_facade::add_combinations(&mut nodes, &project.combinations, &project.kozijnen, &mut all, &mut frames)?;
     for k in &all {
         ifc::validate_ifc_export(k, ifc::LodLevel::Lod300).map_err(|e| format!("Kozijn {}: {e}", k.mark))?;
@@ -54,6 +73,16 @@ pub(super) fn document(project: &Project, timestamp: &str) -> Result<Value, Stri
         child(&mut frames, &vg.mark, vg.id);
     }
 
+    for (host, openings) in walls {
+        if nodes.data.iter().any(|node| node["path"] == host) ||
+            [root, site, building, storey].iter().any(|id| id.to_string() == host) {
+            return Err(format!("Dubbel IFCX-pad voor wand {host}"));
+        }
+        let mut key = format!("Wand {}", host.replace('/', "-"));
+        while frames.contains_key(&key) { key.push('_'); }
+        frames.insert(key, json!(host));
+        nodes.data.push(json!({"path":host,"children":openings,"attributes":labelled("IfcWall", &host)}));
+    }
     let name = &project.project_info.name;
     let mut attributes = labelled("IfcProject", if name.is_empty() { "Project" } else { name });
     if let Some(declared) = project.declaration.as_ref().and_then(declaration) {
@@ -858,7 +887,7 @@ pub(super) mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         assert!(text.find("\"imports\":").unwrap() < text.find("\"data\":").unwrap());
-        let (mut a, mut b) = (serde_json::from_str::<Value>(&text).unwrap(), document(&p, "").unwrap());
+        let (mut a, mut b) = (serde_json::from_str::<Value>(&text).unwrap(), crate::project_file::document(&p, "").unwrap());
         for d in [&mut a, &mut b] {
             d["header"]["timestamp"] = Value::Null;
         }

@@ -62,6 +62,12 @@ pub fn open_project_json(json: &str) -> Result<String, String> {
 }
 
 #[wasm_bindgen]
+pub fn convert_project_ifcx(json: String) -> Result<String, String> {
+    let project = ofs_core::project_file::read(&json, true)?;
+    ofs_core::project_file::write(&project)
+}
+
+#[wasm_bindgen]
 pub fn save_project_ifcx() -> Result<String, String> {
     with_project(|p| ofs_core::project_file::write(p))?
 }
