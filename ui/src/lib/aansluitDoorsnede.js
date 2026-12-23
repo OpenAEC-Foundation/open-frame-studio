@@ -1,5 +1,6 @@
 import {finishNames,finishRects,gapOf,wallBands,bandContour} from "./wallReturn.js";
 import {checkSeat,beadContour,beadModel} from "./woodGlazing.js";
+import {hatchOf,patternDefs,patternId} from "./hatches.js";
 // The section of a connection, generated from the model: the member of the
 // frame, its carrier and other timber, the water layer, the foils, the seal
 // in each plane and the wall as far as it is known. Nothing is drawn by hand;
@@ -418,17 +419,20 @@ Object.assign(LINE,{drain:["#0073b1",1.3],deflector:["#425463",2],level:["#00816
  * 1:`scale` on paper, with a title and the legend under it. `rows` are the
  * lines of the legend, already in the reader's language.
  */
-export function aansluitSvg(section, { title = "", outside = "", rows = [], scale = 5 } = {}) {
+export function aansluitSvg(section, { title = "", outside = "", rows = [], scale = 5, material = null } = {}) {
   const { box } = section;
+  const hatches = section.shapes.map(shape => shape.line ? null : hatchOf(shape.kind, material));
   const rowHeight = 9, head = title ? 14 : 0, foot = rows.length * rowHeight + 8;
   const width = Math.max(box.width,120,title.length*6,...rows.map(row=>row.length*4.3)), total = head + box.height + foot;
   const path = (points, closed) => "M " + points.map(([x, y]) => `${x} ${y}`).join(" L ") + (closed ? " Z" : "");
-  const parts = section.shapes.map((shape) => {
+  const parts = section.shapes.map((shape, i) => {
     if (shape.line) {
       const [stroke, w] = LINE[shape.kind] || ["#1f2933", 1.6];
       return `<path d="${path(shape.points, false)}" fill="none" stroke="${stroke}" stroke-width="${w}"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`;
     }
-    return `<path d="${path(shape.points, true)}" fill="${FILL[shape.kind] || "none"}" stroke="#222" stroke-width="0.5"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`;
+    const hatch = hatches[i], d = path(shape.points, true);
+    const lines = (hatch?.lines || []).map((_, j) => `<path d="${d}" fill="url(#${patternId(hatch, j)})" stroke="none"/>`).join("");
+    return `<path d="${d}" fill="${hatch?.background || FILL[shape.kind] || "none"}" stroke="#222" stroke-width="0.5"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>${lines}`;
   });
   const tags = section.shapes.filter((s) => s.n).map((shape) => {
     const [cx,cy] = shape.tag;
@@ -438,6 +442,7 @@ export function aansluitSvg(section, { title = "", outside = "", rows = [], scal
   const lines = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${mm(width / scale)}mm" height="${mm(total / scale)}mm" viewBox="${box.x0} ${box.y0 - head} ${width} ${total}" font-family="Inter, Arial, sans-serif">`,
     title ? `<text x="${box.x0 + 2}" y="${box.y0 - 4}" font-size="9" font-weight="bold">${esc(title)}</text>` : "",
+    `<defs>${patternDefs(hatches, scale)}</defs>`,
     `<g>${parts.join("")}${section.shapes.filter(s=>s.anchor).map(s=>`<line x1="${s.anchor[0]}" y1="${s.anchor[1]}" x2="${s.tag[0]}" y2="${s.tag[1]}" stroke="#805821" stroke-width="0.5"/>`).join("")}${tags.join("")}</g>`,
     ...(section.dimensions || []).map(d => `<path d="${d.path}" stroke="#345876" stroke-width="0.35" fill="none"/><text transform="translate(${d.tx} ${d.ty}) rotate(${d.angle})" text-anchor="middle" font-size="6" fill="#204866">${d.label}</text>`),
     outside ? `<text x="${box.x0 + 3}" y="${box.y0 + 8}" font-size="6.5" fill="#666">${esc(outside)}${section.orientation === "plan" ? " ↑" : " ←"}</text>` : "",

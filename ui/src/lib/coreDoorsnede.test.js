@@ -38,11 +38,17 @@ test("the section as an SVG for print: 1:5 on paper, with a title and the legend
   assert.ok(svg.includes("K01 links &lt;jamb&gt;") && svg.includes("vuren &amp; meer"), "text is escaped");
   // a number for each numbered shape, a path for each shape
   assert.equal(svg.match(/<circle/g).length, 3);
-  assert.equal(svg.match(/<path/g).length, section.shapes.length);
+  // every part once, and over it a layer for each family of lines of its hatch
+  const layers = (svg.match(/fill="url\(#arcering-/g) || []).length;
+  assert.ok(layers > 0, "the materials are hatched");
+  assert.equal(svg.match(/<path/g).length - layers, section.shapes.length);
   const mmWide = Number(svg.match(/width="([\d.]+)mm"/)[1]);
   assert.equal(mmWide, 40, "200 units wide at 1:5");
   assert.ok(svg.includes('stroke-dasharray="4 2"'), "the dampopen foil is dashed");
-  assert.ok(svg.includes('fill="#d9b98a"') && svg.includes('fill="#b8864b"'), "the member and the carrier have their colours");
+  // hardwood where the frame's wood is not given, vuren for the carrier: the colours of the detail model
+  assert.ok(svg.includes('fill="rgb(210,175,135)"') && svg.includes('fill="rgb(240,220,185)"'), "the member and the carrier have their colours");
+  const meranti = aansluitSvg(section, { material: { wood: "meranti" } });
+  assert.ok(meranti.includes('fill="rgb(180,115,75)"') && meranti.includes('id="arcering-loofhout_meranti-1"'), "meranti is crossed");
   assert.ok(svg.includes("↑"), "outside is up in a plan section");
   assert.ok(!svg.includes("NaN") && !svg.includes("undefined"));
   // a vertical section has outside on the left
