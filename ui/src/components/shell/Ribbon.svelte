@@ -14,7 +14,7 @@
     applyProfileSet,
     currentGeometry as shapedGeometry,
   } from "../../stores/kozijn.js";
-  import { createVgFromTemplate, createVliesgevel } from "../../stores/vliesgevel.js";
+  import { createVliesgevel } from "../../stores/vliesgevel.js";
   import { onMount } from "svelte";
   import { registerShortcuts } from "../../lib/shortcuts.js";
   import { fileNew, fileOpen, fileSave, fileSaveAs } from "../../lib/project-actions.js";
@@ -370,17 +370,21 @@
 
     <RibbonGroup id="curtainWall" icon="curtain.new">
       <div class="group-buttons">
-        <button class="ribbon-btn" onclick={() => createVliesgevel()}>
+        <button class="ribbon-btn" onclick={() => createVliesgevel("empty", 6000, 3600)}>
           <BlueprintIcon name="curtain.new" size={24} />
           <span>{$_('ribbon.empty')}</span>
         </button>
-        <button class="ribbon-btn" onclick={() => createVgFromTemplate("stick_system", 9000, 3600)}>
+        <button class="ribbon-btn" onclick={() => createVliesgevel("stick_system", 9000, 3600)}>
           <BlueprintIcon name="curtain.stick" size={24} />
           <span>{$_('ribbon.stickSystem')}</span>
         </button>
-        <button class="ribbon-btn" onclick={() => createVgFromTemplate("unitized", 6000, 3600)}>
+        <button class="ribbon-btn" onclick={() => createVliesgevel("unitized", 6000, 3600)}>
           <BlueprintIcon name="curtain.unitized" size={24} />
           <span>{$_('ribbon.unitized')}</span>
+        </button>
+        <button class="ribbon-btn" onclick={() => createVliesgevel("shopfront", 6000, 3600)}>
+          <BlueprintIcon name="curtain.new" size={24} />
+          <span>{$_('ribbon.shopfront')}</span>
         </button>
       </div>
     </RibbonGroup>

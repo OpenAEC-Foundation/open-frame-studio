@@ -42,6 +42,14 @@ pub struct Vliesgevel {
     pub thermal_break_width: Option<f64>,
 }
 
+/// Which members: the mullions along the width, or the transoms up the height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Axis {
+    Mullion,
+    Transom,
+}
+
 /// A vertical mullion line in the curtain wall grid.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -228,55 +236,108 @@ impl Vliesgevel {
         self.panels = new_panels;
     }
 
-    /// Add a mullion at the given x position, maintaining sorted order.
-    pub fn add_mullion(&mut self, x_position: f64) {
-        // half of it lies beside the line, and the edge has one of its own
-        let edge = 1.5 * self.mullion_width;
-        if x_position > edge && x_position < self.overall_width - edge {
-            let line = MullionLine {
-                x_position,
-                profile: None,
-                anchors: vec![],
-            };
-            let idx = self.mullions.iter()
-                .position(|m| m.x_position > x_position)
-                .unwrap_or(self.mullions.len());
-            self.mullions.insert(idx, line);
-            self.rebuild_panels();
+    pub fn size(&self, axis: Axis) -> f64 {
+        match axis { Axis::Mullion => self.overall_width, Axis::Transom => self.overall_height }
+    }
+
+    pub fn face(&self, axis: Axis) -> f64 {
+        match axis { Axis::Mullion => self.mullion_width, Axis::Transom => self.transom_width }
+    }
+
+    /// The centres of the members between the edges, along their axis.
+    pub fn positions(&self, axis: Axis) -> Vec<f64> {
+        match axis {
+            Axis::Mullion => self.mullions.iter().map(|m| m.x_position).collect(),
+            Axis::Transom => self.transoms.iter().map(|t| t.y_position).collect(),
         }
     }
 
-    /// Add a transom at the given y position, maintaining sorted order.
-    pub fn add_transom(&mut self, y_position: f64) {
-        let edge = 1.5 * self.transom_width;
-        if y_position > edge && y_position < self.overall_height - edge {
-            let line = TransomLine {
-                y_position,
-                profile: None,
-                anchors: vec![],
-            };
-            let idx = self.transoms.iter()
-                .position(|t| t.y_position > y_position)
-                .unwrap_or(self.transoms.len());
-            self.transoms.insert(idx, line);
-            self.rebuild_panels();
+    pub(super) fn set_position(&mut self, axis: Axis, index: usize, to: f64) {
+        match axis {
+            Axis::Mullion => self.mullions[index].x_position = to,
+            Axis::Transom => self.transoms[index].y_position = to,
         }
     }
 
-    /// Remove a mullion by index.
-    pub fn remove_mullion(&mut self, idx: usize) {
-        if idx < self.mullions.len() {
-            self.mullions.remove(idx);
-            self.rebuild_panels();
+    fn insert_line(&mut self, axis: Axis, index: usize, at: f64) {
+        match axis {
+            Axis::Mullion => self.mullions.insert(index, MullionLine { x_position: at, profile: None, anchors: vec![] }),
+            Axis::Transom => self.transoms.insert(index, TransomLine { y_position: at, profile: None, anchors: vec![] }),
         }
     }
 
-    /// Remove a transom by index.
-    pub fn remove_transom(&mut self, idx: usize) {
-        if idx < self.transoms.len() {
-            self.transoms.remove(idx);
-            self.rebuild_panels();
+    /// Keep the first members, or add some at the end. The caller places them.
+    pub(super) fn set_line_count(&mut self, axis: Axis, count: usize) {
+        match axis {
+            Axis::Mullion => self.mullions.truncate(count),
+            Axis::Transom => self.transoms.truncate(count),
         }
+        for i in self.positions(axis).len()..count {
+            self.insert_line(axis, i, 0.0);
+        }
+        self.rebuild_panels();
+    }
+
+    /// A member at this position. The cells it runs through fall in two with the
+    /// same filling; a door or a window stays one, with glass beside or above it.
+    pub(super) fn add_line(&mut self, axis: Axis, at: f64) {
+        let lines = self.positions(axis);
+        let index = lines.iter().position(|p| *p > at).unwrap_or(lines.len());
+        self.insert_line(axis, index, at);
+        let mut second = Vec::new();
+        for panel in &mut self.panels {
+            let place = panel.place(axis);
+            if place == index {
+                let mut half = if panel.panel_type.is_operable() {
+                    CurtainPanel { col: panel.col, row: panel.row, ..CurtainPanel::default() }
+                } else {
+                    panel.clone()
+                };
+                *half.place_mut(axis) = index + 1;
+                second.push(half);
+            } else if place > index {
+                *panel.place_mut(axis) += 1;
+            }
+        }
+        self.panels.extend(second);
+        self.rebuild_panels();
+    }
+
+    /// Take a member out. Of the two cells that become one the left or lower
+    /// filling stays, unless only the other one opens.
+    pub(super) fn remove_line(&mut self, axis: Axis, index: usize) {
+        match axis {
+            Axis::Mullion => { self.mullions.remove(index); }
+            Axis::Transom => { self.transoms.remove(index); }
+        }
+        let old = std::mem::take(&mut self.panels);
+        let opens = |col: usize, row: usize| old.iter().any(|p| p.col == col && p.row == row && p.panel_type.is_operable());
+        for mut panel in old.iter().cloned() {
+            let place = panel.place(axis);
+            if place == index || place == index + 1 {
+                let at = |i: usize| match axis {
+                    Axis::Mullion => opens(i, panel.row),
+                    Axis::Transom => opens(panel.col, i),
+                };
+                let second = !at(index) && at(index + 1);
+                if (place == index + 1) != second { continue; }
+            }
+            if place > index {
+                *panel.place_mut(axis) -= 1;
+            }
+            self.panels.push(panel);
+        }
+        self.rebuild_panels();
+    }
+}
+
+impl CurtainPanel {
+    fn place(&self, axis: Axis) -> usize {
+        match axis { Axis::Mullion => self.col, Axis::Transom => self.row }
+    }
+
+    fn place_mut(&mut self, axis: Axis) -> &mut usize {
+        match axis { Axis::Mullion => &mut self.col, Axis::Transom => &mut self.row }
     }
 }
 
@@ -341,11 +402,11 @@ mod tests {
         vg.rebuild_panels();
         assert_eq!(vg.num_cols(), 4);
 
-        vg.add_mullion(2250.0);
+        vg.add_line(Axis::Mullion, 2250.0);
         assert_eq!(vg.num_cols(), 5);
         assert_eq!(vg.panels.len(), 15); // 5 x 3
 
-        vg.remove_mullion(0);
+        vg.remove_line(Axis::Mullion, 0);
         assert_eq!(vg.num_cols(), 4);
         assert_eq!(vg.panels.len(), 12); // 4 x 3
     }

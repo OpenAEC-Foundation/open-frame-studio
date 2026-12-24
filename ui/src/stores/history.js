@@ -1,7 +1,7 @@
 /**
- * Undo/redo history system for kozijn edits.
+ * Undo/redo history for kozijnen and vliesgevels, in the order they were made.
  *
- * Stores snapshots of kozijn state before each mutation.
+ * Stores a snapshot of the state before each mutation.
  * Ctrl+Z = undo, Ctrl+Y / Ctrl+Shift+Z = redo.
  */
 import { writable, get } from "svelte/store";
@@ -15,12 +15,19 @@ const MAX_HISTORY = 50;
 let undoStack = [];
 let redoStack = [];
 
+// How to find and put back a vliesgevel; set by stores/vliesgevel.js, which
+// this module cannot import without going round in a circle.
+let facade = null;
+export function keepFacades(access) { facade = access; }
+const isFacade = (k) => Array.isArray(k?.mullions);
+
 export const visuals=writable([]);
 export const canUndo = writable(false);
 export const canRedo = writable(false);
 
 function updateFlags() {
-  visuals.set([...undoStack.slice(-8).map(k=>({k,side:"Terug"})),...redoStack.slice(-8).reverse().map(k=>({k,side:"Vooruit"}))]);
+  const frames=stack=>stack.filter(k=>!isFacade(k)).slice(-8);
+  visuals.set([...frames(undoStack).map(k=>({k,side:"Terug"})),...frames(redoStack).reverse().map(k=>({k,side:"Vooruit"}))]);
   canUndo.set(undoStack.length > 0);
   canRedo.set(redoStack.length > 0);
 }
@@ -45,8 +52,11 @@ function snapshot(k) {
  */
 export function pushSnapshot() {
   const k = get(currentKozijn);
-  if (!k) return;
+  if (k) pushState(k);
+}
 
+/** The state of a kozijn or vliesgevel as it was before a change. */
+export function pushState(k) {
   undoStack.push(snapshot(k));
   if (undoStack.length > MAX_HISTORY) {
     undoStack.shift();
@@ -58,36 +68,44 @@ export function pushSnapshot() {
   markDirty();
 }
 
+/** A vliesgevel that is gone cannot be put back. */
+export function forgetState(id) {
+  undoStack = undoStack.filter((k) => k.id !== id);
+  redoStack = redoStack.filter((k) => k.id !== id);
+  updateFlags();
+}
+
+async function step(from, to) {
+  if (from.length === 0) return;
+  const next = from.pop();
+  const now = isFacade(next) ? facade?.find(next.id) : get(currentKozijn);
+  if (now) to.push(snapshot(now));
+  if (isFacade(next)) {
+    try {
+      await facade.restore(next);
+      markDirty();
+    } catch (e) {
+      console.error("Undo/redo mislukt:", e);
+    }
+  } else {
+    await restoreKozijn(next);
+    facade?.leave();
+  }
+  updateFlags();
+}
+
 /**
  * Undo: restore the previous state.
  */
 export async function undo() {
-  if (undoStack.length === 0) return;
-
-  const k = get(currentKozijn);
-  if (k) {
-    redoStack.push(snapshot(k));
-  }
-
-  const prev = undoStack.pop();
-  await restoreKozijn(prev);
-  updateFlags();
+  await step(undoStack, redoStack);
 }
 
 /**
  * Redo: re-apply the undone state.
  */
 export async function redo() {
-  if (redoStack.length === 0) return;
-
-  const k = get(currentKozijn);
-  if (k) {
-    undoStack.push(snapshot(k));
-  }
-
-  const next = redoStack.pop();
-  await restoreKozijn(next);
-  updateFlags();
+  await step(redoStack, undoStack);
 }
 
 /**

@@ -384,24 +384,15 @@ function wasmCommand(cmd, args) {
       case "save_custom_sjabloon": return isPlatformBuild ? unavailableInWeb(cmd) : saveWebSjabloon(args?.sjabloonJson);
       case "delete_custom_sjabloon": return isPlatformBuild ? unavailableInWeb(cmd) : deleteWebSjabloon(args?.sjabloonId);
 
-      case "get_all_vliesgevels": return [];
-      case "get_vliesgevel_production": return vgProductionStub();
-
-      // Vliesgevel state does not exist in the wasm build yet — return null
-      // so callers can tell the user honestly instead of pretending.
-      case "create_vliesgevel":
+      case "get_all_vliesgevels": return J(wasm.get_all_vliesgevels());
       case "create_vliesgevel_from_template":
-      case "get_vliesgevel":
-      case "get_vliesgevel_geometry":
-      case "remove_vliesgevel":
-      case "vliesgevel_add_mullion":
-      case "vliesgevel_add_transom":
-      case "vliesgevel_remove_mullion":
-      case "vliesgevel_remove_transom":
-      case "vliesgevel_update_panel":
-        if (isPlatformBuild) return unavailableInWeb(cmd);
-        console.warn(`[web] vliesgevel command not available in web mode: ${cmd}`);
-        return null;
+        return J(wasm.create_vliesgevel_from_template(args.template, args.width, args.height));
+      case "get_vliesgevel": return J(wasm.get_vliesgevel(args.id));
+      case "get_vliesgevel_geometry": return J(wasm.get_vliesgevel_geometry(args.id));
+      case "get_vliesgevel_production": return J(wasm.get_vliesgevel_production(args.id));
+      case "edit_vliesgevel": return J(wasm.edit_vliesgevel(args.id, JSON.stringify(args.edit)));
+      case "restore_vliesgevel": return wasm.restore_vliesgevel(args.json);
+      case "remove_vliesgevel": return wasm.remove_vliesgevel(args.id);
       case "get_cost_estimate_project":
         return J(wasm.project_costs(args?.priceTableJson ?? undefined));
       case "set_project_declaration":

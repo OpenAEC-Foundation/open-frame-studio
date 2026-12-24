@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use crate::kozijn::{Material, Placement};
+use crate::kozijn::{Material, OpeningDirection, Placement};
 use crate::profile::ProfileRef;
 use crate::vliesgevel::*;
 
@@ -80,16 +80,7 @@ pub fn template_shopfront(width: f64, height: f64) -> Vliesgevel {
     // Set bottom-left panel as door
     if let Some(panel) = vg.panel_at_mut(0, 0) {
         panel.panel_type = CurtainPanelType::Door;
-    }
-
-    // Set bottom row panels above door height as spandrel
-    let num_cols = vg.num_cols();
-    for col in 0..num_cols {
-        if let Some(panel) = vg.panel_at_mut(col, 1) {
-            if panel.panel_type == CurtainPanelType::Glass {
-                // keep as glass (vision zone)
-            }
-        }
+        panel.opening_direction = Some(OpeningDirection::Left);
     }
 
     vg

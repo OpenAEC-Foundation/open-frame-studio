@@ -4,6 +4,21 @@ Bijgewerkt op 24 december 2026, bij de release van 2026.52.9. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Klaar voor de volgende release
+
+- **Vliesgevel echt tekenen.** Een stijl of regel kwam altijd midden in het breedste vak, was niet te verplaatsen en alleen de
+  laatste was te verwijderen; een vak had geen instellingen.
+  - Sleep een stijl of regel (stappen van 10 mm, met Shift 1 mm), of klik op een maat en typ hem in. Alt+klik zet een stijl op
+    de plaats van de muis, Alt+Shift+klik een regel. Delete verwijdert de gekozen stijl of regel.
+  - Per vak, of voor meer vakken tegelijk: glas, draairaam, deur, dicht paneel, borstwering of ventilatie, met scharnierzijde
+    en glassoort. Het openingssymbool staat op de tekening.
+  - Merk, naam, buitenmaat, aanzichtbreedtes en aantal vakken zijn in te stellen; "Gelijk verdelen" geeft gelijke ruiten.
+  - Een maat die niet past wordt geweigerd met de reden. Wat buiten de gebruikelijke maten valt staat onder "Let op".
+  - **Hersteld:** bij een stijl erbij of eraf bleef de vulling op het oude vaknummer staan, zodat een deur in een ander vak
+    belandde; maten waren op een brede gevel niet te lezen; een gewijzigde vliesgevel gold niet als niet-opgeslagen werk.
+  - Ongedaan maken werkt ook voor vliesgevels, en de vliesgevel werkt nu ook in de webversie.
+  - Nog open: 3D, een echt profiel (diepte, klemlijst, isolator), ankers, aansluitdetail, Uw, prijs, PDF en gewone IFC.
+
 ## In release 2026.52.9
 
 - **Snijwerk in 3D: het hout tussen de strengen blijft staan.** Bij het touw keek je dwars door stijl en dorpel heen; bij de

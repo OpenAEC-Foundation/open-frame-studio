@@ -78,6 +78,54 @@ pub fn save_project_json() -> Result<String, String> {
     with_project(|p| serde_json::to_string(p).unwrap())
 }
 
+// ── Vliesgevel ─────────────────────────────────────────────────
+
+fn json<T: serde::Serialize>(value: &T) -> Result<String, String> {
+    serde_json::to_string(value).map_err(|e| e.to_string())
+}
+
+#[wasm_bindgen]
+pub fn create_vliesgevel_from_template(template: &str, width: f64, height: f64) -> Result<String, String> {
+    json(&with_project(|p| ofs_core::vliesgevel::edit::create(p, template, width, height))??)
+}
+
+#[wasm_bindgen]
+pub fn get_vliesgevel(id: &str) -> Result<String, String> {
+    with_project(|p| json(ofs_core::vliesgevel::edit::find(p, id)?))?
+}
+
+#[wasm_bindgen]
+pub fn get_all_vliesgevels() -> Result<String, String> {
+    with_project(|p| json(&p.vliesgevels))?
+}
+
+#[wasm_bindgen]
+pub fn edit_vliesgevel(id: &str, edit: &str) -> Result<String, String> {
+    let edit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    json(&with_project(|p| ofs_core::vliesgevel::edit::edit(p, id, edit))??)
+}
+
+#[wasm_bindgen]
+pub fn restore_vliesgevel(earlier: &str) -> Result<(), String> {
+    let earlier = serde_json::from_str(earlier).map_err(|e| e.to_string())?;
+    with_project(|p| ofs_core::vliesgevel::edit::restore(p, earlier))?
+}
+
+#[wasm_bindgen]
+pub fn get_vliesgevel_geometry(id: &str) -> Result<String, String> {
+    with_project(|p| json(&ofs_core::vliesgevel::geometry::compute_vliesgevel_2d(ofs_core::vliesgevel::edit::find(p, id)?)))?
+}
+
+#[wasm_bindgen]
+pub fn get_vliesgevel_production(id: &str) -> Result<String, String> {
+    with_project(|p| json(&ofs_core::vliesgevel::production::compute_vliesgevel_production(ofs_core::vliesgevel::edit::find(p, id)?)))?
+}
+
+#[wasm_bindgen]
+pub fn remove_vliesgevel(id: &str) -> Result<(), String> {
+    with_project(|p| ofs_core::vliesgevel::edit::remove(p, id))?
+}
+
 // ── Kozijn CRUD ────────────────────────────────────────────────
 
 #[wasm_bindgen]
