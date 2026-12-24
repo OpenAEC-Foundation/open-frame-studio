@@ -301,6 +301,8 @@ mod tests {
         k.frame.shape.arch_height = Some(300.0);
         k.add_divider_in_elevation(false, 511.0);
         k.add_divider_in_elevation(false, 989.0);
+        // the glass down in a timber rebate, so that the lights fill the day
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k
     }
 

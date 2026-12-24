@@ -132,6 +132,31 @@ impl TimberRail {
     }
 }
 
+/// Where a cell really meets the timber under it. Beside a bent tussenstijl or in
+/// a slanting frame that is another length than its box; the light round a
+/// hoefijzer comes down on either side of it.
+pub(crate) fn where_it_stands(cell: &CellRect) -> Vec<Rect2D> {
+    let bottom = cell.rect.y + cell.rect.height;
+    let mut spans: Vec<[f64; 2]> = cell.opening_contour.iter().flat_map(|c| &c.segments).filter_map(|s| match s {
+        crate::curved_contour::Segment::Line { from, to } if [from, to].iter().all(|p| (p[1] - bottom).abs() < 1e-3) => {
+            Some([from[0].min(to[0]), from[0].max(to[0])])
+        }
+        _ => None,
+    }).filter(|s| s[1] - s[0] > 1e-3).collect();
+    spans.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    spans.dedup_by(|next, last| {
+        let joined = next[0] - last[1] < 1e-3;
+        if joined {
+            last[1] = last[1].max(next[1]);
+        }
+        joined
+    });
+    if spans.is_empty() {
+        return vec![cell.rect.clone()];
+    }
+    spans.into_iter().map(|[x, end]| Rect2D { x, width: end - x, ..cell.rect.clone() }).collect()
+}
+
 fn stands_on(cell: &Rect2D, rail: &Rect2D) -> bool {
     (cell.y + cell.height - rail.y).abs() < 1e-3 && cell.x < rail.x + rail.width - 1e-3 && cell.x + cell.width > rail.x + 1e-3
 }
@@ -192,6 +217,7 @@ fn mm(v: f64) -> f64 {
 }
 
 /// Of what stands on the sill, once its fit is known.
+#[derive(Debug, Clone, Copy)]
 pub(crate) enum Foot {
     Glass { thickness: f64, outside: bool },
     Window { outward: bool },
@@ -410,6 +436,42 @@ mod tests {
         let mut k = with(PanelType::FixedGlass, None);
         k.frame.material = Material::Pvc;
         assert!(kinds(&k).is_empty());
+    }
+
+    /// Beside a bent tussenstijl a profile is as long as the timber under its
+    /// light, and the light round a hoefijzer has one on either side of it.
+    #[test]
+    fn the_profiles_lie_beside_a_bent_mullion_and_not_under_it() {
+        let arched = || {
+            let mut k = Kozijn::new("Boog", "D1", 1800.0, 1900.0);
+            k.frame.shape.shape_type = ShapeType::Arched;
+            k.frame.shape.arch_height = Some(700.0);
+            k
+        };
+        let spans = |k: &Kozijn| {
+            let mut found: Vec<_> = compute_2d_geometry(k).timber_sill.unwrap().parts.iter().map(|p| [p.x, p.x + p.length_mm]).collect();
+            found.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            found
+        };
+        let mut k = arched();
+        k.add_column(800.0);
+        k.set_whiplash(Some(120.0)).unwrap();
+        let bent = spans(&k);
+        assert_eq!(bent.len(), 2);
+        assert!(bent[1][0] - bent[0][1] > 67.0 + 2.0 * END_ROOM - 0.1, "{bent:?}");
+        // and the glass stands on it, as high as in a straight light
+        let glass = |k: &Kozijn| -> Vec<f64> {
+            compute_2d_geometry(k).cell_rects.iter().map(|c| c.fit.as_ref().unwrap().contours.as_ref().unwrap().glass.bounds()).map(|b| b.y + b.height).collect()
+        };
+        let low = glass(&arched())[0];
+        assert!(glass(&k).iter().all(|b| (b - low).abs() < 1e-6), "{:?} {low}", glass(&k));
+        let mut k = arched();
+        k.add_row(900.0);
+        k.set_inner_arch_as(Some(300.0), true).unwrap();
+        let round = spans(&k);
+        assert!(glass(&k).iter().all(|b| (b - low).abs() < 1e-6), "{:?} {low}", glass(&k));
+        assert_eq!(round.len(), 3, "{round:?}");
+        assert!(round.windows(2).all(|p| p[1][0] - p[0][1] > 67.0), "{round:?}");
     }
 
     /// A file from before the choice was there keeps the glass it was made for.

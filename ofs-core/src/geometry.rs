@@ -963,7 +963,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
                 Some(Box::new(move |out| arches.light(col, arch_floor, out)))
             }
         } else if let Some((arch, _)) = under_inner_arch.filter(|_| cr.row == 0) {
-            let band = window.clone();
+            let band = opening.clone();
             Some(Box::new(move |out| arch.ring(&band.inset(-out))))
         } else {
             None
@@ -975,6 +975,17 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
             let contour = outline(0.0);
             cr.opening_bounds = Some(contour.bounds());
             cr.opening_contour = Some(contour);
+            // on a stepped sill the glass ends on the flat, as in a straight light
+            let raised = opening.height - window.height;
+            let floor = cr.rect.y + cr.rect.height - raised;
+            let outline = move |out: f64| {
+                let whole = outline(out);
+                if raised < 1e-9 {
+                    return whole;
+                }
+                let b = whole.bounds();
+                whole.clipped(&Rect2D { x: b.x - 1e3, y: b.y - 1e3, width: b.width + 2e3, height: floor + out - b.y + 1e3 })
+            };
             cr.more_fits.retain_mut(|f| hangs && crate::curved_timber::fit_outline(f, &window, mount.as_ref(), 1, &outline));
             for (i, fit) in [&mut cr.fit, &mut cr.second_fit].into_iter().enumerate() {
                 if fit.as_mut().is_some_and(|f| !hangs || !crate::curved_timber::fit_outline(f, &window, mount.as_ref(), i, &outline)) {
@@ -1009,8 +1020,15 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         cr.hardware_leaves = crate::hardware::hardware_leaves(&kozijn.frame, cell, cr, hinge);
     }
 
-    timber_sill = timber_sill.map(|sill| sill.finish(kozijn, feet));
-    timber_rails = timber_rails.into_iter().zip(rail_feet).map(|(rail, feet)| rail.finish(kozijn, feet)).collect();
+    // each on the part of the timber that its light really comes down on
+    let placed = |feet: Vec<(usize, Rect2D, crate::timber_sill::Foot)>| -> Vec<_> {
+        feet.into_iter().flat_map(|(index, rect, foot)| {
+            let spans = cell_rects.iter().find(|c| c.cell_index == index).map_or_else(|| vec![rect], crate::timber_sill::where_it_stands);
+            spans.into_iter().map(move |span| (index, span, foot))
+        }).collect()
+    };
+    timber_sill = timber_sill.map(|sill| sill.finish(kozijn, placed(feet)));
+    timber_rails = timber_rails.into_iter().zip(rail_feet).map(|(rail, feet)| rail.finish(kozijn, placed(feet))).collect();
     let hs_study=crate::hs_study::resolve(kozijn,&mut cell_rects,dts.as_ref(),kozijn.frame.shape.shape_type!=ShapeType::Rectangular || !cells_aligned);
     // ── Dimension lines (NEN 3576 / GA Kozijn style) ──
     // Level 1 (closest): houtdiktes + vakmaten (stijl, kolommen, stijl)
