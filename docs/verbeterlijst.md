@@ -1,10 +1,10 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 24 december 2026, bij de release van 2026.52.9. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 24 december 2026, bij de release van 2026.52.10. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Na 2026.52.9 (volgende release)
+## In release 2026.52.10
 
 - **Aansluitdetails opnieuw opgebouwd** naar de principedetails van de KVT en de randdetaillering TimberPlus.
   - Het kozijn staat met negge achter het buitenblad; het buitenblad valt voor het kozijn langs en de spouwlat staat tegen het

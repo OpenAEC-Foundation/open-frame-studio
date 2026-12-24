@@ -1,8 +1,8 @@
-# Open Frame Studio v2026.52.9
+# Open Frame Studio v2026.52.10
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
-**Nieuw in 2026.52.9** · [Snijwerk](docs/verbeterlijst.md) staat in 3D zonder gaten, deurpanelen tonen in 3D hun verdeling en ornament, en het licht gaat mee met de camera, zodat kleuren van buiten en van binnen kloppen. Het aansluitdetail toont ook in een vrije indeling het raam, de deur en de deurdorpel. Een nieuwe offerte neemt de kozijnen en het bedrag van de offerte-PDF over.
+**Nieuw in 2026.52.10** · [Aansluitdetails](docs/verbeterlijst.md) zijn opnieuw opgebouwd, met negge, raamdorpelsteen of waterslag, latei, waterkering, vloer en afwerking, en de onderdorpels lopen schuin af in detail, 3D en IFC.
 
 **Nieuw in 2026.52.7** · Het [verticale schuifraam](docs/verbeterlijst.md) krijgt veerbalansen op de beslaglijst: twee per schuivend raam.
 
