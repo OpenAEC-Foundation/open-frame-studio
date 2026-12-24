@@ -1,10 +1,10 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 23 december 2026, bij de release van 2026.52.5. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 24 december 2026, bij de release van 2026.52.8. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Klaar voor de volgende release
+## In release 2026.52.8
 
 - **Uw met de eigen Uf van elk profiel.** De berekening kende alleen eigen profielen van het project; een profiel uit de
   bibliotheek rekende daardoor met de standaardwaarde 1,8. Nu telt de Uf uit de bibliotheek, en een vleugel, tussenstijl of
@@ -25,7 +25,7 @@ klaar is en zet erbij in welke versie.
 - **De voeg met de wand in 3D.** Kit, compriband, schuim of tape staat per vlak in de voeg, ook om een boog of vrije vorm;
   de wandopening is daar nu zo groot als kozijn en voeg samen.
 
-## In de release na 2026.52.4
+## In release 2026.52.5
 
 - **IFCX uit Open BIM Studio.** Een deur of raam in een gebogen wand komt op de plek en in de maat van de sparing die Studio
   schrijft. De borstwering telt vanaf de bouwlaag, ook als de voet van de wand hoger of lager staat.

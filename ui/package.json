@@ -1,7 +1,7 @@
 {
   "name": "open-frame-studio-ui",
   "private": true,
-  "version": "2026.52.7",
+  "version": "2026.52.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
