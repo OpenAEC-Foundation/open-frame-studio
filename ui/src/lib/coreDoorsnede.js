@@ -9,6 +9,7 @@ const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const FILL = {
   frame: "#d9b98a", sash: "#d9b98a", threshold: "#8fcdff", cavity: "#ffffff", glass: "#bde0f7", bead: "#b8864b", carrier: "#b8864b", lat: "#b8864b",
   outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none",
+  plaster: "#dcdbd6", mortar: "#ccc7ba", trim: "#dcc8a0", sillBrick: "#5b5b5b", sheet: "#8c99a6", floor: "#cccccc",
 };
 const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4], drawn: ["#333333", 0.5] };
 
@@ -20,6 +21,10 @@ export const centreOf = (points) => [
   points.reduce((sum, p) => sum + p[0], 0) / points.length,
   points.reduce((sum, p) => sum + p[1], 0) / points.length,
 ];
+
+/** The numbers with their places, as the core spread them: the circle at `tag`, the part at `at`. */
+export const tagsOf = (section) =>
+  section.tags || section.shapes.filter((s) => s.n).map((s) => ({ n: s.n, at: centreOf(s.points), tag: centreOf(s.points) }));
 
 /** One line of the legend as it is read: number, what, and who delivers it. */
 export const legendRow = (item) => `${item.n}  ${item.text}${item.delivery ? ` (${item.delivery})` : ""}`;
@@ -45,9 +50,10 @@ export function aansluitSvg(section, { title = "", outside = "", rows = [], scal
     const lines = (hatch?.lines || []).map((_, j) => `<path d="${d}" fill="url(#${patternId(hatch, j)})" stroke="none"/>`).join("");
     return `<path d="${d}" fill="${hatch?.background || FILL[shape.kind] || "none"}" stroke="#222" stroke-width="0.5"${dash}/>${lines}`;
   });
-  const tags = section.shapes.filter((s) => s.n).map((shape) => {
-    const [cx, cy] = centreOf(shape.points).map(mm);
-    return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#fff" stroke="#d97706" stroke-width="0.8"/><text x="${cx}" y="${mm(cy + 2.4)}" font-size="6.5" text-anchor="middle">${shape.n}</text>`;
+  const tags = tagsOf(section).map(({ n, at, tag }) => {
+    const [cx, cy] = tag.map(mm), [ax, ay] = at.map(mm);
+    const line = ax === cx && ay === cy ? "" : `<path d="M ${ax} ${ay} L ${cx} ${cy}" stroke="#d97706" stroke-width="0.8"/><circle cx="${ax}" cy="${ay}" r="1.1" fill="#d97706"/>`;
+    return `${line}<circle cx="${cx}" cy="${cy}" r="5.5" fill="#fff" stroke="#d97706" stroke-width="0.8"/><text x="${cx}" y="${mm(cy + 2.4)}" font-size="6.5" text-anchor="middle">${n}</text>`;
   });
   const legend = rows.map((row, i) => `<text x="${x0 + 2}" y="${y1 + 8 + i * rowHeight}" font-size="6.5">${esc(row)}</text>`);
   const lines = [

@@ -67,6 +67,12 @@ fn kind_name(kind: ShapeKind) -> &'static str {
         Seal => "seal",
         Water => "water",
         Folie => "folie",
+        Plaster => "plaster",
+        Trim => "trim",
+        SillBrick => "sillBrick",
+        Sheet => "sheet",
+        Mortar => "mortar",
+        Floor => "floor",
     }
 }
 

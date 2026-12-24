@@ -518,9 +518,21 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       solids: transformSectionSolids(section.solids, r => r.map(flip)) };
   }
 
+  // The sill under a window or glass that comes from outside: the fall runs up
+  // to the stop at the inside, as in the core (sill_outward).
+  function outwardSill(section) {
+    const { minU, minV, w, d } = section, rebate = section.def.sponning.depth || 17;
+    const channel = preferredChannel(section, Math.min(2, w / 4), true);
+    if (d < 100 || w <= rebate + 30 || (channel && channel[0] < 0.01)) return section;
+    const s = d - 47, floor = w - rebate, nose = floor - Math.tan(Math.PI / 18) * (s - 3);
+    const pts = [[0, 0], [nose - 3, 0], [nose, 3], [floor, s], [w, s], [w, d - 3], [w - 3, d], [0, d], [0, s], [12, s], [12, 20.4], [0, 16]];
+    return { ...section, id: section.id + "|outward", pts: pts.map(([u, v]) => [u + minU, v + minV]) };
+  }
+
   function orientPocket(section, outside) {
     // The sill drains outward even when the glazing beads are indoors.
-    if (outside == null || section.def?.sponning?.slopeDegrees) return section;
+    if (outside == null) return section;
+    if (section.def?.sponning?.slopeDegrees) return outside ? outwardSill(section) : section;
     const channel = preferredChannel(section, Math.min(2, section.w / 4), outside);
     if (!channel) return section;
     const opensOutside = channel[0] < 0.01, opensInside = channel[1] > section.d - 0.01;

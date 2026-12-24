@@ -169,17 +169,23 @@
     "width": 67,
     "depth": 114,
     "sightline": 50,
-    "glazingRebate": 53,
+    "glazingRebate": 51,
     "maxGlassWeight": null,
     "aluCapWidth": 50,
     "aluCapDepth": 30,
     "crossSection": [
       [0, 0],
-      [67, 0],
-      [67, 61],
-      [50, 61],
-      [50, 114],
-      [0, 114]
+      [53.42, 0],
+      [56.42, 3],
+      [67, 63],
+      [50, 63],
+      [50, 111],
+      [47, 114],
+      [0, 114],
+      [0, 67],
+      [12, 67],
+      [12, 20.4],
+      [0, 16]
     ],
     "ufValue": 1.5,
     "applicableAs": [
@@ -194,7 +200,7 @@
       "RAL9005"
     ],
     "sponning": {
-      "width": 53,
+      "width": 51,
       "depth": 17,
       "type": "binnensponning",
       "slopeDegrees": 10

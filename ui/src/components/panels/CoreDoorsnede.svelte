@@ -1,7 +1,7 @@
 <script>
   import { _, locale } from "svelte-i18n";
   import { connectionSection } from "../../stores/kozijn.js";
-  import { aansluitSvg, centreOf, legendRow, pathOf } from "../../lib/coreDoorsnede.js";
+  import { aansluitSvg, legendRow, pathOf, tagsOf } from "../../lib/coreDoorsnede.js";
   import { hatchOf, patternDefs, patternId } from "../../lib/hatches.js";
 
   let { kozijn, side } = $props();
@@ -53,11 +53,14 @@
           {/each}
         {/if}
       {/each}
-      {#each section.shapes.filter((s) => s.n) as shape}
-        {@const [x, y] = centreOf(shape.points)}
+      {#each tagsOf(section) as { n, at, tag: [x, y] }}
         <g class="tag">
+          {#if at[0] !== x || at[1] !== y}
+            <path d="M {at[0]} {at[1]} L {x} {y}" />
+            <circle class="dot" cx={at[0]} cy={at[1]} r="1.1" />
+          {/if}
           <circle cx={x} cy={y} r="5.5" />
-          <text {x} {y} dy="2.4">{shape.n}</text>
+          <text {x} {y} dy="2.4">{n}</text>
         </g>
       {/each}
       <text class="face" x={box[0] + 3} y={box[1] + 8}>{$_("edge.outside")}{section.side < 2 ? " ↑" : " ←"}</text>
@@ -80,7 +83,7 @@
 
 <style>
   .doorsnede { margin-top: 8px; }
-  svg { width: 100%; max-height: 260px; background: var(--bg-surface-alt); border: var(--border-default); border-radius: var(--radius-sm); }
+  svg { width: 100%; max-height: 420px; background: var(--bg-surface-alt); border: var(--border-default); border-radius: var(--radius-sm); }
   .part { stroke: var(--text-primary); stroke-width: 0.5; vector-effect: non-scaling-stroke; fill: none; }
   .part.frame, .part.sash { fill: #d9b98a; }
   .part.glass { fill: #bde0f7; }
@@ -96,7 +99,15 @@
   .line.water { stroke: #2b6a3a; stroke-width: 2.4; }
   .line.folie { stroke: #c0392b; stroke-width: 1.4; }
   .line.drawn { stroke: #333; stroke-width: 0.8; }
-  .tag circle { fill: var(--bg-surface, #fff); stroke: var(--amber); stroke-width: 0.8; }
+  .part.plaster { fill: #dcdbd6; }
+  .part.mortar { fill: #ccc7ba; }
+  .part.trim { fill: #dcc8a0; }
+  .part.sillBrick { fill: #5b5b5b; }
+  .part.sheet { fill: #8c99a6; }
+  .part.floor { fill: #cccccc; }
+  .tag path { stroke: var(--amber); stroke-width: 0.8; }
+  .tag .dot { fill: var(--amber); stroke: none; }
+  .tag circle:not(.dot) { fill: var(--bg-surface, #fff); stroke: var(--amber); stroke-width: 0.8; }
   .tag text { font-size: 6.5px; text-anchor: middle; fill: var(--text-primary); }
   .face { font-size: 6.5px; fill: var(--text-muted); }
   .legend { margin: 6px 0 0; padding: 0; list-style: none; font-size: 10px; }

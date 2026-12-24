@@ -132,17 +132,21 @@
     "width": 67,
     "depth": 114,
     "sightline": 50,
-    "glazingRebate": 53,
+    "glazingRebate": 51,
     "maxGlassWeight": null,
     "crossSection": [
       [0, 0],
-      [67, 0],
-      [67, 61],
-      [42.1, 61],
-      [50, 106],
-      [65, 106],
-      [65, 114],
-      [0, 114]
+      [53.42, 0],
+      [56.42, 3],
+      [67, 63],
+      [50, 63],
+      [50, 111],
+      [47, 114],
+      [0, 114],
+      [0, 67],
+      [12, 67],
+      [12, 20.4],
+      [0, 16]
     ],
     "ufValue": 1.8,
     "applicableAs": [
@@ -158,7 +162,7 @@
       "RAL9001"
     ],
     "sponning": {
-      "width": 53,
+      "width": 51,
       "depth": 17,
       "type": "binnensponning",
       "slopeDegrees": 10
@@ -169,7 +173,7 @@
     "waterhol": true,
     "sources": [
       "KVT 61.1 + DTS + TO 2024: standaard onderdorpel 67x114 (verving 67x150 — geen reeks-/handelsmaat)",
-      "KVT 14.2 + tekening 14.01: sponningbodem afwaterend 10 graden, bodem 45 + opstand 8x15"
+      "KVT 14.2: afwaterend >= 9 graden; vorm naar de randdetaillering TimberPlus 2025 (Toelevering Online): bovenkant 10 graden aflopend naar buiten, neus onderzijde 16, waterhol 12 diep tot 67 mm"
     ],
     "unverifiedFields": [
       "ufValue"

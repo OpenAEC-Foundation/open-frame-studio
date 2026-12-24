@@ -900,9 +900,9 @@ mod tests {
                 assert_eq!(t.z_from_inside_mm.len(), 2);
                 for [lo, hi] in t.z_from_inside_mm {
                     if side == GlaslatPosition::Binnen {
-                        assert!(lo >= 56. - TOL, "tongue in sloped inside section at {lo}");
+                        assert!(lo >= 54. - TOL, "tongue in sloped inside section at {lo}");
                     } else {
-                        assert!(hi <= 58. + TOL, "tongue in sloped outside section at {hi}");
+                        assert!(hi <= 60. + TOL, "tongue in sloped outside section at {hi}");
                     }
                 }
             }

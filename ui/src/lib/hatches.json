@@ -27,6 +27,7 @@
     "glass": "glas", "pane": "glas",
     "outerLeaf": "metselwerk", "innerLeaf": "kalkzandsteen", "insulation": "minerale_wol",
     "carrier": "naaldhout_vuren", "lat": "naaldhout_vuren",
-    "leafPanel": "plaat_hout", "threshold": "kunststeen", "seal": "afdichting"
+    "leafPanel": "plaat_hout", "threshold": "kunststeen", "seal": "afdichting",
+    "trim": "plaat_hout", "sillBrick": "kunststeen", "floor": "kalkzandsteen"
   }
 }

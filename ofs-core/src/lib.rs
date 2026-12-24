@@ -31,6 +31,8 @@ pub mod edge_runs;
 pub mod dts;
 pub mod hs_study;
 pub mod connection_section;
+mod connection_tags;
+mod connection_wall;
 pub mod hatch;
 pub mod door_sills;
 pub mod perimeter_stop;

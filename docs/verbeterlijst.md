@@ -4,6 +4,21 @@ Bijgewerkt op 24 december 2026, bij de release van 2026.52.9. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Na 2026.52.9 (volgende release)
+
+- **Aansluitdetails opnieuw opgebouwd** naar de principedetails van de KVT en de randdetaillering TimberPlus.
+  - Het kozijn staat met negge achter het buitenblad; het buitenblad valt voor het kozijn langs en de spouwlat staat tegen het
+    binnenblad. Een lat die volgens de opgave in het buitenblad zou staan, wordt tegen het binnenblad getekend.
+  - Onder: raamdorpelsteen op mortel (of de waterslag, als die gekozen is), vensterbank en stucwerk. Boven: stalen latei en de
+    waterkering vanaf het binnenblad over het kozijn naar buiten. Bij een deur: kantplank, bestrating, vloer en dekvloer, met de
+    bovenkant 20 mm onder de dorpel.
+  - Kierdichting, weldorpel, beglazingskit, afstandhouder en het middelste blad van drievoudig glas; vast glas in het kozijn zelf.
+  - De nummers staan los van elkaar, met een lijn naar het onderdeel als ze er niet in passen.
+- **Onderdorpels lopen schuin af.** De dorpels in de bibliotheek hadden buiten een vlak blok. Nu lopen ze 10 graden af tot de neus,
+  met waterhol eronder: in het detail, in 3D en in IFC. Wat naar buiten draait of van buiten beglaasd is, krijgt in het detail de
+  sponning aan de buitenzijde.
+- Nog niet: een glaslat aan de buitenzijde van het raam zelf.
+
 ## In release 2026.52.9
 
 - **Snijwerk in 3D: het hout tussen de strengen blijft staan.** Bij het touw keek je dwars door stijl en dorpel heen; bij de

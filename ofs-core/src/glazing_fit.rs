@@ -778,7 +778,7 @@ mod sash_window_section_tests {
         let mut hinged = k.clone();
         hinged.cells[0].change_panel_type(PanelType::FixedGlass, &hinged.frame);
         assert_eq!(of(ShapeKind::Lat).len() - hinged.connection_section_in(0, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Lat && !s.line).count(), 2, "the scheidingslat and the binnenaanslaglat");
-        assert_eq!(of(ShapeKind::Glass).len(), 2);
+        assert_eq!(of(ShapeKind::Glass).len(), 4, "two panes in each sash");
         let legend: Vec<_> = jamb.legend.iter().map(|l| l.text.as_str()).collect();
         for word in ["Bovenraam 49 × 69", "Onderraam 49 × 69", "Scheidingslat", "Binnenaanslaglat"] {
             assert!(legend.iter().any(|t| t.contains(word)), "{word} in {legend:?}");

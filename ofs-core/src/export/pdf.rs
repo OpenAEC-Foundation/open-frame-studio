@@ -501,6 +501,12 @@ fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32,
         Insulation => Some((0.90, 0.83, 0.42)),
         Seal => Some((0.29, 0.56, 0.85)),
         Existing => Some(WHITE_C),
+        Plaster => Some((0.86, 0.86, 0.84)),
+        Mortar => Some((0.80, 0.78, 0.73)),
+        Trim => Some((0.86, 0.78, 0.63)),
+        SillBrick => Some((0.36, 0.36, 0.36)),
+        Sheet => Some((0.55, 0.60, 0.65)),
+        Floor => Some((0.80, 0.80, 0.80)),
         Water | Folie => None,
     }
 }
@@ -535,7 +541,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         let cell_x = margin + (index % 2) as f32 * cw;
         let cell_top = A3_H - margin - header - (index / 2) as f32 * ch;
         let [bx0, by0, bx1, by1] = section.bounds.map(|v| v as f32);
-        let (area_w, area_h) = (cw * 0.5 - 6.0, ch - 34.0);
+        let (area_w, area_h) = (cw * 0.58 - 6.0, ch - 34.0);
         let sc = [0.5_f32, 0.2, 0.1]
             .into_iter()
             .find(|sc| (bx1 - bx0) * sc <= area_w && (by1 - by0) * sc <= area_h)
@@ -599,17 +605,29 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
             }
         }
         ops.push(Op::SetLineDashPattern { dash: LineDashPattern::default() });
-        for shape in section.shapes.iter().filter(|s| s.n.is_some()) {
-            let count = shape.points.len() as f64;
-            let (cx, cy) = (
-                shape.points.iter().map(|p| p[0]).sum::<f64>() / count,
-                shape.points.iter().map(|p| p[1]).sum::<f64>() / count,
-            );
-            ops.extend(text_ops(&format!("{}", shape.n.unwrap_or(0)), 7.0, px(cx) - 1.0, py(cy) - 1.0, font_bold(), (0.1, 0.1, 0.1)));
+        // the numbers on a white disc, with a line to a part they do not fit in
+        for tag in &section.tags {
+            let (x, y) = (px(tag.tag[0]), py(tag.tag[1]));
+            let at = |x: f32, y: f32| LinePoint { p: Point { x: Mm(x).into(), y: Mm(y).into() }, bezier: false };
+            ops.push(Op::SetOutlineColor { col: col(AMBER) });
+            ops.push(Op::SetOutlineThickness { pt: Pt(0.5) });
+            if tag.at != tag.tag {
+                ops.push(Op::DrawLine { line: Line { points: vec![at(px(tag.at[0]), py(tag.at[1])), at(x, y)], is_closed: false } });
+            }
+            let disc = (0..20).map(|i| {
+                let (sin, cos) = (i as f32 * std::f32::consts::PI / 10.0).sin_cos();
+                at(x + 1.5 * cos, y + 1.5 * sin)
+            }).collect();
+            ops.push(Op::SetFillColor { col: col(WHITE_C) });
+            ops.push(Op::DrawPolygon { polygon: Polygon {
+                rings: vec![PolygonRing { points: disc }], mode: PaintMode::FillStroke, winding_order: WindingOrder::NonZero,
+            }});
+            let label = tag.n.to_string();
+            ops.extend(text_ops(&label, 5.5, x - 0.53 * label.len() as f32, y - 0.7, font_bold(), (0.1, 0.1, 0.1)));
         }
 
         // the legend beside the drawing, with who delivers what
-        let lx = cell_x + cw * 0.5 + 2.0;
+        let lx = cell_x + cw * 0.58 + 1.0;
         let mut ly = cell_top - 14.0;
         for line in &section.legend {
             let delivery = line.delivery.map(|d| format!("  ({d})")).unwrap_or_default();

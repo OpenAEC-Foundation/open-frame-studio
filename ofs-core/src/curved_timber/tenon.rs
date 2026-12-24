@@ -138,6 +138,8 @@ fn section_stock(
         };
         let allowance = if in_rebate { h } else { 0. };
         let mut full = true;
+        let mut tops = Vec::new();
+        let mut falls = true;
         for y in [low + (high - low) * 1e-7, high - (high - low) * 1e-7] {
             let mut xs = Vec::new();
             for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
@@ -146,12 +148,22 @@ fn section_stock(
                 }
             }
             xs.sort_by(f64::total_cmp);
+            // A groove in the wall side (a waterhol) stays clear of the mortise,
+            // which is cut from the daylight side.
+            let behind = (right - left - h - NOMINAL_INSERTION - CLEARANCE - WEB).max(0.);
             let spans = |margin: f64| {
                 xs.chunks_exact(2)
-                    .any(|i| i[0] <= left + margin + TOL && i[1] >= right - margin - TOL)
+                    .any(|i| i[0] <= left + margin.max(behind) + TOL && i[1] >= right - margin - TOL)
             };
             full &= spans(0.);
             irregular |= !spans(allowance);
+            tops.push(xs.last().copied().unwrap_or(left));
+            falls &= spans(NOMINAL_INSERTION - CROSSING_MIN);
+        }
+        // The fall of a sill: the stile is cut to it, and as long as the tongue
+        // still crosses it far enough the wood there counts.
+        if falls && !in_rebate && (tops[0] - tops[1]).abs() > EPS {
+            continue;
         }
         if !full {
             stock.blocked.push((face - high - WEB, face - low + WEB));
@@ -1138,9 +1150,9 @@ mod tests {
             assert_eq!(j.z_from_inside_mm.len(), 2);
             for [a, b] in &j.z_from_inside_mm {
                 if side == GlaslatPosition::Binnen {
-                    assert!(*a >= 56. - TOL, "{a}");
+                    assert!(*a >= 54. - TOL, "{a}");
                 } else {
-                    assert!(*b <= 58. + TOL, "{b}");
+                    assert!(*b <= 60. + TOL, "{b}");
                 }
             }
         }

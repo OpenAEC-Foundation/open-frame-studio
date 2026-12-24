@@ -123,18 +123,22 @@
     "width": 66,
     "depth": 110,
     "sightline": 49,
-    "glazingRebate": 53,
+    "glazingRebate": 51,
     "maxGlassWeight": null,
     "profileType": "C",
     "crossSection": [
       [0, 0],
-      [66, 0],
-      [66, 57],
-      [41.1, 57],
-      [49, 102],
-      [64, 102],
-      [64, 110],
-      [0, 110]
+      [53.13, 0],
+      [56.13, 3],
+      [66, 59],
+      [49, 59],
+      [49, 107],
+      [46, 110],
+      [0, 110],
+      [0, 67],
+      [12, 67],
+      [12, 20.4],
+      [0, 16]
     ],
     "ufValue": 1.8,
     "applicableAs": [
@@ -149,9 +153,9 @@
       "RAL9010",
       "RAL9001"
     ],
-    "description": "Onderdorpel met afwaterende sponningbodem (10 graden) en opstand 8x15",
+    "description": "Onderdorpel met afwaterende sponningbodem (10 graden)",
     "sponning": {
-      "width": 53,
+      "width": 51,
       "depth": 17,
       "type": "binnensponning",
       "slopeDegrees": 10
