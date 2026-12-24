@@ -21,8 +21,12 @@ klaar is en zet erbij in welke versie.
     raam met scharnieren en kruk. Doorsnede, sectionbox, detailboek en exploded view werken er ook op. Dubbelklikken kiest
     een vak, en rechts wijzig je het. De opbouw is algemeen, niet die van een leverancier.
   - In IFCX ligt het glas op dezelfde plaats als in 3D: vlak achter de klemlijst, niet meer midden in het profiel.
-  - Nog open: een echt profiel van een leverancier, ankers, aansluitdetail, Uw, prijs, PDF en gewone IFC. De glasmaat in de
-    productielijst is de dagmaat min 4 mm per zijde, terwijl het glas achter de klemlijst hoort te vallen.
+  - **Een echt systeem.** Kies Reynaers CW 50 (aluminium) of RAICO THERM+ H-I 50 (hout) met de diepte van stijl en regel.
+    De doorsnede, glasinval, materiaal en glasgrenzen volgen uit het systeem, in 3D, IFCX en de productielijst. De
+    glasmaat rekent met de glasinval, en klemlijst, afdekkap, grondprofiel en schroeven staan in de materiaalstaat.
+    Bronnen en aannames staan per systeem in `profiles/facade-systems.json`.
+  - Nog open: ankers, aansluitdetail, Uw, prijs, PDF en gewone IFC. Zonder systeem is de glasmaat nog de dagmaat min 4 mm
+    per zijde, terwijl het glas achter de klemlijst hoort te vallen.
 
 ## In release 2026.52.9
 

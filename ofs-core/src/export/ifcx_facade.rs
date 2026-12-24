@@ -7,21 +7,16 @@ use uuid::Uuid;
 use super::ifcx::{child, labelled, mesh, piece, round, without_null, Nodes};
 use super::outline::Part;
 use crate::{
-    circularity::parse_cross_section_mm,
     combination::CombinationKozijn,
     kozijn::{Kozijn, Material, Placement},
     production::CutListItem,
-    profile::{ProfileDefinition, ProfileRef},
-    vliesgevel::{production::compute_vliesgevel_production, AnchorPoint, CurtainPanelType, Vliesgevel},
+    profile::ProfileDefinition,
+    vliesgevel::{production::compute_vliesgevel_production, system::depth_of, AnchorPoint, CurtainPanelType, Vliesgevel},
 };
 
 pub(super) const WALL: &str = "openaec::frame::curtainWall";
 const PANEL: &str = "openaec::frame::curtainPanel";
 const COMBINATION: &str = "openaec::frame::combination";
-
-/// Of a profile whose section is not known.
-const DEPTH: f64 = 114.;
-const PANEL_THICKNESS: f64 = 24.;
 
 /// X width, Y inwards, Z up; the place is the lower left corner on the inside.
 pub(super) fn transform(p: &Placement) -> Value {
@@ -32,19 +27,6 @@ pub(super) fn transform(p: &Placement) -> Value {
     ] })
 }
 
-/// How far the glass and the panels lie behind the outside face, and the most
-/// that they can be thick: behind the cover cap and pressure plate, before the
-/// member. As `facadeLayers` in ui/src/components/viewer3d/facadeGroup.js.
-fn glass_front(least_depth: f64) -> (f64, f64) {
-    ((least_depth / 5.).min(24.), least_depth * 0.6)
-}
-
-fn depth_of(profile: &ProfileRef, own: &[ProfileDefinition]) -> f64 {
-    own.iter().find(|p| p.id == profile.id).map(|p| p.depth)
-        .or_else(|| parse_cross_section_mm(&profile.name).map(|(_, depth)| depth))
-        .filter(|d| *d > 0.).unwrap_or(DEPTH)
-}
-
 pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[ProfileDefinition]) -> Result<(), String> {
     let (width, height) = (vg.overall_width, vg.overall_height);
     let (cols, rows) = (vg.column_zones(), vg.row_zones());
@@ -52,7 +34,9 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
     if !room(&cols) || !room(&rows) {
         return Err("een vak heeft geen ruimte tussen de stijlen en regels".into());
     }
-    let depth = depth_of(&vg.mullion_profile, own);
+    let layers = vg.layers(own);
+    // the place of the wall is on the inside of the mullions
+    let depth = if layers.clamp.is_some() { layers.depth } else { depth_of(&vg.mullion_profile, own) };
     // The drawing counts down from the top, `outside` is the way in from the outside face.
     let block = |x: (f64, f64), y: (f64, f64), thick: f64, outside: f64| Part {
         path: vec![[x.0, height - y.1], [x.1, height - y.1], [x.1, height - y.0], [x.0, height - y.0]],
@@ -91,7 +75,12 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
         let (x, y, profile) = places.remove(&item.piece_id).ok_or("onbekend onderdeel in de zaaglijst")?;
         let id = Uuid::new_v5(&vg.id, format!("ifcx:{}", item.piece_id.trim_start_matches(mark.as_str())).as_bytes());
         let mut a = labelled("IfcMember", &item.piece_id);
-        a.insert("usd::usdgeom::mesh".into(), mesh(&[&block(x, y, depth_of(profile, own), 0.)], height)?);
+        a.insert("usd::usdgeom::mesh".into(), {
+            // the member itself, and what clamps the glass in front of it
+            let body = block(x, y, depth_of(profile, own), layers.member);
+            let clamp = layers.clamp.map(|c| block(x, y, c, 0.));
+            mesh(&[&body].into_iter().chain(&clamp).collect::<Vec<_>>(), height)?
+        });
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(1.));
         a.insert("openaec::material".into(), json!({ "name": item.material }));
@@ -101,9 +90,6 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
         pieces.push(id.to_string());
     }
 
-    let least = vg.mullions.iter().filter_map(|m| m.profile.as_ref()).chain(vg.transoms.iter().filter_map(|t| t.profile.as_ref()))
-        .chain([&vg.mullion_profile, &vg.transom_profile]).map(|p| depth_of(p, own)).fold(f64::MAX, f64::min);
-    let (front, most) = glass_front(least);
     let mut panels = vec![];
     for p in &vg.panels {
         let (Some(x), Some(y)) = (cols.get(p.col), rows.get(p.row)) else { continue };
@@ -115,9 +101,9 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
             _ => "IfcPlate",
         };
         let glass = p.glazing.as_ref().filter(|_| p.panel_type.is_glazed());
-        let thick = glass.map_or(PANEL_THICKNESS, |g| g.thickness_mm).min(most);
+        let thick = layers.thickness(p);
         let mut a = labelled(class, &label);
-        a.insert("usd::usdgeom::mesh".into(), mesh(&[&block(*x, *y, thick, front)], height)?);
+        a.insert("usd::usdgeom::mesh".into(), mesh(&[&block(*x, *y, thick, layers.glass)], height)?);
         let (colour, opacity) = if p.panel_type.is_glazed() { ([0.7, 0.85, 0.95], 0.3) } else { ([0.6, 0.6, 0.6], 1.) };
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));
@@ -162,6 +148,7 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
         "transoms": vg.transoms.iter().map(|t| json!({ "yMm": t.y_position, "profile": t.profile, "anchors": anchors(&t.anchors) })).collect::<Vec<_>>(),
         "structuralType": vg.structural_type,
         "thermalBreakWidthMm": vg.thermal_break_width,
+        "system": vg.system.as_ref().map(|s| json!({ "id": s.id, "mullionDepthMm": s.mullion_depth, "transomDepthMm": s.transom_depth })),
         "panels": panels,
         "pieces": pieces,
     })));
@@ -302,6 +289,7 @@ mod tests {
     use crate::{
         combination::CouplingType,
         kozijn::Project,
+        profile::ProfileRef,
         vliesgevel::{grid, AnchorType, StructuralType},
     };
 
@@ -364,6 +352,30 @@ mod tests {
         // all parts are in the picture, the door too
         assert_eq!(found.parts.len(), parts.len());
         assert!(found.candidates.is_empty() && found.notes.is_empty(), "{:?}", found.notes);
+    }
+
+    #[test]
+    fn a_system_has_its_members_behind_the_glass_and_comes_back() {
+        let mut p = facade();
+        let id = p.vliesgevels[0].id.to_string();
+        let change = json!({ "op": "system", "id": "reynaers-cw50", "mullionDepth": 105, "transomDepth": 62.5 });
+        crate::vliesgevel::edit::edit(&mut p, &id, serde_json::from_value(change).unwrap()).unwrap();
+        follows_our_schema(p.clone());
+        let doc = document(&p, "").unwrap();
+        let vg = &p.vliesgevels[0];
+        let layers = vg.layers(&[]);
+        let wall = node(&doc, vg.id);
+        let part = |name: &str| bounds(node(&doc, wall["children"][name].as_str().unwrap().parse().unwrap()))[1];
+        let mm = |outside: f64| (outside - layers.depth).round() as i64;
+        let inward = |a: f64, b: f64| { let mut r = [-mm(a) , -mm(b)].map(|v| -v); r.sort(); r };
+        // Y runs inwards to 0 on the inside of the mullions
+        assert_eq!(part("VG01-M1"), inward(0., layers.depth));
+        assert_eq!(part("VG01-TB-1"), inward(0., layers.member + 62.5));
+        let glass = part("Glas 1-2");
+        assert_eq!(glass[0], mm(layers.glass));
+        assert!(glass[1] < mm(layers.member));
+        let found = crate::import::ifcx::read(&[&doc.to_string()]).unwrap();
+        assert_eq!(found.curtain_walls[0].wall.system, vg.system);
     }
 
     #[test]

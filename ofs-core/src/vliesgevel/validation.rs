@@ -11,6 +11,8 @@ pub enum VliesgevelValidationError {
     TransomSpacingTooLarge(f64, f64),
     #[error("Vak {0}, rij {1} van onderen: {2:.2} m² is groter dan {3:.2} m²")]
     PanelTooLarge(usize, usize, f64, f64),
+    #[error("Vak {0}, rij {1} van onderen: {2} past glas van {4} tot {5} mm, niet {3} mm")]
+    GlassThickness(usize, usize, &'static str, f64, f64, f64),
     #[error("Aantal panelen ({0}) komt niet overeen met grid ({1} kolommen x {2} rijen = {3})")]
     PanelCountMismatch(usize, usize, usize, usize),
 }
@@ -66,6 +68,15 @@ pub fn validate_vliesgevel(vg: &Vliesgevel) -> Vec<VliesgevelValidationError> {
                 errors.push(VliesgevelValidationError::PanelTooLarge(
                     panel.col + 1, panel.row + 1, area_m2, MAX_PANEL_AREA_M2,
                 ));
+            }
+        }
+    }
+
+    if let Some((system, [min, max])) = vg.known_system().and_then(|s| Some((s, s.glass_thickness?))) {
+        for p in vg.panels.iter().filter(|p| p.panel_type.is_glazed()) {
+            let Some(thick) = p.glazing.as_ref().map(|g| g.thickness_mm) else { continue };
+            if !(min..=max).contains(&thick) {
+                errors.push(VliesgevelValidationError::GlassThickness(p.col + 1, p.row + 1, &system.name, thick, min, max));
             }
         }
     }

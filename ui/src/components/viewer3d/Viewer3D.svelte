@@ -830,7 +830,7 @@
           <button onclick={()=>resetBox(true)}>Om model</button>
         {/if}
         <details><summary>Weergave · sectionbox</summary>
-          {#each facade?["cap","plate","gasket","insulator","glass","panel","leaf","hardware","member"].map(r=>["facade-"+r,$_("facade.part."+r)]):[["wall","Muur"],["carrier","Latten"],["finish","Aftimmering"],["sash","Raam- en deurhout"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
+          {#each facade?["cap","plate","gasket","insulator","glass","panel","leaf","hardware","base","member"].map(r=>["facade-"+r,$_("facade.part."+r)]):[["wall","Muur"],["carrier","Latten"],["finish","Aftimmering"],["sash","Raam- en deurhout"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
             <label><input type="checkbox" checked={!hide.includes(pair[0])} onchange={e=>{hide=e.target.checked?hide.filter(r=>r!==pair[0]):[...hide,pair[0]];showSection()}}/>{pair[1]}</label>
           {/each}
           {#if boxOn&&bounds}

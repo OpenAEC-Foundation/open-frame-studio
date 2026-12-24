@@ -3,12 +3,14 @@
   import { currentVliesgevel, facadeSelection, facadeWarnings, editFacade, removeLine } from "../../stores/vliesgevel.js";
   import { hostFileRef } from "../../stores/project.js";
   import { FALLBACK_PRESETS } from "../../lib/editFrames.js";
+  import { systems, systemOf } from "../../lib/facadeSystems.js";
   import { drawing, opens, positions, sameCell, typed, widen } from "../../lib/facade.js";
 
   const TYPES = ["glass", "openable_window", "door", "opaque_panel", "spandrel_panel", "ventilation"];
   const AXES = ["mullion", "transom"];
 
   let vg = $derived($currentVliesgevel);
+  let system = $derived(systemOf(vg));
   let line = $derived($facadeSelection.line);
   let cells = $derived($facadeSelection.cells);
   let d = $derived(drawing(vg));
@@ -36,6 +38,7 @@
     const g = FALLBACK_PRESETS.find((p) => p.type === name);
     if (g) fill({ glazing: { glassType: g.type, thicknessMm: g.thickness, ugValue: g.ug, panes: g.panes, spacerType: g.spacer } });
   }
+  const inSystem = (change) => ({ op: "system", id: vg.system.id, mullionDepth: vg.system.mullionDepth, transomDepth: vg.system.transomDepth, ...change });
   const count = (axis) => positions(vg, axis).length + 1;
 </script>
 
@@ -60,10 +63,29 @@
       {@render number($_("props.width"), vg.overallWidth, (size) => ({ op: "resize", axis: "mullion", size }))}
       {@render number($_("props.height"), vg.overallHeight, (size) => ({ op: "resize", axis: "transom", size }))}
     </div>
-    <div class="pair">
-      {@render number($_("facade.faceMullion"), vg.mullionWidth, (width) => ({ op: "face", axis: "mullion", width }), 1)}
-      {@render number($_("facade.faceTransom"), vg.transomWidth, (width) => ({ op: "face", axis: "transom", width }), 1)}
-    </div>
+    <label>{$_("facade.system")}
+      <select value={vg.system?.id ?? ""} onchange={(e) => save(e, vg.system?.id ?? "", (id) => ({ op: "system", id: id || null }))}>
+        <option value="">{$_("facade.systemNone")}</option>
+        {#each systems as s}<option value={s.id}>{s.name}</option>{/each}
+        {#if vg.system && !system}<option value={vg.system.id}>{vg.system.id}</option>{/if}
+      </select>
+    </label>
+    {#if system}
+      <div class="pair">
+        {@render number($_("facade.depthMullion"), vg.system.mullionDepth, (mullionDepth) => inSystem({ mullionDepth }), "any")}
+        {@render number($_("facade.depthTransom"), vg.system.transomDepth, (transomDepth) => inSystem({ transomDepth }), "any")}
+      </div>
+      <p class="hint" title={system.dataNotes.join("\n")}>
+        {#if system.mullionDepth}{$_("facade.depthRange", { values: { a: system.mullionDepth[0], b: system.mullionDepth[1], c: system.transomDepth[0], d: system.transomDepth[1] } })}
+        {:else}{$_("facade.depthFree")}{/if}
+        {#if system.glassThickness}{$_("facade.glassRange", { values: { a: system.glassThickness[0], b: system.glassThickness[1] } })}{/if}
+      </p>
+    {:else}
+      <div class="pair">
+        {@render number($_("facade.faceMullion"), vg.mullionWidth, (width) => ({ op: "face", axis: "mullion", width }), 1)}
+        {@render number($_("facade.faceTransom"), vg.transomWidth, (width) => ({ op: "face", axis: "transom", width }), 1)}
+      </div>
+    {/if}
   </section>
 
   <section>

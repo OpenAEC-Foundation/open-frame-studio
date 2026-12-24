@@ -10,6 +10,8 @@ use crate::kozijn::{Glazing, OpeningDirection, Project};
 pub const MIN_DAY_MM: f64 = 50.0;
 const MAX_SIZE_MM: f64 = 100_000.0;
 const MAX_BAYS: usize = 200;
+/// What a new curtain wall starts with.
+const NEW_SYSTEM: &str = "reynaers-cw50";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -39,6 +41,15 @@ pub enum FacadeEdit {
         glazing: Option<Glazing>,
     },
     Label { name: String, mark: String },
+    /// The system it is made in; `None` for a general section. A depth that is
+    /// left out becomes the usual one.
+    System {
+        id: Option<String>,
+        #[serde(default)]
+        mullion_depth: Option<f64>,
+        #[serde(default)]
+        transom_depth: Option<f64>,
+    },
 }
 
 impl Vliesgevel {
@@ -114,6 +125,9 @@ impl Vliesgevel {
                 self.check(axis)?;
             }
             FacadeEdit::Face { axis, width } => {
+                if let Some(s) = self.known_system() {
+                    return Err(format!("{} is {} mm breed. Kies een ander systeem voor een andere breedte.", s.name, s.face_width));
+                }
                 let width = finite(width)?;
                 if !(20.0..=300.0).contains(&width) {
                     return Err("Kies een aanzichtbreedte van 20 tot 300 mm.".into());
@@ -142,6 +156,11 @@ impl Vliesgevel {
                         panel.glazing = glazing.clone().or(panel.glazing.take()).or_else(|| Some(Glazing::default()));
                     }
                 }
+            }
+            FacadeEdit::System { id, mullion_depth, transom_depth } => {
+                self.set_system(id.as_deref(), mullion_depth, transom_depth)?;
+                self.check(Axis::Mullion)?;
+                self.check(Axis::Transom)?;
             }
             FacadeEdit::Label { name, mark } => {
                 let (name, mark) = (name.trim(), mark.trim());
@@ -207,6 +226,7 @@ pub fn create(project: &mut Project, template: &str, width: f64, height: f64) ->
         "shopfront" => grid::template_shopfront(width, height),
         _ => return Err(format!("Onbekend sjabloon: {template}")),
     };
+    vg.set_system(Some(NEW_SYSTEM), None, None)?;
     vg.check(Axis::Mullion)?;
     vg.check(Axis::Transom)?;
     vg.mark = (1..).map(|n| format!("VG{n:02}"))
@@ -255,6 +275,32 @@ mod tests {
     }
     fn kinds(vg: &Vliesgevel, row: usize) -> Vec<CurtainPanelType> {
         (0..vg.num_cols()).map(|c| vg.panel_at(c, row).unwrap().panel_type).collect()
+    }
+
+    #[test]
+    fn a_system_sets_section_material_and_glass_size() {
+        let (mut p, id) = wall();
+        let vg = p.vliesgevels[0].clone();
+        assert_eq!(vg.system.as_ref().unwrap().id, "reynaers-cw50");
+        assert_eq!(vg.mullion_profile.name, "Reynaers CW 50 stijl 50x105");
+        let made = |vg: &Vliesgevel| crate::vliesgevel::production::compute_vliesgevel_production(vg);
+        let (x, y) = (vg.column_zones()[0], vg.row_zones()[0]);
+        let pane = &made(&vg).glass_list[0];
+        assert_eq!((pane.width_mm, pane.height_mm), (x.1 - x.0 + 30., y.1 - y.0 + 30.));
+        // the width belongs to the system, and so do the depths
+        assert!(run(&mut p, &id, serde_json::json!({ "op": "face", "axis": "mullion", "width": 60 })).unwrap_err().contains("50 mm breed"));
+        assert!(run(&mut p, &id, serde_json::json!({ "op": "system", "id": "reynaers-cw50", "mullionDepth": 20 })).is_err());
+        assert!(run(&mut p, &id, serde_json::json!({ "op": "system", "id": "onbekend" })).is_err());
+        let wood = run(&mut p, &id, serde_json::json!({ "op": "system", "id": "raico-therm-hi-50", "mullionDepth": 160, "transomDepth": 120 })).unwrap();
+        assert!(matches!(wood.material, crate::kozijn::Material::Wood(_)));
+        let bom = made(&wood).bom;
+        let of = |c: &str| bom.iter().find(|b| b.category == c).unwrap();
+        assert_eq!(of("Klemlijst").description, "RAICO THERM+ H-I 50 013010");
+        assert_eq!(of("Klemlijst").quantity, of("Grondprofiel").quantity);
+        assert!(of("Schroef grondprofiel").quantity > of("Schroef klemlijst").quantity);
+        let none = run(&mut p, &id, serde_json::json!({ "op": "system", "id": null })).unwrap();
+        assert!(none.system.is_none() && !none.mullion_profile.name.contains("RAICO"));
+        assert!(run(&mut p, &id, serde_json::json!({ "op": "face", "axis": "mullion", "width": 60 })).is_ok());
     }
 
     #[test]
