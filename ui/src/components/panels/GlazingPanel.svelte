@@ -57,6 +57,13 @@
     saveGlazing(newGlazing);
   }
 
+  // a comma or a point; out of range or empty: back to the usual value
+  function savePsi(text) {
+    const psi = parseFloat(text.replace(",", "."));
+    const { psiValue, ...rest } = glazing;
+    saveGlazing(psi >= 0 && psi <= 0.5 ? { ...rest, psiValue: psi } : rest);
+  }
+
   async function saveGlazing(value) {
     try {
       await updateCellGlazing($selectedCellIndex, value);
@@ -126,11 +133,17 @@
 
     <div class="field">
       <label>{$_('glazing.spacer')}</label>
-      <select value={glazing.spacerType || "warm-edge"} onchange={(e) => saveGlazing({ ...glazing, spacerType: e.target.value })}>
+      <select value={glazing.spacerType || "warm-edge"} onchange={(e) => { const { psiValue, ...rest } = glazing; saveGlazing({ ...rest, spacerType: e.target.value }); }}>
         {#each SPACER_TYPES as st}
           <option value={st.value}>{st.label}</option>
         {/each}
       </select>
+    </div>
+
+    <div class="field">
+      <label for="glazing-psi">{$_('glazing.psi')} (W/mK)</label>
+      <input id="glazing-psi" type="text" inputmode="decimal" value={glazing.psiValue ?? ""} placeholder={$_('glazing.psiHint')}
+        onchange={(e) => { savePsi(e.target.value); e.target.value = glazing.psiValue ?? ""; }} />
     </div>
   </div>
 {/if}
@@ -164,8 +177,9 @@
     margin-bottom: var(--sp-1);
   }
 
-  .field select {
+  .field select, .field input {
     width: 100%;
+    box-sizing: border-box;
     padding: var(--sp-2) var(--sp-3);
     background: var(--bg-surface-alt);
     border: var(--border-default);
@@ -174,7 +188,7 @@
     font-size: 12px;
   }
 
-  .field select:focus {
+  .field select:focus, .field input:focus {
     outline: none;
     border-color: var(--amber);
     box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.2);

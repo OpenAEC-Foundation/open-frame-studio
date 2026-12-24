@@ -527,6 +527,7 @@
   "member.crossSection": "Dwarsdoorsnede",
 
   "thermal.uwValue": "Uw-waarde (kozijn)",
+  "thermal.barsAddition": "Toeslag roeden",
   "thermal.ufFrame": "Uf (kozijn)",
   "thermal.ugGlass": "Ug (glas)",
   "thermal.glassPercent": "Glas %",
@@ -624,6 +625,8 @@
   "glazing.ugValue": "Ug-waarde",
   "glazing.composition": "Opbouw",
   "glazing.spacer": "Spacer",
+  "glazing.psi": "Ψg van de leverancier",
+  "glazing.psiHint": "Leeg: gebruikelijke waarde voor deze afstandhouder",
   "glazing.single": "Enkel",
   "glazing.double": "Dubbel",
   "glazing.hrpp": "HR++",

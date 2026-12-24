@@ -2462,6 +2462,7 @@ impl Cell {
                 ug_value: preset.ug_value,
                 panes: vec![],
                 spacer_type: preset.spacer_type.clone(),
+                psi_value: None,
             },
             ..Self::default()
         }
@@ -2647,6 +2648,17 @@ pub struct Glazing {
     /// Spacer type between panes
     #[serde(default = "default_spacer_type")]
     pub spacer_type: String,
+    /// Ψg of this unit in its frame (W/mK) as the supplier states it. None =
+    /// a usual value for the kind of spacer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub psi_value: Option<f64>,
+}
+
+impl Glazing {
+    /// The supplier's Ψg, where it is one that can be.
+    pub fn stated_psi(&self) -> Option<f64> {
+        self.psi_value.filter(|p| (0.0..=0.5).contains(p))
+    }
 }
 
 fn default_spacer_type() -> String {
@@ -2679,6 +2691,7 @@ impl Default for Glazing {
                 },
             ],
             spacer_type: "warm-edge".into(),
+            psi_value: None,
         }
     }
 }

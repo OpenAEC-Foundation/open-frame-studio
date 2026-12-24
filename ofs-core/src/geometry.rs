@@ -88,6 +88,9 @@ pub struct KozijnGeometry2D {
     /// The carvings of the kozijn as they lie in the elevation (#17).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carvings: Vec<crate::carving::CarvingLines>,
+    /// What the carvings in the frame timber itself take away (#17).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carved_cuts: Vec<crate::carved_parts::CarvedCut>,
     /// The ornamental parts as they are sawn and carved (#17).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carved_parts: Vec<crate::carved_parts::CarvedPart>,
@@ -1321,6 +1324,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         hs_study,
         dts,
         carved_parts: kozijn.carved_parts(&carvings),
+        carved_cuts: kozijn.carved_cuts(&carvings),
         carvings,
         inner_arch: inner_arch
             .as_ref()

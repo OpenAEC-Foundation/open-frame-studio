@@ -20,6 +20,12 @@ export const SIDE_NAMES = ["left", "right", "top", "bottom"];
 const mm = (v) => Math.round(v * 100) / 100 || 0;
 const num = (v, fallback = 0) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
 
+/** Where each seal of the joint lies in the depth of the frame, in mm from outside. */
+export function sealPlanes(D) {
+  const t = Math.min(12, D / 4);
+  return { buiten: [0, t], midden: [D / 2 - 6, D / 2 + 6], binnen: [Math.max(0, D - t), D] };
+}
+
 /** Where a point of the local section stands on the sheet. */
 export function turn(side, [x, y]) {
   switch (side) {
@@ -302,11 +308,11 @@ export function aansluitDoorsnede(kozijn, side, { profiles = [], edge = kozijn.f
 
   // ── the seal in each plane of the joint ──
   const seals = edge?.seals || {};
-  const planes = { buiten: [0, Math.min(12, D / 4)], midden: [D / 2 - 6, D / 2 + 6], binnen: [Math.max(0, D - Math.min(12, D / 4)), D] };
+  const planes = sealPlanes(D);
   for (const plane of ["buiten", "midden", "binnen"]) {
     const type = seals[plane];
     if (!type || type === "geen") continue;
-    push({ kind: "seal", n: number({ kind: "seal." + type, detail: plane, delivery: who("afdichting") }), points: rect(base - gap, planes[plane][0], base, planes[plane][1]) });
+    push({ kind: "seal", seal: type, n: number({ kind: "seal." + type, detail: plane, delivery: who("afdichting") }), points: rect(base - gap, planes[plane][0], base, planes[plane][1]) });
   }
 
   // ── the water layer: along the face of the carrier, over its width ──

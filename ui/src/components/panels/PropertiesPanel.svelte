@@ -1028,6 +1028,12 @@
             <div class="value">{thermalResult.areaTotalM2}</div>
           </div>
         </div>
+        {#if thermalResult.barsAddition > 0}
+          <div class="field">
+            <label>{$_('thermal.barsAddition')}</label>
+            <div class="value">+ {thermalResult.barsAddition} W/m²K</div>
+          </div>
+        {/if}
         {#each thermalResult.notes ?? [] as note}<p class="thermal-note">{note}</p>{/each}
       </div>
     {/if}

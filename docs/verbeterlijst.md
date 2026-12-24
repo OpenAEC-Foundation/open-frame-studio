@@ -4,6 +4,24 @@ Bijgewerkt op 23 december 2026, bij de release van 2026.52.5. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Klaar voor de volgende release
+
+- **Uw met de eigen Uf van elk profiel.** De berekening kende alleen eigen profielen van het project; een profiel uit de
+  bibliotheek rekende daardoor met de standaardwaarde 1,8. Nu telt de Uf uit de bibliotheek, en een vleugel, tussenstijl of
+  tussendorpel met een eigen profiel telt met zijn eigen Uf. **De Uw van bestaande projecten verandert hierdoor**: lager bij
+  de meeste kunststof en geïsoleerde aluminium profielen, hoger bij een profiel met een Uf boven 1,8.
+  - Een profiel zonder Uf (0) rekende met 0 en krijgt nu de standaardwaarde, met een melding. Een vleugel of tussenstijl
+    zonder Uf telt met die van het kozijn, ook met een melding.
+  - Roeden: de vaste toeslag van EN 14351-1 bijlage J op Uw. Opgelegd 0, één kruis tussen het glas 0,1, meer kruisen 0,2,
+    glasdelend 0,4 W/m²K. De hoogste toeslag geldt voor het hele kozijn.
+  - De Ψg van de leverancier is in te vullen bij de beglazing. Zonder opgave blijven het gebruikelijke waarden per
+    afstandhouder.
+  - Nog niet: een Uf per kozijnzijde, en een Uf per tussenstijl in de vrije indeling.
+- **Snijwerk in stijl, dorpel en boog in 3D.** Het motief is echt in het hout gefreesd, met de freesbreedte en de diepte;
+  uitgezaagd werk gaat erdoorheen. In IFC staat het in dat hout nog als lijn.
+- **De voeg met de wand in 3D.** Kit, compriband, schuim of tape staat per vlak in de voeg, ook om een boog of vrije vorm;
+  de wandopening is daar nu zo groot als kozijn en voeg samen.
+
 ## In de release na 2026.52.4
 
 - **IFCX uit Open BIM Studio.** Een deur of raam in een gebogen wand komt op de plek en in de maat van de sparing die Studio
@@ -245,9 +263,10 @@ Sierkozijnen:
 - [ ] Een draaiend deel in de U-ruit om een hoefijzer.
 - [ ] Vorktracering verder: één zwikvak over de hele breedte (zonder
       doorlopende stijl), en spitsboogjes.
-- [ ] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) ook in 3D en IFC
-      uitdiepen; nu staat het daar als lijn en in de freesbanen.
-- [ ] De kitvoeg in 3D tekenen (nu in de 2D-tekening en de stuklijst).
+- [x] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) in 3D uitdiepen.
+- [ ] Hetzelfde snijwerk ook in IFC uitdiepen; nu staat het daar als lijn en
+      in de freesbanen.
+- [x] De kitvoeg in 3D tekenen.
 - [x] Een ellips als echt houtwerk: vier gelaste delen, glas en productiecontour. De rand wordt benaderd
       met 96 korte stukken.
 - [x] De gekozen scharnierkant telt overal mee: naast een getekende stijl, in 3D, beslag en DXF. Zonder keuze
@@ -271,9 +290,10 @@ Uit de roadmap (`alles-in-een-gap-analyse.md`, Must):
 - [ ] `ofs-cloud` verbinden tot één datamodel.
 - [ ] IFC extern valideren met de hand: de proef in Revit, Tekla, SketchUp en hsbcad. Alleen Revit is als visuele link
       bevestigd.
-- [ ] Uw: de toeslag voor roeden en gemeten Ψ-waarden per afstandhouder
-      invullen (EN 14351-1 bijlage J, opgave van de glasleverancier), en een
-      eigen Uf voor vleugel en tussenstijl.
+- [x] Uw: de toeslag voor roeden (EN 14351-1 bijlage J), de Ψ-waarde van de
+      leverancier, en een eigen Uf voor vleugel en tussenstijl.
+- [ ] Uw: de standaard-Ψ per afstandhouder toetsen aan EN ISO 10077-1
+      bijlage G; die onderscheidt ook het kozijnmateriaal.
 - [ ] Een gevalideerde machinepostprocessor. G-code is bewust geblokkeerd tot
       een producent- en machineconfiguratie bekend is.
 

@@ -502,6 +502,8 @@
   "glazing.ugValue": "Ug-arvo",
   "glazing.composition": "Rakenne",
   "glazing.spacer": "Välilista",
+  "glazing.psi": "Toimittajan Ψg",
+  "glazing.psiHint": "Tyhjä: tavanomainen arvo tälle välilistalle",
   "glazing.single": "Yksinkertainen",
   "glazing.double": "Kaksinkertainen",
   "glazing.hrpp": "HR++",
@@ -1042,6 +1044,7 @@
   "member.crossSection": "Poikkileikkaus",
 
   "thermal.uwValue": "Uw-arvo (ikkuna)",
+  "thermal.barsAddition": "Puitteiden lisä",
   "thermal.ufFrame": "Uf (karmi)",
   "thermal.ugGlass": "Ug (lasi)",
   "thermal.glassPercent": "Lasiosuus %",

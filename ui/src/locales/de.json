@@ -579,6 +579,8 @@
   "glazing.ugValue": "Ug-Wert",
   "glazing.composition": "Aufbau",
   "glazing.spacer": "Abstandhalter",
+  "glazing.psi": "Ψg des Lieferanten",
+  "glazing.psiHint": "Leer: üblicher Wert für diesen Abstandhalter",
   "glazing.single": "Einfach",
   "glazing.double": "Doppelt",
   "glazing.hrpp": "HR++",
@@ -1147,6 +1149,7 @@
   "member.crossSection": "Querschnitt",
 
   "thermal.uwValue": "Uw-Wert (Fenster)",
+  "thermal.barsAddition": "Sprossenzuschlag",
   "thermal.ufFrame": "Uf (Fenster)",
   "thermal.ugGlass": "Ug (Glas)",
   "thermal.glassPercent": "Glas %",

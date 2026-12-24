@@ -179,7 +179,7 @@ pub fn run(name: &str, input: &Input) -> Result<Value, Error> {
             .map(|k| json!({"id": k.id, "mark": k.mark, "name": k.name, "widthMm": k.frame.outer_width, "heightMm": k.frame.outer_height, "material": k.frame.material, "cells": k.cells.len()}))
             .collect::<Vec<_>>()),
         "project" => json!(p),
-        "thermal" => per_frame(&p, |k| json!(ofs_core::thermal::calculate_uw(k, &[]))),
+        "thermal" => per_frame(&p, |k| json!(ofs_core::thermal::calculate_uw(k, &p.custom_profiles))),
         "energy" => json!(ofs_core::energy::calculate_project_energy(&p, profiles, input.max_uw.unwrap_or(1.65))),
         "production" => per_frame(&p, |k| json!(ofs_core::production::compute_production_data(k))),
         "cut_list" => json!(ofs_core::optimization::optimize_frame_cuts(&p.kozijnen, input.stock_length_mm.unwrap_or(5800.0))),

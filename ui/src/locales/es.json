@@ -450,6 +450,7 @@
   "member.crossSection": "Sección transversal",
 
   "thermal.uwValue": "Valor Uw (marco)",
+  "thermal.barsAddition": "Suplemento por barrotillos",
   "thermal.ufFrame": "Uf (marco)",
   "thermal.ugGlass": "Ug (vidrio)",
   "thermal.glassPercent": "Vidrio %",
@@ -547,6 +548,8 @@
   "glazing.ugValue": "Valor Ug",
   "glazing.composition": "Composición",
   "glazing.spacer": "Separador",
+  "glazing.psi": "Ψg del proveedor",
+  "glazing.psiHint": "Vacío: valor habitual para este separador",
   "glazing.single": "Sencillo",
   "glazing.double": "Doble",
   "glazing.hrpp": "HR++",

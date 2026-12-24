@@ -1,7 +1,7 @@
 import {renovationStock,sideContour,stockJoint} from "../../lib/renovationSash.js";
 import {wallStrips,wallBands} from "../../lib/wallReturn.js";
 import {beadModel} from "../../lib/woodGlazing.js";
-import {aansluitDoorsnede} from "../../lib/aansluitDoorsnede.js";
+import {aansluitDoorsnede,sealPlanes} from "../../lib/aansluitDoorsnede.js";
 import {paintMeshes} from "./paintMeshes.js";
 import {routingCheck,berduLeaf,provixDoorStudy} from "../../lib/supplierSections.js";
 import {strikePocket,securityPin,innerBores} from "./lockRouting.js";
@@ -24,6 +24,8 @@ import {
   jointPlaneDepths, fingerBands, fingerEndTrims, fingerPieces,
 } from "../../lib/frame3d.js";
 import { cellFits } from "../../lib/glazingFit.js";
+import { carveTimber } from "./carveTimber.js";
+import { SEAL_COLORS, jointBand, wallHole } from "./jointSeal.js";
 import { contourPoints, contourSide, contourSlab, clipByLine, clipToRect, dividerSweepCuts, insetPolygon, isConcave, sweepRing, timberPlan, trimAtMasonry, splitTimberWeb } from "./curvedMesh.js";
 import { dividerFootprint, frameBandFootprint, masonrySpans, touchesPocket, meshFaces, clipStock, stockMesh, dividerMesh } from "./dividerMesh.js";
 import { machineTimberJoints } from "./tenonMesh.js";
@@ -1790,12 +1792,14 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   }
   // Snijwerk (#17): the lines of each motif just in front of the face it is
   // cut into: the face of the frame, or of the ornamental part it is on.
+  const cutIn = carveTimber(THREE, kozijnGroup, geometry.carvedCuts, -frameInner, frameDepth);
   for (const carved of geometry.carvings || []) {
     const carving = kozijn.carvings?.[carved.index];
     const part = carving?.on === "trim" ? kozijn.trimParts?.[carving.index] : null;
     // on an ornamental part the cut itself is there: the line lies in the groove
-    if (part && geometry.carvedParts && carved.technique === "cut_out") continue;
-    const groove = part && geometry.carvedParts?.some(m => m.partIndex === carving.index && !m.uncut) ? carved.depthMm : 0;
+    const inTimber = !part && cutIn.has(carved.index);
+    if ((inTimber || part && geometry.carvedParts) && carved.technique === "cut_out") continue;
+    const groove = inTimber || part && geometry.carvedParts?.some(m => m.partIndex === carving.index && !m.uncut) ? carved.depthMm : 0;
     const z = -frameInner - (part?.thicknessMm || 0) + groove - 0.6;
     const points = [];
     for (const line of carved.lines) {
@@ -1823,21 +1827,36 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   const wallStart = kozijn.interior ? -wallDepth/2 : -frameInner;
   const wall=f.aansluiting?.wall;
   const wallEdges=[];
+  // The joint with the wall: kit, compriband, foam or tape in each plane.
+  const sealMats={};
+  const jointMat=type=>sealMats[type]??=new THREE.MeshStandardMaterial({color:SEAL_COLORS[type]??SEAL_COLORS.kit,roughness:.95});
+  const jointHole=curve||polygonDay?wallHole(geometry.edgeLines):null;
+  if(jointHole)for(const line of geometry.edgeLines){
+    if(line.kind!=="joint")continue;
+    const planes=sealPlanes(frameDepth);
+    for(const [plane,type] of Object.entries(f.edges?.[line.side]?.seals||{})){
+      if(!type||type==="geen"||!planes[plane])continue;
+      const [from,to]=planes[plane];
+      for(const seg of line.path)addSlab(jointBand(seg,line.offsetMm),[],from-frameInner,to-from,jointMat(type),"joint-seal");
+    }
+  }
   if(!curve&&!polygonDay){
     for(let i=0;i<4;i++){
       const section=aansluitDoorsnede(kozijn,i,{profiles:profileList});
       wallEdges.push(section);
-      const shapes=section.shapes.filter(p=>["carrier","lat","folie","finish"].includes(p.kind));
+      const shapes=section.shapes.filter(p=>["carrier","lat","folie","finish","seal"].includes(p.kind));
       for(const sh of shapes){
-        const foil=sh.kind==="folie";
-        const mat=new THREE.MeshStandardMaterial({color:foil?0xba4330:sh.kind==="finish"?0x81b8a7:0xc8995a});
+        const foil=sh.kind==="folie",seal=sh.kind==="seal";
+        const mat=seal?jointMat(sh.seal):new THREE.MeshStandardMaterial({color:foil?0xba4330:sh.kind==="finish"?0x81b8a7:0xc8995a});
         const a=sh.points.map(([x,y])=>[[x,y],[-x,y],[y,x],[-y,x]][i]);
         const pieces=foil?a.slice(1).map((p,j)=>[a[j],p]):[a];
         for(const points of pieces){
           const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
           const u=Math.min(...xs),v=Math.min(...zs),t=Math.max(.6,Math.max(...xs)-u),d=Math.max(.6,Math.max(...zs)-v);
           const rect=i<2?{x:i?outer.width-u-t:u,y:0,width:t,height:outer.height}:{x:0,y:i===2?u:outer.height-u-t,width:outer.width,height:t};
-          kozijnGroup.add(tag(makeBox(rect,d,mat,v+d/2-frameInner),foil?"folie":sh.kind==="finish"?"finish":"carrier"));
+          // the seal of head and sill closes the corner with that of the jambs
+          if(seal&&i>1){rect.x-=t;rect.width+=2*t;}
+          kozijnGroup.add(tag(makeBox(rect,d,mat,v+d/2-frameInner),seal?"joint-seal":foil?"folie":sh.kind==="finish"?"finish":"carrier"));
         }
       }
     }
@@ -1854,7 +1873,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
   for(const [z0,d,mat,kind] of layers){
   if (curve || polygonDay) {
     const x0 = outer.x-300, x1 = outer.x+outer.width+300, y0 = outer.y-200, y1 = outer.y+outer.height+200;
-    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer)], z0,d,mat,"wall");
+    addSlab([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], [jointHole ?? (polygonDay ? geometry.trapezoidOuter : contourPoints(curve.outer))], z0,d,mat,"wall");
   } else {
     const start=z0+frameInner;
     const edges=wallEdges.map(s=>s.bands?.[kind]||wallBands(start,d,s.gaps?.innerLeaf||0));

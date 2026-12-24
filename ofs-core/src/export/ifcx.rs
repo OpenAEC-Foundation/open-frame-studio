@@ -735,7 +735,7 @@ fn cut_of_solids(k: &Kozijn, g: &KozijnGeometry2D, solids: &[outline::Part], lis
 }
 
 pub(super) fn glazing(z: &crate::kozijn::Glazing) -> Value {
-    json!({
+    let mut v = json!({
         "glassType": z.glass_type,
         "thicknessMm": z.thickness_mm,
         "ugValue": z.ug_value,
@@ -743,7 +743,11 @@ pub(super) fn glazing(z: &crate::kozijn::Glazing) -> Value {
         "panes": z.panes.iter()
             .map(|p| json!({ "thicknessMm": p.thickness_mm, "paneType": p.pane_type }))
             .collect::<Vec<_>>(),
-    })
+    });
+    if let Some(psi) = z.psi_value {
+        v["psiValue"] = json!(psi);
+    }
+    v
 }
 
 pub(super) fn piece(item: &CutListItem) -> Value {

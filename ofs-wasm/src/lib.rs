@@ -951,7 +951,7 @@ pub fn get_project_declaration() -> Result<String, String> {
 pub fn calculate_thermal(id: &str) -> Result<String, String> {
     with_project(|p| {
         let idx = find_kozijn(p, id)?;
-        let result = ofs_core::thermal::calculate_uw(&p.kozijnen[idx], &[]);
+        let result = ofs_core::thermal::calculate_uw(&p.kozijnen[idx], &p.custom_profiles);
         Ok(serde_json::to_string(&result).unwrap())
     })?
 }

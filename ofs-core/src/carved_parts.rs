@@ -49,6 +49,17 @@ pub struct CarvedPart {
     pub uncut: bool,
 }
 
+/// What one carving cuts out of the timber of the frame, from its outside face.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarvedCut {
+    /// Its place among the carvings of the kozijn.
+    pub index: usize,
+    /// How deep, at most the depth of the frame: then it goes through.
+    pub depth_mm: f64,
+    pub shapes: Vec<Shape>,
+}
+
 pub fn area(path: &[Point]) -> f64 {
     path.iter().zip(path.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - a[1] * b[0]).sum::<f64>() / 2.0
 }
@@ -163,6 +174,22 @@ fn lines_of(carved: &CarvingLines, copy: usize, copies: usize) -> &[Path] {
 }
 
 impl Kozijn {
+    /// What the carvings in the jambs, sills and arch pieces take away. One too
+    /// fine for a model is left out; it is then only on the drawings.
+    pub fn carved_cuts(&self, carvings: &[CarvingLines]) -> Vec<CarvedCut> {
+        let deep = self.frame.frame_depth;
+        carvings
+            .iter()
+            .filter(|c| self.carvings.get(c.index).is_some_and(|k| !matches!(k.target, CarvingTarget::Trim { .. })))
+            .filter(|c| c.lines.iter().map(Vec::len).sum::<usize>() <= POINT_LIMIT)
+            .filter_map(|c| {
+                let through = c.technique == CarvingTechnique::CutOut || c.depth_mm >= deep;
+                let shapes = taken(&c.lines, c.tool_mm, through);
+                (!shapes.is_empty()).then(|| CarvedCut { index: c.index, depth_mm: if through { deep } else { c.depth_mm }, shapes })
+            })
+            .collect()
+    }
+
     /// Every ornamental part as it is made, with the carvings that are on it.
     pub fn carved_parts(&self, carvings: &[CarvingLines]) -> Vec<CarvedPart> {
         let mut out = Vec::new();
