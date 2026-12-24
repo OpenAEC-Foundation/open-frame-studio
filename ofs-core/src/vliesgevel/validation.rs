@@ -3,13 +3,13 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum VliesgevelValidationError {
-    #[error("Stijlafstand {0:.0}mm overschrijdt maximum {1:.0}mm")]
+    #[error("Stijlafstand {0:.0} mm is groter dan {1:.0} mm")]
     MullionSpacingTooLarge(f64, f64),
-    #[error("Stijlafstand {0:.0}mm is kleiner dan minimum {1:.0}mm")]
+    #[error("Stijlafstand {0:.0} mm is kleiner dan {1:.0} mm")]
     MullionSpacingTooSmall(f64, f64),
-    #[error("Regelafstand {0:.0}mm overschrijdt maximum {1:.0}mm")]
+    #[error("Regelafstand {0:.0} mm is groter dan {1:.0} mm")]
     TransomSpacingTooLarge(f64, f64),
-    #[error("Paneel ({0},{1}) te groot: {2:.2} m2 (max {3:.2} m2)")]
+    #[error("Vak {0}, rij {1} van onderen: {2:.2} m² is groter dan {3:.2} m²")]
     PanelTooLarge(usize, usize, f64, f64),
     #[error("Aantal panelen ({0}) komt niet overeen met grid ({1} kolommen x {2} rijen = {3})")]
     PanelCountMismatch(usize, usize, usize, usize),
@@ -64,7 +64,7 @@ pub fn validate_vliesgevel(vg: &Vliesgevel) -> Vec<VliesgevelValidationError> {
             let area_m2 = ((x2 - x1) * (y2 - y1)) / 1e6;
             if area_m2 > MAX_PANEL_AREA_M2 {
                 errors.push(VliesgevelValidationError::PanelTooLarge(
-                    panel.col, panel.row, area_m2, MAX_PANEL_AREA_M2,
+                    panel.col + 1, panel.row + 1, area_m2, MAX_PANEL_AREA_M2,
                 ));
             }
         }

@@ -1,120 +1,145 @@
 <script>
-  import VliesgevelCanvas from "./VliesgevelCanvas.svelte";
-  import { currentVliesgevel, currentVgGeometry, addMullion, addTransom, removeMullion, removeTransom } from "../../stores/vliesgevel.js";
-  import { zoom, editorPan } from "../../stores/ui.js";
   import { _ } from "svelte-i18n";
+  import VliesgevelCanvas from "./VliesgevelCanvas.svelte";
+  import { currentVliesgevel, facadeSelection, addLine, removeLine, editFacade } from "../../stores/vliesgevel.js";
+  import { hostFileRef } from "../../stores/project.js";
+  import { zoom, editorPan } from "../../stores/ui.js";
 
-  let svgEl;
+  let container = $state(null);
+  let panning = $state(null);
+  let preview = $state(null); // { axis, at } where Alt+click puts a line
+  let locked = $derived(!!$hostFileRef?.readOnly);
 
-  $: geom = $currentVgGeometry;
+  // Fit when another vliesgevel is shown or its size changes, not on every edit.
+  let fitted = "";
+  $effect(() => {
+    const vg = $currentVliesgevel;
+    const key = vg ? [vg.id, vg.overallWidth, vg.overallHeight].join() : "";
+    if (container && key && key !== fitted) requestAnimationFrame(fit);
+    fitted = key;
+  });
 
-  // Auto zoom-to-fit when geometry changes
-  $: if (geom && svgEl) {
-    const padding = 120;
-    const container = svgEl.parentElement;
-    if (container) {
-      const cw = container.clientWidth;
-      const ch = container.clientHeight;
-      const scaleX = (cw - padding * 2) / geom.overallWidth;
-      const scaleY = (ch - padding * 2) / geom.overallHeight;
-      const newZoom = Math.min(scaleX, scaleY, 1.0);
-      zoom.set(newZoom);
-      editorPan.set({
-        x: (cw - geom.overallWidth * newZoom) / 2,
-        y: (ch - geom.overallHeight * newZoom) / 2,
-      });
-    }
+  // room for the measures at the left and below, and for the buttons above
+  const ROOM = { left: 100, right: 40, top: 60, bottom: 90 };
+  function fit() {
+    const vg = $currentVliesgevel, box = container?.getBoundingClientRect();
+    if (!vg || !box?.width || !box.height) return;
+    const [w, h] = [box.width - ROOM.left - ROOM.right, box.height - ROOM.top - ROOM.bottom];
+    const z = Math.max(0.01, Math.min(w / vg.overallWidth, h / vg.overallHeight, 1));
+    zoom.set(z);
+    editorPan.set({
+      x: ROOM.left + (w - vg.overallWidth * z) / 2,
+      y: ROOM.top + (h - vg.overallHeight * z) / 2,
+    });
   }
 
   function handleWheel(e) {
-    if (e.ctrlKey) {
+    e.preventDefault();
+    const box = container.getBoundingClientRect();
+    const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+    const next = Math.max(0.01, Math.min(2, $zoom * (e.deltaY > 0 ? 0.9 : 1 / 0.9)));
+    const scale = next / $zoom;
+    editorPan.update((p) => ({ x: x - (x - p.x) * scale, y: y - (y - p.y) * scale }));
+    zoom.set(next);
+  }
+
+  /** The line that Alt+click (stijl) or Alt+Shift+click (regel) would add. */
+  function lineAt(e) {
+    const vg = $currentVliesgevel;
+    if (!vg || !e.altKey || locked) return null;
+    const box = container.getBoundingClientRect();
+    const x = (e.clientX - box.left - $editorPan.x) / $zoom;
+    const y = vg.overallHeight - (e.clientY - box.top - $editorPan.y) / $zoom;
+    if (x <= 0 || x >= vg.overallWidth || y <= 0 || y >= vg.overallHeight) return null;
+    return e.shiftKey ? { axis: "transom", at: Math.round(y / 10) * 10 } : { axis: "mullion", at: Math.round(x / 10) * 10 };
+  }
+
+  function handleDown(e) {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    panning = { x: e.clientX - $editorPan.x, y: e.clientY - $editorPan.y };
+  }
+
+  function handleMove(e) {
+    if (panning) editorPan.set({ x: e.clientX - panning.x, y: e.clientY - panning.y });
+    preview = lineAt(e);
+  }
+
+  function handleClick(e) {
+    const line = lineAt(e);
+    preview = null;
+    if (line) editFacade({ op: "add", ...line });
+    // beside the vliesgevel: nothing chosen
+    else if (e.target === e.currentTarget) facadeSelection.set({ cells: [], line: null });
+  }
+
+  function handleKey(e) {
+    if (e.key === "Alt") return;
+    if (e.target.closest?.("input, select, textarea, dialog, [contenteditable]") || locked) return;
+    if ((e.key === "Delete" || e.key === "Backspace") && $facadeSelection.line) {
       e.preventDefault();
-      const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      zoom.update((z) => Math.max(0.05, Math.min(5, z * delta)));
+      removeLine();
     }
   }
 </script>
 
-<div class="vliesgevel-editor" onwheel={handleWheel}>
-  {#if $currentVliesgevel && geom}
-    <div class="vg-toolbar">
-      <button onclick={addMullion} title={$_('editor.vgAddMullionHint')}>{$_('editor.vgAddMullion')}</button>
-      <button onclick={removeMullion} disabled={!$currentVliesgevel.mullions.length} title={$_('editor.vgRemoveMullionHint')}>{$_('editor.vgRemoveMullion')}</button>
-      <span class="sep"></span>
-      <button onclick={addTransom} title={$_('editor.vgAddTransomHint')}>{$_('editor.vgAddTransom')}</button>
-      <button onclick={removeTransom} disabled={!$currentVliesgevel.transoms.length} title={$_('editor.vgRemoveTransomHint')}>{$_('editor.vgRemoveTransom')}</button>
+<svelte:window onkeydown={handleKey} onkeyup={(e) => { if (e.key === "Alt") preview = null; }} />
+
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+  class="editor"
+  bind:this={container}
+  onwheel={handleWheel}
+  onmousedown={handleDown}
+  onmousemove={handleMove}
+  onmouseup={() => (panning = null)}
+  onmouseleave={() => { panning = null; preview = null; }}
+  role="application"
+  aria-label={$_("vliesgevel.vliesgevel")}
+  tabindex="0"
+>
+  {#if $currentVliesgevel}
+    <div class="tools">
+      <button onclick={() => addLine("mullion")} disabled={locked} title={$_("editor.vgAddMullionHint")}>{$_("editor.vgAddMullion")}</button>
+      <button onclick={() => addLine("transom")} disabled={locked} title={$_("editor.vgAddTransomHint")}>{$_("editor.vgAddTransom")}</button>
+      <button onclick={removeLine} disabled={locked || !$facadeSelection.line} title={$_("editor.vgRemoveHint")}>{$_("editor.vgRemove")}</button>
+      <button onclick={fit}>{$_("editor.vgFit")}</button>
     </div>
-    <svg
-      bind:this={svgEl}
-      class="vg-svg"
-      viewBox="{-100} {-100} {geom.overallWidth + 200} {geom.overallHeight + 200}"
-      preserveAspectRatio="xMidYMid meet"
-    >
-      <g transform="translate({$editorPan.x / $zoom}, {$editorPan.y / $zoom}) scale({$zoom})">
-        <VliesgevelCanvas />
+    <span class="side">{$_("editor.vgOutside")}</span>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <svg xmlns="http://www.w3.org/2000/svg" onclick={handleClick}>
+      <g transform="translate({$editorPan.x}, {$editorPan.y}) scale({$zoom})">
+        <VliesgevelCanvas vg={$currentVliesgevel} zoom={$zoom} {locked} {preview} />
       </g>
     </svg>
-  {:else}
-    <div class="placeholder">
-      <p>{$_('editor.selectVliesgevel')}</p>
-    </div>
   {/if}
 </div>
 
 <style>
-  .vliesgevel-editor {
-    flex: 1;
-    overflow: hidden;
-    background: var(--bg-canvas, #1a1a2e);
+  .editor {
+    flex: 1 1 0;
+    min-width: 0;
     position: relative;
+    overflow: hidden;
+    cursor: default;
+    outline: none;
+    background: var(--editor-bg);
+    background-image: radial-gradient(var(--editor-grid) 1px, transparent 1px);
+    background-size: 20px 20px;
   }
-
-  .vg-toolbar {
-    position: absolute;
-    top: var(--sp-3, 12px);
-    left: var(--sp-3, 12px);
-    z-index: 5;
-    display: flex;
-    gap: var(--sp-2, 8px);
-    align-items: center;
-  }
-
-  .vg-toolbar button {
-    padding: var(--sp-1, 4px) var(--sp-3, 12px);
-    background: var(--bg-surface-alt, #2a2a38);
-    color: var(--text-primary, #e8e8f0);
-    border: 1px solid var(--border-color, #333);
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tools { position: absolute; top: 12px; left: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tools button {
+    padding: 4px 12px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-sm, 4px);
     font-size: 12px;
     font-weight: 600;
-    cursor: default;
   }
-
-  .vg-toolbar button:hover:not(:disabled) {
-    border-color: var(--amber, #d97706);
-  }
-
-  .vg-toolbar button:disabled {
-    opacity: 0.4;
-  }
-
-  .vg-toolbar .sep {
-    width: 1px;
-    height: 18px;
-    background: var(--border-color, #333);
-  }
-
-  .vg-svg {
-    width: 100%;
-    height: 100%;
-  }
-
-  .placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    color: var(--text-muted);
-    font-style: italic;
-  }
+  .tools button:hover:not(:disabled) { border-color: var(--amber); }
+  .tools button:disabled { opacity: 0.45; }
+  .side { position: absolute; z-index: 1; left: 10px; bottom: 8px; pointer-events: none; color: var(--text-secondary); font-size: 11px; }
 </style>

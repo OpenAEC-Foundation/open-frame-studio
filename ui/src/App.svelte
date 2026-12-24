@@ -15,6 +15,7 @@
   import WorkspacePanel from "./components/shell/WorkspacePanel.svelte";
   import ResizeHandle from "./components/shell/ResizeHandle.svelte";
   import KozijnEditor from "./components/editor/KozijnEditor.svelte";
+  import VliesgevelPanel from "./components/panels/VliesgevelPanel.svelte";
   import VliesgevelEditor from "./components/editor/VliesgevelEditor.svelte";
   import { currentVliesgevel } from "./stores/vliesgevel.js";
   import PropertiesPanel from "./components/panels/PropertiesPanel.svelte";
@@ -245,6 +246,8 @@
       {/snippet}
       {#if isEditor && rightTab === "ai" && !isPlatformBuild}
         <AiAssistant />
+      {:else if isEditor && $currentVliesgevel}
+        <VliesgevelPanel />
       {:else}
         <PropertiesPanel />
       {/if}

@@ -89,6 +89,6 @@ pub fn compute_vliesgevel_2d(vg: &Vliesgevel) -> VliesgevelGeometry2D {
         panel_rects,
         column_sizes: vg.bays(Axis::Mullion),
         row_sizes: vg.bays(Axis::Transom),
-        warnings: super::validation::validate_vliesgevel(vg).iter().map(ToString::to_string).collect(),
+        warnings: super::validation::validate_vliesgevel(vg).iter().map(|e| e.to_string().replace('.', ",")).collect(),
     }
 }
