@@ -5,6 +5,8 @@
   import { hatchOf, patternDefs, patternId } from "../../lib/hatches.js";
 
   let { kozijn, side } = $props();
+  // side 4 is the section over the wisseldorpels of a verticaal schuifraam
+  let sideLabel = $derived(side === 4 ? $_("props.meetingRailSection") : $_("edge.side." + ["left", "right", "top", "bottom"][side]));
 
   // The section is made in the core, in the language of the app; it is asked
   // again whenever the frame, its window or the language changes.
@@ -26,17 +28,17 @@
   // The section as a file for print, 1:5 on paper, with its legend.
   function download() {
     if (!section) return;
-    const title = `${kozijn.mark} ${kozijn.name} — ${$_("edge.side." + ["left", "right", "top", "bottom"][side])}`;
+    const title = `${kozijn.mark} ${kozijn.name} — ${sideLabel}`;
     const svg = aansluitSvg(section, { material: kozijn.frame.material, title, outside: $_("edge.outside"), rows: section.legend.map(legendRow) });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    const name = `${kozijn.mark}-aansluiting-${["links", "rechts", "boven", "onder"][side]}.svg`.replace(/[^\w.-]+/g, "_");
+    const name = `${kozijn.mark}-aansluiting-${["links", "rechts", "boven", "onder", "wisseldorpel"][side]}.svg`.replace(/[^\w.-]+/g, "_");
     const link = Object.assign(document.createElement("a"), { href: url, download: name });
     link.click();
     URL.revokeObjectURL(url);
   }
 </script>
 
-{#if section}
+{#if section?.shapes.length}
   <div class="doorsnede">
     <svg viewBox="{box[0]} {box[1]} {box[2] - box[0]} {box[3] - box[1]}" role="img" aria-label={$_("edge.section")}>
       <defs>{@html patternDefs(hatched)}</defs>
@@ -95,6 +97,7 @@
   .line { fill: none; stroke: #1f2933; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
   .line.water { stroke: #2b6a3a; stroke-width: 2.4; }
   .line.folie { stroke: #c0392b; stroke-width: 1.4; }
+  .line.seal { stroke: #4a90d9; }
   .line.drawn { stroke: #333; stroke-width: 0.8; }
   .tag circle { fill: var(--bg-surface, #fff); stroke: var(--amber); stroke-width: 0.8; }
   .tag text { font-size: 6.5px; text-anchor: middle; fill: var(--text-primary); }

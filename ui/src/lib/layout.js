@@ -155,6 +155,8 @@ export function cellToVulling(cell) {
   if (pt === "panel") return { type: "paneel", ...(cell.panelFilling ? { filling: cell.panelFilling } : {}) };
   if (pt === "ventilation") return { type: "rooster" };
   if (pt === "door") return { type: "deur", doorKind: "enkel", ...extra };
+  // the wisseldorpels of a verticaal schuifraam stay where they were set
+  if (pt === "sash_window" && cell.sashWindow) extra.sashWindow = cell.sashWindow;
   return { type: "raam", openType: OPENTYPE_FROM_PANELTYPE[pt] || "draai", ...extra };
 }
 

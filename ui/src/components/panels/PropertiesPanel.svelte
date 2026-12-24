@@ -63,6 +63,7 @@
   import { PANEL_TYPE_KEYS, panelLabel, memberLabel, timberMemberType } from "../../lib/labels.js";
   import { archJointLabel, endLabel, jointMemberLabel, receiverLabel } from "../../lib/dividerJoinery.js";
   import HardwarePanel from "./HardwarePanel.svelte";
+  import CoreDoorsnede from "./CoreDoorsnede.svelte";
   import HardwareSchedule from "./HardwareSchedule.svelte";
   import JointPanel from "./JointPanel.svelte";
   import GlazingPanel from "./GlazingPanel.svelte";
@@ -918,6 +919,8 @@
               {$_('props.upperSashFixed')}
             </label>
             <p class="hint-text">{$_('props.sashWindowHint')}</p>
+            <label>{$_('props.meetingRailSection')}</label>
+            <CoreDoorsnede kozijn={$currentKozijn} side={4} />
           </div>
         {/if}
         {#if ["turn_tilt", "turn", "sliding", "lift_slide"].includes(selectedCell.panelType)}

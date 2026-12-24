@@ -441,6 +441,7 @@
   "props.meetingRail": "Meeting rail above the sill (mm)",
   "props.meetingRailHalf": "halfway up",
   "props.meetingRailWidth": "Width of the meeting rail (mm)",
+  "props.meetingRailSection": "Section over the meeting rails",
   "props.upperSashFixed": "The upper sash is fixed",
   "props.sashWindowHint": "Two sashes that slide past each other: the lower one inside, the upper one outside. Their meeting rails stand one behind the other.",
   "mullion.title": "Bent mullion",

@@ -366,6 +366,7 @@
   "props.meetingRail": "Travesaño de encuentro sobre el umbral (mm)",
   "props.meetingRailHalf": "a media altura",
   "props.meetingRailWidth": "Ancho del travesaño de encuentro (mm)",
+  "props.meetingRailSection": "Sección por los travesaños de encuentro",
   "props.upperSashFixed": "La hoja superior es fija",
   "props.sashWindowHint": "Dos hojas que se deslizan una junto a otra: la inferior por dentro, la superior por fuera. Los travesaños de encuentro quedan uno detrás del otro.",
   "mullion.title": "Montante curvo",

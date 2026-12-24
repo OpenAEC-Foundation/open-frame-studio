@@ -364,6 +364,7 @@
   "props.meetingRail": "Kohtaamispuite alakarmin yläpuolella (mm)",
   "props.meetingRailHalf": "puolivälissä",
   "props.meetingRailWidth": "Kohtaamispuitteen leveys (mm)",
+  "props.meetingRailSection": "Leikkaus kohtaamispuitteista",
   "props.upperSashFixed": "Yläpuite on kiinteä",
   "props.sashWindowHint": "Kaksi puitetta, jotka liukuvat toistensa ohi: alempi sisäpuolella, ylempi ulkopuolella. Kohtaamispuitteet ovat peräkkäin.",
   "mullion.title": "Kaareva välikarmi",

@@ -58,6 +58,10 @@ pub enum Vakvulling {
         /// vak without them stays byte-equal on the roundtrip.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         roeden: Option<crate::roeden::Roeden>,
+        /// A verticaal schuifraam: where its wisseldorpels stand and how wide
+        /// they are; optional, so other windows stay byte-equal.
+        #[serde(default, rename = "sashWindow", skip_serializing_if = "Option::is_none")]
+        sash_window: Option<crate::kozijn::SashWindow>,
     },
     Deur {
         #[serde(default, rename = "doorKind")]
@@ -148,6 +152,16 @@ impl Vakvulling {
         };
         cell.change_panel_opening(kind, direction, frame);
         cell.roeden = self.roeden().cloned().or(cell.roeden);
+        if let Some(spec) = self.sash_window() {
+            cell.sash_window = Some(spec.clone());
+        }
+        // the two sashes of a verticaal schuifraam get the thickness that fits the frame
+        if kind == PanelType::SashWindow {
+            let room = frame.frame_depth - crate::kozijn::SASH_WINDOW_STOPS_MM;
+            if cell.sash_depth.is_none_or(|d| !(d > 0.0) || 2.0 * d > room + 1e-6) {
+                cell.sash_depth = Some(crate::kozijn::sash_window_depth(frame.frame_depth));
+            }
+        }
         if let Vakvulling::Paneel { filling: Some(filling) } = self {
             cell.panel_filling = Some(filling.clone());
         }
@@ -463,6 +477,17 @@ pub fn leaf(vulling: Vakvulling) -> VakNode {
 pub fn glas() -> VakNode {
     leaf(Vakvulling::Glas { glaslat: None, roeden: None })
 }
+impl Vakvulling {
+    /// The wisseldorpels of a verticaal schuifraam in the free layout, where
+    /// they are set.
+    pub fn sash_window(&self) -> Option<&crate::kozijn::SashWindow> {
+        match self {
+            Vakvulling::Raam { open_type, sash_window, .. } if open_type == "verticaalschuif" => sash_window.as_ref(),
+            _ => None,
+        }
+    }
+}
+
 pub fn raam(open_type: &str) -> VakNode {
     leaf(Vakvulling::Raam {
         open_type: open_type.to_string(),
@@ -471,6 +496,7 @@ pub fn raam(open_type: &str) -> VakNode {
         opens_outward: None,
         hardware: None,
         roeden: None,
+        sash_window: None,
     })
 }
 pub fn deur(door_kind: &str) -> VakNode {
