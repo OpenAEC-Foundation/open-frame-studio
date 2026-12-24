@@ -1,6 +1,7 @@
 <script>
   import { _ } from "svelte-i18n";
   import { currentKozijn, selectedLayoutLeafId, setKozijnLayout } from "../../stores/kozijn.js";
+  import CoreDoorsnede from "./CoreDoorsnede.svelte";
   import {
     ensureIds, findNode, setVulling, patchVulling,
     RAAM_OPENTYPES, DEUR_SOORTEN,
@@ -37,7 +38,8 @@
       ...(isOperable(t) && v.hardware != null ? { hardware: v.hardware } : {}),
     });
     let nv;
-    if (val.startsWith("raam:")) nv = { ...keep("raam"), type: "raam", openType: val.slice(5) };
+    if (val.startsWith("raam:")) nv = { ...keep("raam"), type: "raam", openType: val.slice(5),
+      ...(val === "raam:verticaalschuif" && v.sashWindow ? { sashWindow: v.sashWindow } : {}) };
     else if (val.startsWith("deur:")) nv = { ...keep("deur"), type: "deur", doorKind: val.slice(5) };
     else nv = { ...keep(val), type: val };
     setKozijnLayout(setVulling(tree, leaf.id, nv));
@@ -45,6 +47,15 @@
 
   function patch(p) {
     if (leaf) setKozijnLayout(patchVulling(tree, leaf.id, p));
+  }
+
+  // The wisseldorpels of a verticaal schuifraam: an empty field is the usual
+  // (halfway up, 40 wide), and nothing set leaves the vulling as it was.
+  function setSashWindow(key, text) {
+    const next = { ...(v.sashWindow || {}) };
+    if (text === "" || !(Number(text) > 0)) delete next[key];
+    else next[key] = Number(text);
+    patch({ sashWindow: Object.keys(next).length ? next : undefined });
   }
 </script>
 
@@ -110,6 +121,22 @@
         <input type="checkbox" checked={v.hardware ?? ["pvc", "aluminum"].includes($currentKozijn?.frame.material)} onchange={(e) => patch({ hardware: e.target.checked })} />
         {$_("filling.hardware")}
       </label>
+    {/if}
+    {#if v.type === "raam" && v.openType === "verticaalschuif" && $currentKozijn}
+      <div class="field">
+        <label for="vv-meet">{$_("props.meetingRail")}</label>
+        <input id="vv-meet" type="number" min="1" step="1" placeholder={$_("props.meetingRailHalf")}
+          value={v.sashWindow?.meetingRailMm ?? ""} onchange={(e) => setSashWindow("meetingRailMm", e.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <label for="vv-meetw">{$_("props.meetingRailWidth")}</label>
+        <input id="vv-meetw" type="number" min="20" max="120" step="1" placeholder="40"
+          value={v.sashWindow?.meetingRailWidthMm ?? ""} onchange={(e) => setSashWindow("meetingRailWidthMm", e.currentTarget.value)} />
+      </div>
+      <div class="field">
+        <label>{$_("props.meetingRailSection")}</label>
+        <CoreDoorsnede kozijn={$currentKozijn} side={4} />
+      </div>
     {/if}
   </div>
 {/if}

@@ -249,8 +249,12 @@ van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
 - [x] De wisseldorpels in 3D op hun eigen breedte.
 - [x] De onderdorpel in de doorsnede met het onderraam erop, achter de
       binnenaanslaglat.
-- [ ] Het profiel van de wisseldorpel met de schuine sluitnaad (nu
-      rechthoekig), en een doorsnede over de wisseldorpel op het detailblad.
+- [x] De wisseldorpels met de schuine sluitnaad over de ruimte van de
+      scheidingslat, een doorsnede erover in het paneel en op het detailblad
+      (1:2), en de maat met sluitnaad op de zaaglijst.
+- [ ] De wisseldorpel in 3D met de schuine sluitnaad (nu staan de twee
+      ramen daar tegen elkaar, zonder de ruimte van de scheidingslat). De
+      glassponning en de tochtstrip in de doorsnede over de wisseldorpel.
 - [x] Veerbalansen op de beslaglijst: twee per schuivend raam (vier, of twee
       bij een vast bovenraam), naast de greep en de sluiting.
 - [x] De veerbalans per raam op de beslaglijst, met het geschatte
@@ -259,9 +263,10 @@ van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
       schuifsluiting.
 - [x] Het verticale schuifraam in de vrije indeling: als raamsoort te
       kiezen, met twee ramen, pijlen in het aanzicht en beide op de lijsten.
-- [ ] In de vrije indeling: de hoogte van de wisseldorpel instellen en de
-      raamdikte op de kozijndiepte afstemmen (nu halverwege en standaard
-      raamhout). Het schuifraam in kunststof of aluminium.
+- [x] In de vrije indeling: de hoogte en de breedte van de wisseldorpel
+      instellen, en de raamdikte die in de kozijndiepte past (zaaglijst en 3D).
+- [ ] In de vrije indeling: het vaste bovenraam en de veerbalansen op de
+      beslaglijst. Het schuifraam in kunststof of aluminium.
 - [ ] Het historische schuifraam met gewichten en koof.
 
 Sierkozijnen:

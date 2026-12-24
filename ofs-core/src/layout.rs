@@ -58,6 +58,10 @@ pub enum Vakvulling {
         /// vak without them stays byte-equal on the roundtrip.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         roeden: Option<crate::roeden::Roeden>,
+        /// A verticaal schuifraam: where its wisseldorpels stand and how wide
+        /// they are; optional, so other windows stay byte-equal.
+        #[serde(default, rename = "sashWindow", skip_serializing_if = "Option::is_none")]
+        sash_window: Option<crate::kozijn::SashWindow>,
     },
     Deur {
         #[serde(default, rename = "doorKind")]
@@ -463,6 +467,17 @@ pub fn leaf(vulling: Vakvulling) -> VakNode {
 pub fn glas() -> VakNode {
     leaf(Vakvulling::Glas { glaslat: None, roeden: None })
 }
+impl Vakvulling {
+    /// The wisseldorpels of a verticaal schuifraam in the free layout, where
+    /// they are set.
+    pub fn sash_window(&self) -> Option<&crate::kozijn::SashWindow> {
+        match self {
+            Vakvulling::Raam { open_type, sash_window, .. } if open_type == "verticaalschuif" => sash_window.as_ref(),
+            _ => None,
+        }
+    }
+}
+
 pub fn raam(open_type: &str) -> VakNode {
     leaf(Vakvulling::Raam {
         open_type: open_type.to_string(),
@@ -471,6 +486,7 @@ pub fn raam(open_type: &str) -> VakNode {
         opens_outward: None,
         hardware: None,
         roeden: None,
+        sash_window: None,
     })
 }
 pub fn deur(door_kind: &str) -> VakNode {

@@ -249,7 +249,7 @@ pub(crate) fn glazing_fits(
                 ),
                 // a verticaal schuifraam in the free layout: the wisseldorpel halfway up
                 stacked: (open_type == "verticaalschuif").then(|| {
-                    let spec = cell.and_then(|c| c.sash_window.as_ref());
+                    let spec = vulling.and_then(Vakvulling::sash_window).or(cell.and_then(|c| c.sash_window.as_ref()));
                     (spec.and_then(|s| s.meeting_rail_mm), spec.and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM))
                 }),
                 outward: opens_outward.unwrap_or(open_type == "uitzet"),
@@ -799,6 +799,57 @@ mod sash_window_section_tests {
     }
 
     #[test]
+    fn the_wisseldorpels_have_a_section_of_their_own_with_a_schuine_sluitnaad() {
+        use crate::connection_section::MEETING_RAILS;
+        let k = window();
+        assert_eq!(k.detail_sides(), [0, 1, 2, 3, MEETING_RAILS]);
+        let section = k.connection_section_in(MEETING_RAILS, Lang::Nl);
+        assert!(!section.is_plan() && section.notes.is_empty());
+        let rails: Vec<_> = section.shapes.iter().filter(|s| s.kind == ShapeKind::Sash).collect();
+        assert_eq!(rails.len(), 2);
+        // on the sheet: the depth to the right, up is up. Frame 139, sashes of 49: the upper one from 16,
+        // the lower one to 124; the sluitnaad runs from 67 at the top of the rails to 73 at their bottom
+        let at = |s: &crate::connection_section::SectionShape, y: f64| -> Vec<f64> {
+            let mut xs: Vec<f64> = s.points.iter().filter(|p| (p[1] - y).abs() < 1e-6).map(|p| p[0]).collect();
+            xs.sort_by(f64::total_cmp);
+            xs
+        };
+        assert_eq!(at(rails[0], -20.0), [16.5, 67.0], "the upper rail at its top");
+        assert_eq!(at(rails[0], 20.0), [16.5, 73.0], "and at its bottom, where it is thickest");
+        assert_eq!(at(rails[1], -20.0), [67.0, 123.5], "the lower rail at its top, where it is thickest");
+        assert_eq!(at(rails[1], 20.0), [73.0, 123.5]);
+        // the joint itself, and the faces of the frame for the place of it all
+        let joint: Vec<_> = section.shapes.iter().filter(|s| s.kind == ShapeKind::Seal && s.line).collect();
+        assert_eq!(joint[0].points, [[73.0, 20.0], [67.0, -20.0]]);
+        assert_eq!(section.shapes.iter().filter(|s| s.kind == ShapeKind::Drawn && s.dash.is_some()).count(), 2);
+        // the glass of the upper sash goes up, that of the lower one down
+        let glass: Vec<_> = section.shapes.iter().filter(|s| s.kind == ShapeKind::Glass).collect();
+        assert!(glass[0].points.iter().all(|p| p[1] <= -5.0 + 1e-6) && glass[1].points.iter().all(|p| p[1] >= 5.0 - 1e-6));
+        let legend: Vec<_> = section.legend.iter().map(|l| l.text.as_str()).collect();
+        for word in ["Wisseldorpel bovenraam 57 × 40", "Wisseldorpel onderraam 57 × 40", "Schuine sluitnaad"] {
+            assert!(legend.iter().any(|t| t.contains(word)), "{word} in {legend:?}");
+        }
+        assert!(k.connection_section_in(MEETING_RAILS, Lang::De).legend.iter().any(|l| l.text.starts_with("Mittelriegel")));
+        assert_eq!(crate::connection_section::side_name(MEETING_RAILS, Lang::Nl), "Wisseldorpel");
+        // a wider wisseldorpel is drawn at its own height
+        let mut wide = k.clone();
+        wide.set_cell_sash_window_with(0, None, false, Some(50.0)).unwrap();
+        assert!(wide.connection_section_in(MEETING_RAILS, Lang::Nl).legend.iter().any(|l| l.text.ends_with("57 × 50")));
+        // the cut list names the rail at its thick edge
+        let prod = crate::production::compute_production_data(&k);
+        assert_eq!(prod.cut_list.iter().filter(|c| c.profile_name == "Wisseldorpel 40x57 mm, sluitnaad schuin").count(), 2);
+        // a schuifraam in the free layout has the section too; a frame without one has not
+        let mut free = Kozijn::new("Vrij", "K55", 1000.0, 1800.0);
+        free.frame.frame_depth = 139.0;
+        free.layout = Some(crate::layout::raam("verticaalschuif"));
+        assert_eq!(free.detail_sides(), [MEETING_RAILS]);
+        assert_eq!(free.connection_section_in(MEETING_RAILS, Lang::Nl).shapes.iter().filter(|s| s.kind == ShapeKind::Sash).count(), 2);
+        let plain = Kozijn::new("Vast", "K56", 1000.0, 1800.0);
+        assert!(plain.detail_sides().is_empty());
+        assert!(plain.connection_section_in(MEETING_RAILS, Lang::Nl).shapes.is_empty());
+    }
+
+    #[test]
     fn a_frame_too_shallow_for_two_sashes_keeps_its_plain_section() {
         let mut k = window();
         k.cells[0].sash_depth = Some(70.0);
@@ -861,5 +912,28 @@ mod sash_window_layout_tests {
         let mut plain = Kozijn::new("Vrij", "K57", 1000.0, 1800.0);
         plain.layout = Some(crate::layout::raam("draai"));
         assert!(crate::geometry::compute_2d_geometry(&plain).cell_rects[0].second_fit.is_none());
+    }
+
+    #[test]
+    fn the_wisseldorpels_of_the_free_layout_can_be_set_and_the_sashes_fit_the_frame() {
+        let mut k = Kozijn::new("Vrij", "K58", 1000.0, 1800.0);
+        k.frame.frame_depth = 139.0;
+        k.layout = Some(crate::layout::raam("verticaalschuif"));
+        let halfway = crate::geometry::compute_2d_geometry(&k).cell_rects[0].second_fit.as_ref().unwrap().sash_outer.clone().unwrap().y;
+        // as the app sends it: the wisseldorpels 300 higher than halfway and 50 wide
+        let json = serde_json::to_string(&k.layout).unwrap().replace(r#""openType":"verticaalschuif""#, r#""openType":"verticaalschuif","sashWindow":{"meetingRailMm":1133,"meetingRailWidthMm":50}"#);
+        k.layout = serde_json::from_str(&json).unwrap();
+        assert!(serde_json::to_string(&k.layout).unwrap().contains(r#""sashWindow":{"meetingRailMm":1133.0,"meetingRailWidthMm":50.0}"#));
+        let g = crate::geometry::compute_2d_geometry(&k);
+        let cell = &g.cell_rects[0];
+        let (up, low) = (cell.fit.as_ref().unwrap().sash_outer.clone().unwrap(), cell.second_fit.as_ref().unwrap().sash_outer.clone().unwrap());
+        assert!((up.y + up.height - low.y - 50.0).abs() < 1e-6, "they overlap by a wisseldorpel of 50");
+        assert!((halfway + 20.0 - (low.y + 25.0) - 300.0).abs() < 1.0, "300 higher: {halfway} {}", low.y);
+        // the cut list names the rails by their width and by the thickness that fits a frame of 139
+        let prod = crate::production::compute_production_data(&k);
+        assert_eq!(prod.cut_list.iter().filter(|c| c.profile_name == "Wisseldorpel 50x57 mm, sluitnaad schuin").count(), 2, "{:?}", prod.cut_list.iter().map(|c| &c.profile_name).collect::<Vec<_>>());
+        assert!(k.connection_section_in(crate::connection_section::MEETING_RAILS, crate::connection_section::Lang::Nl).legend.iter().any(|l| l.text.ends_with("57 × 50")));
+        // a plain window never writes the field
+        assert!(!serde_json::to_string(&crate::layout::raam("draai")).unwrap().contains("sashWindow"));
     }
 }

@@ -100,6 +100,10 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ("leg.sash", ["Raamhout", "Sash timber", "Flügelholz", "Kanat ahşabı"]),
     ("leg.upperSash", ["Bovenraam", "Upper sash", "Oberer Flügel", "Üst kanat"]),
     ("leg.lowerSash", ["Onderraam", "Lower sash", "Unterer Flügel", "Alt kanat"]),
+    ("leg.meetingUpper", ["Wisseldorpel bovenraam", "Meeting rail of the upper sash", "Mittelriegel des oberen Flügels", "Üst kanadın orta kaydı"]),
+    ("leg.meetingLower", ["Wisseldorpel onderraam", "Meeting rail of the lower sash", "Mittelriegel des unteren Flügels", "Alt kanadın orta kaydı"]),
+    ("leg.meetingJoint", ["Schuine sluitnaad met tochtstrip", "Bevelled meeting joint with draught strip", "Schräge Schließfuge mit Dichtung", "Fitilli eğimli kapanma derzi"]),
+    ("leg.frameFace", ["Buiten- en binnenkant van het kozijn", "Outside and inside face of the frame", "Außen- und Innenseite des Rahmens", "Kasanın dış ve iç yüzü"]),
     ("leg.partingBead", ["Scheidingslat", "Parting bead", "Trennleiste", "Ayırma çıtası"]),
     ("leg.innerStop", ["Binnenaanslaglat", "Inner stop bead", "Innere Anschlagleiste", "İç dayama çıtası"]),
     ("leg.door", ["Deurblad", "Door leaf", "Türblatt", "Kapı kanadı"]),
@@ -129,6 +133,7 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ("side.1", ["Rechts", "Right", "Rechts", "Sağ"]),
     ("side.2", ["Boven", "Top", "Oben", "Üst"]),
     ("side.3", ["Onder", "Bottom", "Unten", "Alt"]),
+    ("side.4", ["Wisseldorpel", "Meeting rails", "Mittelriegel", "Orta kayıt"]),
     ("pdf.title", ["Aansluiting op de wand", "Connection to the wall", "Anschluss an die Wand", "Duvara bağlantı"]),
     ("pdf.plan", ["horizontale doorsnede", "horizontal section", "Horizontalschnitt", "yatay kesit"]),
     ("pdf.vertical", ["verticale doorsnede", "vertical section", "Vertikalschnitt", "düşey kesit"]),
@@ -891,7 +896,7 @@ impl Frame {
 
 /// The name of a side for a title.
 pub fn side_name(side: usize, lang: Lang) -> &'static str {
-    text(lang, &format!("side.{}", side.min(3)))
+    text(lang, &format!("side.{}", side.min(MEETING_RAILS)))
 }
 
 /// What is missing for a complete drawing, as a sentence.
@@ -998,6 +1003,10 @@ pub struct SashCell {
     /// sashes, which stand one behind the other in the jamb.
     pub stacked: Option<(f64, f64)>,
 }
+
+/// The section over the wisseldorpels of a verticaal schuifraam is asked for
+/// as a side of its own, after the four of the frame.
+pub const MEETING_RAILS: usize = 4;
 
 /// How far the stops of a verticaal schuifraam stand proud of the jamb.
 const SLIDE_STOP: f64 = 15.0;
@@ -1160,9 +1169,100 @@ impl crate::kozijn::Kozijn {
         })
     }
 
+    /// The verticaal schuifraam of the frame: the thickness of its sashes,
+    /// the height of its wisseldorpels and its glass. The first one, where
+    /// there are more.
+    fn sash_window(&self) -> Option<(f64, f64, f64)> {
+        use crate::kozijn::PanelType;
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        let fitted = crate::kozijn::sash_window_depth(self.frame.frame_depth);
+        geometry.cell_rects.iter().find_map(|cr| {
+            let in_layout = matches!(&cr.vulling, Some(crate::layout::Vakvulling::Raam { open_type, .. }) if open_type == "verticaalschuif");
+            let cell = self.cells.get(cr.cell_index).filter(|c| !in_layout && c.panel_type == PanelType::SashWindow);
+            if !in_layout && cell.is_none() {
+                return None;
+            }
+            let thick = cell.and_then(|c| c.sash_depth).filter(|d| d.is_finite() && *d > 0.0).unwrap_or(fitted);
+            let rail = cr.vulling.as_ref().and_then(crate::layout::Vakvulling::sash_window).or(cell.and_then(|c| c.sash_window.as_ref())).and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
+            let glass = cell.map(|c| c.glazing.thickness_mm).filter(|g| g.is_finite() && *g > 0.0).unwrap_or(24.0);
+            Some((thick, rail, glass))
+        })
+    }
+
+    /// The sides that have a section to show: those of the frame with a
+    /// connection, and the wisseldorpels of a verticaal schuifraam in timber.
+    pub fn detail_sides(&self) -> Vec<usize> {
+        let mut sides = self.frame.connection_sides();
+        if !self.frame.material.is_profile_system() && self.sash_window().is_some() {
+            sides.push(MEETING_RAILS);
+        }
+        sides
+    }
+
+    /// The vertical section over the two wisseldorpels of a verticaal
+    /// schuifraam, the sashes closed: the bottom rail of the upper sash
+    /// outside, the top rail of the lower one inside, and between them the
+    /// schuine sluitnaad across the room of the scheidingslat. Local x goes
+    /// up from the middle of the rails, y across the depth from the outside
+    /// face of the frame. Empty where the frame has no such window.
+    pub fn meeting_rail_section(&self, lang: Lang) -> ConnectionSection {
+        use crate::kozijn::{SASH_WINDOW_INNER_STOP_MM as INNER, SASH_WINDOW_JOINT_INSET_MM as INSET, SASH_WINDOW_PARTING_MM as PARTING};
+        let side = MEETING_RAILS;
+        let mut shapes: Vec<SectionShape> = Vec::new();
+        let mut legend: Vec<SectionLegend> = Vec::new();
+        let mut notes: Vec<&'static str> = Vec::new();
+        let Some((thick, rail, glass)) = self.sash_window().filter(|_| !self.frame.material.is_profile_system()) else {
+            return ConnectionSection { side, shapes, legend, notes, bounds: [0.0, 0.0, 100.0, 100.0] };
+        };
+        let depth = self.frame.frame_depth;
+        // the upper sash stands behind the outside stop of the jamb
+        let lip = depth - INNER - PARTING - 2.0 * thick;
+        if lip < 5.0 {
+            notes.push("noRebate");
+        }
+        let upper = lip.max(0.0);
+        let lower = upper + thick + PARTING;
+        let (top, bottom) = (rail / 2.0, -rail / 2.0);
+        // the sluitnaad: near the upper sash at the top, near the lower one at the bottom
+        let (joint_top, joint_bottom) = (upper + thick + INSET, lower - INSET);
+        let view = 45.0;
+        let glass = glass.min((thick - 12.0).max(4.0));
+        let mut push = |kind: ShapeKind, points: Vec<[f64; 2]>, line: Option<(i64, i64)>, text: Option<String>, is_line: bool| {
+            let n = text.map(|text| {
+                let n = legend.len() + 1;
+                legend.push(SectionLegend { n, text, delivery: None, delivery_code: None });
+                n
+            });
+            shapes.push(SectionShape { kind, n, line: is_line, dash: line, points });
+        };
+        let thick_edge = crate::kozijn::sash_window_meeting_rail_depth(thick);
+        // the stiles of the two sashes beyond the rails, cut off
+        push(ShapeKind::Glass, rect(top - 15.0, upper + (thick - glass) / 2.0, top + view, upper + (thick + glass) / 2.0),
+            None, Some(format!("{} ({} mm)", text(lang, "leg.glass"), size(glass))), false);
+        push(ShapeKind::Glass, rect(bottom - view, lower + (thick - glass) / 2.0, bottom + 15.0, lower + (thick + glass) / 2.0), None, None, false);
+        push(ShapeKind::Sash, vec![[bottom, upper + 0.5], [top, upper + 0.5], [top, joint_top], [bottom, joint_bottom]],
+            None, Some(format!("{} {} × {}", text(lang, "leg.meetingUpper"), size(thick_edge), size(rail))), false);
+        push(ShapeKind::Sash, vec![[bottom, joint_bottom], [top, joint_top], [top, lower + thick - 0.5], [bottom, lower + thick - 0.5]],
+            None, Some(format!("{} {} × {}", text(lang, "leg.meetingLower"), size(thick_edge), size(rail))), false);
+        push(ShapeKind::Seal, vec![[bottom, joint_bottom], [top, joint_top]], None, Some(text(lang, "leg.meetingJoint").to_string()), true);
+        push(ShapeKind::Drawn, vec![[bottom - view, 0.0], [top + view, 0.0]], Some((3, 2)), Some(text(lang, "leg.frameFace").to_string()), true);
+        push(ShapeKind::Drawn, vec![[bottom - view, depth], [top + view, depth]], Some((3, 2)), None, true);
+        for shape in &mut shapes {
+            shape.points = shape.points.iter().map(|p| turn(side, *p).map(mm)).collect();
+        }
+        let all: Vec<[f64; 2]> = shapes.iter().flat_map(|s| s.points.iter().copied()).collect();
+        let min = |i: usize| all.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min) - 12.0;
+        let max = |i: usize| all.iter().map(|p| p[i]).fold(f64::NEG_INFINITY, f64::max) + 12.0;
+        ConnectionSection { side, shapes, legend, notes, bounds: [min(0), min(1), max(0), max(1)] }
+    }
+
     /// The section of one side of the frame with its texts in `lang`: the
     /// connection to the wall and, beside a jamb, the stile of the window.
+    /// Side 4 is the section over the wisseldorpels of a verticaal schuifraam.
     pub fn connection_section_in(&self, side: usize, lang: Lang) -> ConnectionSection {
+        if side == MEETING_RAILS {
+            return self.meeting_rail_section(lang);
+        }
         if (self.berdu_open_base() && side<4) || (self.provix_door_study() && side<2) {
             let mut shapes=Vec::new();
             let mut legend=Vec::new();

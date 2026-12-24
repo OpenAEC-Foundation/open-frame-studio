@@ -475,8 +475,11 @@ pub fn generate_workshop_pdf_in(
     if let Some(h)=&geometry.hs_study { hs_sheet::append(&mut doc,&kozijn.mark,h); }
     if let Some(d)=&geometry.dts { dts_sheet::append(&mut doc,&kozijn.mark,d); }
     joint_sheet::append(&mut doc, kozijn);
-    if let Some(ops) = connection_page_ops(kozijn, project, lang) {
-        doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
+    // four sections to a page; the wisseldorpels of a schuifraam can be a fifth
+    for sides in kozijn.detail_sides().chunks(4) {
+        if let Some(ops) = connection_sides_ops(kozijn, project, lang, sides) {
+            doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
+        }
     }
     save_doc(&doc, output_path)
 }
@@ -508,9 +511,14 @@ fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32,
 /// A page with the section of every side that has a connection: drawn at the
 /// largest of 1:2, 1:5 and 1:10 that fits, each with its numbered legend.
 /// `None` when no side has one.
+#[cfg(test)]
 fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang) -> Option<Vec<Op>> {
+    connection_sides_ops(kozijn, project, lang, &kozijn.detail_sides())
+}
+
+/// The page for these sides, at most four.
+fn connection_sides_ops(kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang, sides: &[usize]) -> Option<Vec<Op>> {
     use crate::connection_section::{note_text, side_name, text};
-    let sides = kozijn.frame.connection_sides();
     if sides.is_empty() {
         return None;
     }

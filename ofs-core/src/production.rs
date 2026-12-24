@@ -2461,9 +2461,13 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                     // the upper sash, the top rail of the lower one
                     let in_layout = matches!(&cr.vulling, Some(Vakvulling::Raam { open_type, .. }) if open_type == "verticaalschuif");
                     let meeting = (in_layout || cell.is_some_and(|c| c.panel_type == PanelType::SashWindow)).then(|| {
-                        let width = cell.and_then(|c| c.sash_window.as_ref()).and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
-                        match cell.and_then(|c| c.sash_depth).filter(|d| d.is_finite() && *d > 0.0) {
-                            Some(depth) => format!("Wisseldorpel {width}x{depth} mm"),
+                        let width = cr.vulling.as_ref().and_then(Vakvulling::sash_window).or(cell.and_then(|c| c.sash_window.as_ref()))
+                            .and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
+                        // in the free layout the sashes get the thickness that fits the frame
+                        let fitted = in_layout.then(|| crate::kozijn::sash_window_depth(kozijn.frame.frame_depth));
+                        match cell.and_then(|c| c.sash_depth).filter(|d| d.is_finite() && *d > 0.0).or(fitted) {
+                            // its thick edge takes the room of the scheidingslat, for the schuine sluitnaad
+                            Some(depth) => format!("Wisseldorpel {width}x{} mm, sluitnaad schuin", crate::kozijn::sash_window_meeting_rail_depth(depth)),
                             None => format!("Wisseldorpel {width} mm"),
                         }
                     });

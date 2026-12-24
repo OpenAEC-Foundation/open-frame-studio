@@ -564,7 +564,9 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       cell?.openingDirection === "outward" || (type === "top_hung" && cell?.openingDirection !== "inward"));
     const w = fit?.contours?.sashWidth ?? (fit?.sashOuter ? (fit.sashOuter.width - fit.day.width) / 2 : 0);
     const system = fit?.systemSeals;
-    const depth = cell?.sashDepth || (system && (snap?.sashBuildDepth || source?.def?.ventDepth));
+    // the two sashes of a verticaal schuifraam in the free layout get the thickness that fits the frame
+    const slideDepth = !system && v?.openType === "verticaalschuif" ? Math.min(56, Math.max(38, Math.floor((f.frameDepth - 40) / 2))) : 0;
+    const depth = cell?.sashDepth || slideDepth || (system && (snap?.sashBuildDepth || source?.def?.ventDepth));
     const blank = operable && w > 0 ? fitSection(source, w, depth || undefined, fit) : null;
     const sash = blank && orientPocket(blank, outside);
     // The opening direction controls the frame stop, independently of the

@@ -10,7 +10,7 @@ const FILL = {
   frame: "#d9b98a", sash: "#d9b98a", threshold: "#8fcdff", cavity: "#ffffff", glass: "#bde0f7", bead: "#b8864b", carrier: "#b8864b", lat: "#b8864b",
   outerLeaf: "#b5654a", innerLeaf: "#9a9a9a", insulation: "#e6d36a", seal: "#4a90d9", existing: "none",
 };
-const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4], drawn: ["#333333", 0.5] };
+const LINE = { water: ["#2b6a3a", 2.4], folie: ["#c0392b", 1.4], drawn: ["#333333", 0.5], seal: ["#4a90d9", 1.6] };
 
 /** The shapes, in the plane of the sheet, as an open or a closed path. */
 export const pathOf = (points, closed) => "M " + points.map(([x, y]) => `${x} ${y}`).join(" L ") + (closed ? " Z" : "");

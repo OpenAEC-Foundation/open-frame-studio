@@ -2367,6 +2367,17 @@ pub const SASH_WINDOW_INNER_STOP_MM: f64 = 15.0;
 pub const SASH_WINDOW_STOPS_MM: f64 = SASH_WINDOW_OUTER_STOP_MM + SASH_WINDOW_PARTING_MM + SASH_WINDOW_INNER_STOP_MM;
 /// The thinnest and the usual thickness of the sashes of a verticaal schuifraam.
 pub const SASH_WINDOW_MIN_DEPTH_MM: f64 = 38.0;
+/// The sluitnaad between the two wisseldorpels is schuin: it runs across the
+/// room of the scheidingslat, from this far behind the upper sash at the top
+/// of the rails to this far before the lower sash at their bottom, so that
+/// the rails draw tight as the sashes close.
+pub const SASH_WINDOW_JOINT_INSET_MM: f64 = 2.0;
+
+/// How thick a wisseldorpel is at its thick edge: the sash and what it has
+/// of the room of the scheidingslat.
+pub fn sash_window_meeting_rail_depth(sash_depth: f64) -> f64 {
+    sash_depth + SASH_WINDOW_PARTING_MM - SASH_WINDOW_JOINT_INSET_MM
+}
 pub const SASH_WINDOW_DEPTH_MM: f64 = 56.0;
 
 /// The thickness the two sashes of a verticaal schuifraam can have in a
