@@ -1,14 +1,15 @@
 import { drawing, sameCell } from "../../lib/facade.js";
+import { systemOf } from "../../lib/facadeSystems.js";
 import { MATERIAL_COLORS, getMaterialKey } from "./frameGroup.js";
 
 // The vliesgevel in 3D: X from the left as seen from outside, Y up from the top
-// (0 to -height), Z from the middle of the depth inwards. Generic parts, not the
-// articles of a supplier: cover cap, pressure plate, gaskets, insulator, member.
+// (0 to -height), Z from the middle of the depth inwards. In a known system the
+// cap, pressure plate and screw channel have its outline; otherwise a general one.
 
 const DEPTH = 114; // as DEPTH in ofs-core/src/export/ifcx_facade.rs
 const PANEL = 24;
 const BITE = 13; // how far the glass reaches behind the pressure plate
-const GASKET = 7;
+const GASKET = 9; // how far a gasket reaches under the plate
 const WALL = 2.5; // of an aluminium member
 
 const GLAZED = ["glass", "openable_window"];
@@ -24,6 +25,16 @@ const thicknessOf = (panel) => (GLAZED.includes(panel.panelType) && panel.glazin
 
 /** Where everything is behind the outside face, in mm. */
 export function facadeLayers(vg, profiles) {
+  const system = systemOf(vg);
+  if (system) {
+    // as Vliesgevel::layers in ofs-core/src/vliesgevel/system.rs
+    const { mullionDepth, transomDepth } = vg.system;
+    const back = system.glassFront + Math.max(...vg.panels.map(thicknessOf), 0), member = back + system.innerGasket;
+    return {
+      system, depth: member + Math.max(mullionDepth, transomDepth), depths: { mullion: () => member + mullionDepth, transom: () => member + transomDepth },
+      plate: system.gasketFront, glass: system.glassFront, thick: thicknessOf, back, member, inner: member - system.flange, bite: system.glassBite,
+    };
+  }
   const profile = (line, own) => depthOf(line?.profile ?? own, profiles);
   const [mullion, transom] = [depthOf(vg.mullionProfile, profiles), depthOf(vg.transomProfile, profiles)];
   const depths = {
@@ -32,11 +43,12 @@ export function facadeLayers(vg, profiles) {
   };
   const all = [mullion, transom, ...vg.mullions.map((_, i) => depths.mullion(i)), ...vg.transoms.map((_, i) => depths.transom(i))];
   const least = Math.min(...all);
-  // as glass_front in ofs-core/src/export/ifcx_facade.rs
+  // as Vliesgevel::layers in ofs-core/src/vliesgevel/system.rs
   const glass = Math.min(24, least / 5), most = least * 0.6;
   const thick = (panel) => Math.min(thicknessOf(panel), most);
   const back = glass + Math.max(...vg.panels.map(thick), 0);
-  return { depth: Math.max(...all), depths, cap: glass * 0.58, plate: glass * 0.8, glass, thick, back, member: back + glass / 5 };
+  const member = back + glass / 5;
+  return { depth: Math.max(...all), depths, cap: glass * 0.58, plate: glass * 0.8, glass, thick, back, member, inner: member, bite: BITE };
 }
 
 /** Lines around the chosen cells. */
@@ -109,9 +121,10 @@ export function buildFacadeGroup(THREE, vg, profiles) {
   function member(along, kind, u0, u1, start, length, index, edge) {
     const own = at.depths[kind](index), w = u1 - u0, middle = (u0 + u1) / 2, extra = { axis: kind, index };
     const outline = [rect(u0, u1, z(at.member), z(own))];
-    const wall = Math.min(WALL, w / 6, (own - at.member) / 6);
+    const wall = Math.min(at.system?.wall ?? WALL, w / 6, (own - at.member) / 6);
     if (!wood) outline.push(rect(u0 + wall, u1 - wall, z(at.member) + wall, z(own) - wall));
     part("facade-member", mat.member, along, [outline], start, length, extra);
+    if (at.system) return clamp(along, middle, u0, u1, start, length, extra, edge);
     // a cover cap clipped over the pressure plate
     const lip = Math.min(2, w / 10);
     part("facade-cap", mat.alloy, along, [[[
@@ -126,22 +139,36 @@ export function buildFacadeGroup(THREE, vg, profiles) {
     part("facade-insulator", mat.insulator, along, [[rect(from, to, z(at.plate), z(at.member))]], start - reach, length + 2 * reach, extra);
   }
 
+  /** What holds the glass in a known system; its outlines are drawn from the middle of the member. */
+  function clamp(along, middle, u0, u1, start, length, extra, edge) {
+    const s = at.system, put = (points, from) => [points.map(([u, v]) => [middle + u, z(from + v)])];
+    part("facade-cap", mat.alloy, along, [put(s.cap, 0)], start, length, extra);
+    part("facade-plate", mat.plate, along, [put(s.plate, 0)], start, length, extra);
+    part("facade-base", mat.alloy, along, s.base.map((b) => put(b, at.member)), start, length, extra);
+    // between the plate and the screw channel, and where a side has no glass
+    const fill = [], tip = at.member - s.channel;
+    if (tip > s.web) fill.push([rect(middle - 4.9, middle + 4.9, z(s.web), z(tip))]);
+    const filler = edge === "low" ? [u0, u0 + s.glassBite] : edge === "high" ? [u1 - s.glassBite, u1] : null;
+    if (filler) fill.push([rect(...filler, z(at.glass), z(at.back))]);
+    if (fill.length) part("facade-insulator", mat.insulator, along, fill, start, length, extra);
+  }
+
   const last = { mullion: columns.length - 1, transom: rows.length - 1 };
   for (const m of mullions) member("mullion", "mullion", m.x, m.x + m.width, -0, m.height, m.index, m.index < 0 ? "low" : m.index === last.mullion ? "high" : "");
   // Y goes up in 3D: the bottom transom has its glass above
   for (const t of transoms) member("transom", "transom", -t.y - t.height, -t.y, t.x, t.width, t.index, t.index < 0 ? "low" : t.index === last.transom ? "high" : "");
 
   const grown = ({ x, y, width, height }, by, bv = by) => rect(x - by, x + width + by, -y - height - bv, -y + bv);
-  const [bx, by] = [vg.mullionWidth, vg.transomWidth].map((w) => Math.min(BITE, w / 3));
+  const [bx, by] = [vg.mullionWidth, vg.transomWidth].map((w) => Math.min(at.bite, w / 3));
 
   for (const c of cells) {
     if (!(c.width > 0 && c.height > 0)) continue;
     const { panel } = c, type = panel.panelType, thick = at.thick(panel), extra = { cell: { col: panel.col, row: panel.row } };
     const pane = grown(c, bx, by);
-    const ring = [pane, grown(c, bx - GASKET, by - GASKET)];
+    const ring = [grown(c, Math.min(GASKET, bx), Math.min(GASKET, by)), grown(c, 0)];
     const slab = (role, material, outline, from, to) => part(role, material, "face", [outline], z(from), to - from, extra);
     slab("facade-gasket", mat.rubber, ring, at.plate, at.glass);
-    slab("facade-gasket", mat.rubber, ring, at.glass + thick, at.member);
+    slab("facade-gasket", mat.rubber, ring, at.glass + thick, at.inner);
     if (type === "glass") slab("facade-glass", mat.glass, [pane], at.glass, at.glass + thick);
     else if (type === "ventilation") louvres(c, pane, thick, slab, extra);
     else if (type === "door" || type === "openable_window") leaf(c, pane, thick, slab, extra);

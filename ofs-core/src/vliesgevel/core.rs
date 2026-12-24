@@ -40,6 +40,9 @@ pub struct Vliesgevel {
     /// Thermal break width in mm (for aluminum profiles)
     #[serde(default)]
     pub thermal_break_width: Option<f64>,
+    /// The curtain wall system; without one the section is a general one
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<super::system::ChosenSystem>,
 }
 
 /// Which members: the mullions along the width, or the transoms up the height.
@@ -371,6 +374,7 @@ mod tests {
             placement: Placement::default(),
             structural_type: None,
             thermal_break_width: None,
+            system: None,
         }
     }
 

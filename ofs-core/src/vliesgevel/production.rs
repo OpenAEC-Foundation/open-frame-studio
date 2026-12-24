@@ -6,6 +6,7 @@ use crate::production::{
 use crate::vliesgevel::Vliesgevel;
 
 const SAW_KERF_MM: f64 = 4.0;
+/// Without a system: the glass is smaller than the daylight.
 const GLASS_CLEARANCE_MM: f64 = 4.0;
 const GASKET_OVERLAP_MM: f64 = 20.0;
 
@@ -151,7 +152,8 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
         }
     }
 
-    // Panels: glass or opaque
+    // Panels: glass or opaque. In a known system the glass reaches behind the plate.
+    let beyond = vg.known_system().map_or(-GLASS_CLEARANCE_MM, |s| s.glass_bite);
     let row_zones = vg.row_zones();
     for panel in &vg.panels {
         if panel.col >= col_zones.len() || panel.row >= row_zones.len() {
@@ -163,8 +165,8 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
         let ph = (y2 - y1).max(0.0);
 
         if panel.panel_type.is_glazed() {
-            let gw = pw - 2.0 * GLASS_CLEARANCE_MM;
-            let gh = ph - 2.0 * GLASS_CLEARANCE_MM;
+            let gw = pw + 2.0 * beyond;
+            let gh = ph + 2.0 * beyond;
             if gw > 0.0 && gh > 0.0 {
                 let glazing = panel.glazing.as_ref();
                 glass_list.push(GlassListItem {
@@ -224,6 +226,30 @@ pub fn compute_vliesgevel_production(vg: &Vliesgevel) -> VliesgevelProductionDat
         unit: "m".into(),
         quantity: total_transom_m,
     });
+
+    if let Some(system) = vg.known_system() {
+        let lengths: Vec<f64> = mullion_list.iter().chain(&transom_list).map(|c| c.net_length_mm).collect();
+        let metres = lengths.iter().sum::<f64>() / 1000.0;
+        // one at either end, and none further apart than this
+        let screws = |spacing: f64| lengths.iter().map(|l| (l / spacing).ceil() + 1.0).sum::<f64>();
+        let mut line = |category: &str, article: Option<&String>, unit: &str, quantity: f64| bom.push(BomItem {
+            category: category.into(),
+            description: article.map_or_else(|| system.name.clone(), |a| format!("{} {a}", system.name)),
+            unit: unit.into(),
+            quantity,
+        });
+        line("Klemlijst", system.plate_article.as_ref(), "m", metres);
+        line("Afdekkap", None, "m", metres);
+        if let Some(article) = &system.base_article {
+            line("Grondprofiel", Some(article), "m", metres);
+        }
+        if let Some(spacing) = system.plate_screw_spacing {
+            line("Schroef klemlijst", None, "st", screws(spacing));
+        }
+        if let Some(spacing) = system.base_screw_spacing {
+            line("Schroef grondprofiel", None, "st", screws(spacing));
+        }
+    }
 
     let total_glass_m2: f64 = glass_list.iter().map(|g| g.area_m2).sum();
     if total_glass_m2 > 0.0 {

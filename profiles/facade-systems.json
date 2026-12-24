@@ -1,0 +1,78 @@
+[
+  {
+    "id": "reynaers-cw50",
+    "name": "Reynaers CW 50",
+    "manufacturer": "Reynaers Aluminium",
+    "material": "aluminum",
+    "faceWidth": 50,
+    "mullionDepth": [42, 230],
+    "transomDepth": [5, 193],
+    "defaultDepth": 105,
+    "glassThickness": [6, 44],
+    "glassBite": 15,
+    "glassFront": 23.5,
+    "gasketFront": 17,
+    "innerGasket": 6.4,
+    "flange": 0,
+    "channel": 14,
+    "web": 19.3,
+    "wall": 1.9,
+    "plateArticle": null,
+    "baseArticle": null,
+    "plateScrewSpacing": null,
+    "baseScrewSpacing": null,
+    "cap": [[0, 0], [-22, 0], [-24.4, 1], [-25, 3], [-25, 16.8], [-23.6, 16.8], [-23.6, 3.1], [-22, 1.9], [0, 1.9], [22, 1.9], [23.6, 3.1], [23.6, 16.8], [25, 16.8], [25, 3], [24.4, 1], [22, 0]],
+    "plate": [[0, 17], [-11.8, 17], [-13.3, 15.6], [-14, 14.7], [-20.8, 14.7], [-22, 13.4], [-21.7, 9.5], [-20.4, 9.5], [-20.4, 7.9], [-23, 7.9], [-23.2, 14], [-23.2, 19.9], [-22.7, 19.9], [-22.7, 18.4], [-23.2, 17], [-17, 17], [-17, 18.4], [-17.9, 18.4], [-17.9, 19.9], [-15.7, 19.9], [-15.7, 17], [-14.6, 17.4], [-13.5, 18.8], [-11.8, 19.3], [0, 19.3], [11.8, 19.3], [13.5, 18.8], [14.6, 17.4], [15.7, 17], [15.7, 19.9], [17.9, 19.9], [17.9, 18.4], [17, 18.4], [17, 17], [23.2, 17], [22.7, 18.4], [22.7, 19.9], [23.2, 19.9], [23.2, 14], [23, 7.9], [20.4, 7.9], [20.4, 9.5], [21.7, 9.5], [22, 13.4], [20.8, 14.7], [14, 14.7], [13.3, 15.6], [11.8, 17]],
+    "base": [
+      [[-5.1, 0], [-2.6, 0], [-2.6, -14], [-5.1, -14]], [[5.1, 0], [2.6, 0], [2.6, -14], [5.1, -14]], [[-25, 0], [-24, 0], [-24, -1.9], [-23, -1.9], [-23, -3], [-25, -3]], [[25, 0], [24, 0], [24, -1.9], [23, -1.9], [23, -3], [25, -3]], [[-16.7, 0], [-15.5, 0], [-15.5, -1.4], [-14, -1.4], [-14, -3], [-17.7, -3], [-17.7, -1.9], [-16.7, -1.9]], [[16.7, 0], [15.5, 0], [15.5, -1.4], [14, -1.4], [14, -3], [17.7, -3], [17.7, -1.9], [16.7, -1.9]]
+    ],
+    "sources": [
+      "Reynaers brochure CW 50, 10/2007 (0H0.40C2.00), tabel Technical characteristics, kolom CW 50 functional: aanzicht 50 mm, stijldiepte 42 tot 230 mm, regeldiepte 5 tot 193 mm, glas 6 tot 44 mm, sponninghoogte 20 mm. https://camdocs.camden.gov.uk/CMWebDrawer/Record/9052187/file/document#page=3",
+      "Zelfde brochure, voorblad: doorsnede op schaal met 50 mm aanzicht en 24 mm glas. https://camdocs.camden.gov.uk/CMWebDrawer/Record/9052187/file/document#page=1"
+    ],
+    "dataNotes": [
+      "Klemlijst, afdekkap, schroefkanaal, rubbermaten en glasinval zijn opgemeten uit de schaaltekening op het voorblad en vereenvoudigd; ze zijn niet door Reynaers bemaat.",
+      "Welke dieptes tussen de grenzen leverbaar zijn, staat niet in de brochure: kies de diepte van een artikel uit de systeemcatalogus.",
+      "Geen Uf opgenomen: Reynaers geeft die alleen per profielcombinatie."
+    ]
+  },
+  {
+    "id": "raico-therm-hi-50",
+    "name": "RAICO THERM+ H-I 50",
+    "manufacturer": "RAICO Bautechnik",
+    "material": "wood",
+    "faceWidth": 50,
+    "mullionDepth": null,
+    "transomDepth": null,
+    "defaultDepth": 120,
+    "glassThickness": null,
+    "glassBite": 13,
+    "glassFront": 20,
+    "gasketFront": 15,
+    "innerGasket": 10,
+    "flange": 2.5,
+    "channel": 21,
+    "web": 15,
+    "wall": null,
+    "plateArticle": "013010",
+    "baseArticle": "145010",
+    "plateScrewSpacing": 250,
+    "baseScrewSpacing": 125,
+    "cap": [[0, 0], [-25, 0], [-25, 13], [-23.6, 13], [-23.6, 1.6], [0, 1.6], [23.6, 1.6], [23.6, 13], [25, 13], [25, 0]],
+    "plate": [[0, 12], [-8.5, 12], [-9.5, 8.4], [-21, 8.4], [-21.3, 5], [-22.8, 5], [-23.5, 9], [-22.5, 11], [-23.2, 15], [-18.5, 15], [-18.5, 13.7], [-20.5, 13.7], [-20.5, 10], [-11.5, 10], [-11.5, 13.7], [-13.5, 13.7], [-13.5, 15], [0, 15], [13.5, 15], [13.5, 13.7], [11.5, 13.7], [11.5, 10], [20.5, 10], [20.5, 13.7], [18.5, 13.7], [18.5, 15], [23.2, 15], [22.5, 11], [23.5, 9], [22.8, 5], [21.3, 5], [21, 8.4], [9.5, 8.4], [8.5, 12]],
+    "base": [
+      [[0, 0], [-23.5, 0], [-23.5, -5.6], [-20.6, -5.6], [-20.6, -4.2], [-22, -4.2], [-22, -2.5], [-4.6, -2.5], [-4.6, -14], [-5.5, -15], [-5.5, -20], [-4.5, -21], [-2.3, -21], [-2.3, -4.6], [0, -3.4], [2.3, -4.6], [2.3, -21], [4.5, -21], [5.5, -20], [5.5, -15], [4.6, -14], [4.6, -2.5], [22, -2.5], [22, -4.2], [20.6, -4.2], [20.6, -5.6], [23.5, -5.6], [23.5, 0]]
+    ],
+    "sources": [
+      "DIBt Z-14.4-455 van 26-04-2024, bijlage 4: grondprofiel 145010, 47 mm breed en 21 mm hoog. Bijlage 8: klemlijst 013010, 47 x 10 mm. Par. 3: schroeven klemlijst hooguit 250 mm uit elkaar, grondprofiel 125 mm. https://www.dibt.de/pdf_storage/2024/Z-14.4-455(1.14.4-94!23).pdf",
+      "Passivhaus-certificaat 0209ic03, THERM+ 50 S-I: glasinval 13 mm. https://database.passivehouse.com/en/components/certificate/download/666/de",
+      "RAICO via Heinze: opzetsysteem voor hout vanaf 50 mm breed, systeembreedte 50 mm. https://www.heinze.de/produktserie/raico-fassadensystem-therm-pfosten-riegelfassaden-aus-alu-stahl-oder-holz/9671333/drucken/"
+    ],
+    "dataNotes": [
+      "De glasinval van 13 mm komt uit het certificaat van de stalen variant S-I; voor H-I is hij niet apart gevonden.",
+      "De rubberdikten (buiten 5 mm, binnen 10 mm inclusief grondprofiel) en de afdekkap zijn aannames. De contouren van klemlijst en grondprofiel zijn vereenvoudigd.",
+      "De toelating Z-14.4-455 liep tot 17-04-2026: controleer of er een opvolger is.",
+      "De houtdiepte volgt uit de constructieberekening."
+    ]
+  }
+]

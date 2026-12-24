@@ -53,6 +53,7 @@ pub fn create_regular_grid(
         placement: Placement::default(),
         structural_type: None,
         thermal_break_width: None,
+        system: None,
     };
     vg.rebuild_panels();
     vg

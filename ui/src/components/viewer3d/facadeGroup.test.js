@@ -61,6 +61,33 @@ test("the handle is opposite the hinges", () => {
   }
 });
 
+test("a known system has its own layers, sections and glass bite", () => {
+  const vg = facade({ system: { id: "reynaers-cw50", mullionDepth: 105, transomDepth: 62.5 } });
+  for (const p of vg.panels) p.glazing.thicknessMm = 24;
+  const at = facadeLayers(vg, []);
+  // the same numbers as in ofs-core/src/vliesgevel/system.rs
+  near(at.glass, 23.5); near(at.member, 53.9); near(at.depth, 158.9);
+  const group = buildFacadeGroup(THREE, vg, []), front = -at.depth / 2;
+  const pane = box(of(group, "facade-glass")[0]);
+  near(pane.min.x, 1010); near(pane.max.x, 2965); near(pane.min.z, front + 23.5);
+  const [cap] = of(group, "facade-cap", (d) => d.axis === "mullion" && d.index === 0);
+  near(box(cap).min.x, 975); near(box(cap).max.x, 1025); near(box(cap).min.z, front);
+  const transom = box(of(group, "facade-member", (d) => d.axis === "transom")[0]);
+  near(transom.max.z - transom.min.z, 62.5);
+  // plate, channel and pane do not run into each other
+  const plate = box(of(group, "facade-plate")[0]);
+  assert.ok(plate.max.z <= pane.min.z);
+  const channel = box(of(group, "facade-base", (d) => d.axis === "mullion" && d.index === 0)[0]);
+  near(channel.min.z, front + 53.9 - 14);
+});
+
+test("a wooden system has solid timber behind its aluminium base profile", () => {
+  const vg = facade({ material: { wood: "meranti" }, system: { id: "raico-therm-hi-50", mullionDepth: 160, transomDepth: 120 } });
+  const at = facadeLayers(vg, []), group = buildFacadeGroup(THREE, vg, []);
+  const base = box(of(group, "facade-base")[0]), timber = box(of(group, "facade-member")[0]);
+  near(base.max.z, timber.min.z); near(base.max.z - base.min.z, 21); near(timber.max.z, at.depth / 2);
+});
+
 test("exploding brings the layers forward in order, and exactly back", () => {
   const group = buildFacadeGroup(THREE, facade(), []);
   const front = (role) => box(of(group, role)[0]).min.z;

@@ -97,6 +97,7 @@ fn curtain_wall(model: &Model, e: &Element, v: &Value) -> Option<Vliesgevel> {
         },
         "structuralType": v["structuralType"],
         "thermalBreakWidth": v["thermalBreakWidthMm"],
+        "system": v["system"].as_object().map(|s| json!({ "id": s.get("id"), "mullionDepth": s.get("mullionDepthMm"), "transomDepth": s.get("transomDepthMm") })),
     })).ok()?;
     let room = |zones: Vec<(f64, f64)>| zones.len() <= 500 && zones.iter().all(|(a, b)| b - a > 0.);
     let fits = vg.mullion_width > 0. && vg.transom_width > 0. && room(vg.column_zones()) && room(vg.row_zones());

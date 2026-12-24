@@ -3309,6 +3309,23 @@
               "dataType": "Real",
               "optional": true
             },
+            "system": {
+              "dataType": "Object",
+              "objectRestrictions": {
+                "values": {
+                  "id": {
+                    "dataType": "String"
+                  },
+                  "mullionDepthMm": {
+                    "dataType": "Real"
+                  },
+                  "transomDepthMm": {
+                    "dataType": "Real"
+                  }
+                }
+              },
+              "optional": true
+            },
             "panels": {
               "dataType": "Array",
               "arrayRestrictions": {
