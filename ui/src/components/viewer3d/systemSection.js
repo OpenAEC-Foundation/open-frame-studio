@@ -23,7 +23,7 @@ export function sectionCapsAt(THREE,group,position,axis="y",highlight=false){
     if(!highlight)return mesh.material;
     const role=mesh.userData.role||"";
     const color=mesh.userData.boltFit?(mesh.userData.boltFit.free?0x38738d:0xc43e22):mesh.userData.securityPin?0x38738d:/wall|masonry/.test(role)?0xc7bfb2:/glass|pane$/.test(role)?0x72bfd8:
-      /seal|rubber|gasket/.test(role)?0x293342:/bead/.test(role)?0xb67430:0xe6a04b;
+      /seal|rubber|gasket|insulator/.test(role)?0x293342:/bead/.test(role)?0xb67430:0xe6a04b;
     if(!palette.has(color))palette.set(color,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
     return palette.get(color);
   }

@@ -17,7 +17,12 @@ klaar is en zet erbij in welke versie.
   - **Hersteld:** bij een stijl erbij of eraf bleef de vulling op het oude vaknummer staan, zodat een deur in een ander vak
     belandde; maten waren op een brede gevel niet te lezen; een gewijzigde vliesgevel gold niet als niet-opgeslagen werk.
   - Ongedaan maken werkt ook voor vliesgevels, en de vliesgevel werkt nu ook in de webversie.
-  - Nog open: 3D, een echt profiel (diepte, klemlijst, isolator), ankers, aansluitdetail, Uw, prijs, PDF en gewone IFC.
+  - **In 3D**, met afdekkap, klemlijst, rubbers, isolator, holle koker (bij hout massief), glas, panelen, lamellen, deur en
+    raam met scharnieren en kruk. Doorsnede, sectionbox, detailboek en exploded view werken er ook op. Dubbelklikken kiest
+    een vak, en rechts wijzig je het. De opbouw is algemeen, niet die van een leverancier.
+  - In IFCX ligt het glas op dezelfde plaats als in 3D: vlak achter de klemlijst, niet meer midden in het profiel.
+  - Nog open: een echt profiel van een leverancier, ankers, aansluitdetail, Uw, prijs, PDF en gewone IFC. De glasmaat in de
+    productielijst is de dagmaat min 4 mm per zijde, terwijl het glas achter de klemlijst hoort te vallen.
 
 ## In release 2026.52.9
 

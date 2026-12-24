@@ -32,6 +32,13 @@ pub(super) fn transform(p: &Placement) -> Value {
     ] })
 }
 
+/// How far the glass and the panels lie behind the outside face, and the most
+/// that they can be thick: behind the cover cap and pressure plate, before the
+/// member. As `facadeLayers` in ui/src/components/viewer3d/facadeGroup.js.
+fn glass_front(least_depth: f64) -> (f64, f64) {
+    ((least_depth / 5.).min(24.), least_depth * 0.6)
+}
+
 fn depth_of(profile: &ProfileRef, own: &[ProfileDefinition]) -> f64 {
     own.iter().find(|p| p.id == profile.id).map(|p| p.depth)
         .or_else(|| parse_cross_section_mm(&profile.name).map(|(_, depth)| depth))
@@ -94,6 +101,9 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
         pieces.push(id.to_string());
     }
 
+    let least = vg.mullions.iter().filter_map(|m| m.profile.as_ref()).chain(vg.transoms.iter().filter_map(|t| t.profile.as_ref()))
+        .chain([&vg.mullion_profile, &vg.transom_profile]).map(|p| depth_of(p, own)).fold(f64::MAX, f64::min);
+    let (front, most) = glass_front(least);
     let mut panels = vec![];
     for p in &vg.panels {
         let (Some(x), Some(y)) = (cols.get(p.col), rows.get(p.row)) else { continue };
@@ -105,9 +115,9 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
             _ => "IfcPlate",
         };
         let glass = p.glazing.as_ref().filter(|_| p.panel_type.is_glazed());
-        let thick = glass.map_or(PANEL_THICKNESS, |g| g.thickness_mm).min(depth);
+        let thick = glass.map_or(PANEL_THICKNESS, |g| g.thickness_mm).min(most);
         let mut a = labelled(class, &label);
-        a.insert("usd::usdgeom::mesh".into(), mesh(&[&block(*x, *y, thick, (depth - thick) / 2.)], height)?);
+        a.insert("usd::usdgeom::mesh".into(), mesh(&[&block(*x, *y, thick, front)], height)?);
         let (colour, opacity) = if p.panel_type.is_glazed() { ([0.7, 0.85, 0.95], 0.3) } else { ([0.6, 0.6, 0.6], 1.) };
         a.insert("bsi::ifc::presentation::diffuseColor".into(), json!(colour));
         a.insert("bsi::ifc::presentation::opacity".into(), json!(opacity));

@@ -246,7 +246,7 @@
       {/snippet}
       {#if isEditor && rightTab === "ai" && !isPlatformBuild}
         <AiAssistant />
-      {:else if isEditor && $currentVliesgevel}
+      {:else if $currentVliesgevel}
         <VliesgevelPanel />
       {:else}
         <PropertiesPanel />

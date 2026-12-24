@@ -3,17 +3,26 @@
   import HsStudy from "./HsStudy.svelte";
   import { onMount, onDestroy, untrack } from "svelte";
   import { selectedCellIndex, updateCellType, currentKozijn, currentGeometry } from "../../stores/kozijn.js";
+  import { currentVliesgevel, facadeSelection } from "../../stores/vliesgevel.js";
   import { allProfiles } from "../../stores/profiles.js";
+  import { drawing } from "../../lib/facade.js";
+  import { buildFacadeGroup, facadeLayers, markCells } from "./facadeGroup.js";
   import { theme } from "../../stores/ui.js";
   import { buildFrameGroup } from "./frameGroup.js";
   import { inspectDts } from "./dts.js";
   import { applyExplode, assembledPoint } from "./explodeGroup.js";
+  // A chosen vliesgevel comes before the kozijn, as in the editor. The tools below
+  // only need its size and its cells.
+  const facade=$derived($currentVliesgevel);
+  const shown=$derived(facade?{id:facade.id,mark:facade.mark,facade,cells:facade.panels,
+    frame:{outerWidth:facade.overallWidth,outerHeight:facade.overallHeight,frameDepth:facadeLayers(facade,$allProfiles).depth}}:$currentKozijn);
+  const shownGeometry=$derived(facade?{cellRects:drawing(facade).cells.map(({x,y,width,height},cellIndex)=>({cellIndex,rect:{x,y,width,height}}))}:$currentGeometry);
   // Exploded view in percent. The other inspections move parts themselves and start from the assembled frame.
   let explode=$state(0);
   function setExplode(value){
     explode=Math.max(0,Math.min(100,Number(value)||0));
     if(!kozijnGroup)return;
-    applyExplode(THREE,kozijnGroup,explode/100,$currentKozijn,$currentGeometry);
+    applyExplode(THREE,kozijnGroup,explode/100,shown,shownGeometry);
     if(sectionOn)showSection();else requestRender();
   }
   let picked3d=$state.raw(null),type3d=$state(""),dir3d=$state("inward"),error3d=$state("");
@@ -25,15 +34,16 @@
     const hit=ray.intersectObject(kozijnGroup,true).find(h=>h.object.isMesh&&h.object.visible&&!renderer.clippingPlanes?.some(p=>p.distanceToPoint(h.point)<0));
     if(!hit)return;
     const p=assembledPoint(kozijnGroup,hit.object,kozijnGroup.worldToLocal(hit.point.clone()));
-    const cr=$currentGeometry?.cellRects?.find(({rect:r})=>p.x>=r.x&&p.x<=r.x+r.width&&-p.y>=r.y&&-p.y<=r.y+r.height);
-    const cell=$currentKozijn?.cells?.[cr?.cellIndex];
+    const cr=shownGeometry?.cellRects?.find(({rect:r})=>p.x>=r.x&&p.x<=r.x+r.width&&-p.y>=r.y&&-p.y<=r.y+r.height);
+    const cell=shown?.cells?.[cr?.cellIndex];
     if(!cell)return;
+    if(facade)return facadeSelection.set({cells:[{col:cell.col,row:cell.row}],line:null});
     selectedCellIndex.set(cr.cellIndex);
-    picked3d={index:cr.cellIndex,frame:$currentKozijn};
+    picked3d={index:cr.cellIndex,frame:shown};
     type3d=["fixed_glass","turn_tilt","door","panel"].includes(cell.panelType)?cell.panelType:"";dir3d=cell.openingDirection==="outward"?"outward":"inward";error3d=""
   }
   async function apply3d(){
-    if(picked3d?.frame!==$currentKozijn)return;
+    if(picked3d?.frame!==shown)return;
     try{await updateCellType(picked3d.index,type3d,["fixed_glass","panel"].includes(type3d)?null:dir3d);picked3d=null}
     catch(e){error3d=String(e)}
   }
@@ -41,7 +51,7 @@
   let inspection=$state("");
   let beforeCut;
   function showCut(mode){
-    const m=$currentGeometry?.hsStudy?.installed;
+    const m=shownGeometry?.hsStudy?.installed;
     if(!kozijnGroup || !m)return;
     if(mode&&explode)setExplode(0);
     if(dtsOpen)toggleDts();
@@ -49,10 +59,10 @@
     if(gridHelper)gridHelper.visible=!mode;
     let wheels=kozijnGroup.children.find(obj=>obj.userData.role==="hs-order-wheels");
     if(mode==="Loopwerk" && !wheels){
-      wheels=studyParts($currentGeometry.hsStudy,"Wagens");
+      wheels=studyParts(shownGeometry.hsStudy,"Wagens");
       wheels.userData.role="hs-order-wheels";
       wheels.scale.x=m.left?1:-1;
-      wheels.position.set(m.moving.x+(m.left?0:m.moving.width),-m.moving.y-m.moving.height-135,m.axis-$currentKozijn.frame.frameDepth/2);
+      wheels.position.set(m.moving.x+(m.left?0:m.moving.width),-m.moving.y-m.moving.height-135,m.axis-shown.frame.frameDepth/2);
       wheels.visible=false;
       kozijnGroup.add(wheels);
     }
@@ -87,7 +97,7 @@
     const {x,y,z}=kozijnGroup.position;
     if(mode==="Montage"){
       const r=m.moving;
-      target=[x-r.x-r.width/2,y-r.y-r.height/2,z+m.axis-$currentKozijn.frame.frameDepth/2];
+      target=[x-r.x-r.width/2,y-r.y-r.height/2,z+m.axis-shown.frame.frameDepth/2];
       autoFit=false;
       distance=fitDistance(Math.hypot(r.width,r.height)*.62+180,aspect);
       setAngles(anglesForDirection([.48,.24,1]));
@@ -95,7 +105,7 @@
     }
     const low=mode==="Onderregel" || mode==="Loopwerk";
     const sign=m.left?1:-1;
-    target=[x-(low?m.moving.x+m.moving.width/2:m.handle_x),y-(low?m.moving.y+m.moving.height:m.handle_y),z+m.axis-$currentKozijn.frame.frameDepth/2];
+    target=[x-(low?m.moving.x+m.moving.width/2:m.handle_x),y-(low?m.moving.y+m.moving.height:m.handle_y),z+m.axis-shown.frame.frameDepth/2];
     autoFit=false;
     distance=fitDistance(low?m.moving.width*.51:190,aspect);
     setAngles(anglesForDirection(mode==="Loopwerk"?[.12,-.36,1]:low?[.06,-1,.3]:[sign*(mode==="Kast"?1.5:.38),.14,mode==="Kom"?-1:1]));
@@ -103,7 +113,7 @@
   let savedView;
   let detail=$state("Wagens");
   function inspectHautau(to){
-    const d=$currentGeometry?.dts;
+    const d=shownGeometry?.dts;
     if(!d?.hardware||!kozijnGroup)return;
     const h=d.hardware,sign=d.slideLeft?1:-1;
     detail=to;
@@ -111,7 +121,7 @@
     const lock=to==="Bediening"||to==="Frezingen"||to==="Kom";
     const water=to==="Afwatering";
     const focus=lock?h.handleX:water?(d.slideLeft?d.length-56.5-h.buildUp/2:56.5+h.buildUp/2):d.track.rollers[0];
-    target=[x-focus,y-$currentKozijn.frame.outerHeight+(lock?50+h.gh:water?-300:-67),z+(lock?40:water?-150:0)];
+    target=[x-focus,y-shown.frame.outerHeight+(lock?50+h.gh:water?-300:-67),z+(lock?40:water?-150:0)];
     distance=fitDistance(lock?204:water?Math.max(200,h.buildUp*.41):335,aspect);
     setAngles(anglesForDirection(lock?[sign*(to==="Frezingen"?1.2:.68),.22,to==="Kom"?-1:1]:water?[.18,.92,-1]:[sign*.82,.65,-1]));
     for(const obj of kozijnGroup.children){
@@ -134,14 +144,14 @@
     if(dtsOpen){
       savedView={target,autoFit,distance,angles};
       const {x,y,z}=kozijnGroup.position;
-      const hs=$currentGeometry.dts.track;
-      const left=$currentGeometry.dts.slideLeft;
+      const hs=shownGeometry.dts.track;
+      const left=shownGeometry.dts.slideLeft;
       const focus=hs ? (left?hs.rollers[0]:hs.rollers[1]) : 90;
-      target=[x+kozijnGroup.scale.x*focus,y-$currentKozijn.frame.outerHeight-52,z];
+      target=[x+kozijnGroup.scale.x*focus,y-shown.frame.outerHeight-52,z];
       distance=fitDistance(hs?335:255,aspect);
       autoFit=false;
       setAngles(anglesForDirection(hs?[left?0.82:-0.82,0.65,-1]:[-0.95,0.55,-1]));
-      if($currentGeometry.dts.hardware)inspectHautau("Wagens");
+      if(shownGeometry.dts.hardware)inspectHautau("Wagens");
     }else{
       ({target,autoFit,distance}=savedView);
       setAngles(savedView.angles);
@@ -164,23 +174,23 @@
   let sectionOn = $state(false);
   let highlightStock = $state(false);
   let sectionCaps;
-  let hasJoints = $derived($currentGeometry?.archJoints?.some(joint => joint.tenon)
-    || $currentGeometry?.curvedDividerTimber?.some(p => p.start?.tenon || p.end?.tenon));
+  let hasJoints = $derived(shownGeometry?.archJoints?.some(joint => joint.tenon)
+    || shownGeometry?.curvedDividerTimber?.some(p => p.start?.tenon || p.end?.tenon));
 
   function toggleJoinery() {
     if(sectionOn) toggleSection();
     if(explode)setExplode(0);
     inspecting = !inspecting;
-    if (kozijnGroup) inspectTimberJoints(kozijnGroup, inspecting, $currentKozijn?.frame?.frameDepth || 114);
+    if (kozijnGroup) inspectTimberJoints(kozijnGroup, inspecting, shown?.frame?.frameDepth || 114);
     requestRender();
   }
 
   let axis=$state("y"), cutMM=$state(0), reverse=$state(false);
-  const extent=$derived($currentKozijn?.frame[{x:"outerWidth",y:"outerHeight",z:"frameDepth"}[axis]] || 1);
+  const extent=$derived(shown?.frame[{x:"outerWidth",y:"outerHeight",z:"frameDepth"}[axis]] || 1);
   import {sliceModel,printBook} from "../../lib/detailBook.js";
   import {faces,edges,boxPlanes,projectBox,moveFace,faceOffset,frameBounds,spans} from "./sectionBox.js";
   let bounds=$state.raw(null), overlay=$state.raw(null), grips=$state(true),dragBox=$state.raw(null);
-  let reference=$derived($currentKozijn?frameBounds($currentKozijn.frame):null);
+  let reference=$derived(shown?frameBounds(shown.frame):null);
   function resetBox(all=false){
     if(all){
       const b=new THREE.Box3();
@@ -244,11 +254,11 @@
       if(explode)applyExplode(THREE,kozijnGroup,0);
       sectionCaps.visible=false;
       const pos=axis==="y"?extent-cutMM:axis==="x"?cutMM:cutMM-extent/2;
-      const name=[$currentKozijn.mark,title,axis.toUpperCase()+" "+cutMM+" mm",axis==="x"?angle+"° · Y "+originY:""].join(" ");
+      const name=[shown.mark,title,axis.toUpperCase()+" "+cutMM+" mm",axis==="x"?angle+"° · Y "+originY:""].join(" ");
       pages.push({name,...sliceModel(THREE,kozijnGroup,axis,pos,axis==="x"?angle:0,originY)});
       failure="";
     }catch(e){failure=String(e)}finally{
-      if(explode)applyExplode(THREE,kozijnGroup,explode/100,$currentKozijn,$currentGeometry);
+      if(explode)applyExplode(THREE,kozijnGroup,explode/100,shown,shownGeometry);
       if(sectionCaps)sectionCaps.visible=true;
     }
   }
@@ -289,7 +299,7 @@
 
   // Three.js objects
   let renderer, scene, camera, perspectiveCamera, orthoCamera;
-  let gridHelper;
+  let gridHelper, gridSize = 1;
   let dirLight;
   let animationId;
   let kozijnGroup = null;
@@ -383,6 +393,7 @@
     }
     gridHelper = new THREE.GridHelper(4000, 40, color("--border-color"), color("--editor-grid"));
     gridHelper.material.toneMapped = false;
+    gridHelper.scale.setScalar(gridSize);
     gridHelper.position.y = -0.5;
     gridHelper.visible=!sectionOn&&!inspection&&!dtsOpen;
     scene.add(gridHelper);
@@ -550,7 +561,7 @@
       autoFit=true;
       if(gridHelper) gridHelper.visible=true;
     }
-    kozijnGroup = buildFrameGroup(THREE, kozijn, geometry, profiles, contrast);
+    kozijnGroup = kozijn.facade ? buildFacadeGroup(THREE, kozijn.facade, profiles) : buildFrameGroup(THREE, kozijn, geometry, profiles, contrast);
 
     // All orders define X from the left as seen from outside (-Z).
     kozijnGroup.scale.x=-1;
@@ -564,6 +575,10 @@
     kozijnGroup.position.y += size.y / 2;
 
     scene.add(kozijnGroup);
+
+    if (kozijn.facade) markCells(THREE, kozijnGroup, kozijn.facade, untrack(() => $facadeSelection.cells));
+    gridSize = Math.max(1, Math.ceil(Math.max(size.x, size.z) / 3500));
+    gridHelper?.scale.setScalar(gridSize);
 
     if (untrack(() => inspecting)) inspectTimberJoints(kozijnGroup, true, kozijn?.frame?.frameDepth || 114);
     // After centring, so the slider never shifts the frame or the camera fit.
@@ -627,10 +642,19 @@
   // Rebuild on store changes, including when a custom contour is edited in place
   // without adding vertices or changing its id.
   $effect(() => {
-    const k = $currentKozijn, g = $currentGeometry, profiles = $allProfiles;
+    const k = shown, g = shownGeometry, profiles = $allProfiles;
     // Also rebuild the inspection colours without writing them to the project.
     const contrast = highlightStock;
     if (renderer) untrack(() => build3DKozijn(scene, k, g, profiles || [], contrast));
+  });
+
+  $effect(() => {
+    const { cells } = $facadeSelection;
+    if (renderer && kozijnGroup && untrack(() => facade)) {
+      markCells(THREE, kozijnGroup, untrack(() => facade), cells);
+      untrack(() => applyExplode(THREE, kozijnGroup, explode / 100, shown, shownGeometry));
+      requestRender();
+    }
   });
 
   $effect(() => {
@@ -656,8 +680,8 @@
       try {
         untrack(initScene);
         if (!renderer) return;
-        if ($currentKozijn && $currentGeometry) {
-          untrack(() => build3DKozijn(scene, $currentKozijn, $currentGeometry, $allProfiles || []));
+        if (shown && shownGeometry) {
+          untrack(() => build3DKozijn(scene, shown, shownGeometry, $allProfiles || []));
         }
         resizeObserver = new ResizeObserver(() => handleResize());
         resizeObserver.observe(container);
@@ -703,13 +727,13 @@
       <div class="overlay">
         <p class="error">{$_('viewer3d.loadError')}</p>
       </div>
-    {:else if !$currentKozijn}
+    {:else if !shown}
       <div class="overlay">
         <p class="placeholder">{$_('viewer3d.selectKozijn')}</p>
       </div>
     {/if}
 
-    {#if picked3d && picked3d.frame===$currentKozijn}
+    {#if picked3d && picked3d.frame===shown}
       <div style="position:absolute;top:52px;left:12px;z-index:8;background:var(--bg-surface);padding:10px">
        Vak {picked3d.index+1}
        <select aria-label="Vaktype in 3D" bind:value={type3d}><option value="">Kies nieuw type</option>{#each [["fixed_glass","Vast glas"],["turn_tilt","Draaikiep"],["door","Deur"],["panel","Paneel"]] as opt}<option value={opt[0]}>{opt[1]}</option>{/each}</select>
@@ -719,7 +743,7 @@
     {/if}
     <canvas title="Dubbelklik op een vak om het te wijzigen" ondblclick={pickCell} bind:this={canvas} onpointerdown={onPointerDown} onpointermove={onPointerMove}
       onpointerup={onPointerEnd} onlostpointercapture={onPointerEnd} onpointercancel={onPointerEnd} onwheel={onWheel}></canvas>
-    {#if !loading && !loadError && $currentKozijn}
+    {#if !loading && !loadError && shown}
       {#if boxOn&&overlay&&grips&&!inspection&&!inspecting&&!dtsOpen}
         <div class="section-cage">
           <svg width="100%" height="100%" aria-hidden="true">
@@ -745,45 +769,45 @@
           {:else}<br/>Pijl · vlak &nbsp; ✥ · verplaatsen &nbsp; Shift + pijl · hele box langs as{/if}</div>
         </div>
       {/if}
-      <ViewCube interior={!!$currentKozijn?.interior} {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
+      <ViewCube interior={!!shown?.interior} {orientation} {orthographic} onselect={selectView} onorbit={orbitBy} onhome={homeView} ontoggleprojection={toggleProjection} />
     {/if}
-    {#if $currentGeometry?.hsStudy?.installed && !dtsOpen && !loading && !loadError}
+    {#if shownGeometry?.hsStudy?.installed && !dtsOpen && !loading && !loadError}
       <div class="hs-detail cuts">
         <button aria-pressed={inspection==="Montage"} onclick={()=>showCut("Montage")}>Onderdelen uiteen</button>
         <button aria-pressed={inspection==="Loopwerk"} onclick={()=>showCut("Loopwerk")}>Loopwerk · schematisch</button>
-        {#each ($currentGeometry.hsStudy.input.system==="gu"?[...($currentGeometry.hsStudy.pocket?["Kast"]:["Sluitstijl"]),...($currentGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]:["Boringen","Kast","Kom",...($currentGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]) as mode}
+        {#each (shownGeometry.hsStudy.input.system==="gu"?[...(shownGeometry.hsStudy.pocket?["Kast"]:["Sluitstijl"]),...(shownGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]:["Boringen","Kast","Kom",...(shownGeometry.hsStudy.tooling?.pockets.length?["Onderregel"]:[])]) as mode}
           <button aria-pressed={inspection===mode} onclick={()=>showCut(mode)}>{mode}</button>
         {/each}
         {#if inspection}<button onclick={()=>showCut("")}>Hele pui</button>{/if}
       </div>
     {/if}
-    {#if !inspection && $currentGeometry?.dts?.blocks?.length && !loading && !loadError}
+    {#if !inspection && shownGeometry?.dts?.blocks?.length && !loading && !loadError}
       <button class="joint-view" aria-pressed={dtsOpen} onmousedown={(e)=>e.stopPropagation()} onclick={toggleDts}>
         {#if dtsOpen}
-          {#if $currentGeometry.dts.hardware}
-            Sluiten · {$currentGeometry.dts.track.direction} · {detail==="Afwatering"?"500300 · los proefstuk":"beslagcontrole"}
-          {:else if $currentGeometry.dts.track}
-            Sluiten · {$currentGeometry.dts.track.direction} · loopwagens indicatief · cyaan = afschot
+          {#if shownGeometry.dts.hardware}
+            Sluiten · {shownGeometry.dts.track.direction} · {detail==="Afwatering"?"500300 · los proefstuk":"beslagcontrole"}
+          {:else if shownGeometry.dts.track}
+            Sluiten · {shownGeometry.dts.track.direction} · loopwagens indicatief · cyaan = afschot
           {:else}
-          Sluiten · goud = bevestiging · oranje = plug · blauw = {$currentGeometry.dts.supplier==="BUVA IsoStone"?"spouwlat":"anker"}
-          · cyaan = {$currentGeometry.dts.drain?"afvoer":"afschot"}
-          {#if $currentGeometry.dts.isostone} · rood = controlepunt{/if}
+          Sluiten · goud = bevestiging · oranje = plug · blauw = {shownGeometry.dts.supplier==="BUVA IsoStone"?"spouwlat":"anker"}
+          · cyaan = {shownGeometry.dts.drain?"afvoer":"afschot"}
+          {#if shownGeometry.dts.isostone} · rood = controlepunt{/if}
           {/if}
         {:else}
-          {$currentGeometry.dts.supplier} · montage uit elkaar
+          {shownGeometry.dts.supplier} · montage uit elkaar
         {/if}
       </button>
     {/if}
-    {#if dtsOpen && $currentGeometry?.dts?.hardware}
+    {#if dtsOpen && shownGeometry?.dts?.hardware}
       <div class="hs-detail">
         {#each ["Wagens","Bediening","Frezingen","Kom","Afwatering"] as tab}
           <button aria-pressed={detail===tab} onclick={()=>inspectHautau(tab)}>{tab}</button>
         {/each}
       </div>
     {/if}
-    {#if !loading && !loadError && $currentKozijn && ($currentGeometry?.hsStudy || $currentGeometry?.dts?.track || $currentKozijn.cells?.some(c=>c.panelType==="lift_slide" || c.vulling?.doorKind==="hefschuif" || c.vulling?.openType==="hefschuif"))}
-      {#key $currentKozijn.id}
-        <HsStudy kozijn={$currentKozijn} study={$currentGeometry?.hsStudy}/>
+    {#if !loading && !loadError && shown && (shownGeometry?.hsStudy || shownGeometry?.dts?.track || shown.cells?.some(c=>c.panelType==="lift_slide" || c.vulling?.doorKind==="hefschuif" || c.vulling?.openType==="hefschuif"))}
+      {#key shown.id}
+        <HsStudy kozijn={shown} study={shownGeometry?.hsStudy}/>
       {/key}
     {/if}
     {#if hasJoints && !loading && !loadError}
@@ -793,7 +817,7 @@
     {/if}
     {#if !inspection && !inspecting && !dtsOpen && !loading && !loadError}
       <div class="section-tools" onmousedown={e=>e.stopPropagation()} onwheel={e=>e.stopPropagation()}>
-        <button aria-pressed={highlightStock} onclick={()=>highlightStock=!highlightStock}>{highlightStock?"Projectkleuren":"Raam- en deurhout uitlichten"}</button>
+        {#if !facade}<button aria-pressed={highlightStock} onclick={()=>highlightStock=!highlightStock}>{highlightStock?"Projectkleuren":"Raam- en deurhout uitlichten"}</button>{/if}
         <label class="explode" title={$_("viewer3d.explodeHint")}>{$_("viewer3d.explode")}
           <input type="range" min="0" max="100" step="1" aria-label={$_("viewer3d.explodeHint")} value={explode} oninput={e=>setExplode(e.currentTarget.valueAsNumber)}/>
           <span>{explode} %</span>
@@ -802,11 +826,11 @@
         <button aria-pressed={boxOn} onclick={toggleBox}>Sectionbox</button>
         {#if boxOn&&bounds}
           <button onclick={()=>{grips=!grips;requestRender()}}>{grips?"Kader verbergen":"Kader tonen"}</button>
-          <button onclick={()=>resetBox()}>Om kozijn</button>
+          <button onclick={()=>resetBox()}>{facade?$_("facade.around"):"Om kozijn"}</button>
           <button onclick={()=>resetBox(true)}>Om model</button>
         {/if}
         <details><summary>Weergave · sectionbox</summary>
-          {#each [["wall","Muur"],["carrier","Latten"],["finish","Aftimmering"],["sash","Raam- en deurhout"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
+          {#each facade?["cap","plate","gasket","insulator","glass","panel","leaf","hardware","member"].map(r=>["facade-"+r,$_("facade.part."+r)]):[["wall","Muur"],["carrier","Latten"],["finish","Aftimmering"],["sash","Raam- en deurhout"],["folie","Folies"],["glass","Glas"],["hardware","Beslag"],["bead","Glaslat"]] as pair}
             <label><input type="checkbox" checked={!hide.includes(pair[0])} onchange={e=>{hide=e.target.checked?hide.filter(r=>r!==pair[0]):[...hide,pair[0]];showSection()}}/>{pair[1]}</label>
           {/each}
           {#if boxOn&&bounds}
@@ -827,13 +851,13 @@
           {#each pages as sheet,i}<div>{sheet.name} <button onclick={()=>pages.splice(i,1)}>Verwijder</button></div>{/each}
           <button disabled={!pages.length} onclick={()=>printBook(pages)}>Afdrukken / PDF</button> {failure}
         </details>
-        <button onclick={homeView}>{$currentKozijn.interior?"Zijde A":"Buitenaanzicht"}</button>
+        <button onclick={homeView}>{shown.interior?"Zijde A":"Buitenaanzicht"}</button>
         <button aria-pressed={sectionOn} onclick={toggleSection}>{sectionOn?"Snede sluiten":"Doorsnede"}</button>
         {#if sectionOn}
           <select aria-label="Snijrichting" value={axis} onchange={e=>{axis=e.currentTarget.value;cutMM=extent/2;showSection()}}>
             <option value="y">Horizontaal · vanaf onder</option>
             <option value="x">Verticaal · vanaf links</option>
-            <option value="z">Diepte · vanaf {$currentKozijn.interior?"A":"buiten"}</option>
+            <option value="z">Diepte · vanaf {shown.interior?"A":"buiten"}</option>
           </select>
           <input type="range" min="0.1" max={extent-.1} step="0.1" aria-label="Snijvlak" value={cutMM} oninput={e=>{cutMM=e.currentTarget.valueAsNumber;showSection()}}/>
           <input type="number" min="0.1" max={extent-.1} step="0.1" aria-label="Snijmaat" value={cutMM} onchange={e=>{cutMM=e.currentTarget.valueAsNumber||extent/2;showSection()}}/> mm
