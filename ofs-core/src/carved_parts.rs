@@ -87,6 +87,64 @@ fn tidy(shapes: Vec<Shape>) -> Vec<Shape> {
         .collect()
 }
 
+/// The points of a ring a model needs: what lies within 0.1 mm of the line
+/// between its neighbours is left out, as in the 3D view (carveTimber.js).
+fn simplified(ring: &[Point]) -> Path {
+    if ring.len() < 8 {
+        return ring.to_vec();
+    }
+    let apart = |p: &Point| (p[0] - ring[0][0]).hypot(p[1] - ring[0][1]);
+    let far = (0..ring.len()).max_by(|a, b| apart(&ring[*a]).total_cmp(&apart(&ring[*b]))).unwrap_or(0);
+    let mut keep = vec![false; ring.len()];
+    (keep[0], keep[far]) = (true, true);
+    let at = |i: usize| ring[i % ring.len()];
+    let mut work = vec![(0, far), (far, ring.len())];
+    while let Some((a, b)) = work.pop() {
+        let (p, q) = (at(a), at(b));
+        let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+        let l = dx.hypot(dy);
+        let off = |i: usize| {
+            let (x, y) = (ring[i][0] - p[0], ring[i][1] - p[1]);
+            if l > 1e-9 { (x * dy - y * dx).abs() / l } else { x.hypot(y) }
+        };
+        if let Some(i) = (a + 1..b).max_by(|i, j| off(*i).total_cmp(&off(*j))).filter(|i| off(*i) > 0.1) {
+            keep[i] = true;
+            work.extend([(a, i), (i, b)]);
+        }
+    }
+    if keep.iter().filter(|k| **k).count() < 3 {
+        return ring.to_vec();
+    }
+    ring.iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| *p).collect()
+}
+
+/// `body`, `deep` mm deep, with the cuts taken out: its layers from the
+/// outside face inwards, as from, to and areas.
+pub(crate) fn cut_layers(body: &Shape, deep: f64, cuts: &[CarvedCut]) -> Vec<(f64, f64, Vec<Shape>)> {
+    let cuts: Vec<(f64, Vec<Shape>)> = cuts
+        .iter()
+        .map(|c| (c.depth_mm.min(deep), c.shapes.iter().map(|s| s.iter().map(|p| simplified(p)).collect()).collect()))
+        // only what reaches this piece
+        .filter(|(_, shapes): &(f64, Vec<Shape>)| {
+            let common = tidy(vec![body.clone()].overlay(shapes, OverlayRule::Intersect, FillRule::NonZero));
+            !common.is_empty()
+        })
+        .collect();
+    let mut depths: Vec<f64> = cuts.iter().map(|c| c.0).filter(|d| *d > 0.0).chain([deep]).collect();
+    depths.sort_by(f64::total_cmp);
+    depths.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    let (mut layers, mut from) = (Vec::new(), 0.0);
+    for to in depths {
+        let gone: Vec<Shape> = cuts.iter().filter(|c| c.0 >= to - 0.01).flat_map(|c| c.1.iter().cloned()).collect();
+        let left = if gone.is_empty() { vec![body.clone()] } else { tidy(vec![body.clone()].overlay(&gone, OverlayRule::Difference, FillRule::NonZero)) };
+        if !left.is_empty() {
+            layers.push((from, to, left));
+        }
+        from = to;
+    }
+    layers
+}
+
 /// What a round cutter `width` wide leaves when it follows `lines`, as areas
 /// that do not overlap.
 pub fn swept(lines: &[Path], width: f64) -> Vec<Shape> {

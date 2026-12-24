@@ -642,6 +642,16 @@ fn validate_grid(kozijn: &Kozijn) -> Result<(), String> {
     Ok(())
 }
 
+/// The solids of a piece, with its carvings cut in.
+fn add_part_solids(ifc: &mut IfcWriter, part: &super::outline::Part, cuts: &[crate::carved_parts::CarvedCut], height_m: f64) -> String {
+    let coords = |p: &[[f64; 2]]| p.iter().map(|[x, y]| (x / 1000., height_m - y / 1000.)).collect::<Vec<_>>();
+    super::outline::carved(part, cuts)
+        .iter()
+        .map(|p| add_ring_solid(ifc, &coords(&p.path), &p.holes.iter().map(|h| coords(h)).collect::<Vec<_>>(), p.offset / 1000., p.depth / 1000., p.role))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 /// Build the shared local body representation used by an occurrence or a
 /// reusable type map. The geometry has no project placement of its own.
 fn add_lod300_body_representation(
@@ -654,8 +664,8 @@ fn add_lod300_body_representation(
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let mut solids = Vec::new();
 
-    if super::outline::special(kozijn) || kozijn.cells.iter().any(|c|c.panel_type!=PanelType::FixedGlass||c.roeden.is_some()){
-        for part in super::outline::parts(kozijn).expect("preflight checked outline"){
+    if outlined(kozijn) || !geometry.carved_cuts.is_empty() {
+        for part in super::outline::carved_solids(kozijn).expect("preflight checked outline"){
             let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
             solids.push(add_ring_solid(ifc,&coords(&part.path),&part.holes.iter().map(|h|coords(h)).collect::<Vec<_>>(),part.offset/1000.,part.depth/1000.,part.role));
         }
@@ -736,8 +746,7 @@ fn add_parts_assembly(
         let (mut children,mut timber,mut panes)=(Vec::new(),Vec::new(),Vec::new());
         let production=compute_production_data(kozijn);
         for (i,part) in super::outline::pieces(kozijn).expect("preflight").iter().enumerate(){
-            let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
-            let solid=add_ring_solid(ifc,&coords(&part.path),&part.holes.iter().map(|h|coords(h)).collect::<Vec<_>>(),part.offset/1000.,part.depth/1000.,part.role);
+            let solid=add_part_solids(ifc,part,&geometry.carved_cuts,height_m);
             let (class,role)=match part.role {
                 "Glazing"=>("IFCWINDOW","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
                 "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
@@ -779,15 +788,12 @@ fn add_parts_assembly(
     let mut plates = Vec::new();
     let mut ordinal = 1u128;
     for (index, role) in roles.iter().enumerate() {
-        let solid = if geometry.frame_polygons.is_empty() {
-            add_rect_solid(ifc, &geometry.frame_rects[index], height_m, 0.0, depth_m, "FrameMember")
-        } else {
-            let points: Vec<(f64, f64)> = geometry.frame_polygons[index]
-                .iter()
-                .map(|p| (p[0] / 1000.0, height_m - p[1] / 1000.0))
-                .collect();
-            add_polygon_solid(ifc, &points, 0.0, depth_m, "FrameMember")
+        let path = match geometry.frame_polygons.get(index) {
+            Some(polygon) => polygon.clone(),
+            None => super::outline::rect(&geometry.frame_rects[index]),
         };
+        let member = super::outline::Part { path, holes: vec![], role: "FrameMember", depth: kozijn.frame.frame_depth, offset: 0.0, cell: None, cut: None };
+        let solid = add_part_solids(ifc, &member, &geometry.carved_cuts, height_m);
         members.push(add_parts_element(ifc, owner_history, body_context, kozijn, &part_placement,
             "IFCMEMBER", role, ordinal, kozijn.frame_part_id(index), &solid, None));
         ordinal += 1;

@@ -24,8 +24,8 @@ pub fn generate_glb(kozijn: &Kozijn, output_path: &str) -> Result<(), String> {
     let mut indices: Vec<u32> = Vec::new();
 
     let mut glass_indices=Vec::new();
-    let special = super::outline::special(kozijn);
-    let outlined = if special { super::outline::parts(kozijn)? } else { vec![] };
+    let special = super::outline::special(kozijn) || !crate::geometry::compute_2d_geometry(kozijn).carved_cuts.is_empty();
+    let outlined = if special { super::outline::carved_solids(kozijn)? } else { vec![] };
         for part in outlined.into_iter().chain(super::outline::trim_solids(kozijn)) {
             let indices=if part.role=="Glazing"{&mut glass_indices}else{&mut indices};
             let base=(positions.len()/3) as u32;

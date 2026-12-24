@@ -69,7 +69,7 @@ impl Part {
 fn area(ring: &[[f64; 2]]) -> f64 {
     ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| a[0] * b[1] - a[1] * b[0]).sum::<f64>() / 2.
 }
-fn rect(r: &Rect2D) -> Path {
+pub(super) fn rect(r: &Rect2D) -> Path {
     let (x, y, w, h) = (r.x, r.y, r.width, r.height);
     vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
 }
@@ -181,6 +181,36 @@ fn trim_layers<'a>(parts: impl Iterator<Item = &'a crate::carved_parts::CarvedPa
 /// The layers of one ornamental part, in one of its places.
 pub fn trim_solids_of(g: &crate::geometry::KozijnGeometry2D, number: usize, copy: usize) -> Vec<Part> {
     trim_layers(g.carved_parts.iter().filter(|m| m.number == number && m.copy == copy))
+}
+
+/// A piece as it leaves the machine: frame timber with its carvings cut in is
+/// a stack of flat layers from the outside face inwards, any other piece is
+/// itself.
+pub fn carved(part: &Part, cuts: &[crate::carved_parts::CarvedCut]) -> Vec<Part> {
+    let copy = |mut shape: Vec<Path>, from: f64, to: f64| {
+        let path = shape.remove(0);
+        Part { path, holes: shape, role: part.role, depth: to - from, offset: part.offset + from, cell: part.cell, cut: part.cut }
+    };
+    // holes run against the outer edge, or they would count as timber
+    let body: Vec<Path> = std::iter::once(&part.path)
+        .chain(&part.holes)
+        .enumerate()
+        .map(|(i, ring)| if (area(ring) < 0.) == (i > 0) { ring.clone() } else { ring.iter().rev().copied().collect() })
+        .collect();
+    if part.role != "FrameMember" || cuts.is_empty() || part.area() < 1e-6 {
+        return vec![copy(body, 0., part.depth)];
+    }
+    crate::carved_parts::cut_layers(&body, part.depth, cuts)
+        .into_iter()
+        .flat_map(|(from, to, shapes)| shapes.into_iter().map(move |s| (s, from, to)))
+        .map(|(s, from, to)| copy(s, from, to))
+        .collect()
+}
+
+/// The solids of `parts` with the carvings cut in.
+pub fn carved_solids(k: &Kozijn) -> Result<Vec<Part>, String> {
+    let cuts = compute_2d_geometry(k).carved_cuts;
+    Ok(parts(k)?.iter().flat_map(|p| carved(p, &cuts)).collect())
 }
 
 /// The solids with the frame in one ring, for a model of the whole.
@@ -390,6 +420,53 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exports hold what the 3D view shows: the timber less the motif, at
+    /// its depth, whichever way the frame is divided into solids.
+    #[test]
+    fn a_carving_is_cut_into_the_frame_timber() {
+        let volume = |parts: &[Part]| -> f64 {
+            parts.iter().filter(|p| p.role == "FrameMember").map(|p| (p.area() - p.holes.iter().map(|h| area(h).abs()).sum::<f64>()) * p.depth).sum()
+        };
+        for (shape, on, technique) in [
+            (ShapeType::Rectangular, "frame_top", "relief"),
+            (ShapeType::Rectangular, "frame_left", "cut_out"),
+            (ShapeType::Arched, "frame_arc", "relief"),
+            (ShapeType::Arched, "frame_bottom", "cut_out"),
+        ] {
+            let mut k = Kozijn::new("snij", "S", 1200., 1800.);
+            k.frame.shape.shape_type = shape;
+            k.frame.shape.arch_height = Some(600.);
+            k.set_carvings(&format!(
+                r#"[{{"on":"{on}","technique":"{technique}","depthMm":6,"toolMm":4,"marginMm":14,"paths":[[[0.1,0.1],[0.9,0.1],[0.9,0.9],[0.1,0.9],[0.1,0.1]],[[0,1],[0.5,0.2],[1,1]]],"aspect":2}},
+                    {{"on":"{on}","depthMm":3,"toolMm":4,"marginMm":14,"paths":[[[0,0.5],[1,0.5]]],"aspect":2}}]"#
+            )).unwrap();
+            let cuts = compute_2d_geometry(&k).carved_cuts;
+            assert_eq!(cuts.len(), 2, "{on}");
+            let of = |c: &crate::carved_parts::CarvedCut| c.shapes.iter().map(|s| area(&s[0]).abs() - s[1..].iter().map(|h| area(h).abs()).sum::<f64>()).sum::<f64>() * c.depth_mm;
+            let deepest = of(&cuts[0]).max(of(&cuts[1]));
+            for solids in [parts(&k).unwrap(), pieces(&k).unwrap()] {
+                let cut: Vec<Part> = solids.iter().flat_map(|p| carved(p, &cuts)).collect();
+                let gone = volume(&solids) - volume(&cut);
+                // where the two cross only the deeper one counts
+                assert!(gone > deepest * 0.99 && gone < (of(&cuts[0]) + of(&cuts[1])) * 1.01, "{on}: {gone} of {deepest}");
+                let deep = k.frame.frame_depth;
+                assert!(cut.iter().filter(|p| p.role == "FrameMember").all(|p| p.offset >= 0. && p.offset + p.depth <= deep + 1e-9));
+                assert!(cut.iter().all(|p| p.mesh(1800.).is_ok()));
+                // a piece without a carving stays one solid
+                let whole = |v: &[Part], role| v.iter().filter(|p| p.role == role).count();
+                assert_eq!(whole(&cut, "Glazing"), whole(&solids, "Glazing"));
+                if solids.iter().filter(|p| p.role == "FrameMember").count() > 1 {
+                    let plain = solids.iter().filter(|p| p.role == "FrameMember" && carved(p, &cuts).len() == 1).count();
+                    assert_eq!(plain, whole(&solids, "FrameMember") - if on == "frame_arc" { cut_pieces(&k) } else { 1 }, "{on}");
+                }
+            }
+        }
+    }
+    /// How many pieces of the arch the carving lies on.
+    fn cut_pieces(k: &Kozijn) -> usize {
+        compute_2d_geometry(k).curved_timber.iter().filter(|t| t.role == crate::curved_timber::TimberRole::Arc).count()
+    }
     #[test]
     fn exported_mullion_reaches_arch_crown() {
         let mut k = Kozijn::new("boog", "B", 3060., 1624.);

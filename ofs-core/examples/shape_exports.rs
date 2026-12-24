@@ -80,6 +80,10 @@ fn main() -> Result<(), String> {
         }
         plain.kozijnen.push(k);
     }
+    // carved timber where the members are the plain ones
+    let mut k = specials().remove(0);
+    k.placement.y = 3000.;
+    plain.kozijnen.push(k);
     ifc::generate_ifc_parts_project(&plain, &format!("{dir}/Rechthoekig.ifc"))?;
     ifcx::generate_ifcx(&plain, &format!("{dir}/Rechthoekig.ifcx"))?;
     ifc::generate_project_ifc_with_lod(
@@ -193,5 +197,15 @@ fn specials() -> Vec<Kozijn> {
             {{"on":"trim","index":1,"depthMm":6,"toolMm":4,"paths":[{square}]}},
             {{"on":"frame_top","depthMm":2.5,"paths":[[[0,1],[0.5,0],[1,1]]],"aspect":2}}]"#))
         .unwrap();
-    vec![gable, free, stepped, arch_layout, horseshoe, tracery, whiplash, bent, drawn, leaves, carved]
+
+    let wave = (0..=40).map(|i| { let t = i as f64 / 40.; format!("[{t},{}]", 0.5 + 0.45 * (t * std::f64::consts::TAU).sin()) }).collect::<Vec<_>>().join(",");
+    let motif = |on: &str, rest: &str| format!(r#"{{"on":"{on}","depthMm":6,"toolMm":4,"marginMm":12,"aspect":2{rest}}}"#);
+    let mut timber = Kozijn::new("Snijwerk in het hout", "V19", 1200., 1600.);
+    timber.add_column(500.);
+    timber
+        .set_carvings(&format!("[{},{},{}]", motif("frame_top", &format!(r#","paths":[[{wave}],{square}]"#)), motif("frame_left", &format!(r#","paths":[[{wave}]]"#)), motif("frame_bottom", &format!(r#","technique":"cut_out","paths":[{square}]"#))))
+        .unwrap();
+    let mut arc = arched("Snijwerk in de boog", "V20");
+    arc.set_carvings(&format!("[{},{}]", motif("frame_arc", &format!(r#","paths":[[{wave}]]"#)), motif("frame_right", &format!(r#","paths":[{square}]"#)))).unwrap();
+    vec![timber, arc, gable, free, stepped, arch_layout, horseshoe, tracery, whiplash, bent, drawn, leaves, carved]
 }

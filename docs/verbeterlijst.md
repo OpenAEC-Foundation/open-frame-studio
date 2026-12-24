@@ -18,7 +18,10 @@ klaar is en zet erbij in welke versie.
     afstandhouder.
   - Nog niet: een Uf per kozijnzijde, en een Uf per tussenstijl in de vrije indeling.
 - **Snijwerk in stijl, dorpel en boog in 3D.** Het motief is echt in het hout gefreesd, met de freesbreedte en de diepte;
-  uitgezaagd werk gaat erdoorheen. In IFC staat het in dat hout nog als lijn.
+  uitgezaagd werk gaat erdoorheen.
+- **Hetzelfde snijwerk in IFC, IFCX en glTF.** Het hout met snijwerk bestaat daar uit platte lagen, zoals de sierdelen al:
+  de bovenste laag heeft het motief als uitsparing, de laag eronder is heel. Dat geldt voor stijl, dorpel en boog, in het
+  model van het geheel, in het model met losse onderdelen en in het retourbestand naar het bouwkundige model.
 - **De voeg met de wand in 3D.** Kit, compriband, schuim of tape staat per vlak in de voeg, ook om een boog of vrije vorm;
   de wandopening is daar nu zo groot als kozijn en voeg samen.
 
@@ -269,8 +272,7 @@ Sierkozijnen:
 - [ ] Vorktracering verder: één zwikvak over de hele breedte (zonder
       doorlopende stijl), en spitsboogjes.
 - [x] Snijwerk in het kozijnhout zelf (dorpel, stijl, boog) in 3D uitdiepen.
-- [ ] Hetzelfde snijwerk ook in IFC uitdiepen; nu staat het daar als lijn en
-      in de freesbanen.
+- [x] Hetzelfde snijwerk ook in IFC, IFCX en glTF uitdiepen.
 - [x] De kitvoeg in 3D tekenen.
 - [x] Een ellips als echt houtwerk: vier gelaste delen, glas en productiecontour. De rand wordt benaderd
       met 96 korte stukken.

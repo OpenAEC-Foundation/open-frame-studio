@@ -28,7 +28,7 @@ pub(crate) fn return_body(
     w.next_id = *next;
     let mut solids = Vec::new();
     let f = &k.frame;
-    for p in crate::export::outline::parts(k)? {
+    for p in crate::export::outline::carved_solids(k)? {
         let project = |path: &[[f64; 2]]| {
             path.iter()
                 .map(|[x, y]| (origin[0] + x, origin[2] + f.outer_height - y))
