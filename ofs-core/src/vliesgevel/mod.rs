@@ -1,4 +1,5 @@
 mod core;
+pub mod edit;
 pub mod grid;
 pub mod geometry;
 pub mod validation;

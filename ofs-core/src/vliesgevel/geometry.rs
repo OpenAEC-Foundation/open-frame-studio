@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::vliesgevel::Vliesgevel;
+use crate::vliesgevel::{Axis, Vliesgevel};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,7 +10,11 @@ pub struct VliesgevelGeometry2D {
     pub mullion_rects: Vec<Rect>,
     pub transom_rects: Vec<Rect>,
     pub panel_rects: Vec<PanelRect>,
-    pub dimensions: Vec<DimensionLine>,
+    /// The bays centre to centre, from the left and from the bottom
+    pub column_sizes: Vec<f64>,
+    pub row_sizes: Vec<f64>,
+    /// What lies outside the usual limits
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,17 +36,6 @@ pub struct PanelRect {
     pub col: usize,
     pub row: usize,
     pub panel_type: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DimensionLine {
-    pub x1: f64,
-    pub y1: f64,
-    pub x2: f64,
-    pub y2: f64,
-    pub label: String,
-    pub offset: f64,
 }
 
 pub fn compute_vliesgevel_2d(vg: &Vliesgevel) -> VliesgevelGeometry2D {
@@ -88,52 +81,14 @@ pub fn compute_vliesgevel_2d(vg: &Vliesgevel) -> VliesgevelGeometry2D {
         }
     }
 
-    // Dimension lines
-    let mut dimensions = Vec::new();
-    let dim_offset = 40.0;
-
-    // Overall width
-    dimensions.push(DimensionLine {
-        x1: 0.0, y1: -dim_offset,
-        x2: vg.overall_width, y2: -dim_offset,
-        label: format!("{:.0}", vg.overall_width),
-        offset: dim_offset,
-    });
-
-    // Overall height
-    dimensions.push(DimensionLine {
-        x1: -dim_offset, y1: 0.0,
-        x2: -dim_offset, y2: vg.overall_height,
-        label: format!("{:.0}", vg.overall_height),
-        offset: dim_offset,
-    });
-
-    // Mullion spacings (top dimension line)
-    let mut prev_x = 0.0;
-    for m in &vg.mullions {
-        let spacing = m.x_position - prev_x;
-        dimensions.push(DimensionLine {
-            x1: prev_x, y1: -dim_offset * 2.0,
-            x2: m.x_position, y2: -dim_offset * 2.0,
-            label: format!("{:.0}", spacing),
-            offset: dim_offset * 2.0,
-        });
-        prev_x = m.x_position;
-    }
-    let last_spacing = vg.overall_width - prev_x;
-    dimensions.push(DimensionLine {
-        x1: prev_x, y1: -dim_offset * 2.0,
-        x2: vg.overall_width, y2: -dim_offset * 2.0,
-        label: format!("{:.0}", last_spacing),
-        offset: dim_offset * 2.0,
-    });
-
     VliesgevelGeometry2D {
         overall_width: vg.overall_width,
         overall_height: vg.overall_height,
         mullion_rects,
         transom_rects,
         panel_rects,
-        dimensions,
+        column_sizes: vg.bays(Axis::Mullion),
+        row_sizes: vg.bays(Axis::Transom),
+        warnings: super::validation::validate_vliesgevel(vg).iter().map(ToString::to_string).collect(),
     }
 }
