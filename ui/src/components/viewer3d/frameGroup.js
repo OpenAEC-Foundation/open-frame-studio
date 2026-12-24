@@ -34,7 +34,7 @@ import { fixedGlazingSeat, systemBeadSection } from "./systemBead.js";
 import { systemProfileSolids, transformSectionSolids } from "../../lib/systemProfileSolids.js";
 import { addHardware } from "./hardwareMesh.js";
 // Material colors
-const MATERIAL_COLORS = {
+export const MATERIAL_COLORS = {
   "wood(meranti)": 0xC4956A,
   "wood(accoya)": 0xD4C5A9,
   "wood(vuren)": 0xE8D5A3,
@@ -66,7 +66,7 @@ const FILLING_COLORS = {
   blind: 0xC0C0C0,
 };
 
-function getMaterialKey(material) {
+export function getMaterialKey(material) {
   if (!material) return "wood(meranti)";
   if (typeof material === "string") return material.toLowerCase();
   // Rust enum serialized as { "wood": "meranti" } or "aluminum"

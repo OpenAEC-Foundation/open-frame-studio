@@ -1,3 +1,4 @@
+import { explodeFacade } from "./facadeGroup.js";
 import { explodeOffset, explodeClass, movesWithCell, nearestCell, LEAF_ROLES } from "../../lib/explodedView.js";
 
 // Moves the parts of a built frame group apart, by role. Each moved part keeps
@@ -17,6 +18,7 @@ function roleOf(part) {
  */
 export function applyExplode(THREE, group, factor, kozijn, geometry) {
   if (!group) return;
+  if (group.userData.facade) return explodeFacade(group, factor);
   for (const part of group.children) {
     const kept = part.userData.exploded;
     if (kept) part.position.copy(kept.base);
