@@ -4,6 +4,17 @@ Bijgewerkt op 24 december 2026, bij de release van 2026.52.8. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Klaar voor de volgende release
+
+- **Snijwerk in 3D: het hout tussen de strengen blijft staan.** Bij het touw keek je dwars door stijl en dorpel heen; bij de
+  ruit en de bladrank viel een deel van het voorvlak weg. IFC, IFCX en glTF hadden dit niet.
+- **Deurpanelen in 3D.** De verdeling, de omlijsting en het ornament van het paneel staan nu ook op de deur, als lijnen op
+  het vlak, zoals bij een vast paneel.
+- **Aansluitdetail bij een vrije indeling.** Raam, deur en de gekozen deurdorpel staan nu in de doorsnede en op de
+  werkplaats-PDF.
+- **Licht in 3D gaat mee met de camera.** De kant die je bekijkt ligt niet meer in de schaduw, dus de kleuren kloppen
+  van buiten en van binnen.
+
 ## In release 2026.52.8
 
 - **Uw met de eigen Uf van elk profiel.** De berekening kende alleen eigen profielen van het project; een profiel uit de

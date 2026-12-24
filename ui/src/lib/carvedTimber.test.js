@@ -94,3 +94,27 @@ for (const [shape, change] of [["arched", { archHeight: 600 }], ["arched", { arc
     assert.ok(all.min.x > -10.6 && all.min.x < -9.4 && all.max.x < 1210.6 && all.max.x > 1209.4 && all.max.y < 14 && height > 1000, JSON.stringify(all));
   });
 }
+
+// What of the face at `z` is wood: the area of the triangles that look out.
+const faceAt = (meshes, z) => meshes.reduce((sum, mesh) => {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry, p = g.getAttribute("position");
+  const v = [0, 1, 2].map(() => new THREE.Vector3());
+  for (let i = 0; i < p.count; i += 3) {
+    v.forEach((q, j) => q.fromBufferAttribute(p, i + j).applyMatrix4(mesh.matrixWorld));
+    if (v.some(q => Math.abs(q.z - z) > 0.01)) continue;
+    const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
+    if (n.z < 0) sum += n.length() / 2;
+  }
+  return sum;
+}, 0);
+
+for (const id of ["rope", "wave", "zigzag", "diamond", "leafScroll"]) {
+  for (const on of ["frame_top", "frame_left"]) test(`the face keeps the wood between the grooves: ${id}, ${on}`, () => {
+    const plain = frame("rectangular"), carved = frame("rectangular", [strip({ ...motif(on), ...builtinMotif(id), id: undefined })]);
+    const [cut] = carved.geometry.carvedCuts;
+    const gone = faceAt(plain.meshes("frame-member"), -57) - faceAt(carved.meshes("frame-member"), -57);
+    const floor = faceAt(carved.meshes("frame-member"), -57 + cut.depthMm), groove = cutVolume(cut) / cut.depthMm;
+    assert.ok(Math.abs(gone / groove - 1) < 0.04, `gone ${gone}, groove ${groove}`);
+    assert.ok(Math.abs(floor / groove - 1) < 0.04, `floor ${floor}, groove ${groove}`);
+  });
+}
