@@ -1,8 +1,8 @@
-# Open Frame Studio v2026.52.8
+# Open Frame Studio v2026.52.9
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
-**Nieuw in 2026.52.8** · De [Uw-berekening](docs/verbeterlijst.md) rekent nu met de eigen Uf van elk profiel, met een toeslag voor roeden en desgewenst de Ψg van de glasleverancier. Snijwerk in stijl, dorpel en boog is echt uitgefreesd in 3D, IFC, IFCX en glTF, en de voeg met de wand staat in 3D. Het verticale schuifraam werkt ook in de vrije indeling, met een veerbalans op raamgewicht. **Let op:** de Uw van bestaande projecten kan veranderen, omdat profielen uit de bibliotheek eerst altijd met een Uf van 1,8 rekenden. Controleer waarden die je al hebt opgegeven.
+**Nieuw in 2026.52.9** · [Snijwerk](docs/verbeterlijst.md) staat in 3D zonder gaten, deurpanelen tonen in 3D hun verdeling en ornament, en het licht gaat mee met de camera, zodat kleuren van buiten en van binnen kloppen. Het aansluitdetail toont ook in een vrije indeling het raam, de deur en de deurdorpel. Een nieuwe offerte neemt de kozijnen en het bedrag van de offerte-PDF over.
 
 **Nieuw in 2026.52.7** · Het [verticale schuifraam](docs/verbeterlijst.md) krijgt veerbalansen op de beslaglijst: twee per schuivend raam.
 

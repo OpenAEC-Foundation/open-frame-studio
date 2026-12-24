@@ -290,6 +290,7 @@
   // Three.js objects
   let renderer, scene, camera, perspectiveCamera, orthoCamera;
   let gridHelper;
+  let dirLight;
   let animationId;
   let kozijnGroup = null;
 
@@ -345,11 +346,12 @@
     updateCamera();
 
     // Lighting
-    const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+    const ambient = new THREE.AmbientLight(0xffffff, 1.3);
     scene.add(ambient);
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(1500, 2000, 1000);
+    // The sun goes round with the camera (lightFromView), so the side that
+    // is looked at, outside or inside, is never the one in the shade.
+    dirLight = new THREE.DirectionalLight(0xffffff, 2.4);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -387,6 +389,12 @@
     requestRender();
   }
 
+  function lightFromView() {
+    const { x, z } = camera.position, r = Math.hypot(x - target[0], z - target[2]) || 1;
+    const [u, v] = [(x - target[0]) / r, (z - target[2]) / r];
+    dirLight.position.set(1800 * u + 900 * v, 2000, 1800 * v - 900 * u);
+  }
+
   function requestRender() {
     if (renderer && !animationId) animationId = requestAnimationFrame(renderFrame);
   }
@@ -398,6 +406,7 @@
       setAngles(snapOrbit(activeSnap.from, activeSnap.to, progress), false);
       if (progress >= 1) activeSnap = null;
     }
+    lightFromView();
     renderer.render(scene, camera);
     overlay=boxOn&&bounds&&grips&&kozijnGroup?projectBox(THREE,kozijnGroup,camera,bounds,canvas.clientWidth,canvas.clientHeight):null;
     if (activeSnap) requestRender();

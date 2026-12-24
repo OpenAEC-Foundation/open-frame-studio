@@ -4,6 +4,9 @@
   import { invoke } from "../../lib/tauri.js";
   import { toast } from "../../stores/toast.js";
   import { exportQuotationPdf } from "../../lib/export.js";
+  import { getSetting } from "../../lib/settings.js";
+  import { priceTableJson } from "../../lib/priceTable.js";
+  import { project } from "../../stores/project.js";
 
   // QuotationStatus enum values as serialized by the backend (snake_case serde)
   const STATUSES = ["draft", "sent", "accepted", "rejected", "expired"];
@@ -25,7 +28,9 @@
 
   async function createQuotation() {
     try {
-      await invoke("create_quotation", { kozijnMarks: [], totalInclBtw: 0 });
+      await invoke("create_quotation", {
+        priceTableJson: priceTableJson($project?.priceTable, getSetting("price_table")),
+      });
       await loadQuotations();
       toast.success($_("quotation.created"));
     } catch (e) {

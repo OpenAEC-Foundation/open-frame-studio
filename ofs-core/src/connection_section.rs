@@ -1133,8 +1133,12 @@ impl crate::kozijn::Kozijn {
     /// against a divider.
     fn sash_beside(&self, side: usize) -> Option<SashCell> {
         use crate::kozijn::PanelType;
+        use crate::layout::Vakvulling;
         let geometry = crate::geometry::compute_2d_geometry(self);
         let rects = &geometry.cell_rects;
+        // in a free layout the vakken are the leaves of its tree, not the cells
+        let vakken = self.vakken();
+        let cell_of = |i: usize| vakken.iter().find(|(at, _)| *at == i).map(|(_, c)| c);
         // the cell that reaches furthest toward this side
         let edge = |cr: &crate::geometry::CellRect| match side {
             0 => cr.rect.x,
@@ -1145,9 +1149,9 @@ impl crate::kozijn::Kozijn {
         let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
         let cr = rects.iter().find(|cr| {
             edge(cr) <= outermost + 1.0
-                && self.cells.get(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::SashWindow))
+                && cell_of(cr.cell_index).is_some_and(|c| matches!(c.panel_type, PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::SashWindow))
         })?;
-        let cell = self.cells.get(cr.cell_index)?;
+        let cell = cell_of(cr.cell_index)?;
         let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
         let bead = cell.glaslat.as_ref();
         Some(SashCell {
@@ -1155,7 +1159,10 @@ impl crate::kozijn::Kozijn {
             panes: cell.glazing.panes.iter().map(|p| p.thickness_mm).collect(),
             bead_v: usual(bead.map_or(0.0, |b| b.width_mm), BEAD_V),
             bead_u: usual(bead.map_or(0.0, |b| b.height_mm), BEAD_U),
-            bead_inside: bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
+            bead_inside: match &cr.vulling {
+                Some(Vakvulling::Raam { glaslat: Some(at), .. } | Vakvulling::Deur { glaslat: Some(at), .. }) => at != "buiten",
+                _ => bead.map_or(true, |b| b.position == crate::glaslat::GlaslatPosition::Binnen),
+            },
             door: cell.panel_type == PanelType::Door,
             stacked: (cell.panel_type == PanelType::SashWindow).then(|| {
                 let thick = cell.sash_depth.filter(|d| d.is_finite() && *d > 0.0).unwrap_or_else(|| crate::kozijn::sash_window_depth(self.frame.frame_depth));
@@ -1672,6 +1679,28 @@ mod tests {
         k.cells[0].panel_type = crate::kozijn::PanelType::Turn;
         assert!(s.legend.len() > 3 && of(&k.connection_section_in(3, Lang::Nl), ShapeKind::Drawn).is_empty());
         assert_eq!(text(Lang::En, "leg.door"), "Door leaf");
+    }
+
+    #[test]
+    fn a_free_layout_shows_its_window_door_and_threshold_like_a_grid() {
+        use crate::kozijn::{OpeningDirection, PanelType};
+        use crate::layout::{leaf, Vakvulling};
+        for (vulling, panel, out) in [
+            (Vakvulling::Raam { open_type: "draaikiep".into(), hinge_side: None, glaslat: None, opens_outward: Some(false), hardware: None, roeden: None }, PanelType::TurnTilt, false),
+            (Vakvulling::Deur { door_kind: "enkel".into(), leaves: None, hinge_side: None, glaslat: None, opens_outward: Some(true), hardware: None, roeden: None }, PanelType::Door, true),
+        ] {
+            let (mut grid, mut free) = (kozijn(), kozijn());
+            grid.cells[0].change_panel_opening(panel, Some(if out { OpeningDirection::Outward } else { OpeningDirection::Inward }), &grid.frame);
+            free.layout = Some(leaf(vulling));
+            for k in [&mut grid, &mut free] {
+                k.frame.set_aansluiting(r#"{"threshold":"holonite"}"#).unwrap();
+            }
+            for side in 0..4 {
+                let (a, b) = (grid.connection_section_in(side, Lang::Nl), free.connection_section_in(side, Lang::Nl));
+                assert!(!of(&a, ShapeKind::Sash).is_empty() || !of(&a, ShapeKind::Threshold).is_empty());
+                assert_eq!(serde_json::to_string(&a).unwrap(), serde_json::to_string(&b).unwrap(), "side {side}");
+            }
+        }
     }
 
     #[test]

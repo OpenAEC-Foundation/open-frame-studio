@@ -40,16 +40,7 @@ pub async fn export_quotation_pdf(
     let price_table =
         ofs_core::calculation::PriceTable::for_project(&project, price_table_json.as_deref())?;
     let lines = ofs_core::export::pdf_quotation::quotation_lines(&project, &price_table);
-    let subtotal: f64 = lines.iter().map(|l| l.unit_price * l.quantity as f64).sum();
-
-    // Use the project pricing config when set; otherwise plain 21% BTW.
-    let pricing_config = project.pricing_config.clone().unwrap_or(
-        ofs_core::pricing::PricingConfig {
-            btw_percentage: 21.0,
-            ..Default::default()
-        },
-    );
-    let quotation_price = pricing_config.calculate(subtotal);
+    let quotation_price = ofs_core::export::pdf_quotation::quotation_price(&project, &lines);
 
     // The company is the manufacturer the project declares, when it does.
     let declared = project.declaration.clone().unwrap_or_default();

@@ -23,6 +23,31 @@ export function simplified(ring, tolerance = 0.1) {
   return keep.size < 3 ? ring : ring.filter((_, i) => keep.has(i));
 }
 
+// The same faces in triangles with no edge over `longest` mm. An edge is
+// halved for both its triangles alike, so the body stays closed.
+export function inPieces(THREE, geometry, longest = 60) {
+  const from = geometry.index ? geometry.toNonIndexed() : geometry;
+  const p = from.getAttribute("position"), n = from.getAttribute("normal"), points = [], normals = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const work = [[i, i + 1, i + 2].map(j => [p.getX(j), p.getY(j), p.getZ(j), n.getX(j), n.getY(j), n.getZ(j)])];
+    while (work.length) {
+      const t = work.pop();
+      const long = t.map((a, j) => { const b = t[(j + 1) % 3]; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); });
+      const most = Math.max(...long), at = long.indexOf(most);
+      if (!(most > longest + 1e-6)) {
+        for (const v of t) { points.push(v[0], v[1], v[2]); normals.push(v[3], v[4], v[5]); }
+        continue;
+      }
+      const a = t[at], b = t[(at + 1) % 3], c = t[(at + 2) % 3], mid = a.map((v, j) => (v + b[j]) / 2);
+      work.push([a, mid, c], [mid, b, c]);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  return out;
+}
+
 // The model is built anew at every change of the frame, most of which leave
 // the carved members as they were: the last ones cut are kept.
 const cutBefore = new Map();
@@ -43,7 +68,8 @@ export function carveTimber(THREE, group, cuts, face, frameDepth) {
   if (!cuts?.length) return done;
   const csg = new Evaluator();
   csg.useGroups = false;
-  csg.useCDTClipping = true; // one large face meets thousands of small ones
+  // Not with CDT clipping: that loses the wood a groove goes all the way
+  // round, as the eyes of a rope. Faces in small pieces make it quick enough.
   csg.attributes = ["position", "normal"];
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
@@ -59,11 +85,12 @@ export function carveTimber(THREE, group, cuts, face, frameDepth) {
         return g.index ? g.toNonIndexed() : g;
       });
     if (!parts.length) continue;
+
     const tool = new Brush(mergeGeometries(parts));
     tool.updateMatrixWorld(true);
     tool.geometry.computeBoundingBox();
     for (const mesh of members) {
-      const blank = new Brush(mesh.geometry, mesh.material);
+      const blank = new Brush(inPieces(THREE, mesh.geometry), mesh.material);
       blank.applyMatrix4(inverse.clone().multiply(mesh.matrixWorld));
       blank.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(blank);

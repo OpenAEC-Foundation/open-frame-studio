@@ -1427,6 +1427,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       kozijnGroup.add(tag(makeBox(glass, thickness, filling ? doorMat : glassMat,
         face + dir * thickness / 2), filling ? "door" : "glass"));
     }
+    // the division and the relief of a door panel, on its face as on a fixed panel
+    if (filling?.composition) addPanelDetail(THREE, kozijnGroup, panelDetailPaths(day, filling.composition), Math.min(face, beadFace) - .3);
 
     const beadHeight = fit.beadHeight || job.cell?.glaslat?.heightMm || geometry.glaslatHoogte || 17;
     // Use the same stock dimensions as the drawing and cut list. A selected
