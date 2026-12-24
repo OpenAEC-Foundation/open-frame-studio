@@ -1554,6 +1554,16 @@
               "dataType": "Object",
               "objectRestrictions": {
                 "values": {
+                  "dorpel": {
+                    "dataType": "Enum",
+                    "optional": true,
+                    "enumRestrictions": {
+                      "options": [
+                        "hout",
+                        "aluminium"
+                      ]
+                    }
+                  },
                   "threshold": {
                     "dataType": "Enum",
                     "enumRestrictions": {

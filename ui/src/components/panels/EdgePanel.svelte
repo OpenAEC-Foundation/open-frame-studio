@@ -178,6 +178,17 @@
         <label>{$_("edge.doorBehindOutside")}
           <input type="number" min="0" step="0.1" value={raam.doorBehindOutsideMm ?? 24} onchange={(e) => saveWhole({ raam: { doorBehindOutsideMm: number(e) } })} /></label>
       </div>
+      {#if kozijn.frame.material?.wood}
+        <div class="field-row">
+          <label>{$_("edge.sillMake")}
+            <select value={aansluiting.dorpel || "hout"} onchange={(e) => saveWhole({ dorpel: e.currentTarget.value })}>
+              <option value="aluminium">{$_("edge.sillMake.aluminium")}</option>
+              <option value="hout">{$_("edge.sillMake.hout")}</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint-text">{$_("edge.sillMake.hint")}</p>
+      {/if}
       <div class="field-row">
         <label>{$_("edge.threshold")}
           <select value={aansluiting.threshold || "geen"} onchange={(e) => saveWhole({ threshold: e.currentTarget.value })}>
@@ -387,7 +398,7 @@
           </div>
         {/each}
         <CoreDoorsnede {kozijn} {side} />
-        {#if side!==3 || initialSide!==3}<details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
+        {#if side!==3 || (initialSide!==3 && aansluiting.dorpel!=="aluminium")}<details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
           <AansluitDoorsnede {kozijn} {side} />
         </details>{/if}
         <div class="field-row buttons">

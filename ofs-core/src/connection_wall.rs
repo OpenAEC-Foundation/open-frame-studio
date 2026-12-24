@@ -64,6 +64,8 @@ pub(crate) struct Joint {
     pub end: f64,
     pub thickness: f64,
     pub gap: f64,
+    /// Where the old frame that stays begins across the depth; 0: there is none.
+    pub under_old: f64,
     /// A timber trim of the maker's own is on the inside.
     pub own_trim: bool,
 }
@@ -194,16 +196,22 @@ impl Joint {
     fn sill_tile(&self, o0: f64, o1: f64, by: Option<&'static str>, sheet: &mut Sheet) -> f64 {
         let fall = 15f64.to_radians().tan();
         let up = self.rest - 5.0;
-        let (x, y) = (up - 19.0, 22.0);
+        // under an old frame its upstand moves in with that frame, as far as the insulation lets it
+        let cold = self.wall.inner_at() - self.wall.insulation.min(self.wall.cavity);
+        let s = if self.under_old > 0.0 { (self.under_old - 31.0).clamp(0.0, (cold - 47.0).max(0.0)) } else { 0.0 };
+        let (x, y) = (up - 19.0, 22.0 + s);
         let nose = o0 - 45.0;
         let top = |v: f64| x - fall * (y - v);
         let under = |v: f64| top(v) - 27.0;
         let tile = vec![
-            [top(nose + 4.0), nose + 4.0], [x, y], [up - 11.0, 28.0], [up, 32.0], [up, 38.0], [x - 4.0, 46.0], [under(42.0), 42.0],
+            [top(nose + 4.0), nose + 4.0], [x, y], [up - 11.0, 28.0 + s], [up, 32.0 + s], [up, 38.0 + s], [x - 4.0, 46.0 + s], [under(42.0 + s), 42.0 + s],
             [under(o0 - 4.0), o0 - 4.0], [under(o0 - 4.0) + 6.0, o0 - 6.0], [under(o0 - 14.0) + 6.0, o0 - 14.0], [under(o0 - 16.0), o0 - 16.0],
             [under(nose + 5.0), nose + 5.0], [under(nose + 5.0) + 3.0, nose + 1.0], [top(nose) - 5.0, nose],
         ];
         sheet.part(ShapeKind::SillBrick, tile, Some(self.t("leg.sillBrick")), by);
+        if self.under_old > 0.0 {
+            sheet.part(ShapeKind::Seal, rect(up, 32.0 + s, self.rest, 38.0 + s), None, None);
+        }
         let bed = under(o0) - 10.0;
         let end = o1.min(41.0);
         sheet.part(ShapeKind::Mortar, vec![[bed, o0], [under(o0), o0], [under(end), end], [bed, end]], None, None);

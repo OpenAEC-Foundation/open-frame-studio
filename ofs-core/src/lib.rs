@@ -24,6 +24,7 @@ pub mod carving;
 pub mod glaslat;
 pub mod vliesgevel;
 pub mod thermal;
+pub mod timber_sill;
 pub mod template;
 pub mod joint;
 pub mod edge;

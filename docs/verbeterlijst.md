@@ -4,6 +4,22 @@ Bijgewerkt op 24 december 2026, bij de release van 2026.52.10. Eén plek voor wa
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## Na 2026.52.10 (volgende release)
+
+- **De onderdorpel met aluminium profielen**, naar de profielcombinaties van Toelevering Online en de DPS-profielen van BUVA.
+  - Nieuwe houten kozijnen krijgen een dorpel die buiten 10 graden afloopt, 17 mm opspringt en binnen vlak is. Vast glas staat op
+    een aluminium beglazingsprofiel, een naar binnen draaiend raam tegen een aanslagprofiel met goot. Buitenbeglazing krijgt een
+    glaslat met dorpelafdekking in één profiel; een dorpelafdekker kan erbij.
+  - Het glas en de vleugel worden daar 17 en 19 mm korter. Bestaande bestanden houden hun sponning en hun maten; de keuze staat bij
+    Randen onder "Onderdorpel".
+  - Getekend in de doorsnede, op het PDF-blad en in 3D, met de stijlen passend op de schuinte. De profielen staan met lengte in de
+    materiaallijst.
+  - Een motief op de onderdorpel past nu op het rechte voorvlak.
+- Hersteld: een losse lijn in het renovatiedetail, de raamdorpelsteen onder een bestaand kozijn, en de speling en kierdichting van
+  het schuifraam.
+- Nog niet: tussendorpels in dezelfde vorm; een onderste rij met een deur, schuifdeel of paneel houdt de houten sponning; in IFC is
+  de dorpel van een rechthoekig kozijn een blok, ook in 2026.52.10.
+
 ## In release 2026.52.10
 
 - **Aansluitdetails opnieuw opgebouwd** naar de principedetails van de KVT en de randdetaillering TimberPlus.
@@ -15,7 +31,7 @@ klaar is en zet erbij in welke versie.
   - Kierdichting, weldorpel, beglazingskit, afstandhouder en het middelste blad van drievoudig glas; vast glas in het kozijn zelf.
   - De nummers staan los van elkaar, met een lijn naar het onderdeel als ze er niet in passen.
 - **Onderdorpels lopen schuin af.** De dorpels in de bibliotheek hadden buiten een vlak blok. Nu lopen ze 10 graden af tot de neus,
-  met waterhol eronder: in het detail, in 3D en in IFC. Wat naar buiten draait of van buiten beglaasd is, krijgt in het detail de
+  met waterhol eronder: in het detail en in 3D. Wat naar buiten draait of van buiten beglaasd is, krijgt in het detail de
   sponning aan de buitenzijde.
 - Nog niet: een glaslat aan de buitenzijde van het raam zelf.
 

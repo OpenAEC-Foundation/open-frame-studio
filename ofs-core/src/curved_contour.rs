@@ -781,7 +781,9 @@ mod tests {
 
     #[test]
     fn segmental_head_day_glass_and_bead_share_a_centre_and_exact_spring() {
-        let k = pane(1200., 1500., ShapeType::Arched, Some(250.));
+        let mut k = pane(1200., 1500., ShapeType::Arched, Some(250.));
+        // a timber rebate all round, the same on every side
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         let geom = compute_2d_geometry(&k);
         let fit = geom.cell_rects[0].fit.as_ref().unwrap();
         let curves = fit.contours.as_ref().unwrap();

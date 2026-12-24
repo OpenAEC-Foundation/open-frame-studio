@@ -4,6 +4,7 @@
   import {processErrors} from "../../lib/partPlan.js";
   let factory=$state();
   import AansluitDoorsnede from "../panels/AansluitDoorsnede.svelte";
+  import CoreDoorsnede from "../panels/CoreDoorsnede.svelte";
   import { _ } from "svelte-i18n";
   import { project, markDirty, hostFileRef, projectSaveToken } from "../../stores/project.js";
   import { allProfiles } from "../../stores/profiles.js";
@@ -290,7 +291,7 @@
     <h3>Randdetails en sponningen · mm</h3>
     <div class="sections">
       {#each sides as name,i}
-        <div><h4>{name}</h4><AansluitDoorsnede kozijn={row.k} side={i}/></div>
+        <div><h4>{name}</h4>{#if i===3 && row.k.frame.aansluiting?.dorpel==="aluminium"}<CoreDoorsnede kozijn={row.k} side={i}/>{:else}<AansluitDoorsnede kozijn={row.k} side={i}/>{/if}</div>
       {/each}
     </div>
   {:else}

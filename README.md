@@ -2,7 +2,7 @@
 
 **Open-source kozijnontwerp voor de Nederlandse bouwketen.** De desktopapp combineert tekenen, projectgegevens en een beperkte IFC4-uitwisseling. Deze bètaversie is een ontwikkelstand, geen gevalideerd pakket voor producentencalculatie, normverklaringen of machineaansturing.
 
-**Nieuw in 2026.52.10** · [Aansluitdetails](docs/verbeterlijst.md) zijn opnieuw opgebouwd, met negge, raamdorpelsteen of waterslag, latei, waterkering, vloer en afwerking, en de onderdorpels lopen schuin af in detail, 3D en IFC.
+**Nieuw in 2026.52.10** · [Aansluitdetails](docs/verbeterlijst.md) zijn opnieuw opgebouwd, met negge, raamdorpelsteen of waterslag, latei, waterkering, vloer en afwerking, en de onderdorpels lopen schuin af in detail en 3D.
 
 **Nieuw in 2026.52.7** · Het [verticale schuifraam](docs/verbeterlijst.md) krijgt veerbalansen op de beslaglijst: twee per schuivend raam.
 

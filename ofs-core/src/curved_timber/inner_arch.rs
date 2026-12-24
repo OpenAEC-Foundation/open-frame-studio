@@ -541,6 +541,8 @@ mod tests {
         let mut k = Kozijn::new("Hoefijzer", "K12", 1200.0, 1800.0);
         k.frame.shape.shape_type = ShapeType::Arched;
         k.frame.shape.arch_height = Some(600.0);
+        // a timber rebate all round, the same on every side
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.add_row(900.0);
         k
     }

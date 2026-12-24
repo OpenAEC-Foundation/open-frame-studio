@@ -628,7 +628,8 @@ impl Kozijn {
                 joints_configured: false,
                 sash_joint: None,
                 edges: vec![],
-                aansluiting: Default::default(),
+                // what is new is made the way the trade makes it now
+                aansluiting: crate::edge::Aansluiting { dorpel: crate::edge::DorpelMake::Aluminium, ..Default::default() },
             },
             grid: Grid {
                 rows_from_day: false,
@@ -714,7 +715,8 @@ impl Kozijn {
                 joints_configured: false,
                 sash_joint: None,
                 edges: vec![],
-                aansluiting: Default::default(),
+                // what is new is made the way the trade makes it now
+                aansluiting: crate::edge::Aansluiting { dorpel: crate::edge::DorpelMake::Aluminium, ..Default::default() },
             },
             grid: Grid {
                 rows_from_day: false,

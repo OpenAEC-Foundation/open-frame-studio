@@ -880,10 +880,31 @@ pub enum Threshold {
     Dts,
 }
 
+/// How the sill of a timber frame is made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DorpelMake {
+    /// All timber: a rebate on the inside, with the stop in front of it.
+    #[default]
+    Hout,
+    /// Stepped and flat inside, with aluminium profiles (see `timber_sill`).
+    Aluminium,
+}
+
+impl DorpelMake {
+    fn is_timber(&self) -> bool {
+        *self == Self::Hout
+    }
+}
+
 /// The connection of a frame as a whole.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Aansluiting {
+    /// How the timber sill is made. A frame that does not say so has the one
+    /// with a timber rebate: its glass was measured for that.
+    #[serde(default, skip_serializing_if = "DorpelMake::is_timber")]
+    pub dorpel: DorpelMake,
     /// The threshold under a door; the sill of the frame where there is none.
     #[serde(default)]
     pub threshold: Threshold,
@@ -1003,8 +1024,13 @@ impl crate::kozijn::Frame {
     }
 
     pub fn set_aansluiting(&mut self, json: &str) -> Result<(), String> {
-        let aansluiting: Aansluiting =
-            serde_json::from_str(json).map_err(|e| format!("Ongeldige aansluiting: {e}"))?;
+        let given: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("Ongeldige aansluiting: {e}"))?;
+        // the make of the sill sets the size of the glass: it only changes when it is named
+        let named = given.get("dorpel").is_some();
+        let mut aansluiting: Aansluiting = serde_json::from_value(given).map_err(|e| format!("Ongeldige aansluiting: {e}"))?;
+        if !named {
+            aansluiting.dorpel = self.aansluiting.dorpel;
+        }
         aansluiting.check()?;
         self.aansluiting = aansluiting;
         Ok(())
@@ -1576,6 +1602,8 @@ mod tests {
     #[test]
     fn the_connection_is_in_the_bill_of_materials_and_the_csv() {
         let mut k = frame();
+        // the profiles on a stepped sill are in the same list
+        k.frame.aansluiting.dorpel = DorpelMake::Hout;
         let plain = crate::production::compute_production_data(&k);
         assert!(plain.aansluiting_list.is_empty());
         assert!(plain.bom.iter().all(|b| !b.category.starts_with("Aansluiting")));

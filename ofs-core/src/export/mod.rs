@@ -158,6 +158,7 @@ mod tests {
     #[test]
     fn production_files_include_the_formed_panes_cutting_instructions() {
         let mut frame = Kozijn::new("Getoogd", "A1", 1200.0, 1500.0);
+        frame.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         frame.frame.shape.shape_type = ShapeType::Arched;
         frame.frame.shape.arch_height = Some(300.0);
         let prod = [compute_production_data(&frame)];

@@ -14,6 +14,7 @@ use crate::edge::{CarrierKind, Delivery, FolieType, Fixing, LatKind, Randsponnin
 use crate::connection_wall::{carrier_start, Joint, Sheet, Wall, NEGGE};
 use crate::door_sills::Part;
 use crate::kozijn::Frame;
+use crate::timber_sill::{SillPartKind, TimberSill};
 use serde::Serialize;
 
 /// The language of the texts a document carries. Dutch is what the lists and
@@ -103,6 +104,12 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ("leg.plinth", ["Kantplank", "Edge plank", "Sockelplatte", "Kenar plakası"]),
     ("leg.paving", ["Bestrating", "Paving", "Pflaster", "Dış kaplama"]),
     ("leg.weatherBar", ["Weldorpel", "Weather bar", "Wetterschenkel", "Damlalık"]),
+    ("leg.glazingProfile", ["Beglazingsprofiel aluminium, met ontwatering", "Aluminium glazing profile, drained", "Verglasungsprofil Aluminium, entwässert", "Alüminyum cam profili, drenajlı"]),
+    ("leg.stopProfile", ["Aanslagprofiel aluminium, met goot en ontwatering", "Aluminium stop profile, with drained gutter", "Anschlagprofil Aluminium, mit Entwässerungsrinne", "Alüminyum dayama profili, drenaj oluklu"]),
+    ("leg.outsideBeadProfile", ["Glaslat met dorpelafdekking, aluminium", "Aluminium bead and sill cover in one", "Glasleiste mit Schwellenabdeckung, Aluminium", "Eşik kapaklı alüminyum cam çıtası"]),
+    ("leg.sillCover", ["Dorpelafdekker aluminium, geventileerd", "Aluminium sill cover, ventilated", "Schwellenabdeckung Aluminium, hinterlüftet", "Alüminyum eşik kapağı, havalandırmalı"]),
+    ("leg.setBack", ["terugligging", "set back", "Rücksprung", "geri çekme"]),
+    ("leg.rebateWidth", ["sponningbreedte", "rebate width", "Falzbreite", "lamba genişliği"]),
     ("leg.gasket", ["Kierdichting", "Draught strip", "Falzdichtung", "Kanat fitili"]),
     ("leg.folie", ["Folie", "Membrane", "Folie", "Membran"]),
     ("note.noWall", [
@@ -445,7 +452,9 @@ fn wall_profile(points: Vec<[f64; 2]>, kind: RandsponningType, custom: Option<(f
         _ => return grooved,
     };
     let Some(at) = at else { return grooved };
-    let mut out = points[..=at].to_vec();
+    // a rebate that runs out to the inside takes the corner there with it
+    let kept = if kind == RandsponningType::Renovatie { at } else { at + 1 };
+    let mut out = points[..kept].to_vec();
     out.extend(cut);
     out.extend_from_slice(&points[at + 1..]);
     out
@@ -506,6 +515,21 @@ impl Frame {
         (rect(0.0, 0.0, self.frame_width, self.frame_depth), Some(reference.name.clone()).filter(|n| !n.is_empty()))
     }
 
+    /// The inside stop of the jambs, where they and the sill are the usual
+    /// timber of the library: the sill can then also be made stepped.
+    pub(crate) fn usual_sill_stop(&self) -> Option<f64> {
+        let own = |side: usize| self.member_profiles.contains_key(&self.side_profile(side).id);
+        let (jamb, sill) = (self.member_outline(0).0, self.member_outline(3).0);
+        if own(0) || own(3) || self.frame_depth < 100.0 || self.frame_width < 60.0 {
+            return None;
+        }
+        match (rebates(&jamb), rebates(&sill)) {
+            // measured from the inside: a set may name a jamb of another depth than the frame has
+            ((None, Some(rebate)), (None, Some(_))) => Some(self.frame_depth - (depth_of(&jamb) - rebate.shoulder)).filter(|stop| *stop >= 50.0 && self.frame_depth - stop >= 40.0),
+            _ => None,
+        }
+    }
+
     /// The section of one side, as shapes and a numbered legend.
     pub fn connection_section(&self, side: usize) -> ConnectionSection {
         self.connection_section_in(side, Lang::Nl)
@@ -552,7 +576,9 @@ impl Frame {
             let (outline, member_name) = self.member_outline(side);
             // what comes from the outside needs its rebate there; the library has the other one
             let own = self.member_profiles.contains_key(&self.side_profile(side).id);
-            let outline = if !own && depth_of(&outline) >= 100.0 && !self.material.is_profile_system()
+            let outline = if let Some(sill) = sash.and_then(|c| c.sill.as_ref()).filter(|_| side == 3) {
+                sill.outline.clone()
+            } else if !own && depth_of(&outline) >= 100.0 && !self.material.is_profile_system()
                 && sash.is_some_and(|c| c.from_outside()) && matches!(rebates(&outline), (None, Some(_))) {
                 member_outward(side, outline.iter().map(|p| p[0]).fold(0.0, f64::max), depth_of(&outline))
             } else {
@@ -626,6 +652,7 @@ impl Frame {
             end: if angle { wall.outer_leaf_mm.unwrap_or(0.0) - wall.negge_mm.unwrap_or(NEGGE) + wall.cavity_mm.unwrap_or(0.0) } else { carrier.map_or(0.0, |c| at + c.width) },
             thickness: if over_old { 0.0 } else if angle { ANGLE } else { (thickness - seat).max(0.0) } + loose.iter().filter(|l| l.kind != LatKind::Aftimmerlat).map(|l| l.height).fold(0.0, f64::max),
             gap,
+            under_old: if over_old { at } else { 0.0 },
             own_trim: loose.iter().any(|l| l.kind == LatKind::Aftimmerlat),
         });
         if let Some(joint) = &joint {
@@ -706,6 +733,7 @@ impl Frame {
         }
 
         // ── the stile of a hinged window beside the jamb ──
+        let stepped = sash.and_then(|c| c.sill.as_ref()).filter(|_| side == 3 && !threshold_on);
         let mut sash_notes = false;
         let mut sash_shapes: Vec<(SectionShape, String, Option<&'static str>)> = Vec::new();
         if let (Some(cell), Some(((_, lip), thick, face))) = (sash, &slide) {
@@ -754,7 +782,10 @@ impl Frame {
             let y1 = y0 + thick;
             match floor_under(&member_outline, y0, y1).or_else(|| Some(mm(rightmost_at(&member_outline, (y0 + y1) / 2.0))).filter(|v| v.is_finite())) {
                 Some(floor) if y0 > 0.0 => {
-                    let x0 = floor + 1.0;
+                    // clear of the sill, on its draught strip
+                    let x0 = floor + 4.0;
+                    let mid = (y0 + y1) / 2.0;
+                    sash_shapes.push((SectionShape { kind: ShapeKind::Seal, n: None, line: false, dash: None, points: rect(rightmost_at(&member_outline, mid).min(floor), mid - 5.0, x0, mid + 5.0) }, text(lang, "leg.gasket").to_string(), None));
                     sash_shapes.push((
                         SectionShape { kind: ShapeKind::Sash, n: None, line: false, dash: None, points: rect(x0, y0 + 0.5, x0 + face, y1 - 0.5) },
                         format!("{} {} × {}", text(lang, "leg.lowerSash"), size(thick), size(face)),
@@ -779,7 +810,10 @@ impl Frame {
         } else if let Some(cell) = sash.filter(|_| assembly.is_none() && sash.is_some_and(|c| c.stacked.is_none())) {
             let raam = &self.aansluiting.raam;
             let (outside_rebate, inside_rebate) = rebates(&member_outline);
-            let pick = if threshold_bi {
+            let pick = if let (Some(sill), true) = (stepped, cell.outward != Some(true)) {
+                // on the flat of the sill, against the profile in line with the stop of the jambs
+                Some((Rebate { floor: width, shoulder: sill.jamb_stop }, false))
+            } else if threshold_bi {
                 // the leaf of an inward opening door stands against the inside of the frame
                 Some((Rebate { floor: 0.0, shoulder: 0.0 }, false))
             } else if threshold_on {
@@ -869,6 +903,8 @@ impl Frame {
                             y += 0.5;
                         }
                         top + raam.door_bi_clearance_mm
+                    } else if stepped.is_some() && mirrored {
+                        width + crate::timber_sill::SASH_CLEAR
                     } else {
                         floor_out + room_out
                     };
@@ -896,12 +932,19 @@ impl Frame {
                     // the draught strip between the step of the leaf and the stop
                     let step = y0 + lap;
                     let (from, to) = (step.min(rebate.shoulder), step.max(rebate.shoulder));
-                    let strip = if threshold_bi { rect(38.7, y0 + 30.0, x0, y0 + 42.0) } else { rect(x0 + 4.0, from, x0 + 13.0, to) };
-                    if threshold_bi || (to - from > 1.0 && to - from < 12.0 && x0 + 13.0 <= width + 1.0) {
+                    let strip = if threshold_bi { rect(38.7, y0 + 30.0, x0, y0 + 42.0) } else if stepped.is_some() && mirrored { rect(x0 + 4.0, from, width + 16.0, to) } else { rect(x0 + 4.0, from, x0 + 13.0, to) };
+                    if threshold_bi || (to - from > 1.0 && to - from < 12.0 && (x0 + 13.0 <= width + 1.0 || (stepped.is_some() && mirrored))) {
                         sash_shapes.push((SectionShape { kind: ShapeKind::Seal, n: None, line: false, dash: None, points: strip }, text(lang, "leg.gasket").to_string(), None));
                     }
                     // the weather bar over the fall of the sill, at the foot of what opens inward
-                    if side == 3 && mirrored {
+                    if stepped.is_some() && mirrored {
+                        // the rubber on the high side of the gutter, against the outside of the sash
+                        let front = rebate.shoulder - 14.0;
+                        if y0 > front + 0.5 {
+                            sash_shapes.push((SectionShape { kind: ShapeKind::Seal, n: None, line: false, dash: None, points: rect(width + 23.0, front, width + 29.0, y0) }, String::new(), None));
+                        }
+                    }
+                    if side == 3 && mirrored && stepped.is_none() {
                         let low = if threshold_bi { rightmost_at(&member_outline, y0 - 1.0) + 9.0 } else { x0 + if cell.door { 20.0 } else { 21.0 } };
                         if y0 > 28.0 && low > rightmost_at(&member_outline, y0 - 26.0) + 4.0 {
                             let bar = [[0.0, 0.0], [46.0, 0.0], [42.0, 5.0], [16.0, 24.0], [10.0, 26.0], [0.0, 26.0], [0.0, 20.0], [4.0, 18.0], [4.0, 14.0], [0.0, 12.0]];
@@ -938,6 +981,16 @@ impl Frame {
                     }
                 }
             }
+        }
+        for part in stepped.iter().flat_map(|sill| sill.parts.iter()) {
+            let sill = stepped.unwrap();
+            let (key, more) = match part.kind {
+                SillPartKind::Glazing => ("leg.glazingProfile", format!(", {} {}", text(lang, "leg.setBack"), size(sill.shoulder - sill.jamb_stop))),
+                SillPartKind::Stop => ("leg.stopProfile", format!(", {} {}", text(lang, "leg.setBack"), size(sill.shoulder - sill.jamb_stop))),
+                SillPartKind::OutsideBead => ("leg.outsideBeadProfile", String::new()),
+                SillPartKind::Cover => ("leg.sillCover", format!(", {} {}", text(lang, "leg.rebateWidth"), size(sill.shoulder))),
+            };
+            sash_shapes.push((SectionShape { kind: ShapeKind::Sheet, n: None, line: false, dash: None, points: part.outline.clone() }, format!("{}{more}", text(lang, key)), None));
         }
         if sash_notes {
             notes.push("beadOutside");
@@ -1083,10 +1136,16 @@ impl Frame {
     /// its bead on the side it was put in from. An outside bead on a sill falls
     /// outward and hangs over the nose.
     fn fixed_glass(&self, side: usize, lang: Lang, member: &[[f64; 2]], cell: &SashCell, out: &mut Vec<SashShape>, notes: &mut Vec<&'static str>) {
-        let width = member.iter().map(|p| p[0]).fold(0.0, f64::max);
+        let mut width = member.iter().map(|p| p[0]).fold(0.0, f64::max);
         let glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 24.0 };
         let (outside, inside) = rebates(member);
+        let stepped = cell.sill.as_ref().filter(|_| side == 3);
         let (from_outside, stop) = match (cell.bead_inside, outside, inside) {
+            // on the flat of the sill the bead stands on top of it, as high as the rebate of the jambs
+            (true, ..) if stepped.is_some() => {
+                width += REBATE_HEIGHT;
+                (false, stepped.map_or(0.0, |s| s.jamb_stop))
+            }
             (true, _, Some(r)) => (false, r.shoulder),
             (false, Some(r), _) => (true, r.shoulder),
             // a sill that falls over its whole depth: the glass stands where the jamb has it
@@ -1104,10 +1163,11 @@ impl Frame {
         let (b0, b1) = if from_outside {
             ((y - 3.0 - 20.0).max(3.0), y - 3.0)
         } else {
-            let end = outside.filter(|_| inside.is_none()).map_or(depth_of(member) - 1.0, |r| r.shoulder);
+            let end = outside.filter(|_| inside.is_none() && stepped.is_none()).map_or(depth_of(member) - 1.0, |r| r.shoulder);
             (y + glass + 3.0, (y + glass + 23.0).min(end).max(y + glass + 11.0))
         };
-        let floor = |at: f64| Some(rightmost_at(member, at)).filter(|v| v.is_finite()).unwrap_or(0.0);
+        // beside the edges that are taken off the inside of the flat, the bead still stands on the flat
+        let floor = |at: f64| if stepped.is_some() && !from_outside { width - REBATE_HEIGHT } else { Some(rightmost_at(member, at)).filter(|v| v.is_finite()).unwrap_or(0.0) };
         let base = floor(y + 0.1).max(floor(y + glass - 0.1));
         glass_unit(cell, glass, lang, base + 5.0, base + 65.0, y, out);
         let mut seal = |x0: f64, y0: f64, x1: f64, y1: f64| {
@@ -1116,6 +1176,9 @@ impl Frame {
         let (s0, s1) = if from_outside { (y - 3.0, y + glass + 4.0) } else { (y - 4.0, y + glass + 3.0) };
         seal(width - 8.0, s0, width - 1.0, y);
         seal(width - 8.0, y + glass, width - 1.0, s1);
+        if stepped.is_some() && from_outside {
+            return;
+        }
         let fall = 10f64.to_radians().tan();
         let points = if side == 3 && from_outside {
             // over the fall, clear of it, with a drip in front of the nose
@@ -1265,6 +1328,8 @@ pub struct SashCell {
     /// A verticaal schuifraam: the thickness and the face width of its two
     /// sashes, which stand one behind the other in the jamb.
     pub stacked: Option<(f64, f64)>,
+    /// The stepped sill under it, with the profiles of this cell alone.
+    pub sill: Option<TimberSill>,
 }
 
 impl SashCell {
@@ -1474,6 +1539,10 @@ impl crate::kozijn::Kozijn {
                 Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
                 _ => None,
             },
+            sill: geometry.timber_sill.as_ref().map(|s| TimberSill {
+                parts: s.parts.iter().filter(|p| p.cell_index == cr.cell_index).cloned().collect(),
+                ..s.clone()
+            }),
         })
     }
 
@@ -1741,7 +1810,7 @@ mod tests {
         let kalk = with_wall_side(flat.clone(), RandsponningType::Kalksponning);
         assert_eq!(kalk[kalk.len() - 5..], [[0.0, 114.0], [0.0, 94.0], [10.0, 94.0], [10.0, 20.0], [0.0, 20.0]]);
         let reno = with_wall_side(flat.clone(), RandsponningType::Renovatie);
-        assert_eq!(reno[reno.len() - 4..], [[0.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]]);
+        assert_eq!(reno[reno.len() - 4..], [[50.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]], "nothing of the wall side is left behind the rebate");
         // a section with its own wall side keeps it; a member too shallow for the figure is left
         let own = vec![[0.0, 0.0], [67.0, 0.0], [67.0, 114.0], [13.0, 114.0], [13.0, 30.0], [0.0, 30.0]];
         assert_eq!(with_wall_side(own.clone(), RandsponningType::Kalksponning), own);
@@ -2100,8 +2169,13 @@ mod tests {
         let outline = k.frame.member_outline(3).0;
         assert!(!collides(&outline, &[pieces[0].points.iter().map(|q| [-q[1], q[0]]).collect::<Vec<_>>()]));
         // a weather bar sheds the water in front of the joint, above the fall
-        assert_eq!(of(&sill, ShapeKind::Bead).len(), 2, "the glazing bead and the weather bar");
-        assert!(sill.legend.iter().any(|l| l.text == "Weldorpel"));
+        assert_eq!(of(&sill, ShapeKind::Bead).len(), 1, "the glazing bead: the gutter does the work of the weather bar");
+        assert!(sill.legend.iter().any(|l| l.text.starts_with("Aanslagprofiel aluminium")));
+        // in an all timber sill it has its weather bar
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
+        let timber = k.connection_section_in(3, Lang::Nl);
+        assert_eq!(of(&timber, ShapeKind::Bead).len(), 2);
+        assert!(timber.legend.iter().any(|l| l.text == "Weldorpel"));
         // one legend line for the sash, the glass and the bead as at the stile
         assert_eq!(sill.legend.iter().filter(|l| l.text.starts_with("Raamhout")).count(), 1);
         assert_eq!(of(&sill, ShapeKind::Glass).len(), 2);

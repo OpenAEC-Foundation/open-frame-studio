@@ -2629,7 +2629,11 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 .contours
                 .as_ref()
                 .map_or_else(Vec::new, |c| bead_runs(&c.rebate));
-            let (total_length_mm, quantity) = if contour_runs.is_empty() {
+            // on the sill an aluminium profile that covers it as well takes the place of the bead
+            let on_profile = geometry.timber_sill.as_ref().is_some_and(|s| s.parts.iter().any(|p| p.cell_index == cr.cell_index && p.kind == crate::timber_sill::SillPartKind::OutsideBead));
+            let (total_length_mm, quantity) = if on_profile && contour_runs.is_empty() {
+                (glaslat_total_length(fit) - (fit.rebate.width - 1.0).max(0.0), 3)
+            } else if contour_runs.is_empty() {
                 (glaslat_total_length(fit), 4)
             } else {
                 (
@@ -2758,6 +2762,33 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 
     // ── Connection to the wall ─────────────────────────────────
     let mut aansluiting_list = kozijn.frame.aansluiting_items(&mark);
+    if let Some(sill) = &geometry.timber_sill {
+        use crate::timber_sill::SillPartKind;
+        // a cover between the uprights is as long as the light above it, not as the frame
+        if sill.parts.iter().any(|p| p.kind == SillPartKind::Cover) {
+            aansluiting_list.retain(|i| i.description != "Dorpelafdekker");
+        }
+        for part in &sill.parts {
+            let [width_mm, thickness_mm] = part.size();
+            let detail = match part.kind {
+                SillPartKind::Glazing | SillPartKind::Stop => format!(", terugligging {}", (sill.shoulder - sill.jamb_stop).round()),
+                SillPartKind::Cover => format!(", sponningbreedte {}", sill.shoulder.round()),
+                SillPartKind::OutsideBead => String::new(),
+            };
+            aansluiting_list.push(crate::edge::AansluitingItem {
+                piece_id: String::new(),
+                side: "Onder".into(),
+                category: "Dorpelprofiel".into(),
+                description: format!("{}{detail}", part.kind.label_nl()),
+                material: "Aluminium".into(),
+                width_mm: width_mm.round(),
+                thickness_mm: thickness_mm.round(),
+                length_mm: part.length_mm.round(),
+                quantity: 1,
+                delivery: crate::edge::Delivery::Fabriek.label_nl().into(),
+            });
+        }
+    }
     if let Some(h)=kozijn.interior_threshold(){
         let wet=kozijn.studio["base"]=="wet";
         if h>0. || kozijn.studio["batten"]!=false {
@@ -3696,6 +3727,7 @@ mod tests {
     #[test]
     fn arched_sash_cut_lengths_and_angles_follow_the_moving_shoulders() {
         let mut k = Kozijn::new("Getoogd raam", "B1", 1200.0, 1500.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.frame.shape.shape_type = crate::kozijn::ShapeType::Arched;
         k.frame.shape.arch_height = Some(300.0);
         k.cells[0].panel_type = PanelType::TurnTilt;
@@ -4491,6 +4523,7 @@ mod tests {
         // met de materiaalnorm (hout 17 mm) i.p.v. de kale dagmaat-omtrek, zodat
         // de lat bij de glasmaat past. Identiek aan een expliciete 17 mm snapshot.
         let mut k = Kozijn::new("Test", "T09", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.cells[0].glaslat = Some(crate::glaslat::Glaslat::default()); // 15x17, verstek
         assert!(k.frame.profile_snapshot.is_none());
 
@@ -4509,6 +4542,7 @@ mod tests {
         // verstek → all four beads sponningmaat − 1; stomp → horizontals run
         // through, verticals fit between them (− 2 × lathoogte − 1).
         let mut k = Kozijn::new("Test", "T10", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.cells[0].glaslat = Some(crate::glaslat::Glaslat::default()); // 15x17, verstek
         k.frame.profile_snapshot = Some(crate::profile::ProfileSnapshot {
             sponning_hoogte: Some(17.0),
@@ -4538,7 +4572,8 @@ mod tests {
         // Een nieuw kozijn heeft nog geen profielsnapshot. Het glas moet dan
         // toch in de sponning vallen (norm hout 17 mm → dagmaat + 24), niet de
         // oude dagmaat − 8 mm: een ruit KLEINER dan de opening.
-        let k = Kozijn::new("Test", "T12", 900.0, 1400.0);
+        let mut k = Kozijn::new("Test", "T12", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         assert!(k.frame.profile_snapshot.is_none());
 
         let prod = compute_production_data(&k);
@@ -4564,6 +4599,7 @@ mod tests {
         // glasmaat = sponningmaat − 2 × omtrekspeling met 5 mm speling per
         // zijde. Bij een 17 mm sponning: dagmaat + 34 − 10 = dagmaat + 24.
         let mut k = Kozijn::new("Test", "T13", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.frame.profile_snapshot = Some(crate::profile::ProfileSnapshot {
             sponning_hoogte: Some(17.0),
             ..Default::default()
@@ -4592,6 +4628,7 @@ mod tests {
     fn test_glass_size_operable_uses_sash_day_size() {
         // A 69 mm sash with a 14 mm overlap leaves 55 mm of visible sash.
         let mut k = Kozijn::new("Test", "T14", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.cells[0].panel_type = PanelType::TurnTilt;
         k.cells[0].sash_width = Some(69.0);
         k.frame.profile_snapshot = Some(crate::profile::ProfileSnapshot {
@@ -4803,6 +4840,7 @@ mod tests {
         // identical to an explicit 17 — so imported profiles without
         // sponning data still produce plausible bead lengths.
         let mut k = Kozijn::new("Test", "T11", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.cells[0].glaslat = Some(crate::glaslat::Glaslat::default());
         k.frame.profile_snapshot = Some(crate::profile::ProfileSnapshot::default());
 
@@ -4889,6 +4927,7 @@ mod tests {
     fn test_layout_vulling_glaslat_falls_back_to_default_spec() {
         // Without a cell spec the leaf side and the catalog's 17×17 bead apply.
         let mut k = Kozijn::new("Test", "GL2", 900.0, 1400.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         assert!(k.cells[0].glaslat.is_none());
         k.layout = Some(crate::layout::leaf(crate::layout::Vakvulling::Glas {
             glaslat: Some("buiten".into()),
@@ -5045,6 +5084,7 @@ mod tests {
     #[test]
     fn segmental_arch_glass_area_and_bead_lengths_use_offset_intersections() {
         let mut k = Kozijn::new("Getoogd", "A1", 1200.0, 1500.0);
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         k.frame.shape.shape_type = crate::kozijn::ShapeType::Arched;
         k.frame.shape.arch_height = Some(300.0);
         let prod = compute_production_data(&k);

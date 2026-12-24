@@ -601,24 +601,31 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     }
     const closure = fit?.contours;
     const clearance = closure?.sashClearance;
-    const seatDepth = closure?.sashSeatDepth ?? defaultSection?.def?.aanslagSponning?.depth;
+    // Over a stepped sill the sash closes on the stop of the section, clear of
+    // the aluminium profile outside it.
+    const onSill = !closure && !opensOut && fit?.sashOuter &&
+      geometry.timberSill?.parts?.some(p => p.kind === "stop" && p.cellIndex === cr.cellIndex);
+    const seatDepth = onSill ? frameDepth - geometry.timberSill.jambStop : closure?.sashSeatDepth ?? defaultSection?.def?.aanslagSponning?.depth;
     const frameMaterial = defaultSection?.def?.material || baseMat;
-    let seatStop = null;
-    if (sash && closure?.sashSeat && closure.sashOverlap > 0 && seatDepth > 0 && frameMaterial === "wood") {
+    let seatStop = null, sillReturn = null;
+    const sashOverlap = onSill ? cr.rect.x - fit.sashOuter.x : closure?.sashSeat ? closure.sashOverlap : 0;
+    const sashRebate = closure?.rebateHeight ?? (onSill ? fit.day.x - fit.rebate.x : 0);
+    if (sash && sashOverlap > 0 && seatDepth > 0 && frameMaterial === "wood") {
       const sign = opensOut ? -1 : 1;
       seatStop = sign * (frameInner - Math.min(frameDepth - 1, seatDepth));
       const face = seatStop + sign * SEAL_MM;
       const back = opensOut ? sashInner : sashInner - sash.d;
       const returnDepth = sign * (face - back);
-      const returnWidth = closure.sashOverlap + (clearance ?? defaultSection?.def?.aanslagSponning?.clearance ?? 4);
+      const returnWidth = sashOverlap + (clearance ?? defaultSection?.def?.aanslagSponning?.clearance ?? 4);
       if (lipContact != null) {
         // Keep the factory lip and seal groove intact. Its underside seats
         // against the shallow frame stop; its body enters the second pocket.
         sashInner += face - lipContact;
         lipContact = face;
       } else if ((sash.def?.material || baseMat) === "wood" && returnDepth > 0 && returnDepth < sash.d &&
-                 returnWidth < sash.w - closure.rebateHeight) {
+                 returnWidth < sash.w - sashRebate) {
         sashParts = sashReturn(sash, returnWidth, face - (sashInner - sash.d), opensOut);
+        if (onSill) sillReturn = { width: returnWidth, from: back - 1, to: face };
       } else {
         sashInner += face - back;
       }
@@ -649,7 +656,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       });
     }
     return { studyMode:joint?studyMode:null,joint,studySides,rect: cr.rect, opening: cr.openingContour, fits, cellIndex: cr.cellIndex, cell, v, type, door, sash, outside, opensOut,
-      sashInner, sashParts, lip, lipContact, seatStop, clearance, seats: [], systemFit, hardwareLeaves:cr.hardwareLeaves };
+      sashInner, sashParts, lip, lipContact, seatStop, sillReturn, clearance, seats: [], systemFit, hardwareLeaves:cr.hardwareLeaves };
   });
 
   // `probe` reads the machined section without recording glazing seats.
@@ -743,6 +750,16 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     return hi - lo > 1e-6 ? { ...span, [axis]: lo, [len]: hi - lo } : null;
   }
 
+  // The aluminium profiles on the sill, each as long as the light above it.
+  if (geometry.timberSill?.parts?.length) {
+    const alu = new THREE.MeshStandardMaterial({ color: 0xb4babf, metalness: 0.15, roughness: 0.45 });
+    for (const part of geometry.timberSill.parts) {
+      const section = { id: `sill|${part.kind}|${part.cellIndex}`, pts: part.outline, minU: 0, minV: 0, w: fw, d: frameDepth };
+      const mesh = makeProfileMember({ x: part.x, y: f.outerHeight - fw, width: part.lengthMm, height: fw }, section, alu, "h", false, { side: "bottom" });
+      if (mesh) kozijnGroup.add(tag(mesh, "sill-profile"));
+    }
+  }
+
   const dts=geometry.dts?.blocks?.length ? geometry.dts : null;
   if(dts) addDts(THREE,kozijnGroup,dts,f.outerHeight);
   function trimForNeut(rect){
@@ -773,6 +790,17 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const vertical = orientation === "v";
     const width = vertical ? rect.width : rect.height;
     if (!(width > 0) || !(vertical ? rect.height : rect.width)) return;
+    // The stepped sill of the core, whole over its length: what stands on it
+    // needs no rebate in it.
+    if(!half && side==="bottom" && geometry.timberSill && Math.abs(rect.y+rect.height-f.outerHeight)<1e-3){
+      const section=sectionFromPoints("timber-sill",geometry.timberSill.outline);
+      const pieces=opts.fingerStart||opts.fingerEnd ? fingerPieces(section,section.minV+section.d,opts.fingerStart,opts.fingerEnd) : null;
+      if(pieces) for(const piece of pieces){
+        const r=setBackWithin(rect,rect,false,piece.start,piece.end);
+        if(r) addExtrudedMember(r,piece.section,frameMat,orientation,mirrored,{side,footprint:opts.footprint},"frame-member");
+      } else addExtrudedMember(rect,section,frameMat,orientation,mirrored,{side,footprint:opts.footprint,miterStart:opts.start,miterEnd:opts.end},"frame-member");
+      return;
+    }
     // Factory sections already include the stop, wall groove and any seal kerf.
     // Re-cutting a generic pocket here would destroy the article geometry.
     if(!half && base?.def?.supplierSection && base.w===width && base.d===frameDepth){
@@ -1206,8 +1234,61 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     return out;
   }
 
+  // The stepped sill lies under the members that stand on it: a curved frame
+  // gets it in place of its swept one, and every foot is cut to its slope.
+  function standOnSill() {
+    const sill = geometry.timberSill;
+    if (!sill) return;
+    const top = fw - f.outerHeight;
+    if (curve) {
+      const own = (geometry.curvedTimber || []).find(m => m.profileSide === "bottom" && m.role !== "arc");
+      if (!own) return;
+      for (const mesh of [...kozijnGroup.children]) {
+        if (mesh.userData.timber?.role !== own.role || mesh.userData.timber.index !== own.index) continue;
+        kozijnGroup.remove(mesh);
+        mesh.geometry?.dispose();
+      }
+      const before = kozijnGroup.children.length, box = ringBBox(contourPoints(own.outline));
+      addExtrudedMember({ x: box.x, y: f.outerHeight - fw, width: box.width, height: fw },
+        sectionFromPoints("timber-sill", sill.outline), frameMat, "h", false, { side: "bottom" }, "frame-member");
+      for (const mesh of kozijnGroup.children.slice(before)) mesh.userData.timber = { role: own.role, index: own.index };
+    }
+    const deepest = Math.max(...sill.outline.map(p => p[1]));
+    const crown = sill.outline.filter(p => p[0] > fw - 35).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    if (crown.length < 3) return;
+    const under = fw - 60, drop = 40;
+    const section = sectionFromPoints("under-sill", [[under, -1], [crown[0][0], -1], ...crown, [fw, deepest + 1], [under, deepest + 1]]);
+    const tool = makeProfileMember({ x: -1, y: f.outerHeight - fw, width: f.outerWidth + 2, height: section.w },
+      section, frameMat, "h", false, { side: "bottom", zInner: frameInner + 1 });
+    if (!tool) return;
+    tool.position.y += fw - section.w + (section.minU - under);
+    const bake = mesh => { mesh.updateMatrix(); return mesh.geometry.clone().applyMatrix4(mesh.matrix); };
+    const cutter = new Brush(bake(tool));
+    cutter.updateMatrixWorld(true);
+    const csg = new Evaluator(); csg.useGroups = false;
+    for (const mesh of kozijnGroup.children) {
+      if (!["frame-member", "divider"].includes(mesh.userData.role) || !mesh.geometry?.attributes?.position) continue;
+      const geo = bake(mesh);
+      geo.computeBoundingBox();
+      if (Math.abs(geo.boundingBox.min.y - top) > 0.6) continue;
+      const pos = geo.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) if (pos.getY(i) < top + 0.6) pos.setY(i, top - drop);
+      geo.computeVertexNormals();
+      if (!geo.getAttribute("uv")) geo.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(pos.count * 2), 2));
+      try {
+        const foot = new Brush(geo);
+        foot.updateMatrixWorld(true);
+        const cut = csg.evaluate(foot, cutter, SUBTRACTION).geometry;
+        if (cut.getAttribute("position")?.count) mesh.geometry = cut.applyMatrix4(mesh.matrix.clone().invert());
+      } catch { /* the member keeps its square foot */ }
+      geo.dispose();
+    }
+    cutter.geometry.dispose();
+  }
+
   if (curve) {
     addCurvedFrame();
+    standOnSill();
     machineTimberJoints(THREE, kozijnGroup, geometry.curvedDividerTimber, frameInner, geometry.archJoints);
   } else if (polygonDay) {
     addSlab(geometry.trapezoidOuter, [polygonDay], -frameInner, frameDepth, frameMat, "frame-member");
@@ -1317,6 +1398,8 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     }
   }
 
+  if (!curve) standOnSill();
+
   // Corner joints of a rectangular sash. Systems keep their mitres; timber
   // sashes follow the frame's sash joint (stiles through by default).
   function sashCorners(job) {
@@ -1333,7 +1416,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
       tenon: fingerEndTrims(bands, false, sash, innerV) } };
   }
 
-  function addRing(rect, section, zInner, mat, role, miter = false, stilesThrough = false, sash = null) {
+  function addRing(rect, section, zInner, mat, role, miter = false, stilesThrough = false, sash = null, openBelow = false) {
     const w = section.w;
     const finger = sash?.finger;
     const cutV = miter || stilesThrough || finger ? 0 : w;
@@ -1348,6 +1431,7 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     const slim = sash?.narrow && sash.narrow.width < w - 0.5 ? sash.narrow : null;
     if (slim?.side === "top") members.top.height = slim.width;
     if (slim?.side === "bottom") Object.assign(members.bottom, { y: rect.y + rect.height - slim.width, height: slim.width });
+    if (openBelow) delete members.bottom;
     for (const [side, r] of Object.entries(members)) {
       const { orientation, mirrored } = memberDefaults[side];
       for (const part of machiningSpans(r, orientation === "v", finger ? null : sash?.pocket, miter, miter)) {
@@ -1378,11 +1462,38 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
     return sectionFromPoints(["ring", w, d, b, outside].join("|"), pts);
   }
 
-  function addTimberBeads(r,base,foot,contact,outside){
+  // Head and foot of the stiles are cut away with the return of the rails, so
+  // the leaf closes on the stop over its whole width.
+  function cutReturn(meshes, outer, width, from, to) {
+    const csg = new Evaluator(); csg.useGroups = false;
+    for (const y of [outer.y - 1, outer.y + outer.height - width]) {
+      const tool = makeBox({ x: outer.x - 1, y, width: outer.width + 2, height: width + 1 }, to - from, sashMat, (from + to) / 2);
+      tool.updateMatrix();
+      const cutter = new Brush(tool.geometry.applyMatrix4(tool.matrix));
+      cutter.updateMatrixWorld(true);
+      for (const mesh of meshes) {
+        mesh.updateMatrix();
+        const geo = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+        if (!geo.getAttribute("uv")) geo.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(geo.getAttribute("position").count * 2), 2));
+        try {
+          const next = csg.evaluate(new Brush(geo), cutter, SUBTRACTION).geometry;
+          if (next.getAttribute("position")?.count) mesh.geometry = next.applyMatrix4(mesh.matrix.clone().invert());
+        } catch { /* the stile keeps its full end */ }
+        geo.dispose();
+      }
+      cutter.geometry.dispose();
+    }
+  }
+
+  /** The bead under this pane is an aluminium one on the sill. */
+  const beadOnSill = job => (geometry.timberSill?.parts || []).some(p => p.kind === "outsideBead" && p.cellIndex === job.cellIndex);
+
+  function addTimberBeads(r,base,foot,contact,outside,open=false){
     const models=[0,1,2,3].map(i=>beadModel(kozijn,i));
     const gap=outside&&models[3]?.label.startsWith("Neuslat")?4:0;
     const top=models[2]?.height??base.w, bottom=models[3]?models[3].height+(models[3].rise||0):base.w;
     for(const [i,side] of ["left","right","top","bottom"].entries()){
+      if(open&&i===3)continue;
       const model=models[i];
       const section=model?sectionFromPoints(["lat",model.label,outside].join("|"),
         model.points.map(([u,v])=>[u,outside?-v:v])):base;
@@ -1460,10 +1571,10 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
         return;
       }
       if (paths) addSweep(contourPoints(paths.rebate), contourPoints(paths.beadInner), [bead], z, beadMat, "bead");
-      else if (!filling&&[0,1,2,3].some(i=>beadModel(kozijn,i))) addTimberBeads(rebate,bead,foot,beadFace+dir*sealDepth,outside);
+      else if (!filling&&[0,1,2,3].some(i=>beadModel(kozijn,i))) addTimberBeads(rebate,bead,foot,beadFace+dir*sealDepth,outside,beadOnSill(job));
       else if (clipped) addRing(insetRectBy(rebate, clipped.section.minU), clipped.section,
         clipped.zInner, beadMat, "bead", fit.beadMitered ?? true);
-      else addRing(rebate, bead, z, beadMat, "bead", fit.beadMitered ?? true);
+      else addRing(rebate, bead, z, beadMat, "bead", fit.beadMitered ?? true, false, null, beadOnSill(job));
     }
     if (!(sealDepth > 0)) return;
     if (paths) {
@@ -1712,11 +1823,13 @@ export function buildFrameGroup(THREE, kozijn, geometry, profiles, highlightStoc
           else {
             // renovation study joints keep their own per-side contours
             const corners = job.joint ? { miter: miterCorners, stilesThrough: true } : sashCorners(job);
+            const before = kozijnGroup.children.length;
             addRing(fit.sashOuter, job.sash, job.sashInner, sashMat, "sash", corners.miter, corners.stilesThrough,
               { pocket: fit.rebate, profiles: job.sashParts, bySide:job.joint?job.studySides:job.systemFit?.bySide, finger: corners.finger,
                 meetingSide:job.systemFit && job.fits.length===2 ? fit===job.fits[0] ? "right" : "left" : null,
                 narrow: stacked ? { side: fit === job.fits[0] ? "bottom" : "top",
                   width: job.fits[0].sashOuter.y + job.fits[0].sashOuter.height - job.fits[1].sashOuter.y } : null });
+            if (job.sillReturn) cutReturn(kozijnGroup.children.slice(before), fit.sashOuter, job.sillReturn.width, job.sillReturn.from, job.sillReturn.to);
           }
         }
         addGlazing(job, fit);

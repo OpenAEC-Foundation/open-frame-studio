@@ -21,7 +21,7 @@ export const LEVELS = {
 
 const CLASSES = {
   "frame-member": "frame", divider: "frame", "timber-joint": "frame",
-  "system-stop": "frame", "system-return": "frame",
+  "sill-profile": "frame", "system-stop": "frame", "system-return": "frame",
   glass: "glass", panel: "glass",
   bead: "bead", seal: "seal", roede: "roede",
   sash: "leaf", door: "leaf", hardware: "leaf",
