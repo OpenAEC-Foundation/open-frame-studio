@@ -1,10 +1,10 @@
 # Verbeterlijst Open Frame Studio
 
-Bijgewerkt op 24 december 2026, bij de release van 2026.52.8. Eén plek voor wat nog open staat, wat in de
+Bijgewerkt op 24 december 2026, bij de release van 2026.52.9. Eén plek voor wat nog open staat, wat in de
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
-## Klaar voor de volgende release
+## In release 2026.52.9
 
 - **Snijwerk in 3D: het hout tussen de strengen blijft staan.** Bij het touw keek je dwars door stijl en dorpel heen; bij de
   ruit en de bladrank viel een deel van het voorvlak weg. IFC, IFCX en glTF hadden dit niet.
@@ -14,6 +14,8 @@ klaar is en zet erbij in welke versie.
   werkplaats-PDF.
 - **Licht in 3D gaat mee met de camera.** De kant die je bekijkt ligt niet meer in de schaduw, dus de kleuren kloppen
   van buiten en van binnen.
+- **Nieuwe offerte met bedrag.** De knop maakte altijd een offerte van € 0,00 zonder kozijnen. Nu staan de kozijnen erin, met
+  hetzelfde totaal als op de offerte-PDF: tarieven, korting, transport, montage en btw tellen mee.
 
 ## In release 2026.52.8
 

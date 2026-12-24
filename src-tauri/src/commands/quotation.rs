@@ -11,11 +11,10 @@ pub fn get_quotations(state: State<'_, AppState>) -> Result<Vec<Quotation>, Stri
 #[tauri::command]
 pub fn create_quotation(
     state: State<'_, AppState>,
-    kozijn_marks: Vec<String>,
-    total_incl_btw: f64,
+    price_table_json: Option<String>,
 ) -> Result<Quotation, String> {
     let mut project = state.project.lock().map_err(|e| e.to_string())?;
-    let quotation = Quotation::new_draft(kozijn_marks, total_incl_btw);
+    let quotation = ofs_core::export::pdf_quotation::draft_quotation(&project, price_table_json.as_deref())?;
     project.quotations.push(quotation.clone());
     Ok(quotation)
 }

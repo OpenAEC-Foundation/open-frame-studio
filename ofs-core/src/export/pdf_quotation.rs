@@ -51,6 +51,29 @@ pub fn quotation_lines(project: &Project, prices: &crate::calculation::PriceTabl
         .collect()
 }
 
+/// The price of these lines together: with the discount, transport, montage and
+/// btw the project sets, else with the plain 21% btw.
+pub fn quotation_price(project: &Project, lines: &[QuotationLine]) -> crate::pricing::QuotationPrice {
+    let subtotal = lines.iter().map(|l| l.unit_price * l.quantity as f64).sum();
+    project.pricing_config.clone()
+        .unwrap_or(crate::pricing::PricingConfig { btw_percentage: 21.0, ..Default::default() })
+        .calculate(subtotal)
+}
+
+/// A new quotation of the whole project: its marks, and the total its sheet
+/// shows at the same rates.
+pub fn draft_quotation(project: &Project, price_table_json: Option<&str>) -> Result<crate::quotation::Quotation, String> {
+    let lines = quotation_lines(project, &crate::calculation::PriceTable::for_project(project, price_table_json)?);
+    if lines.is_empty() {
+        return Err("Geen kozijnen in dit project. Maak eerst een kozijn aan.".into());
+    }
+    let total = quotation_price(project, &lines).total_incl_btw;
+    Ok(crate::quotation::Quotation::new_draft(
+        lines.into_iter().map(|l| l.mark).collect(),
+        (total * 100.0).round() / 100.0,
+    ))
+}
+
 /// An amount as it is written in Dutch: `€ 12.319,72`.
 fn euro(amount: f64) -> String {
     let cents = (amount.abs() * 100.0).round() as u64;
@@ -197,6 +220,29 @@ pub fn generate_quotation_pdf(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_quotation_has_the_marks_and_the_total_of_its_sheet() {
+        let mut project = crate::kozijn::Project::new("Proef", "P1");
+        assert!(super::draft_quotation(&project, None).is_err(), "nothing to offer");
+        for (mark, width) in [("K01", 1000.0), ("K02", 1600.0)] {
+            project.kozijnen.push(crate::kozijn::Kozijn::new("Raam", mark, width, 1400.0));
+        }
+        let lines = super::quotation_lines(&project, &crate::calculation::PriceTable::for_project(&project, None).unwrap());
+        let subtotal: f64 = lines.iter().map(|l| l.unit_price * l.quantity as f64).sum();
+        let q = super::draft_quotation(&project, None).unwrap();
+        assert_eq!(q.kozijn_marks, ["K01", "K02"]);
+        assert!(subtotal > 100.0 && (q.total_incl_btw - subtotal * 1.21).abs() < 0.006, "{q:?}");
+        // the rates handed along count, as they do on the sheet
+        let mut rates = crate::calculation::PriceTable::default();
+        rates.labor_rate_per_hour *= 2.0;
+        let dear = super::draft_quotation(&project, Some(&serde_json::to_string(&rates).unwrap())).unwrap();
+        assert!(dear.total_incl_btw > q.total_incl_btw);
+        // the terms of the project count along, as they do on the sheet
+        project.pricing_config = Some(crate::pricing::PricingConfig { discount_percentage: 10.0, btw_verlegd: true, transport_cost: 250.0, ..Default::default() });
+        let q = super::draft_quotation(&project, None).unwrap();
+        assert!((q.total_incl_btw - (subtotal * 0.9 + 250.0)).abs() < 0.006, "{q:?}");
+    }
+
     use super::*;
     use crate::kozijn::Kozijn;
 
