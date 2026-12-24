@@ -250,10 +250,15 @@ van de wisseldorpel, bovenraam vast of schuivend, glas en raamhout per raam):
       rechthoekig), en een doorsnede over de wisseldorpel op het detailblad.
 - [x] Veerbalansen op de beslaglijst: twee per schuivend raam (vier, of twee
       bij een vast bovenraam), naast de greep en de sluiting.
-- [ ] De draagkracht van de veerbalans uit het raamgewicht, en een eigen
-      schuifraamsluiting op de wisseldorpel in plaats van de schuifsluiting.
-- [ ] Het verticale schuifraam in de vrije indeling en in kunststof of
-      aluminium, en de doorsnede over de wisseldorpel op het detailblad.
+- [x] De veerbalans per raam op de beslaglijst, met het geschatte
+      raamgewicht en de last per balans.
+- [ ] Een eigen schuifraamsluiting op de wisseldorpel in plaats van de
+      schuifsluiting.
+- [x] Het verticale schuifraam in de vrije indeling: als raamsoort te
+      kiezen, met twee ramen, pijlen in het aanzicht en beide op de lijsten.
+- [ ] In de vrije indeling: de hoogte van de wisseldorpel instellen en de
+      raamdikte op de kozijndiepte afstemmen (nu halverwege en standaard
+      raamhout). Het schuifraam in kunststof of aluminium.
 - [ ] Het historische schuifraam met gewichten en koof.
 
 Sierkozijnen:

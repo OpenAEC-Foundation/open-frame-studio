@@ -63,6 +63,14 @@ export function vullingSymbols(v, r) {
       case "hefschuif":
         syms.push({ d: arrow, solid: true });
         break;
+      case "verticaalschuif": {
+        // the lower sash slides up, the upper one down
+        const cx = x + w / 2, head = Math.min(w * 0.07, h * 0.05), meet = y + h / 2;
+        const up = (from, to) => `M${cx},${from} L${cx},${to} M${cx - head},${to + Math.sign(from - to) * head * 1.4} L${cx},${to} L${cx + head},${to + Math.sign(from - to) * head * 1.4}`;
+        syms.push({ d: up(y + h * 0.9, meet + h * 0.12), solid: true });
+        syms.push({ d: up(y + h * 0.1, meet - h * 0.12), solid: true });
+        break;
+      }
       default: // draai
         syms.push({ d: turn(x, w), solid: outward });
     }

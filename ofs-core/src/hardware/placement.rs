@@ -140,6 +140,7 @@ impl Opening {
                     "taats" => PanelType::Pivot,
                     "schuif" => PanelType::Sliding,
                     "hefschuif" => PanelType::LiftSlide,
+                    "verticaalschuif" => PanelType::SashWindow,
                     _ => {
                         supported = false;
                         PanelType::Turn

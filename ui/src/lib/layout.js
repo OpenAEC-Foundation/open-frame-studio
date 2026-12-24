@@ -45,6 +45,7 @@ export const RAAM_OPENTYPES = {
   taats: "Taatsraam",
   schuif: "Schuifraam",
   hefschuif: "Hefschuif",
+  verticaalschuif: "Verticaal schuifraam",
 };
 
 export const DEUR_SOORTEN = {
@@ -134,7 +135,7 @@ export function deurMetBovenlicht() {
 
 const OPENTYPE_FROM_PANELTYPE = {
   turn_tilt: "draaikiep", turn: "draai", tilt: "valraam", sliding: "schuif",
-  top_hung: "uitzet", bottom_hung: "tuimel", lift_slide: "hefschuif", pivot: "taats",
+  top_hung: "uitzet", bottom_hung: "tuimel", lift_slide: "hefschuif", pivot: "taats", sash_window: "verticaalschuif",
 };
 
 export function cellToVulling(cell) {
