@@ -93,6 +93,10 @@ const TEXTS: &[(&str, [&str; 4])] = &[
     ("leg.insulation", ["Isolatie", "Insulation", "Dämmung", "Yalıtım"]),
     ("leg.inner", ["Binnenblad", "Inner leaf", "Innenschale", "İç duvar"]),
     ("leg.frame", ["Kozijnhout", "Frame member", "Rahmenholz", "Kasa ahşabı"]),
+    ("leg.rail", ["Tussendorpel", "Transom", "Kämpfer", "Ara kayıt"]),
+    ("leg.mullion", ["Tussenstijl", "Mullion", "Pfosten", "Ara dikme"]),
+    ("leg.panel", ["Paneel", "Panel", "Paneel", "Panel"]),
+    ("leg.cell", ["vak", "light", "Feld", "göz"]),
     ("leg.plaster", ["Stucwerk", "Plaster", "Putz", "Sıva"]),
     ("leg.trim", ["Aftimmering", "Trim board", "Innenverkleidung", "Pervaz"]),
     ("leg.sillBoard", ["Vensterbank", "Window board", "Fensterbank", "Pencere tablası"]),
@@ -338,6 +342,14 @@ pub struct ConnectionSection {
     pub bounds: [f64; 4],
 }
 
+/// The section of one or more dividers that are made alike.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DividerSection {
+    pub title: String,
+    pub section: ConnectionSection,
+}
+
 impl ConnectionSection {
     pub fn is_plan(&self) -> bool {
         self.side < 2
@@ -416,6 +428,27 @@ fn member_outward(side: usize, width: f64, depth: f64) -> Vec<[f64; 2]> {
     let mut points = vec![[0.0, 0.0], [nose - 3.0, 0.0], [nose, 3.0], [floor, stop]];
     points.extend(inside);
     points.extend(WATERHOL);
+    points
+}
+
+/// A head and a tussendorpel have a drip groove in the edge that hangs over the
+/// outside, so that no water runs in to the rebate.
+fn with_drip(mut points: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+    let n = points.len();
+    let lip = (0..n).find(|&i| {
+        let (a, b) = (points[i], points[(i + 1) % n]);
+        a[0] > 30.0 && (a[0] - b[0]).abs() < 1e-6 && a[1].min(b[1]) < 6.0 && a[1].max(b[1]) > 24.0
+    });
+    if let Some(i) = lip {
+        let x = points[i][0];
+        // in the rebate of what comes from the outside it stays in front of the leaf or the bead
+        let from = if points.iter().any(|p| p[0] > x + 1.0) { 4.0 } else { 8.0 };
+        let mut groove = [[x, from], [x - 8.0, from + 3.0], [x - 8.0, from + 7.0], [x, from + 10.0]];
+        if points[i][1] > points[(i + 1) % n][1] {
+            groove.reverse();
+        }
+        points.splice(i + 1..i + 1, groove);
+    }
     points
 }
 
@@ -584,6 +617,7 @@ impl Frame {
             } else {
                 outline
             };
+            let outline = if side == 2 && !own && !self.material.is_profile_system() { with_drip(outline) } else { outline };
             let outline = wall_profile(outline, edge.map_or(RandsponningType::Vlak, |e| e.randsponning_type),
                 edge.filter(|e| e.custom_rebate).map(|e| (e.randsponning_depth, e.randsponning_width)));
             let (outline,member_name)=match edge.and_then(|e|e.dts_article.as_deref()).and_then(crate::dts::profile){
@@ -878,7 +912,7 @@ impl Frame {
                     } else {
                         DOOR.to_vec()
                     };
-                    // the head of the sash is the section of its stile; the sill is cut in three along the fall
+                    // the head of the sash is the section of its stile; the sill has a fall of its own
                     let sash_pieces = |x0: f64| -> Vec<Vec<[f64; 2]>> {
                         let drafted = |p: &[f64; 2]| p[0] < 4.0 && if mirrored { p[1] <= thick - 30.0 } else { p[1] >= 30.0 };
                         let adjust = |p: &[f64; 2]| [x0 + if drafted(p) { p[0] + draft } else { p[0] }, y0 + p[1]];
@@ -887,7 +921,7 @@ impl Frame {
                         } else if mirrored {
                             vec![SASH_INWARD.iter().map(adjust).collect()]
                         } else if side == 3 {
-                            SASH_SILL.iter().map(|piece| piece.iter().map(adjust).collect()).collect()
+                            vec![SASH_SILL.iter().map(adjust).collect()]
                         } else {
                             vec![SASH.iter().map(adjust).collect()]
                         }
@@ -1137,7 +1171,7 @@ impl Frame {
     /// outward and hangs over the nose.
     fn fixed_glass(&self, side: usize, lang: Lang, member: &[[f64; 2]], cell: &SashCell, out: &mut Vec<SashShape>, notes: &mut Vec<&'static str>) {
         let mut width = member.iter().map(|p| p[0]).fold(0.0, f64::max);
-        let glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 24.0 };
+        let mut glass = if cell.glass_mm > 0.0 { cell.glass_mm } else { 24.0 };
         let (outside, inside) = rebates(member);
         let stepped = cell.sill.as_ref().filter(|_| side == 3);
         let (from_outside, stop) = match (cell.bead_inside, outside, inside) {
@@ -1158,6 +1192,10 @@ impl Frame {
                 return;
             }
         };
+        // the edge of a panel is as thick as leaves room for a bead
+        if let Some(board) = cell.board {
+            glass = board.min(if from_outside { stop - 25.0 } else { depth_of(member) - stop - 22.0 }.max(12.0));
+        }
         let y = if from_outside { stop - 4.0 - glass } else { stop + 4.0 };
         // the bead goes to the end of the rebate, 20 at most
         let (b0, b1) = if from_outside {
@@ -1169,7 +1207,16 @@ impl Frame {
         // beside the edges that are taken off the inside of the flat, the bead still stands on the flat
         let floor = |at: f64| if stepped.is_some() && !from_outside { width - REBATE_HEIGHT } else { Some(rightmost_at(member, at)).filter(|v| v.is_finite()).unwrap_or(0.0) };
         let base = floor(y + 0.1).max(floor(y + glass - 0.1));
-        glass_unit(cell, glass, lang, base + 5.0, base + 65.0, y, out);
+        if let Some(board) = cell.board {
+            let (x0, x1, field, skin) = (base + 5.0, base + 65.0, width + 4.0, 5.0_f64.min(glass / 4.0));
+            let mut layer = |kind, points, label: String| out.push((SectionShape { kind, n: None, line: false, dash: None, points }, label, None));
+            let deep = if from_outside { glass } else { board.max(glass) };
+            layer(ShapeKind::Insulation, vec![[x0, y + skin], [x1, y + skin], [x1, y + deep - skin], [field, y + deep - skin], [field, y + glass - skin], [x0, y + glass - skin]], format!("{} {}", text(lang, "leg.panel"), size(board)));
+            layer(ShapeKind::Sash, rect(x0, y, x1, y + skin), String::new());
+            layer(ShapeKind::Sash, vec![[x0, y + glass - skin], [field, y + glass - skin], [field, y + deep - skin], [x1, y + deep - skin], [x1, y + deep], [field - skin, y + deep], [field - skin, y + glass], [x0, y + glass]], String::new());
+        } else {
+            glass_unit(cell, glass, lang, base + 5.0, base + 65.0, y, out);
+        }
         let mut seal = |x0: f64, y0: f64, x1: f64, y1: f64| {
             out.push((SectionShape { kind: ShapeKind::Seal, n: None, line: false, dash: None, points: rect(x0, y0, x1, y1) }, String::new(), None));
         };
@@ -1242,19 +1289,12 @@ const SASH_INWARD: [[f64; 2]; 15] = [
     [19.0, 2.0], [21.0, 0.0], [72.6, 0.0], [75.5, 2.5], [78.0, 13.0], [61.0, 13.0],
 ];
 /// The sill of the sash (C-101, ONDERDORPEL): the same outline as the stile,
-/// with the notch of the drip at its wall side and two saw cuts along the fall,
-/// so that it comes in three pieces: the upper rail, the wedge between the cuts
-/// and the lower piece with the nose.
-const SASH_SILL: [&[[f64; 2]]; 3] = [
-    &[
-        [59.0, 56.0], [61.0, 54.0], [61.0, 27.0], [57.0, 27.0], [57.0, 26.8], [6.2, 14.7], [6.2, 14.8], [0.7, 14.8],
-        [1.9, 38.1], [3.9, 40.0], [25.0, 40.0], [25.0, 45.0], [19.0, 45.0], [19.0, 54.0], [21.0, 56.0],
-    ],
-    &[[61.0, 26.8], [61.0, 21.0], [6.2, 8.5], [6.2, 14.7]],
-    &[
-        [57.0, 21.0], [61.0, 21.0], [61.0, 13.0], [78.0, 13.0], [75.4, 2.2], [72.5, 0.0], [2.0, 0.0], [0.0, 2.1],
-        [0.3, 7.0], [6.2, 8.5],
-    ],
+/// with the notch of the drip at its wall side. The two saw cuts along the fall
+/// that the drawing has are left out: the rail is one piece.
+const SASH_SILL: &[[f64; 2]] = &[
+    [59.0, 56.0], [61.0, 54.0], [61.0, 13.0], [78.0, 13.0], [75.4, 2.2], [72.5, 0.0], [2.0, 0.0], [0.0, 2.1], [0.3, 7.0],
+    [6.2, 8.5], [6.2, 14.8], [0.7, 14.8], [1.9, 38.1], [3.9, 40.0], [25.0, 40.0], [25.0, 45.0], [19.0, 45.0], [19.0, 54.0],
+    [21.0, 56.0],
 ];
 /// The leaf of a door (C-310, "Kader 5500-S"): 54 thick, with the same edge as
 /// the sash (the draft, the step of the draught strip) and no pocket for glass
@@ -1323,6 +1363,8 @@ pub struct SashCell {
     pub bead_inside: bool,
     /// Opens outward (`Some(true)`), inward, or it is not said.
     pub outward: Option<bool>,
+    /// A panel in place of the glass, this thick.
+    pub board: Option<f64>,
     /// A door leaf and not a window: its edge only, no glass.
     pub door: bool,
     /// A verticaal schuifraam: the thickness and the face width of its two
@@ -1456,6 +1498,28 @@ fn floor_under(points: &[[f64; 2]], y0: f64, y1: f64) -> Option<f64> {
     floor.is_finite().then_some(mm(floor))
 }
 
+/// The part of a member's outline that is not its wall side, from the outside
+/// face to the inside face.
+fn daylight(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let depth = depth_of(points);
+    let nearest = |to: f64| (0..points.len()).min_by(|a, b| (points[*a][0] + (points[*a][1] - to).abs()).total_cmp(&(points[*b][0] + (points[*b][1] - to).abs()))).unwrap_or(0);
+    let (from, to) = (nearest(0.0), nearest(depth));
+    let walk = |step: usize| {
+        let mut out = vec![points[from]];
+        let mut i = from;
+        while i != to && out.len() <= points.len() {
+            i = (i + step) % points.len();
+            out.push(points[i]);
+        }
+        out
+    };
+    let high = |p: &[[f64; 2]]| p.iter().map(|q| q[0]).fold(0.0, f64::max);
+    let (one, other) = (walk(1), walk(points.len() - 1));
+    let mut contour = if high(&one) >= high(&other) { one } else { other };
+    contour.retain(|p| p[0] > 1e-6);
+    contour
+}
+
 /// The rebate of a member on the daylight side: where its floor is and where
 /// it ends along the depth (its shoulder).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1498,10 +1562,15 @@ impl crate::kozijn::Kozijn {
     /// of the frame on that side. A window that is not at the frame stands
     /// against a divider.
     fn sash_beside(&self, side: usize) -> Option<SashCell> {
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        self.sash_among(&geometry, side, |_| true, geometry.timber_sill.as_ref())
+    }
+
+    /// The same among the cells that `near` lets through: those along a divider.
+    fn sash_among(&self, geometry: &crate::geometry::KozijnGeometry2D, side: usize, near: impl Fn(&crate::geometry::CellRect) -> bool, sill: Option<&TimberSill>) -> Option<SashCell> {
         use crate::kozijn::PanelType;
         use crate::layout::Vakvulling;
-        let geometry = crate::geometry::compute_2d_geometry(self);
-        let rects = &geometry.cell_rects;
+        let rects: Vec<_> = geometry.cell_rects.iter().filter(|c| near(c)).collect();
         // in a free layout the vakken are the leaves of its tree, not the cells
         let vakken = self.vakken();
         let cell_of = |i: usize| vakken.iter().find(|(at, _)| *at == i).map(|(_, c)| c);
@@ -1512,15 +1581,17 @@ impl crate::kozijn::Kozijn {
             2 => cr.rect.y,
             _ => -(cr.rect.y + cr.rect.height),
         };
-        let outermost = rects.iter().map(edge).fold(f64::INFINITY, f64::min);
-        let beside = |fits: fn(&PanelType) -> bool| rects.iter().find(|cr| edge(cr) <= outermost + 1.0 && cell_of(cr.cell_index).is_some_and(|c| fits(&c.panel_type)));
-        let cr = beside(|t| matches!(t, PanelType::Turn | PanelType::TurnTilt | PanelType::Door | PanelType::SashWindow))
-            .or_else(|| beside(|t| *t == PanelType::FixedGlass))?;
+        let outermost = rects.iter().map(|c| edge(c)).fold(f64::INFINITY, f64::min);
+        let beside = |fits: fn(&PanelType) -> bool| rects.iter().copied().find(|cr| edge(cr) <= outermost + 1.0 && cell_of(cr.cell_index).is_some_and(|c| fits(&c.panel_type)));
+        let cr = beside(|t| matches!(t, PanelType::Turn | PanelType::TurnTilt | PanelType::TopHung | PanelType::BottomHung | PanelType::Door | PanelType::SashWindow))
+            .or_else(|| beside(|t| *t == PanelType::FixedGlass))
+            .or_else(|| beside(|t| *t == PanelType::Panel))?;
         let cell = cell_of(cr.cell_index)?;
         let usual = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
         let bead = cell.glaslat.as_ref();
         Some(SashCell {
-            fixed: cell.panel_type == PanelType::FixedGlass,
+            fixed: matches!(cell.panel_type, PanelType::FixedGlass | PanelType::Panel),
+            board: (cell.panel_type == PanelType::Panel).then(|| cell.panel_filling.as_ref().map_or(40.0, |f| f.thickness_mm)).map(|t| if t > 0.0 { t } else { 40.0 }),
             glass_mm: cell.glazing.thickness_mm,
             panes: cell.glazing.panes.iter().map(|p| p.thickness_mm).collect(),
             bead_v: usual(bead.map_or(0.0, |b| b.width_mm), BEAD_V),
@@ -1537,13 +1608,152 @@ impl crate::kozijn::Kozijn {
             outward: match cell.opening_direction {
                 Some(crate::kozijn::OpeningDirection::Outward) => Some(true),
                 Some(crate::kozijn::OpeningDirection::Inward) => Some(false),
+                // as the leaf itself is fitted
+                _ if cell.panel_type == PanelType::TopHung => Some(true),
                 _ => None,
             },
-            sill: geometry.timber_sill.as_ref().map(|s| TimberSill {
+            sill: sill.map(|s| TimberSill {
                 parts: s.parts.iter().filter(|p| p.cell_index == cr.cell_index).cloned().collect(),
                 ..s.clone()
             }),
         })
+    }
+
+    /// The vakken on either side of a divider, by two that lie opposite each
+    /// other: above and below a tussendorpel, left and right of a tussenstijl.
+    fn beside_divider(geometry: &crate::geometry::KozijnGeometry2D, vertical: bool, index: usize) -> Vec<[Option<usize>; 2]> {
+        let Some(rect) = (if vertical { geometry.v_dividers.get(index) } else { geometry.h_dividers.get(index) }) else { return Vec::new() };
+        let (across, along) = if vertical { (0, 1) } else { (1, 0) };
+        let span = |r: &crate::geometry::Rect2D, axis: usize| if axis == 0 { [r.x, r.x + r.width] } else { [r.y, r.y + r.height] };
+        let overlap = |a: [f64; 2], b: [f64; 2]| a[0] < b[1] - 1e-3 && a[1] > b[0] + 1e-3;
+        let touching = |before: bool| -> Vec<_> {
+            let d = span(rect, across);
+            geometry.cell_rects.iter().filter(|c| {
+                let own = span(&c.rect, across);
+                (if before { own[1] - d[0] } else { own[0] - d[1] }).abs() < 1e-3 && overlap(span(&c.rect, along), span(rect, along))
+            }).map(|c| (c.cell_index, span(&c.rect, along))).collect()
+        };
+        let (first, second) = (touching(true), touching(false));
+        let opposite = |a: &(usize, [f64; 2]), all: &[(usize, [f64; 2])]| all.iter().filter(|b| overlap(a.1, b.1)).map(|b| b.0).collect::<Vec<_>>();
+        let mut pairs = Vec::new();
+        for a in &first {
+            let met = opposite(a, &second);
+            if met.is_empty() {
+                pairs.push([Some(a.0), None]);
+            }
+            pairs.extend(met.into_iter().map(|b| [Some(a.0), Some(b)]));
+        }
+        pairs.extend(second.iter().filter(|b| opposite(b, &first).is_empty()).map(|b| [None, Some(b.0)]));
+        pairs
+    }
+
+    /// The section through a tussendorpel, or through a tussenstijl where
+    /// `vertical`: the divider in one piece with the two vakken that `beside` names.
+    fn divider_section_in(&self, geometry: &crate::geometry::KozijnGeometry2D, vertical: bool, index: usize, beside: [Option<usize>; 2], lang: Lang) -> Option<ConnectionSection> {
+        let rect = if vertical { geometry.v_dividers.get(index) } else { geometry.h_dividers.get(index) }?.clone();
+        if self.frame.material.is_profile_system() {
+            return None;
+        }
+        // an arched, bent or drawn divider has no single section
+        if (!vertical && index == 0 && geometry.inner_arch.is_some()) || !geometry.mullion_lines.is_empty() {
+            return None;
+        }
+        let rail = geometry.timber_rails.iter().find(|r| !vertical && r.index == index).map(|r| &r.section);
+        let mut frame = self.frame.clone();
+        frame.edges = Vec::new();
+        frame.aansluiting.wall = Default::default();
+        frame.aansluiting.threshold = Threshold::Geen;
+        let thick = if vertical { rect.width } else { rect.height };
+        // over a tussendorpel the light stands as on a sill, under it as at a head; a tussenstijl is two jambs
+        let sides = if vertical { [1, 0] } else { [3, 2] };
+        let mut shapes: Vec<SectionShape> = Vec::new();
+        let mut legend: Vec<SectionLegend> = Vec::new();
+        let mut contours = Vec::new();
+        let mut notes: Vec<&'static str> = Vec::new();
+        let own = |axis: usize, p: [f64; 2]| if axis < 2 { p } else { [p[1], p[0]] };
+        for (side, before) in sides.into_iter().zip([true, false]) {
+            let sash = if self.frame.aansluiting.raam.show { self.sash_among(geometry, side, |c| Some(c.cell_index) == beside[usize::from(!before)], rail.filter(|_| side == 3)) } else { None };
+            let mut half = frame.connection_section_with(side, lang, sash.as_ref());
+            // across the divider: away from the first light, so that this half ends where the divider does
+            let sign = if before { -1.0 } else { 1.0 };
+            let member = half.shapes.iter().find(|s| s.kind == ShapeKind::Frame)?.points.clone();
+            let reach = member.iter().map(|p| own(side, *p)[0] * sign).fold(0.0, f64::max);
+            let shift = if before { reach } else { thick - reach };
+            let place = |p: [f64; 2]| {
+                let mut q = own(side, p);
+                q[0] += shift;
+                own(side, q).map(mm)
+            };
+            let mut contour = daylight(&member.iter().map(|p| { let q = own(side, *p); [q[0] * sign, q[1]] }).collect::<Vec<_>>());
+            for p in &mut contour {
+                *p = place(own(side, [p[0] * sign, p[1]]));
+            }
+            contours.push(contour);
+            notes.extend(half.notes.iter().filter(|n| **n != "noWall"));
+            let mut renumbered = std::collections::HashMap::new();
+            for l in half.legend.iter().filter(|l| !half.shapes.iter().any(|s| s.kind == ShapeKind::Frame && s.n == Some(l.n))) {
+                let at = legend.iter().position(|have| have.text == l.text && have.delivery == l.delivery).unwrap_or_else(|| {
+                    legend.push(SectionLegend { n: legend.len() + 2, ..l.clone() });
+                    legend.len() - 1
+                });
+                renumbered.insert(l.n, at + 2);
+            }
+            for shape in &mut half.shapes {
+                shape.points = shape.points.iter().map(|p| place(*p)).collect();
+                shape.n = shape.n.and_then(|n| renumbered.get(&n).copied());
+            }
+            shapes.extend(half.shapes.into_iter().filter(|s| s.kind != ShapeKind::Frame));
+        }
+        let second = contours.pop()?;
+        let mut points = contours.pop()?;
+        points.extend(second.into_iter().rev());
+        let depth = own(sides[0], *points.iter().max_by(|a, b| own(sides[0], **a)[1].total_cmp(&own(sides[0], **b)[1]))?)[1];
+        let name = text(lang, if vertical { "leg.mullion" } else { "leg.rail" });
+        legend.insert(0, SectionLegend { n: 1, text: format!("{name} {} × {}", size(thick), size(depth)), delivery: None, delivery_code: None });
+        shapes.insert(0, SectionShape { kind: ShapeKind::Frame, n: Some(1), line: false, dash: None, points });
+        // one number for one part: the same thing on the other side is not numbered again
+        let mut seen = std::collections::HashSet::new();
+        for shape in &mut shapes {
+            shape.n = shape.n.filter(|n| seen.insert(*n));
+        }
+        notes.dedup();
+        let tags = crate::connection_tags::place(&shapes);
+        let all: Vec<[f64; 2]> = shapes.iter().flat_map(|s| s.points.iter().copied()).chain(tags.iter().map(|t| t.tag)).collect();
+        let min = |i: usize| all.iter().map(|p| p[i]).fold(f64::INFINITY, f64::min) - 12.0;
+        let max = |i: usize| all.iter().map(|p| p[i]).fold(f64::NEG_INFINITY, f64::max) + 12.0;
+        Some(ConnectionSection { side: sides[0], shapes, legend, tags, notes, bounds: [min(0), min(1), max(0), max(1)] })
+    }
+
+    /// The sections of all tussendorpels and tussenstijlen, those that are the
+    /// same once, under the numbers they have.
+    pub fn divider_sections(&self, lang: Lang) -> Vec<DividerSection> {
+        let geometry = crate::geometry::compute_2d_geometry(self);
+        let mut found: Vec<(bool, Vec<String>, String, ConnectionSection)> = Vec::new();
+        for (vertical, index) in (0..geometry.h_dividers.len()).map(|i| (false, i)).chain((0..geometry.v_dividers.len()).map(|i| (true, i))) {
+            let mut own: Vec<(Vec<String>, String, ConnectionSection)> = Vec::new();
+            for beside in Self::beside_divider(&geometry, vertical, index) {
+                let Some(section) = self.divider_section_in(&geometry, vertical, index, beside, lang) else { continue };
+                let drawn = serde_json::to_string(&section).unwrap_or_default();
+                let cells = beside.map(|c| c.map_or("–".to_string(), |c| (c + 1).to_string())).join("/");
+                match own.iter_mut().find(|f| f.1 == drawn) {
+                    Some(same) => same.0.push(cells),
+                    None => own.push((vec![cells], drawn, section)),
+                }
+            }
+            // where it is not the same all along, with the vakken it is cut between
+            let one = own.len() == 1;
+            for (cells, drawn, section) in own {
+                let number = if one { (index + 1).to_string() } else { format!("{} ({} {})", index + 1, text(lang, "leg.cell"), cells.join(", ")) };
+                match found.iter_mut().find(|f| f.0 == vertical && f.2 == drawn) {
+                    Some(same) => same.1.push(number),
+                    None => found.push((vertical, vec![number], drawn, section)),
+                }
+            }
+        }
+        found.into_iter().map(|(vertical, numbers, _, section)| DividerSection {
+            title: format!("{} {}", text(lang, if vertical { "leg.mullion" } else { "leg.rail" }), numbers.join(", ")),
+            section,
+        }).collect()
     }
 
     /// The section of one side of the frame with its texts in `lang`: the
@@ -1686,6 +1896,34 @@ mod tests {
         let sill = k.frame.connection_section(3);
         assert_eq!({ let b = bounds(&of(&sill, ShapeKind::Carrier)[0].points); (b[1], b[3]) }, (0.0, 38.0));
         assert!(s.is_plan() && !head.is_plan());
+    }
+
+    /// A tussendorpel is one piece of wood: the fall and the flat of the sill
+    /// above, the rebate of a head below, with its profile and its drip.
+    #[test]
+    fn a_tussendorpel_is_a_sill_above_and_a_head_below() {
+        let mut k = Kozijn::new("Raam", "K03", 1000.0, 1800.0);
+        k.add_row(800.0);
+        k.frame.aansluiting.raam.show = true;
+        let s = k.divider_sections(Lang::Nl).remove(0).section;
+        let wood = &s.shapes[0].points;
+        // on the sheet: x inward, y down
+        let (low, high) = wood.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(p[1]), h.max(p[1])));
+        assert_eq!(high - low, 67.0);
+        assert!(wood.contains(&[73.0, low]) && wood.contains(&[73.0, low + 17.0]), "step up {wood:?}");
+        assert!(wood.iter().any(|p| (p[1] - (high - 17.0)).abs() < 0.01), "rebate for the light below");
+        assert!(wood.contains(&[11.0, high - 8.0]), "drip");
+        assert!(s.legend.iter().any(|l| l.text.starts_with("Beglazingsprofiel")) && s.legend[0].text == "Tussendorpel 67 × 114", "{:?}", s.legend);
+        assert_eq!(s.legend.iter().map(|l| l.n).collect::<Vec<_>>(), (1..=s.legend.len()).collect::<Vec<_>>());
+        // two mullions that are alike are drawn once
+        k.add_column(300.0);
+        k.add_column(600.0);
+        let titles: Vec<_> = k.divider_sections(Lang::En).into_iter().map(|d| d.title).collect();
+        assert_eq!(titles, ["Transom 1", "Mullion 1, 2"]);
+        // and what is not the same all along is cut where it really is
+        k.cells[1].panel_type = crate::kozijn::PanelType::TurnTilt;
+        let titles: Vec<_> = k.divider_sections(Lang::Nl).into_iter().map(|d| d.title).collect();
+        assert_eq!(titles, ["Tussendorpel 1 (vak 1/4, 3/6)", "Tussendorpel 1 (vak 2/5)", "Tussenstijl 1 (vak 1/2)", "Tussenstijl 1 (vak 4/5), 2 (vak 5/6)", "Tussenstijl 2 (vak 2/3)"]);
     }
 
     #[test]

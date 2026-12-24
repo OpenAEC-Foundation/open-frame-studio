@@ -475,7 +475,7 @@ pub fn generate_workshop_pdf_in(
     if let Some(h)=&geometry.hs_study { hs_sheet::append(&mut doc,&kozijn.mark,h); }
     if let Some(d)=&geometry.dts { dts_sheet::append(&mut doc,&kozijn.mark,d); }
     joint_sheet::append(&mut doc, kozijn);
-    if let Some(ops) = connection_page_ops(kozijn, project, lang) {
+    for ops in connection_pages(kozijn, project, lang) {
         doc.pages.push(PdfPage::new(Mm(A3_W), Mm(A3_H), ops));
     }
     save_doc(&doc, output_path)
@@ -513,13 +513,21 @@ fn section_fill(kind: crate::connection_section::ShapeKind) -> Option<(f32, f32,
 
 /// A page with the section of every side that has a connection: drawn at the
 /// largest of 1:2, 1:5 and 1:10 that fits, each with its numbered legend.
-/// `None` when no side has one.
-fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang) -> Option<Vec<Op>> {
-    use crate::connection_section::{note_text, side_name, text};
+/// The tussendorpels and tussenstijlen follow them, four sections to a page.
+/// No page when no side has a connection.
+fn connection_pages(kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang) -> Vec<Vec<Op>> {
+    use crate::connection_section::side_name;
     let sides = kozijn.frame.connection_sides();
     if sides.is_empty() {
-        return None;
+        return Vec::new();
     }
+    let mut sections: Vec<_> = sides.iter().map(|side| (side_name(*side, lang).to_string(), kozijn.connection_section_in(*side, lang))).collect();
+    sections.extend(kozijn.divider_sections(lang).into_iter().map(|d| (d.title, d.section)));
+    sections.chunks(4).map(|four| connection_page_ops(four, kozijn, project, lang)).collect()
+}
+
+fn connection_page_ops(sections: &[(String, crate::connection_section::ConnectionSection)], kozijn: &Kozijn, project: &Project, lang: crate::connection_section::Lang) -> Vec<Op> {
+    use crate::connection_section::{note_text, text};
     let margin: f32 = 15.0;
     let header: f32 = 22.0;
     let mut ops = Vec::new();
@@ -536,8 +544,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
 
     let cw = (A3_W - 2.0 * margin) / 2.0;
     let ch = (A3_H - 2.0 * margin - header) / 2.0;
-    for (index, side) in sides.iter().take(4).enumerate() {
-        let section = kozijn.connection_section_in(*side, lang);
+    for (index, (name, section)) in sections.iter().enumerate() {
         let cell_x = margin + (index % 2) as f32 * cw;
         let cell_top = A3_H - margin - header - (index / 2) as f32 * ch;
         let [bx0, by0, bx1, by1] = section.bounds.map(|v| v as f32);
@@ -550,7 +557,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         let py = |y: f64| cell_top - 14.0 - (y as f32 - by0) * sc;
 
         ops.extend(text_ops(
-            &format!("{} ({})", side_name(*side, lang), text(lang, if section.is_plan() { "pdf.plan" } else { "pdf.vertical" })),
+            &format!("{name} ({})", text(lang, if section.is_plan() { "pdf.plan" } else { "pdf.vertical" })),
             9.0, cell_x + 3.0, cell_top - 8.0, font_bold(), DEEP_FORGE,
         ));
         ops.extend(text_ops(&format!("1:{}", (1.0 / sc).round() as i32), 8.0, cell_x + 3.0, cell_top - ch + 12.0, font(), (0.5, 0.5, 0.5)));
@@ -631,7 +638,10 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         let mut ly = cell_top - 14.0;
         for line in &section.legend {
             let delivery = line.delivery.map(|d| format!("  ({d})")).unwrap_or_default();
-            ops.extend(text_ops(&format!("{}  {}{}", line.n, line.text, delivery), 7.5, lx, ly, font(), DEEP_FORGE));
+            let row = format!("{}  {}{}", line.n, line.text, delivery);
+            // a long line a little smaller, so that it stays within its half of the page
+            let size = 7.5 * ((cw * 0.42 - 4.0) / (row.chars().count() as f32 * 1.32)).min(1.0);
+            ops.extend(text_ops(&row, size, lx, ly, font(), DEEP_FORGE));
             ly -= 4.6;
         }
         ly -= 2.0;
@@ -641,7 +651,7 @@ fn connection_page_ops(kozijn: &Kozijn, project: &Project, lang: crate::connecti
         }
     }
     ops.extend(text_ops(text(lang, "pdf.footer"), 7.0, margin + 3.0, margin + 2.0, font(), (0.5, 0.5, 0.5)));
-    Some(ops)
+    ops
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1168,12 +1178,15 @@ mod connection_pages {
         let project = Project::new("P", "1");
         let mut kozijn = Kozijn::new("Raam", "K11", 1000.0, 1400.0);
         use crate::connection_section::Lang;
-        assert!(connection_page_ops(&kozijn, &project, Lang::Nl).is_none(), "nothing to show");
+        assert!(connection_pages(&kozijn, &project, Lang::Nl).is_empty(), "nothing to show");
         for side in 0..4 {
             kozijn.frame.set_edge_config(side, &serde_json::to_string(&EdgeConfig::default()).unwrap()).unwrap();
         }
         kozijn.frame.set_aansluiting(r#"{"wall":{"outerLeafMm":100,"neggeMm":70,"cavityMm":140,"insulationMm":120,"innerLeafMm":150}}"#).unwrap();
-        let ops = connection_page_ops(&kozijn, &project, Lang::Nl).expect("a page");
+        let ops = connection_pages(&kozijn, &project, Lang::Nl).remove(0);
+        let mut divided = kozijn.clone();
+        divided.add_row(700.0);
+        assert_eq!(connection_pages(&divided, &project, Lang::Nl).len(), 2, "the tussendorpel on the next page");
         let polygons = ops.iter().filter(|op| matches!(op, Op::DrawPolygon { .. })).count();
         // the header band, and per side the wall (3), the member and the carrier, the seal
         assert!(polygons >= 1 + 4 * 6, "{polygons}");
@@ -1200,7 +1213,7 @@ mod connection_pages {
 
         // the same page in the other languages: the texts change, and the page stays
         let page_texts = |lang| -> Vec<String> {
-            connection_page_ops(&kozijn, &project, lang).unwrap().iter().filter_map(|op| match op {
+            connection_pages(&kozijn, &project, lang)[0].iter().filter_map(|op| match op {
                 Op::ShowText { items } => Some(items.iter().filter_map(|i| if let TextItem::Text(t) = i { Some(t.clone()) } else { None }).collect::<String>()),
                 _ => None,
             }).collect()

@@ -246,6 +246,10 @@ function wasmCommand(cmd, args) {
         return typeof wasm.connection_section === "function" && args?.id
           ? J(wasm.connection_section(args.id, args.side ?? 0, args.locale || ""))
           : null;
+      case "divider_sections":
+        return typeof wasm.divider_sections === "function" && args?.id
+          ? J(wasm.divider_sections(args.id, args.locale || ""))
+          : [];
       case "aansluiting_findings":
         return typeof wasm.aansluiting_findings === "function" && args?.id
           ? J(wasm.aansluiting_findings(args.id))

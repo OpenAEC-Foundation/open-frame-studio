@@ -1667,7 +1667,10 @@ mod tests {
         let old = include_str!("testdata/schema-2026.52.0.ifcx");
         assert!(old.contains(r#""openaecSchema":"2026.52.0""#));
         let path = std::env::temp_dir().join(format!("ofs-ifcx-{}.ifcx", Uuid::new_v4()));
-        crate::export::ifcx::generate_ifcx(&design(), path.to_str().unwrap()).unwrap();
+        // it was drawn with a sill of timber all through
+        let mut made = design();
+        made.kozijnen.iter_mut().for_each(|k| k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout);
+        crate::export::ifcx::generate_ifcx(&made, path.to_str().unwrap()).unwrap();
         let new = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_file(&path).unwrap();
         let (old, new) = (read(&[old]).unwrap(), read(&[&new]).unwrap());

@@ -489,6 +489,11 @@ pub enum ExtensionType {
 }
 
 impl Kozijn {
+    /// The aluminium profiles on the sill and the tussendorpels, in their order.
+    pub(crate) fn sill_profile_id(&self, index: usize) -> Uuid {
+        self.legacy_part_id(30000 + index as u128)
+    }
+
     pub(crate) fn legacy_part_id(&self, ordinal: u128) -> Uuid {
         // Revit instances may have consecutive GlobalIds. Adding part numbers would
         // then assign the same identity to parts of different assemblies.

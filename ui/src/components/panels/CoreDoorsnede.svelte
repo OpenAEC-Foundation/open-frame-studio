@@ -4,7 +4,8 @@
   import { aansluitSvg, legendRow, pathOf, tagsOf } from "../../lib/coreDoorsnede.js";
   import { hatchOf, patternDefs, patternId } from "../../lib/hatches.js";
 
-  let { kozijn, side } = $props();
+  // the section of one side, or one that is given with its title
+  let { kozijn, side = 0, given = null } = $props();
 
   // The section is made in the core, in the language of the app; it is asked
   // again whenever the frame, its window or the language changes.
@@ -14,6 +15,7 @@
     const id = kozijn.id, which = side, language = $locale;
     void kozijn;
     const mine = ++asked;
+    if (given) { section = given.section; return; }
     connectionSection(id, which, language)
       .then((result) => { if (mine === asked) section = result; })
       .catch(() => { if (mine === asked) section = null; });
@@ -26,10 +28,10 @@
   // The section as a file for print, 1:5 on paper, with its legend.
   function download() {
     if (!section) return;
-    const title = `${kozijn.mark} ${kozijn.name} — ${$_("edge.side." + ["left", "right", "top", "bottom"][side])}`;
+    const title = `${kozijn.mark} ${kozijn.name} — ${given?.title ?? $_("edge.side." + ["left", "right", "top", "bottom"][side])}`;
     const svg = aansluitSvg(section, { material: kozijn.frame.material, title, outside: $_("edge.outside"), rows: section.legend.map(legendRow) });
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    const name = `${kozijn.mark}-aansluiting-${["links", "rechts", "boven", "onder"][side]}.svg`.replace(/[^\w.-]+/g, "_");
+    const name = `${kozijn.mark}-${given?.title ?? "aansluiting-" + ["links", "rechts", "boven", "onder"][side]}.svg`.replace(/[^\w.-]+/g, "_");
     const link = Object.assign(document.createElement("a"), { href: url, download: name });
     link.click();
     URL.revokeObjectURL(url);

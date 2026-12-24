@@ -38,7 +38,8 @@ export function aansluitSvg(section, { title = "", outside = "", rows = [], scal
   const [x0, y0, x1, y1] = section.bounds;
   const [boxWidth, boxHeight] = [x1 - x0, y1 - y0];
   const rowHeight = 9, head = title ? 14 : 0, foot = rows.length * rowHeight + 8;
-  const width = Math.max(boxWidth, 120), total = head + boxHeight + foot;
+  // wide enough for the longest line under it: a letter is a little over half its size
+  const width = mm(Math.max(boxWidth, 120, title.length * 5.2 + 4, ...rows.map((row) => row.length * 3.5 + 4))), total = head + boxHeight + foot;
   const hatches = section.shapes.map((shape) => (shape.line ? null : hatchOf(shape.kind, material)));
   const parts = section.shapes.map((shape, i) => {
     const dash = shape.dash ? ` stroke-dasharray="${shape.dash[0]} ${shape.dash[1]}"` : "";

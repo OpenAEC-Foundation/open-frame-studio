@@ -55,6 +55,7 @@ pub(super) fn add_curtain_wall(nodes: &mut Nodes, vg: &Vliesgevel, own: &[Profil
         offset: depth - outside - thick,
         cell: None,
         cut: None,
+        lying: None,
     };
     let around = |middle: f64, size: f64| (middle - size / 2., middle + size / 2.);
     let (mw, tw) = (vg.mullion_width, vg.transom_width);

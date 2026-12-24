@@ -547,6 +547,7 @@ fn part_ids(kozijn: &Kozijn) -> Vec<uuid::Uuid> {
     ids.extend((0..geometry.v_dividers.len()).map(|i| kozijn.vertical_part_id(i)));
     ids.extend((0..geometry.h_dividers.len()).map(|i| kozijn.horizontal_part_id(i)));
     ids.extend(geometry.cell_rects.iter().map(|r| kozijn.glass_part_id(r.cell_index)));
+    ids.extend(super::steps::profiles(&geometry).iter().map(|(i, _)| kozijn.sill_profile_id(*i)));
     ids
 }
 
@@ -643,13 +644,24 @@ fn validate_grid(kozijn: &Kozijn) -> Result<(), String> {
 }
 
 /// The solids of a piece, with its carvings cut in.
-fn add_part_solids(ifc: &mut IfcWriter, part: &super::outline::Part, cuts: &[crate::carved_parts::CarvedCut], height_m: f64) -> String {
-    let coords = |p: &[[f64; 2]]| p.iter().map(|[x, y]| (x / 1000., height_m - y / 1000.)).collect::<Vec<_>>();
-    super::outline::carved(part, cuts)
+fn add_part_solids(ifc: &mut IfcWriter, part: &super::outline::Part, geometry: &crate::geometry::KozijnGeometry2D) -> String {
+    super::steps::solids(part, geometry)
         .iter()
-        .map(|p| add_ring_solid(ifc, &coords(&p.path), &p.holes.iter().map(|h| coords(h)).collect::<Vec<_>>(), p.offset / 1000., p.depth / 1000., p.role))
+        .map(|p| add_solid(ifc, p, [0.; 3], geometry.outer_rect.height, 0.001))
         .collect::<Vec<_>>()
         .join(",")
+}
+
+/// One solid with the bottom left of the frame at `origin` (mm), written at `scale`.
+fn add_solid(ifc: &mut IfcWriter, part: &super::outline::Part, origin: [f64; 3], height: f64, scale: f64) -> String {
+    let up = |y: f64| (origin[2] + height - y) * scale;
+    if let Some(l) = &part.lying {
+        // drawn up and into the wall, and drawn out to the right
+        let section: Vec<_> = l.section.iter().map(|[y, z]| (up(*y), (z - origin[1]) * scale)).collect();
+        return add_solid_along(ifc, &section, &[], [(origin[0] + l.x) * scale, 0., 0.], ["1.0,0.0,0.0", "0.0,0.0,1.0"], l.length * scale, part.role);
+    }
+    let coords = |p: &[[f64; 2]]| p.iter().map(|[x, y]| ((origin[0] + x) * scale, up(*y))).collect::<Vec<_>>();
+    add_ring_solid(ifc, &coords(&part.path), &part.holes.iter().map(|h| coords(h)).collect::<Vec<_>>(), (part.offset - origin[1]) * scale, part.depth * scale, part.role)
 }
 
 /// Build the shared local body representation used by an occurrence or a
@@ -664,10 +676,9 @@ fn add_lod300_body_representation(
     let depth_m = kozijn.frame.frame_depth / 1000.0;
     let mut solids = Vec::new();
 
-    if outlined(kozijn) || !geometry.carved_cuts.is_empty() {
+    if outlined(kozijn) || !geometry.carved_cuts.is_empty() || super::steps::any(&geometry) {
         for part in super::outline::carved_solids(kozijn).expect("preflight checked outline"){
-            let coords=|p:&[[f64;2]]|p.iter().map(|[x,y]|(x/1000.,height_m-y/1000.)).collect::<Vec<_>>();
-            solids.push(add_ring_solid(ifc,&coords(&part.path),&part.holes.iter().map(|h|coords(h)).collect::<Vec<_>>(),part.offset/1000.,part.depth/1000.,part.role));
+            solids.push(add_solid(ifc, &part, [0.; 3], kozijn.frame.outer_height, 0.001));
         }
         return ifc.add_entity(&format!("IFCSHAPEREPRESENTATION({},'Body','SweptSolid',({}))",body_context,solids.join(",")));
     }
@@ -739,14 +750,12 @@ fn add_parts_assembly(
     let origin = ifc.add_entity("IFCCARTESIANPOINT((0.0,0.0,0.0))");
     let axis = ifc.add_entity(&format!("IFCAXIS2PLACEMENT3D({},$,$)", origin));
     let part_placement = ifc.add_entity(&format!("IFCLOCALPLACEMENT({},{})", assembly_placement, axis));
-    let height_m = kozijn.frame.outer_height / 1000.0;
-    let depth_m = kozijn.frame.frame_depth / 1000.0;
     let geometry = compute_2d_geometry(kozijn);
     if outlined(kozijn) {
         let (mut children,mut timber,mut panes)=(Vec::new(),Vec::new(),Vec::new());
         let production=compute_production_data(kozijn);
         for (i,part) in super::outline::pieces(kozijn).expect("preflight").iter().enumerate(){
-            let solid=add_part_solids(ifc,part,&geometry.carved_cuts,height_m);
+            let solid=add_part_solids(ifc,part,&geometry);
             let (class,role)=match part.role {
                 "Glazing"=>("IFCWINDOW","Ruit"),"Panel"=>("IFCPLATE","Paneel"),"Sash"=>("IFCMEMBER","Raamhout"),
                 "DoorLeaf"=>("IFCMEMBER","Deurhout"),"FrameMember"=>("IFCMEMBER","Kozijnhout"),
@@ -774,6 +783,7 @@ fn add_parts_assembly(
             }
             children.push(element);
         }
+        children.extend(add_sill_profiles(ifc, owner_history, body_context, kozijn, &part_placement, &geometry, 1 + children.len() as u128));
         ifc.add_rel_aggregates(owner_history,"Kozijnonderdelen",&assembly,&children);
         for (elements,material,category) in [(&timber,material_label(&kozijn.frame.material),"Kozijnprofiel"),(&panes,"Glas","Glas")] {
             if !elements.is_empty() {
@@ -792,21 +802,24 @@ fn add_parts_assembly(
             Some(polygon) => polygon.clone(),
             None => super::outline::rect(&geometry.frame_rects[index]),
         };
-        let member = super::outline::Part { path, holes: vec![], role: "FrameMember", depth: kozijn.frame.frame_depth, offset: 0.0, cell: None, cut: None };
-        let solid = add_part_solids(ifc, &member, &geometry.carved_cuts, height_m);
+        let member = super::outline::Part { path, holes: vec![], role: "FrameMember", depth: kozijn.frame.frame_depth, offset: 0.0, cell: None, cut: None, lying: None };
+        let solid = add_part_solids(ifc, &member, &geometry);
         members.push(add_parts_element(ifc, owner_history, body_context, kozijn, &part_placement,
             "IFCMEMBER", role, ordinal, kozijn.frame_part_id(index), &solid, None));
         ordinal += 1;
     }
+    let flat = |rect: &Rect2D, role, depth: f64, cell| super::outline::Part {
+        path: super::outline::rect(rect), holes: vec![], role, depth, offset: if cell == None { 0.0 } else { (kozijn.frame.frame_depth - depth) / 2.0 }, cell, cut: None, lying: None,
+    };
     for (index, rect) in geometry.v_dividers.iter().enumerate() {
-        let solid = add_rect_solid(ifc, rect, height_m, 0.0, depth_m, "Divider");
+        let solid = add_part_solids(ifc, &flat(rect, "Divider", kozijn.frame.frame_depth, None), &geometry);
         members.push(add_parts_element(ifc, owner_history, body_context, kozijn, &part_placement,
             "IFCMEMBER", &format!("Tussenstijl {}", index + 1), ordinal,
             kozijn.vertical_part_id(index), &solid, None));
         ordinal += 1;
     }
     for (index, rect) in geometry.h_dividers.iter().enumerate() {
-        let solid = add_rect_solid(ifc, rect, height_m, 0.0, depth_m, "Divider");
+        let solid = add_part_solids(ifc, &flat(rect, "Divider", kozijn.frame.frame_depth, None), &geometry);
         members.push(add_parts_element(ifc, owner_history, body_context, kozijn, &part_placement,
             "IFCMEMBER", &format!("Tussenregel {}", index + 1), ordinal,
             kozijn.horizontal_part_id(index), &solid, None));
@@ -814,9 +827,7 @@ fn add_parts_assembly(
     }
     for cell_rect in &geometry.cell_rects {
         let cell = &kozijn.cells[cell_rect.cell_index];
-        let thickness = cell.glazing.thickness_mm / 1000.0;
-        let solid = add_rect_solid(ifc, &cell_rect.rect, height_m,
-            (depth_m - thickness) / 2.0, thickness, "Glazing");
+        let solid = add_part_solids(ifc, &flat(&cell_rect.rect, "Glazing", cell.glazing.thickness_mm, Some(cell_rect.cell_index)), &geometry);
         plates.push(add_parts_element(ifc, owner_history, body_context, kozijn, &part_placement,
             "IFCWINDOW", &format!("Ruit vak {}", cell_rect.cell_index + 1), ordinal,
             kozijn.glass_part_id(cell_rect.cell_index), &solid,
@@ -848,6 +859,7 @@ fn add_parts_assembly(
     }
     let mut children = members.clone();
     children.extend(plates.iter().cloned());
+    children.extend(add_sill_profiles(ifc, owner_history, body_context, kozijn, &part_placement, &geometry, ordinal));
     ifc.add_rel_aggregates(owner_history, "Kozijnonderdelen", &assembly, &children);
 
     let frame_material = ifc.add_entity(&format!(
@@ -857,6 +869,34 @@ fn add_parts_assembly(
     ifc.add_rel_material(owner_history, &members, &frame_material);
     ifc.add_rel_material(owner_history, &plates, &glass_material);
     assembly
+}
+
+/// The aluminium profiles on the sill and the tussendorpels, with their material.
+fn add_sill_profiles(
+    ifc: &mut IfcWriter,
+    owner_history: &str,
+    body_context: &str,
+    kozijn: &Kozijn,
+    placement: &str,
+    geometry: &crate::geometry::KozijnGeometry2D,
+    first: u128,
+) -> Vec<String> {
+    let elements: Vec<String> = super::steps::profiles(geometry).iter().map(|(i, part)| {
+        let solid = add_solid(ifc, part, [0.; 3], geometry.outer_rect.height, 0.001);
+        let element = add_parts_element(ifc, owner_history, body_context, kozijn, placement, "IFCMEMBER", "Dorpelprofiel",
+            first + *i as u128, kozijn.sill_profile_id(*i), &solid, None);
+        let props = vec![
+            ifc.add_prop_label("ProfielID", &crate::timber_sill::piece_id(&kozijn.mark, *i)),
+            ifc.add_prop_real("Lengte_mm", part.lying.as_ref().map_or(0.0, |l| l.length)),
+        ];
+        ifc.add_property_set(owner_history, "OFS_CalculatieIndicatief", &element, &props);
+        element
+    }).collect();
+    if !elements.is_empty() {
+        let material = ifc.add_entity("IFCMATERIAL('Aluminium',$,'Dorpelprofiel')");
+        ifc.add_rel_material(owner_history, &elements, &material);
+    }
+    elements
 }
 
 fn add_indicative_cut_pset(ifc: &mut IfcWriter, owner_history: &str, element: &str, item: &CutListItem) {
@@ -1161,6 +1201,10 @@ fn add_polygon_solid(
     add_ring_solid(ifc,points,&[],z,depth,name)
 }
 fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],holes:&[Vec<(f64,f64)>],z:f64,depth:f64,name:&str)->String{
+    add_solid_along(ifc,points,holes,[0.0,-z,0.0],["0.0,-1.0,0.0","1.0,0.0,0.0"],depth,name)
+}
+/// A drawing pushed out along the first of `axes`, with its x along the second.
+fn add_solid_along(ifc:&mut IfcWriter,points:&[(f64,f64)],holes:&[Vec<(f64,f64)>],at:[f64;3],axes:[&str;2],depth:f64,name:&str)->String{
     let mut ring=|points:&[(f64,f64)],reverse:bool|{
     // IFC profile outer curves use counter-clockwise winding when viewed
     // along the extrusion axis. SVG frame polygons become clockwise when
@@ -1189,9 +1233,9 @@ fn add_ring_solid(ifc:&mut IfcWriter,points:&[(f64,f64)],holes:&[Vec<(f64,f64)>]
         let inner=holes.iter().map(|h|ring(h,true)).collect::<Vec<_>>().join(",");
         ifc.add_entity(&format!("IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,'{name}',{outer},({inner}))"))
     };
-    let location = ifc.add_entity(&format!("IFCCARTESIANPOINT((0.0,{:.6},0.0))", -z));
-    let profile_normal = ifc.add_entity("IFCDIRECTION((0.0,-1.0,0.0))");
-    let horizontal = ifc.add_entity("IFCDIRECTION((1.0,0.0,0.0))");
+    let location = ifc.add_entity(&format!("IFCCARTESIANPOINT(({:.6},{:.6},{:.6}))", at[0], at[1], at[2]));
+    let profile_normal = ifc.add_entity(&format!("IFCDIRECTION(({}))", axes[0]));
+    let horizontal = ifc.add_entity(&format!("IFCDIRECTION(({}))", axes[1]));
     let placement = ifc.add_entity(&format!("IFCAXIS2PLACEMENT3D({},{},{})", location, profile_normal, horizontal));
     let extrusion = ifc.add_entity("IFCDIRECTION((0.0,0.0,1.0))");
     ifc.add_entity(&format!(
@@ -2307,7 +2351,8 @@ mod tests {
         let content = export_to_string(&kozijn);
 
         assert_eq!(content.matches("'Glazing'").count(), 2);
-        assert_eq!(content.matches("'Divider'").count(), 1);
+        // the mullion and its foot on the fall of the sill
+        assert_eq!(content.matches("'Divider'").count(), 2);
         assert!(content.contains("0.024000)"), "eerste glasdikte ontbreekt");
         assert!(content.contains("0.036000)"), "tweede glasdikte ontbreekt");
         assert!(content.contains("IFCPOSITIVERATIOMEASURE(0.7581)"));
@@ -2414,6 +2459,9 @@ mod tests {
         kozijn.frame.shape.shape_type = ShapeType::Arched;
         let path = std::env::temp_dir().join(format!("ofs_rejected_{}.ifc", kozijn.id));
         let path_str = path.to_string_lossy().into_owned();
+        assert!(export_to_string(&kozijn).contains("'SillProfile'"));
+        // on a timber sill the frame is one ring
+        kozijn.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         assert!(export_to_string(&kozijn).contains("IFCARBITRARYPROFILEDEFWITHVOIDS"));
 
         kozijn.frame.shape.shape_type = ShapeType::Rectangular;
@@ -2690,8 +2738,10 @@ mod tests {
         assert_eq!(content.matches("=IFCRELDECLARES(").count(), 2);
         assert_eq!(content.matches("=IFCWINDOW(").count(), 0);
         assert_eq!(content.matches("=IFCLOCALPLACEMENT(").count(), 0);
-        assert_eq!(content.matches("'FrameMember'").count(), 8);
-        assert_eq!(content.matches("'Divider'").count(), 1);
+        // with the feet of the uprights on the sill, and its profiles
+        assert_eq!(content.matches("'FrameMember'").count(), 12);
+        assert_eq!(content.matches("'Divider'").count(), 2);
+        assert_eq!(content.matches("'SillProfile'").count(), 3);
         assert_eq!(content.matches("'Glazing'").count(), 3);
         assert!(content.contains("'OFS_KozijnType'"));
         assert!(content.contains("'SeriesId'"));
@@ -2741,7 +2791,7 @@ mod tests {
         project.kozijnen = vec![first, second];
         let content = export_parts_to_string(&project);
         assert_eq!(content.matches("=IFCELEMENTASSEMBLY(").count(), 2);
-        assert_eq!(content.matches("=IFCMEMBER(").count(), 9);
+        assert_eq!(content.matches("=IFCMEMBER(").count(), 9 + 3, "and a profile under each pane");
         assert_eq!(content.matches("=IFCWINDOW(").count(), 3);
         let fixed_pane = content.lines()
             .find(|line| line.contains("=IFCWINDOW(") && line.contains("'K-02-005'"))
@@ -2752,9 +2802,9 @@ mod tests {
         assert_eq!(attrs[8].parse::<f64>().unwrap(), 1.066);
         assert_eq!(attrs[9].parse::<f64>().unwrap(), 0.766);
         assert!(!content.contains("=IFCPLATE("));
-        assert_eq!(content.matches("=IFCRELASSOCIATESMATERIAL(").count(), 4);
+        assert_eq!(content.matches("=IFCRELASSOCIATESMATERIAL(").count(), 6);
         assert_eq!(content.matches("=IFCRELCONTAINEDINSPATIALSTRUCTURE(").count(), 1);
-        assert_eq!(content.matches("'OFS_Onderdeel'").count(), 12);
+        assert_eq!(content.matches("'OFS_Onderdeel'").count(), 15);
         assert!(content.contains("'Glasdikte_mm'"));
 
         let mut part_guids = std::collections::HashSet::new();
@@ -2765,7 +2815,7 @@ mod tests {
             assert_eq!(attrs.len(), if line.contains("=IFCWINDOW(") { 13 } else { 9 });
             assert!(part_guids.insert(attrs[0].clone()));
         }
-        assert_eq!(content.matches("'CPset_31'").count(), 14);
+        assert_eq!(content.matches("'CPset_31'").count(), 17);
         assert!(content.contains("IFCDIRECTION((0.0,1.0))"));
         assert!(!content.contains("IFCDIRECTION((0.0,1.0,0.0))"));
         let mut reversed = project.clone();
@@ -2788,7 +2838,7 @@ mod tests {
         let after = crate::import::ifc_import::parse_ifc_text(&export_parts_to_string(&project)).unwrap();
         assert!(after.assemblies[0].parts.iter().any(|p| p.guid == old_divider_guid));
         assert!(after.assemblies[0].parts.iter().any(|p| p.guid == old_right_glass_guid));
-        assert_eq!(after.assemblies[0].parts.len(), before.assemblies[0].parts.len() + 2);
+        assert_eq!(after.assemblies[0].parts.len(), before.assemblies[0].parts.len() + 3);
     }
 
     #[test]

@@ -353,6 +353,11 @@ export async function connectionSection(id, side, locale) {
   return invoke("connection_section", { id, side, locale });
 }
 
+/** The sections of the tussendorpels and tussenstijlen: `{ title, section }`, those that are alike once. */
+export async function dividerSections(id, locale) {
+  return invoke("divider_sections", { id, locale });
+}
+
 /** Where the connection departs from KVT and BRL 0801; nothing is refused. */
 export async function aansluitingFindings(id) {
   return (await invoke("aansluiting_findings", { id })) || [];

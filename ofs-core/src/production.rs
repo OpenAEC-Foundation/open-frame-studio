@@ -2630,7 +2630,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 .as_ref()
                 .map_or_else(Vec::new, |c| bead_runs(&c.rebate));
             // on the sill an aluminium profile that covers it as well takes the place of the bead
-            let on_profile = geometry.timber_sill.as_ref().is_some_and(|s| s.parts.iter().any(|p| p.cell_index == cr.cell_index && p.kind == crate::timber_sill::SillPartKind::OutsideBead));
+            let on_profile = crate::timber_sill::all_parts(&geometry).any(|p| p.cell_index == cr.cell_index && p.kind == crate::timber_sill::SillPartKind::OutsideBead);
             let (total_length_mm, quantity) = if on_profile && contour_runs.is_empty() {
                 (glaslat_total_length(fit) - (fit.rebate.width - 1.0).max(0.0), 3)
             } else if contour_runs.is_empty() {
@@ -2762,7 +2762,10 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
 
     // ── Connection to the wall ─────────────────────────────────
     let mut aansluiting_list = kozijn.frame.aansluiting_items(&mark);
-    if let Some(sill) = &geometry.timber_sill {
+    let stepped = geometry.timber_sill.iter().map(|s| (s, "Onder".to_string()))
+        .chain(geometry.timber_rails.iter().map(|r| (&r.section, format!("Tussendorpel {}", r.index + 1))));
+    let mut profile = 0;
+    for (sill, side) in stepped {
         use crate::timber_sill::SillPartKind;
         // a cover between the uprights is as long as the light above it, not as the frame
         if sill.parts.iter().any(|p| p.kind == SillPartKind::Cover) {
@@ -2776,8 +2779,8 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 SillPartKind::OutsideBead => String::new(),
             };
             aansluiting_list.push(crate::edge::AansluitingItem {
-                piece_id: String::new(),
-                side: "Onder".into(),
+                piece_id: crate::timber_sill::piece_id(&mark, profile),
+                side: side.clone(),
                 category: "Dorpelprofiel".into(),
                 description: format!("{}{detail}", part.kind.label_nl()),
                 material: "Aluminium".into(),
@@ -2787,6 +2790,7 @@ pub fn compute_production_data(kozijn: &Kozijn) -> ProductionData {
                 quantity: 1,
                 delivery: crate::edge::Delivery::Fabriek.label_nl().into(),
             });
+            profile += 1;
         }
     }
     if let Some(h)=kozijn.interior_threshold(){

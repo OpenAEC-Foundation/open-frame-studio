@@ -2,6 +2,7 @@
 
 pub mod gltf;
 pub(crate) mod outline;
+pub(crate) mod steps;
 
 /// Same elevation contours as the shaped IFC assembly. No project mutation.
 pub fn preview_parts(data: &str) -> Result<String, String> {

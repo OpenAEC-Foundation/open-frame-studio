@@ -88,6 +88,9 @@ pub struct KozijnGeometry2D {
     /// The stepped timber sill and the aluminium profiles on it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timber_sill: Option<crate::timber_sill::TimberSill>,
+    /// The tussendorpels that are stepped like it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timber_rails: Vec<crate::timber_sill::TimberRail>,
     /// The carvings of the kozijn as they lie in the elevation (#17).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carvings: Vec<crate::carving::CarvingLines>,
@@ -883,7 +886,14 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         }
     }
     let mut timber_sill = dts.is_none().then(|| crate::timber_sill::TimberSill::of(kozijn, &cell_rects, cells_aligned)).flatten();
+    // a bent or arched divider is made another way
+    let mut timber_rails = if inner_arch.is_none() && sub_arches.is_none() && bent.is_none() {
+        crate::timber_sill::TimberRail::of(kozijn, &h_dividers, &cell_rects, cells_aligned)
+    } else {
+        Vec::new()
+    };
     let mut feet = Vec::new();
+    let mut rail_feet: Vec<Vec<_>> = timber_rails.iter().map(|_| Vec::new()).collect();
     for cr in &mut cell_rects {
         let cell = kozijn.cells.get(cr.cell_index).filter(|_| cells_aligned);
         let under_inner_arch = inner_arch.as_ref().filter(|(arch, _)| cr.row <= 1 || arch.legs);
@@ -913,21 +923,26 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
         // what stands on the flat of a stepped sill stands higher than in a rebate
         let mut mount = mount;
         let opening = window.clone();
-        if let Some(fit) = cr.fit.as_ref().filter(|_| timber_sill.is_some() && (cr.rect.y + cr.rect.height - oh + fw).abs() < 1e-3) {
+        let on_sill = timber_sill.is_some() && (cr.rect.y + cr.rect.height - oh + fw).abs() < 1e-3;
+        let on_rail = timber_rails.iter().position(|r| r.carries(&cr.rect));
+        if let Some(fit) = cr.fit.as_ref().filter(|_| on_sill || on_rail.is_some()) {
             use crate::{glaslat::GlaslatPosition, timber_sill::{Foot, TimberSill}};
             let foot = match (&fit.sash_outer, &mount) {
                 (Some(_), Some(m)) => Foot::Window { outward: m.outward },
                 _ => Foot::Glass { thickness: fit.glass_thickness, outside: fit.bead_position == GlaslatPosition::Buiten },
             };
             let overlap = fit.sash_outer.as_ref().map_or(0.0, |s| s.y + s.height - window.y - window.height);
-            let raise = TimberSill::raise(kozijn, cr, cell, &foot, overlap);
-            feet.push((cr.cell_index, cr.rect.clone(), foot));
+            let raise = TimberSill::raise(cr, cell, &foot, overlap);
+            on_rail.filter(|_| !on_sill).map_or(&mut feet, |rail| &mut rail_feet[rail]).push((cr.cell_index, cr.rect.clone(), foot));
             if raise > 0.0 && raise < window.height / 2.0 {
                 window.height -= raise;
                 (cr.fit, cr.second_fit, cr.more_fits, mount) = crate::glazing_fit::glazing_fits(
                     &window, &kozijn.frame, cell, cr.vulling.as_ref(), article_overlap_limit,
                 );
             }
+        }
+        if let Some(foot) = crate::timber_sill::TimberSill::panel(cr, cell).filter(|_| on_sill || on_rail.is_some()) {
+            on_rail.filter(|_| !on_sill).map_or(&mut feet, |rail| &mut rail_feet[rail]).push((cr.cell_index, cr.rect.clone(), foot));
         }
         if kozijn.studio_door(){cr.fit=None;cr.second_fit=None;cr.more_fits.clear();}
         // a leaf that turns on hinges needs an upright side to hang on
@@ -995,6 +1010,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     }
 
     timber_sill = timber_sill.map(|sill| sill.finish(kozijn, feet));
+    timber_rails = timber_rails.into_iter().zip(rail_feet).map(|(rail, feet)| rail.finish(kozijn, feet)).collect();
     let hs_study=crate::hs_study::resolve(kozijn,&mut cell_rects,dts.as_ref(),kozijn.frame.shape.shape_type!=ShapeType::Rectangular || !cells_aligned);
     // ── Dimension lines (NEN 3576 / GA Kozijn style) ──
     // Level 1 (closest): houtdiktes + vakmaten (stijl, kolommen, stijl)
@@ -1354,6 +1370,7 @@ pub fn compute_2d_geometry(kozijn: &Kozijn) -> KozijnGeometry2D {
     KozijnGeometry2D {
         hs_study,
         timber_sill,
+        timber_rails,
         dts,
         carved_parts: kozijn.carved_parts(&carvings),
         carved_cuts: kozijn.carved_cuts(&carvings),

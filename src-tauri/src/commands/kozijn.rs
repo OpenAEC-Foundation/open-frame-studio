@@ -233,6 +233,23 @@ pub fn connection_section(
     Ok(kozijn.connection_section_in(side, lang))
 }
 
+/// The sections of the tussendorpels and tussenstijlen, those that are alike once.
+#[tauri::command]
+pub fn divider_sections(
+    state: State<'_, AppState>,
+    id: String,
+    locale: Option<String>,
+) -> Result<Vec<ofs_core::connection_section::DividerSection>, String> {
+    let project = state.project.lock().map_err(|e| e.to_string())?;
+    let id: uuid::Uuid = id.parse().map_err(|e: uuid::Error| e.to_string())?;
+    let kozijn = project
+        .kozijnen
+        .iter()
+        .find(|k| k.id == id)
+        .ok_or("Kozijn niet gevonden")?;
+    Ok(kozijn.divider_sections(ofs_core::connection_section::Lang::from_code(locale.as_deref())))
+}
+
 /// Where the connection of a frame departs from KVT and BRL 0801.
 #[tauri::command]
 pub fn aansluiting_findings(

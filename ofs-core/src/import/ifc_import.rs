@@ -625,6 +625,8 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
         let mut horizontal = vec![None; rows - 1];
         let mut glass = vec![None; cols * rows];
         let mut frame_seen = [false; 4];
+        // without profiles on it the sill is of timber
+        k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Hout;
         for part in &assembly.parts {
             let part_id = crate::ifc_guid::ifc_guid_to_uuid(&part.guid)
                 .ok_or("IFC-herstel: ongeldige onderdeel-GlobalId")?;
@@ -659,6 +661,8 @@ pub fn reconstruct_own_parts_project(content: &str) -> Result<crate::kozijn::Pro
                 {
                     return Err("IFC-herstel: dubbele of ongeldige ruit".into());
                 }
+            } else if role == "Dorpelprofiel" && part.entity_type == "IFCMEMBER" {
+                k.frame.aansluiting.dorpel = crate::edge::DorpelMake::Aluminium;
             } else {
                 return Err("IFC-herstel: onbekende onderdeelrol".into());
             }
@@ -854,6 +858,7 @@ mod tests {
         assert_eq!(restored.id, project.id);
         assert_eq!(restored.project_info.number, "QA-1");
         assert_eq!(restored.kozijnen.len(), 2);
+        assert!(restored.kozijnen.iter().all(|k| k.frame.aansluiting.dorpel == crate::edge::DorpelMake::Aluminium));
         let k = restored
             .kozijnen
             .iter()
@@ -876,7 +881,7 @@ mod tests {
                 .iter()
                 .map(|a| a.parts.len())
                 .sum::<usize>(),
-            12
+            15
         );
         assert!(replay
             .assemblies
@@ -949,7 +954,7 @@ mod tests {
         assert_eq!(parts.assemblies[0].guid, expected_guid);
         assert_eq!(parts.assemblies[0].mark, "K-É");
         assert_eq!(parts.assemblies[0].width_mm, Some(1200.0));
-        assert_eq!(parts.assemblies[0].parts.len(), 7);
+        assert_eq!(parts.assemblies[0].parts.len(), 9);
         assert_eq!(
             parts.assemblies[0]
                 .parts

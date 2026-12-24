@@ -1,5 +1,5 @@
 //! Reuse the LOD300 writer in the coordinate system of an existing Revit map.
-use super::{add_ring_solid, step_str, IfcWriter, Kozijn};
+use super::{add_solid, step_str, IfcWriter, Kozijn};
 
 fn rgb(color: &str) -> Option<[f64; 3]> {
     let c = color.replace(' ', "").to_ascii_uppercase();
@@ -29,11 +29,6 @@ pub(crate) fn return_body(
     let mut solids = Vec::new();
     let f = &k.frame;
     for p in crate::export::outline::carved_solids(k)? {
-        let project = |path: &[[f64; 2]]| {
-            path.iter()
-                .map(|[x, y]| (origin[0] + x, origin[2] + f.outer_height - y))
-                .collect::<Vec<_>>()
-        };
         if !p.depth.is_finite()
             || p.depth <= 0.
             || !p.offset.is_finite()
@@ -46,14 +41,7 @@ pub(crate) fn return_body(
         {
             return Err("Ongeldige retourgeometrie".into());
         }
-        let solid = add_ring_solid(
-            &mut w,
-            &project(&p.path),
-            &p.holes.iter().map(|h| project(h)).collect::<Vec<_>>(),
-            p.offset - origin[1],
-            p.depth,
-            p.role,
-        );
+        let solid = add_solid(&mut w, &p, origin, f.outer_height, 1.);
         let glass = p.role == "Glazing";
         if let Some([r, g, b]) = if glass {
             Some([0.64, 0.82, 0.92])

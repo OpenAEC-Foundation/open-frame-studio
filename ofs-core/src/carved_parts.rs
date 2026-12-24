@@ -175,6 +175,15 @@ pub fn joined(shapes: Vec<Shape>) -> Vec<Shape> {
     tidy(shapes.overlay(&Vec::<Shape>::new(), OverlayRule::Subject, FillRule::NonZero))
 }
 
+/// What two areas have in common, and what is left of the one without the other.
+/// The outer edges of the result run as those of a drawing, holes against them.
+pub(crate) fn common(shapes: &[Shape], with: &Path) -> Vec<Shape> {
+    tidy(shapes.to_vec().overlay(&vec![vec![with.clone()]], OverlayRule::Intersect, FillRule::EvenOdd))
+}
+pub(crate) fn minus(shapes: &[Shape], gone: &Path) -> Vec<Shape> {
+    tidy(shapes.to_vec().overlay(&vec![vec![gone.clone()]], OverlayRule::Difference, FillRule::EvenOdd))
+}
+
 /// The area a carving takes away. Where a closed line is cut right through,
 /// the piece inside it falls out.
 fn taken(lines: &[Path], tool: f64, through: bool) -> Vec<Shape> {

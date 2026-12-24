@@ -5,6 +5,7 @@
   let factory=$state();
   import AansluitDoorsnede from "../panels/AansluitDoorsnede.svelte";
   import CoreDoorsnede from "../panels/CoreDoorsnede.svelte";
+  import DividerDoorsneden from "../panels/DividerDoorsneden.svelte";
   import { _ } from "svelte-i18n";
   import { project, markDirty, hostFileRef, projectSaveToken } from "../../stores/project.js";
   import { allProfiles } from "../../stores/profiles.js";
@@ -293,6 +294,7 @@
       {#each sides as name,i}
         <div><h4>{name}</h4>{#if i===3 && row.k.frame.aansluiting?.dorpel==="aluminium"}<CoreDoorsnede kozijn={row.k} side={i}/>{:else}<AansluitDoorsnede kozijn={row.k} side={i}/>{/if}</div>
       {/each}
+      <div><DividerDoorsneden kozijn={row.k} open/></div>
     </div>
   {:else}
     <p>Voeg een kozijn toe in de editor.</p>

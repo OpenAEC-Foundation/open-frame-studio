@@ -2,6 +2,7 @@
   import { _ } from "svelte-i18n";
   import { aansluitingFindings, updateAansluiting, updateEdgeConfig } from "../../stores/kozijn.js";
   import CoreDoorsnede from "./CoreDoorsnede.svelte";
+  import DividerDoorsneden from "./DividerDoorsneden.svelte";
   import AansluitDoorsnede from "./AansluitDoorsnede.svelte";
   import { memberOutline, rebateSize, withWallSide } from "../../lib/aansluitDoorsnede.js";
   import { allProfiles } from "../../stores/profiles.js";
@@ -398,6 +399,7 @@
           </div>
         {/each}
         <CoreDoorsnede {kozijn} {side} />
+        <DividerDoorsneden {kozijn} />
         {#if side!==3 || (initialSide!==3 && aansluiting.dorpel!=="aluminium")}<details><summary>Werkplaatsdetail en leveranciersprofielen</summary>
           <AansluitDoorsnede {kozijn} {side} />
         </details>{/if}

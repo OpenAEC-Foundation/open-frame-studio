@@ -5,7 +5,7 @@ use crate::{
     roeden::polygon_of,
 };
 type Path = Vec<[f64; 2]>;
-#[derive(serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 pub struct Part {
     pub path: Path,
     pub holes: Vec<Path>,
@@ -18,6 +18,9 @@ pub struct Part {
     /// The line of the cut list this piece is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cut: Option<usize>,
+    /// A section along the frame, which `path` then only shows from the front.
+    #[serde(skip)]
+    pub lying: Option<super::steps::Lying>,
 }
 impl Part {
     pub fn area(&self) -> f64 {
@@ -28,14 +31,16 @@ impl Part {
     /// the bottom left corner of the frame, Z the depth from the face, in mm.
     pub fn mesh(&self, height: f64) -> Result<(Vec<[f64; 3]>, Vec<u32>), String> {
         let (mut points, mut holes): (Path, Vec<usize>) = (vec![], vec![]);
-        for (i, path) in std::iter::once(&self.path).chain(&self.holes).enumerate() {
+        let section = self.lying.as_ref().map(|l| &l.section);
+        for (i, path) in section.into_iter().chain(std::iter::once(&self.path).chain(&self.holes).filter(|_| section.is_none())).enumerate() {
             if path.is_empty() {
                 continue;
             }
             if i > 0 {
                 holes.push(points.len())
             }
-            let mut ring: Path = path.iter().map(|[x, y]| [*x, height - y]).collect();
+            // a lying section is drawn up and into the wall
+            let mut ring: Path = path.iter().map(|[x, y]| if section.is_some() { [height - x, *y] } else { [*x, height - y] }).collect();
             if (area(&ring) < 0.) != (i > 0) {
                 ring.reverse()
             }
@@ -58,6 +63,10 @@ impl Part {
                 let (a, b) = (j as u32, if j + 1 == w[1] { w[0] } else { j + 1 } as u32);
                 indices.extend([a, b, b + n, a, b + n, a + n]);
             }
+        }
+        if let Some(l) = &self.lying {
+            let solid = [l.x, l.x + l.length].iter().flat_map(|x| points.iter().map(move |&[y, z]| [*x, y, z])).collect();
+            return Ok((solid, indices));
         }
         let solid = [self.offset, self.offset + self.depth]
             .iter()
@@ -171,7 +180,7 @@ fn trim_layers<'a>(parts: impl Iterator<Item = &'a crate::carved_parts::CarvedPa
     for part in parts {
         for layer in &part.layers {
             for shape in &layer.shapes {
-                out.push(Part { cell: None, cut: None, role: "TrimPart", path: shape[0].clone(), holes: shape[1..].to_vec(), depth: layer.to_mm - layer.from_mm, offset: -layer.to_mm });
+                out.push(Part { cell: None, cut: None, lying: None, role: "TrimPart", path: shape[0].clone(), holes: shape[1..].to_vec(), depth: layer.to_mm - layer.from_mm, offset: -layer.to_mm });
             }
         }
     }
@@ -189,7 +198,7 @@ pub fn trim_solids_of(g: &crate::geometry::KozijnGeometry2D, number: usize, copy
 pub fn carved(part: &Part, cuts: &[crate::carved_parts::CarvedCut]) -> Vec<Part> {
     let copy = |mut shape: Vec<Path>, from: f64, to: f64| {
         let path = shape.remove(0);
-        Part { path, holes: shape, role: part.role, depth: to - from, offset: part.offset + from, cell: part.cell, cut: part.cut }
+        Part { path, holes: shape, role: part.role, depth: to - from, offset: part.offset + from, cell: part.cell, cut: part.cut, lying: None }
     };
     // holes run against the outer edge, or they would count as timber
     let body: Vec<Path> = std::iter::once(&part.path)
@@ -207,10 +216,13 @@ pub fn carved(part: &Part, cuts: &[crate::carved_parts::CarvedCut]) -> Vec<Part>
         .collect()
 }
 
-/// The solids of `parts` with the carvings cut in.
+/// The solids of `parts` as they are made: with the carvings cut in, the
+/// stepped sill and tussendorpels, and the profiles on them.
 pub fn carved_solids(k: &Kozijn) -> Result<Vec<Part>, String> {
-    let cuts = compute_2d_geometry(k).carved_cuts;
-    Ok(parts(k)?.iter().flat_map(|p| carved(p, &cuts)).collect())
+    let g = compute_2d_geometry(k);
+    let mut solids: Vec<Part> = parts(k)?.iter().flat_map(|p| super::steps::solids(p, &g)).collect();
+    solids.extend(super::steps::profiles(&g).into_iter().map(|(_, p)| p));
+    Ok(solids)
 }
 
 /// The solids with the frame in one ring, for a model of the whole.
@@ -237,6 +249,7 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
             result.push(Part {
                 cell: current_cell.get(),
                 cut: current_cut.get(),
+                lying: None,
                 role,
                 path,
                 holes: if hole.is_empty() { vec![] } else { vec![hole] },
@@ -408,7 +421,7 @@ fn build(k: &Kozijn, by_piece: bool) -> Result<Vec<Part>, String> {
     for o in &k.ornaments {
         for mut shape in ornament_shapes(o) {
             let path = shape.remove(0);
-            result.push(Part { cell: None, cut: None, role: "Ornament", path, holes: shape, depth: 2., offset: -2. });
+            result.push(Part { cell: None, cut: None, lying: None, role: "Ornament", path, holes: shape, depth: 2., offset: -2. });
         }
     }
     if result.len() < 2 {

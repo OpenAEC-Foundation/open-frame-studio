@@ -24,6 +24,8 @@ const SET_BACK: f64 = 10.0;
 const OUTSIDE_STOP: f64 = 47.0;
 /// Free at each end of a profile, for the expansion of the aluminium.
 const END_ROOM: f64 = 3.0;
+/// A lower tussendorpel has no timber left between its fall and the rebate under it.
+const LEAST_RAIL: f64 = 66.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,22 +83,103 @@ pub struct TimberSill {
     pub parts: Vec<SillPart>,
 }
 
+/// A tussendorpel with the same fall, step and flat as the sill, under the
+/// lights that stand on it. Below it is a head like any other.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimberRail {
+    /// Which of the horizontal dividers it is.
+    pub index: usize,
+    pub rect: Rect2D,
+    /// Its section over its whole height, with the profiles on it.
+    pub section: TimberSill,
+}
+
+impl TimberRail {
+    /// The tussendorpels of this kozijn that are made this way, before anything
+    /// is fitted on them.
+    pub(crate) fn of(kozijn: &Kozijn, dividers: &[Rect2D], cells: &[CellRect], aligned: bool) -> Vec<Self> {
+        let Some(jamb_stop) = usable(kozijn) else { return Vec::new() };
+        dividers
+            .iter()
+            .enumerate()
+            .filter(|(index, rect)| {
+                let division = kozijn.layout.is_none().then(|| kozijn.grid.rows.get(index + 1)).flatten();
+                // a section of the user's own or of another depth stays as it is drawn
+                let usual = division.is_none_or(|d| {
+                    d.divider_profile.as_ref().is_none_or(|p| !kozijn.frame.member_profiles.contains_key(&p.id))
+                        && d.divider_depth.is_none_or(|v| (v - kozijn.frame.frame_depth).abs() < 1e-6)
+                });
+                let mut above = cells.iter().filter(|c| stands_on(&c.rect, rect)).peekable();
+                usual && rect.height >= LEAST_RAIL && above.peek().is_some()
+                    && above.all(|c| fill(c, kozijn.cells.get(c.cell_index).filter(|_| aligned)).is_some())
+            })
+            .map(|(index, rect)| Self { index, rect: rect.clone(), section: TimberSill { shoulder: 0.0, jamb_stop, outline: vec![], parts: vec![] } })
+            .collect()
+    }
+
+    pub(crate) fn carries(&self, cell: &Rect2D) -> bool {
+        stands_on(cell, &self.rect)
+    }
+
+    pub(crate) fn finish(mut self, kozijn: &Kozijn, feet: Vec<(usize, Rect2D, Foot)>) -> Self {
+        let (height, depth) = (self.rect.height, kozijn.frame.frame_depth);
+        self.section = self.section.fitted(height, depth, false, feet);
+        // no waterhol of a sill under it: that side is the head of the light below
+        self.section.outline.truncate(7);
+        self.section.outline.push([0.0, depth]);
+        self
+    }
+}
+
+fn stands_on(cell: &Rect2D, rail: &Rect2D) -> bool {
+    (cell.y + cell.height - rail.y).abs() < 1e-3 && cell.x < rail.x + rail.width - 1e-3 && cell.x + cell.width > rail.x + 1e-3
+}
+
+/// What a profile is called in the lists and in the model.
+pub fn piece_id(mark: &str, index: usize) -> String {
+    format!("{mark}-DP{}", index + 1)
+}
+
+/// The profiles on the sill and on the tussendorpels.
+pub fn all_parts(geometry: &crate::geometry::KozijnGeometry2D) -> impl Iterator<Item = &SillPart> {
+    geometry.timber_sill.iter().chain(geometry.timber_rails.iter().map(|r| &r.section)).flat_map(|s| &s.parts)
+}
+
+/// The stop of the jambs, where the frame is of the usual timber and asks for
+/// stepped members.
+fn usable(kozijn: &Kozijn) -> Option<f64> {
+    let f = &kozijn.frame;
+    if f.aansluiting.dorpel != DorpelMake::Aluminium
+        || !matches!(f.material, Material::Wood(_))
+        || f.perimeter_stop.is_some()
+        || !matches!(f.shape.shape_type, ShapeType::Rectangular | ShapeType::Arched | ShapeType::Trapezoid | ShapeType::ArchedTrapezoid)
+        || kozijn.studio_door() || kozijn.provix_door_study() || kozijn.interior_threshold().is_some() || kozijn.berdu_open_base()
+    {
+        return None;
+    }
+    f.usual_sill_stop()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Fill {
     Glass,
+    Panel,
     Window { overlap: bool },
 }
 
-/// What the sill can carry: fixed glass or a window on hinges. A door has a
+/// What the sill can carry: fixed glass, a panel or a window on hinges. A door has a
 /// threshold, what slides has a track.
 fn fill(cr: &CellRect, cell: Option<&Cell>) -> Option<Fill> {
     match &cr.vulling {
         Some(Vakvulling::Glas { .. }) => Some(Fill::Glass),
+        Some(Vakvulling::Paneel { .. }) => Some(Fill::Panel),
         Some(Vakvulling::Raam { open_type, .. }) => (!matches!(open_type.as_str(), "schuif" | "hefschuif" | "taats" | "tuimel" | "verticaalschuif"))
             .then_some(Fill::Window { overlap: true }),
         Some(_) => None,
         None => match cell.map_or(PanelType::FixedGlass, |c| c.panel_type) {
             PanelType::FixedGlass => Some(Fill::Glass),
+            PanelType::Panel => Some(Fill::Panel),
             PanelType::Turn | PanelType::TurnTilt | PanelType::TopHung => Some(Fill::Window { overlap: true }),
             PanelType::BottomHung => Some(Fill::Window { overlap: false }),
             _ => None,
@@ -119,19 +202,14 @@ impl TimberSill {
     /// is made another way.
     pub(crate) fn of(kozijn: &Kozijn, cells: &[CellRect], aligned: bool) -> Option<Self> {
         let f = &kozijn.frame;
-        let timber = |m: &Material| matches!(m, Material::Wood(_));
-        if f.aansluiting.dorpel != DorpelMake::Aluminium
-            || !timber(&f.material) || f.bottom_material.as_ref().is_some_and(|m| !timber(m))
+        // a section of the user's own, or one that is not the usual sill, stays as it is drawn
+        let jamb_stop = usable(kozijn)?;
+        if f.bottom_material.as_ref().is_some_and(|m| !matches!(m, Material::Wood(_)))
             || f.sill.as_ref().is_some_and(|s| s.sill_type != crate::sill::SillType::Wood)
-            || f.perimeter_stop.is_some()
             || f.edges.get(3).is_some_and(|e| e.dts_article.is_some())
-            || !matches!(f.shape.shape_type, ShapeType::Rectangular | ShapeType::Arched | ShapeType::Trapezoid | ShapeType::ArchedTrapezoid)
-            || kozijn.interior_threshold().is_some() || kozijn.berdu_open_base() || kozijn.studio_door() || kozijn.provix_door_study()
         {
             return None;
         }
-        // a section of the user's own, or one that is not the usual sill, stays as it is drawn
-        let jamb_stop = f.usual_sill_stop()?;
         let bottom = f.outer_height - f.frame_width;
         let mut low = cells.iter().filter(|c| at_bottom(&c.rect, bottom)).peekable();
         low.peek()?;
@@ -141,16 +219,18 @@ impl TimberSill {
         Some(Self { shoulder: 0.0, jamb_stop, outline: vec![], parts: vec![] })
     }
 
+    /// A panel stands on it with its own profile, as glass does.
+    pub(crate) fn panel(cr: &CellRect, cell: Option<&Cell>) -> Option<Foot> {
+        (fill(cr, cell) == Some(Fill::Panel)).then_some(Foot::Glass { thickness: 0.0, outside: false })
+    }
+
     /// The height of the upright outside face, under the slope.
     pub(crate) fn face(&self) -> f64 {
         self.outline.iter().filter(|p| p[1] == 0.0).map(|p| p[0]).fold(0.0, f64::max)
     }
 
     /// How far the window opening of a cell moves up for what stands in it.
-    pub(crate) fn raise(kozijn: &Kozijn, cr: &CellRect, cell: Option<&Cell>, foot: &Foot, overlap: f64) -> f64 {
-        if !at_bottom(&cr.rect, kozijn.frame.outer_height - kozijn.frame.frame_width) {
-            return 0.0;
-        }
+    pub(crate) fn raise(cr: &CellRect, cell: Option<&Cell>, foot: &Foot, overlap: f64) -> f64 {
         match (fill(cr, cell), foot) {
             (Some(Fill::Glass), Foot::Glass { outside: false, .. }) => GLASS_RAISE,
             (Some(Fill::Window { overlap: laps }), Foot::Window { outward: false }) => SASH_CLEAR + if laps { overlap } else { 0.0 },
@@ -159,13 +239,16 @@ impl TimberSill {
     }
 
     /// The section and its profiles, for the cells that stand on it.
-    pub(crate) fn finish(mut self, kozijn: &Kozijn, feet: Vec<(usize, Rect2D, Foot)>) -> Self {
+    pub(crate) fn finish(self, kozijn: &Kozijn, feet: Vec<(usize, Rect2D, Foot)>) -> Self {
         let f = &kozijn.frame;
-        let (width, depth) = (f.frame_width, f.frame_depth);
+        let covered = f.edges.get(3).is_some_and(|e| e.parts.iter().any(|p| p.kind == PartKind::Dorpelafdekker));
+        self.fitted(f.frame_width, f.frame_depth, covered, feet)
+    }
+
+    fn fitted(mut self, width: f64, depth: f64, covered: bool, feet: Vec<(usize, Rect2D, Foot)>) -> Self {
         let from_outside = feet.iter().any(|(_, _, foot)| matches!(foot, Foot::Glass { outside: true, .. } | Foot::Window { outward: true }));
         self.shoulder = if from_outside { depth - OUTSIDE_STOP } else { self.jamb_stop + SET_BACK };
         self.outline = outline(width, depth, self.shoulder);
-        let covered = f.edges.get(3).is_some_and(|e| e.parts.iter().any(|p| p.kind == PartKind::Dorpelafdekker));
         for (cell_index, rect, foot) in feet {
             let mut add = |kind, points: Vec<[f64; 2]>| self.parts.push(SillPart {
                 kind,
@@ -343,6 +426,30 @@ mod tests {
         assert_eq!(k.frame.aansluiting.dorpel, DorpelMake::Aluminium);
     }
 
+    /// A tussendorpel falls and steps up like the sill: the light on it is as
+    /// much shorter, and the light under it keeps its head.
+    #[test]
+    fn a_tussendorpel_has_the_section_of_the_sill() {
+        let mut k = with(PanelType::FixedGlass, None);
+        k.add_row(500.0);
+        k.add_column(500.0);
+        k.cells[0].panel_type = PanelType::TurnTilt;
+        k.cells[2].panel_type = PanelType::Door;
+        k.cells[3].panel_type = PanelType::Door;
+        let g = compute_2d_geometry(&k);
+        assert!(g.timber_sill.is_none(), "a door has a threshold");
+        assert_eq!(g.timber_rails.len(), 1);
+        let rail = &g.timber_rails[0];
+        assert_eq!(rail.section.parts.iter().map(|p| (p.cell_index, p.kind)).collect::<Vec<_>>(), [(0, SillPartKind::Stop), (1, SillPartKind::Glazing)]);
+        let top = rail.section.outline.iter().map(|p| p[0]).fold(0.0, f64::max);
+        assert_eq!((top, rail.section.outline.first(), rail.section.outline.last()), (rail.rect.height, Some(&[0.0, 0.0]), Some(&[0.0, 114.0])));
+        let list = compute_production_data(&k).aansluiting_list;
+        assert_eq!(list.iter().filter(|i| i.category == "Dorpelprofiel").map(|i| i.side.as_str()).collect::<Vec<_>>(), ["Tussendorpel 1"; 2]);
+        // one of the user's own stays as it is, and so does a slender one
+        k.grid.rows[1].divider_width = Some(56.0);
+        assert!(compute_2d_geometry(&k).timber_rails.is_empty());
+    }
+
     /// Only the lowest lights stand on the sill, and a loose cover goes under each.
     #[test]
     fn only_the_lowest_lights_stand_on_it() {
@@ -356,7 +463,7 @@ mod tests {
             let day = &c.fit.as_ref().unwrap().day;
             (c.rect.y + c.rect.height - day.y - day.height - 17.0).abs() < 1e-9
         }).collect();
-        assert_eq!(raised, [false, false, true, true]);
+        assert_eq!(raised, [true; 4], "and those above it on the tussendorpel");
         assert_eq!(kinds(&k).iter().filter(|p| **p == SillPartKind::Cover).count(), 2);
         assert!(compute_production_data(&k).aansluiting_list.iter().filter(|i| i.description.starts_with("Dorpelafdekker")).all(|i| i.category == "Dorpelprofiel"));
     }

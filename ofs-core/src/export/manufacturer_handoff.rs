@@ -116,6 +116,12 @@ fn write_bundle(project: &Project, dir: &Path) -> Result<(), String> {
                 thickness,
                 quantity,
             ) = match part.entity_type.as_str() {
+                "IFCMEMBER" if role == "Dorpelprofiel" => {
+                    let id = part.properties.get("OFS_CalculatieIndicatief.ProfielID").ok_or("IFC-overdracht: dorpelprofiel mist profiel-ID")?;
+                    let x = production.aansluiting_list.iter().find(|x| &x.piece_id == id).ok_or("IFC-overdracht: dorpelprofiel staat niet op de lijst")?;
+                    ("aansluitlijst", id.clone(), x.material.clone(), x.description.clone(), Some(x.length_mm), None, None, None,
+                        Some(x.width_mm), None, Some(x.thickness_mm), x.quantity)
+                }
                 "IFCMEMBER" => {
                     let id = part
                         .properties
@@ -291,7 +297,7 @@ mod tests {
         let manifest: serde_json::Value =
             serde_json::from_slice(&std::fs::read(dir.join("overdracht.json")).unwrap()).unwrap();
         let parsed = parse_ifc_file(dir.join("onderdelen.ifc").to_str().unwrap()).unwrap();
-        assert_eq!(manifest["partCount"], 7);
+        assert_eq!(manifest["partCount"], 9);
         assert_eq!(
             manifest["parts"].as_array().unwrap().len(),
             parsed.assemblies[0].parts.len()

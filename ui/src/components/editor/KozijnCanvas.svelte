@@ -7,6 +7,7 @@
   import { layoutToRects, gridRowHeights, vullingLabel, findNode, setSplitChildSizes, splitLeaf, mergeAt, swapVullingen, ensureIds, roedenOf } from "../../lib/layout.js";
   import { ralToHex } from "../../lib/ral-colors.js";
   import { cellFits, hingeSide, insetOpening, moveFit } from "../../lib/glazingFit.js";
+  import { sillProfiles } from "../../lib/sillProfiles.js";
   import { battenElevationPaths, circleDiameter, contourCenter, contourPath, openingPath, sawAllowancePath, segmentPath } from "../../lib/contour2d.js";
   import { timberMemberType, memberLabel, dividerPieceLabel } from "../../lib/labels.js";
   import { jointPaths } from "../../lib/dividerJoinery.js";
@@ -81,6 +82,7 @@
             M${rim.x} ${endY}L${x} ${y + height}M${right} ${endY}L${x + width} ${y + height}`;
   }
 
+  let profiles = $derived(sillProfiles(geometry));
   let fittedCells = $derived(new Map((geometry?.cellRects ?? []).map(c => [c.cellIndex, c])));
   function layoutFits(leaf, index) {
     const cell = layoutGeom.leaves.length === kozijn.cells?.length ? kozijn.cells[index] : null;
@@ -1175,6 +1177,10 @@
   </g>
 
   <!-- Roeden (#17): the glazing bars of each cell, as the geometry lays them on its glass -->
+  <!-- the aluminium profiles on a stepped sill or tussendorpel, in front of what stands on them -->
+  {#each profiles as profile}
+    <rect class="sill-profile" {...profile} fill="#aeb5ba" stroke="#596167" stroke-width="0.6" vector-effect="non-scaling-stroke" pointer-events="none" />
+  {/each}
   {#each (geometry?.cellRects || []) as cellRect}
     {#if cellRect.roeden?.length}
       {@const width = roedenOf(kozijn, cellRect)?.widthMm || 22}

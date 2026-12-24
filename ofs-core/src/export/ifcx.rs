@@ -426,7 +426,7 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         let item = cuts[i].map(|n| &production.cut_list[n]);
         let label = item.map_or(label, |item| item.piece_id.as_str());
         let mut a = labelled(class, label);
-        a.insert("usd::usdgeom::mesh".into(), mesh(&outline::carved(solid, &g.carved_cuts).iter().collect::<Vec<_>>(), height)?);
+        a.insert("usd::usdgeom::mesh".into(), mesh(&super::steps::solids(solid, &g).iter().collect::<Vec<_>>(), height)?);
         let glass = solid.role == "Glazing";
         let (colour, opacity) = match (glass, &k.frame.material) {
             (true, _) => ([0.7, 0.85, 0.95], 0.3),
@@ -447,6 +447,19 @@ fn add_frame(nodes: &mut Nodes, k: &Kozijn, profiles: &[ProfileDefinition]) -> R
         }
         nodes.add(id, Map::new(), a)?;
         child(solid.cell.map_or(&mut children, |c| in_cell.entry(c).or_default()), label, id);
+    }
+
+    // The aluminium profiles on the sill and the tussendorpels.
+    for (i, part) in &super::steps::profiles(&g) {
+        let id = k.sill_profile_id(*i);
+        let label = crate::timber_sill::piece_id(&k.mark, *i);
+        let mut a = labelled("IfcMember", &label);
+        a.insert("usd::usdgeom::mesh".into(), mesh(&[part], height)?);
+        a.insert("bsi::ifc::presentation::diffuseColor".into(), json!([0.62, 0.65, 0.68]));
+        a.insert("bsi::ifc::presentation::opacity".into(), json!(1.));
+        a.insert("openaec::material".into(), json!({ "name": "Aluminium" }));
+        nodes.add(id, Map::new(), a)?;
+        child(part.cell.map_or(&mut children, |c| in_cell.entry(c).or_default()), &label, id);
     }
 
     // Ornamental parts: one body of all the layers of its carving.

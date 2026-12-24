@@ -17,8 +17,17 @@ klaar is en zet erbij in welke versie.
   - Een motief op de onderdorpel past nu op het rechte voorvlak.
 - Hersteld: een losse lijn in het renovatiedetail, de raamdorpelsteen onder een bestaand kozijn, en de speling en kierdichting van
   het schuifraam.
-- Nog niet: tussendorpels in dezelfde vorm; een onderste rij met een deur, schuifdeel of paneel houdt de houten sponning; in IFC is
-  de dorpel van een rechthoekig kozijn een blok, ook in 2026.52.10.
+- **Tussendorpels in dezelfde vorm**: boven schuin aflopend met het aluminium profiel van het vak dat erop staat, onder een sponning
+  met waterhol voor het vak eronder. Ook een paneel staat nu op een beglazingsprofiel.
+  - Elke tussendorpel en tussenstijl heeft een eigen doorsnede: bij Randen, in Werkvoorbereiding en op het PDF-blad. Gelijke
+    doorsneden staan er één keer; is een dorpel niet overal gelijk, dan staat erbij tussen welke vakken gesneden is.
+  - Uitzetramen en panelen worden nu ook in de doorsnede getekend.
+- **De schuine dorpel in IFC, IFCX en glTF**, ook van rechthoekige kozijnen, met tussendorpels en profielen als eigen onderdelen
+  (stuknummer DP). Het glas, het raam en het paneel staan op hun echte plaats.
+- De 2D-editor tekent de profielen op de dorpels; daar bleef een witte strook open.
+- Nog niet: een onderste rij met een deur of schuifdeel houdt de houten sponning; bij verstekhoeken is de dorpel in IFC een blok;
+  het waterhol staat alleen in de doorsnede; stijlen en raamhout zijn in IFC blokken zonder sponning. De tussendorpel is standaard
+  67 mm hoog, waar de profielcombinaties van Toelevering Online van 90 mm uitgaan.
 
 ## In release 2026.52.10
 
