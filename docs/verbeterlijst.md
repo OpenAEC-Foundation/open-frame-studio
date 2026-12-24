@@ -4,6 +4,14 @@ Bijgewerkt op 24 december 2026, bij de release van 2026.52.9. Eén plek voor wat
 eerstvolgende release zit en wat buiten de code moet gebeuren. Vink af wat
 klaar is en zet erbij in welke versie.
 
+## In de volgende release
+
+- **Wisseldorpel met schuine sluitnaad.** De twee wisseldorpels van een verticaal schuifraam sluiten schuin over de ruimte
+  van de scheidingslat. Een doorsnede erover staat in het paneel en op de werkplaats-PDF (1:2); de zaaglijst noemt de maat
+  met sluitnaad.
+- **Wisseldorpel in de vrije indeling.** Hoogte en breedte zijn daar in te stellen, en de ramen krijgen de dikte die in
+  het kozijn past, ook in de doorsneden.
+
 ## In release 2026.52.9
 
 - **Snijwerk in 3D: het hout tussen de strengen blijft staan.** Bij het touw keek je dwars door stijl en dorpel heen; bij de

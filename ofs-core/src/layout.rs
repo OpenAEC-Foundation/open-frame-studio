@@ -152,6 +152,16 @@ impl Vakvulling {
         };
         cell.change_panel_opening(kind, direction, frame);
         cell.roeden = self.roeden().cloned().or(cell.roeden);
+        if let Some(spec) = self.sash_window() {
+            cell.sash_window = Some(spec.clone());
+        }
+        // the two sashes of a verticaal schuifraam get the thickness that fits the frame
+        if kind == PanelType::SashWindow {
+            let room = frame.frame_depth - crate::kozijn::SASH_WINDOW_STOPS_MM;
+            if cell.sash_depth.is_none_or(|d| !(d > 0.0) || 2.0 * d > room + 1e-6) {
+                cell.sash_depth = Some(crate::kozijn::sash_window_depth(frame.frame_depth));
+            }
+        }
         if let Vakvulling::Paneel { filling: Some(filling) } = self {
             cell.panel_filling = Some(filling.clone());
         }

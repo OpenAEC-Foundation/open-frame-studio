@@ -1183,12 +1183,10 @@ impl crate::kozijn::Kozijn {
         use crate::kozijn::PanelType;
         let geometry = crate::geometry::compute_2d_geometry(self);
         let fitted = crate::kozijn::sash_window_depth(self.frame.frame_depth);
+        // in a free layout the vakken are the leaves of its tree, not the cells
+        let vakken = self.vakken();
         geometry.cell_rects.iter().find_map(|cr| {
-            let in_layout = matches!(&cr.vulling, Some(crate::layout::Vakvulling::Raam { open_type, .. }) if open_type == "verticaalschuif");
-            let cell = self.cells.get(cr.cell_index).filter(|c| !in_layout && c.panel_type == PanelType::SashWindow);
-            if !in_layout && cell.is_none() {
-                return None;
-            }
+            let cell = Some(vakken.iter().find(|(at, _)| *at == cr.cell_index).map(|(_, c)| c).filter(|c| c.panel_type == PanelType::SashWindow)?);
             let thick = cell.and_then(|c| c.sash_depth).filter(|d| d.is_finite() && *d > 0.0).unwrap_or(fitted);
             let rail = cr.vulling.as_ref().and_then(crate::layout::Vakvulling::sash_window).or(cell.and_then(|c| c.sash_window.as_ref())).and_then(|s| s.meeting_rail_width_mm).unwrap_or(crate::kozijn::SASH_WINDOW_MEETING_RAIL_MM);
             let glass = cell.map(|c| c.glazing.thickness_mm).filter(|g| g.is_finite() && *g > 0.0).unwrap_or(24.0);
@@ -1686,7 +1684,7 @@ mod tests {
         use crate::kozijn::{OpeningDirection, PanelType};
         use crate::layout::{leaf, Vakvulling};
         for (vulling, panel, out) in [
-            (Vakvulling::Raam { open_type: "draaikiep".into(), hinge_side: None, glaslat: None, opens_outward: Some(false), hardware: None, roeden: None }, PanelType::TurnTilt, false),
+            (Vakvulling::Raam { open_type: "draaikiep".into(), hinge_side: None, glaslat: None, opens_outward: Some(false), hardware: None, sash_window: None, roeden: None }, PanelType::TurnTilt, false),
             (Vakvulling::Deur { door_kind: "enkel".into(), leaves: None, hinge_side: None, glaslat: None, opens_outward: Some(true), hardware: None, roeden: None }, PanelType::Door, true),
         ] {
             let (mut grid, mut free) = (kozijn(), kozijn());
