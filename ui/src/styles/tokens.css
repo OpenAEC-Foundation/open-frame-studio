@@ -162,9 +162,9 @@
   --editor-frame: var(--oa-workspace-text);
   --editor-selected: var(--oa-workspace-accent-text);
   --editor-dimension: var(--oa-text-secondary);
-  --editor-glass: #dbeafe;
+  --editor-glass: #FEF1DC;
   --editor-glass-stroke: #6590b9;
-  --editor-panel: #e7e5e4;
+  --editor-panel: #E6D6BE;
   --editor-door: #fed7aa;
 }
 
@@ -185,12 +185,12 @@
 
 /* Frame's saved color variants retain their own surfaces within the dark palette. */
 [data-theme="default"] {
-  --oa-frame: #36363e;
-  --oa-panel: #44444c;
+  --oa-frame: #1C1917;
+  --oa-panel: #262220;
   --oa-field: #35353d;
-  --oa-docbar: #3e3e46;
-  --oa-statusbar: #36363e;
-  --oa-workspace: #36363e;
+  --oa-docbar: #262220;
+  --oa-statusbar: #1C1917;
+  --oa-workspace: #1C1917;
   --oa-border: #62626b;
   --oa-border-subtle: #50505a;
   --oa-hover: #51515b;
